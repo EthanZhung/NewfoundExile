@@ -289,8 +289,21 @@ func _test_skill_and_system_hotkeys() -> void:
 	var scene_before: String = world.current_scene
 	_tap_key(KEY_M)
 	await _wait_physics(2)
-	_check(world.current_scene != scene_before and world.current_scene == Registry.SCENE_SKY_CITY,
-		"KEY_M triggers toggle_world_map scene switch")
+	_check(world.current_scene == scene_before and world.current_scene == Registry.SCENE_DUNGEON,
+		"KEY_M does not remote-teleport out of dungeon (must use travel NPC or return portal)")
+
+	var tag_has_f := false
+	var tag_has_e := false
+	for entry: Dictionary in world._interact_tag_labels:
+		var lbl := entry.get("label", null) as Label
+		if is_instance_valid(lbl):
+			if "[F]" in lbl.text or "/ F]" in lbl.text:
+				tag_has_f = true
+			if "[E]" in lbl.text or "/ E]" in lbl.text:
+				tag_has_e = true
+	_check(tag_has_f and not tag_has_e, "World interact tags display dynamic [F] and never stale [E]")
+	_check(hud._scene_switch_btn == null and hud._job_button == null and hud._pause_scene_switch_btn == null,
+		"Remote scene-switch and remote job buttons are removed from HUD and Pause menu")
 
 func _test_conflict_and_reserved_detection() -> void:
 	var conflict_res := InputCfg.rebind_action("toggle_forge", KEY_Q)

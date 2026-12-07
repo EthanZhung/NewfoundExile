@@ -26,7 +26,7 @@ const ORIGIN_THEME: Dictionary = {
 
 const VILLAGES: Array[Dictionary] = [
 	{"scene_id": "village_warrior", "village_name": "鐵誓營地", "region_name": "赤岩高原",
-		"instructor_name": "戰士教官", "job_theme": "戰士", "accent": Color("#fb927d"),
+		"job_id": "warrior", "instructor_name": "戰士教官", "job_theme": "戰士", "accent": Color("#fb927d"),
 		"summary": "在赤岩防線練習近身作戰，學習擋在同伴前方。",
 		"floor_key": "village_warrior_floor", "wall_key": "village_warrior_wall", "prop_key": "instructor_warrior",
 		"edge_prefix": "village_warrior", "bridge_prefix": "",
@@ -34,7 +34,7 @@ const VILLAGES: Array[Dictionary] = [
 		"merchant_key": "village_warrior_merchant", "landmark_key": "village_warrior_landmark",
 		"return_portal_key": "village_warrior_return_portal", "dungeon_portal_key": "village_warrior_dungeon_portal"},
 	{"scene_id": "village_ninja", "village_name": "暮影聚落", "region_name": "幽影林地",
-		"instructor_name": "忍者教官", "job_theme": "忍者", "accent": Color("#a7a2fa"),
+		"job_id": "ninja", "instructor_name": "忍者教官", "job_theme": "忍者", "accent": Color("#a7a2fa"),
 		"summary": "在林間暗徑觀察敵情，練習靈活走位與短兵器。",
 		"floor_key": "village_ninja_floor", "wall_key": "village_ninja_wall", "prop_key": "instructor_ninja",
 		"edge_prefix": "village_ninja", "bridge_prefix": "",
@@ -42,7 +42,7 @@ const VILLAGES: Array[Dictionary] = [
 		"merchant_key": "village_ninja_merchant", "landmark_key": "village_ninja_landmark",
 		"return_portal_key": "village_ninja_return_portal", "dungeon_portal_key": "village_ninja_dungeon_portal"},
 	{"scene_id": "village_lancer", "village_name": "風矛前哨", "region_name": "蒼風草原",
-		"instructor_name": "槍騎兵教官", "job_theme": "槍騎兵", "accent": Color("#e1d580"),
+		"job_id": "lancer", "instructor_name": "槍騎兵教官", "job_theme": "槍騎兵", "accent": Color("#e1d580"),
 		"summary": "在開闊草原掌握出手距離，練習突刺與牽制。",
 		"floor_key": "village_lancer_floor", "wall_key": "village_lancer_wall", "prop_key": "instructor_lancer",
 		"edge_prefix": "village_lancer", "bridge_prefix": "",
@@ -50,7 +50,7 @@ const VILLAGES: Array[Dictionary] = [
 		"merchant_key": "village_lancer_merchant", "landmark_key": "village_lancer_landmark",
 		"return_portal_key": "village_lancer_return_portal", "dungeon_portal_key": "village_lancer_dungeon_portal"},
 	{"scene_id": "village_mechanist", "village_name": "銅輪工坊", "region_name": "齒輪荒原",
-		"instructor_name": "機械師教官", "job_theme": "機械師", "accent": Color("#f0ba72"),
+		"job_id": "mechanist", "instructor_name": "機械師教官", "job_theme": "機械師", "accent": Color("#f0ba72"),
 		"summary": "在工坊研究機巧，從工具與裝備找出開路的方法。",
 		"floor_key": "village_mechanist_floor", "wall_key": "village_mechanist_wall", "prop_key": "instructor_mechanist",
 		"edge_prefix": "village_mechanist", "bridge_prefix": "",
@@ -58,7 +58,7 @@ const VILLAGES: Array[Dictionary] = [
 		"merchant_key": "village_mechanist_merchant", "landmark_key": "village_mechanist_landmark",
 		"return_portal_key": "village_mechanist_return_portal", "dungeon_portal_key": "village_mechanist_dungeon_portal"},
 	{"scene_id": "village_druid", "village_name": "古木庇護所", "region_name": "翡翠森境",
-		"instructor_name": "德魯伊教官", "job_theme": "德魯伊", "accent": Color("#8be6a2"),
+		"job_id": "druid", "instructor_name": "德魯伊教官", "job_theme": "德魯伊", "accent": Color("#8be6a2"),
 		"summary": "在古木之下聽懂森林的變化，學習以自然之力守護據點。",
 		"floor_key": "village_druid_floor", "wall_key": "village_druid_wall", "prop_key": "instructor_druid",
 		"edge_prefix": "village_druid", "bridge_prefix": "",
@@ -66,7 +66,7 @@ const VILLAGES: Array[Dictionary] = [
 		"merchant_key": "village_druid_merchant", "landmark_key": "village_druid_landmark",
 		"return_portal_key": "village_druid_return_portal", "dungeon_portal_key": "village_druid_dungeon_portal"},
 	{"scene_id": "village_mage", "village_name": "星塔村", "region_name": "星輝群峰",
-		"instructor_name": "魔法師教官", "job_theme": "魔法師", "accent": Color("#d6a3fb"),
+		"job_id": "mage", "instructor_name": "魔法師教官", "job_theme": "魔法師", "accent": Color("#d6a3fb"),
 		"summary": "登上星塔研讀符文，理解如何凝聚並控制法術。",
 		"floor_key": "village_mage_floor", "wall_key": "village_mage_wall", "prop_key": "instructor_mage",
 		"edge_prefix": "village_mage", "bridge_prefix": "village_mage",
@@ -94,6 +94,12 @@ static func scene(scene_id: String) -> Dictionary:
 
 static func village(scene_id: String) -> Dictionary:
 	return scene(scene_id).get("village", {})
+
+static func village_for_job(job_id: String) -> Dictionary:
+	for meta: Dictionary in VILLAGES:
+		if str(meta.get("job_id", "")) == job_id:
+			return meta
+	return {}
 
 static func get_map_layout(scene_id: String) -> Dictionary:
 	if _layout_cache.has(scene_id):

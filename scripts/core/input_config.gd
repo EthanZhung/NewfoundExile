@@ -21,7 +21,6 @@ const FIXED_KEY_ACTIONS: Array[String] = [
 	"move_down",
 	"move_left",
 	"move_right",
-	"toggle_job_panel",
 ]
 
 const RESERVED_KEYCODES: Array[int] = [
@@ -50,9 +49,9 @@ const ACTION_SPECS: Dictionary = {
 	"skill_r": {"label": "四轉技能 (R)", "keys": [KEY_R], "mouse_buttons": []},
 	"toggle_stats": {"label": "角色能力值表", "keys": [KEY_S], "mouse_buttons": []},
 	"toggle_forge": {"label": "強化鍛造系統", "keys": [KEY_O], "mouse_buttons": []},
-	"toggle_world_map": {"label": "大地圖 / 切換場景", "keys": [KEY_M], "mouse_buttons": []},
+	"toggle_world_map": {"label": "大地圖", "keys": [KEY_M], "mouse_buttons": []},
 	"toggle_backpack": {"label": "背包與裝備", "keys": [KEY_I, KEY_B], "mouse_buttons": []},
-	"toggle_job_panel": {"label": "轉職祭壇", "keys": [KEY_J, KEY_G], "mouse_buttons": []},
+	"toggle_job_panel": {"label": "職業轉職指引", "keys": [KEY_J, KEY_G], "mouse_buttons": []},
 	"toggle_party_panel": {"label": "組隊與冒險者", "keys": [KEY_P], "mouse_buttons": []},
 	"jump": {"label": "跳躍", "keys": [KEY_SPACE], "mouse_buttons": []},
 	"sprint": {"label": "衝刺", "keys": [KEY_SHIFT], "mouse_buttons": []},

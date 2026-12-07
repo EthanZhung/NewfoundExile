@@ -2,8 +2,12 @@ extends Node2D
 
 const LootDropScript = preload("res://scripts/loot_drop.gd")
 const Registry = preload("res://scripts/world_registry.gd")
+const InputCfg = preload("res://scripts/core/input_config.gd")
 
 const FloatingText = preload("res://scripts/floating_text.gd")
+const RETURN_PORTAL_OFFSET := Vector2i(3, 2)
+const TRAVEL_NPC_OFFSET := Vector2i(-4, 0)
+const SKY_TRAVEL_NPC_OFFSET := Vector2i(-4, 1)
 const SHRINE_OFFSET := Vector2i(3, 2)
 const SHOP_OFFSET := Vector2i(-3, 2)
 const SKY_CHEST_OFFSETS := [Vector2i(4, -1), Vector2i(15, 0), Vector2i(-15, 0), Vector2i(0, -14), Vector2i(0, 11)]
@@ -74,6 +78,8 @@ signal job_shrine_interacted
 signal shop_npc_interacted
 signal star_guide_interacted
 signal instructor_interacted(village_meta: Dictionary)
+signal travel_npc_interacted
+signal return_portal_interacted
 signal progress_committed
 signal core_activated
 signal status_message(text: String)
@@ -108,6 +114,7 @@ var portal_cells: Dictionary = {} # Vector2i -> String (target scene)
 var explored: PackedByteArray = PackedByteArray()
 
 var _flicker_lights: Array[Dictionary] = []
+var _interact_tag_labels: Array[Dictionary] = []
 var _animated_decor: Array[Dictionary] = []
 var _anim_time: float = 0.0
 
@@ -350,6 +357,7 @@ func clear_scene() -> void:
 	_nav_grid.clear()
 	_flicker_lights.clear()
 	_animated_decor.clear()
+	_interact_tag_labels.clear()
 	indestructible_walls.clear()
 	placed_props.clear()
 	water_cells.clear()
@@ -405,10 +413,8 @@ func load_scene(scene_id: String) -> bool:
 	match current_scene:
 		SCENE_SKY_CITY:
 			_generate_sky_city()
-			_place_prop(CORE_TILE + SHRINE_OFFSET, "job_shrine")
 		SCENE_DUNGEON:
 			_generate_dungeon()
-			_place_prop(CORE_TILE + SHRINE_OFFSET, "job_shrine")
 		SCENE_TUTORIAL:
 			_build_layout_scene(SCENE_TUTORIAL, Registry.ORIGIN_THEME)
 		_:
@@ -475,8 +481,6 @@ func _build_layout_scene(scene_id: String, theme: Dictionary) -> void:
 			_place_prop(CORE_TILE + (landmarks["instructor"] as Vector2i), str(theme.get("prop_key", "")))
 		if landmarks.has("merchant"):
 			_place_prop(CORE_TILE + (landmarks["merchant"] as Vector2i), "shop_npc")
-		if landmarks.has("altar"):
-			_place_prop(CORE_TILE + (landmarks["altar"] as Vector2i), "job_shrine")
 		if landmarks.has("return"):
 			_place_prop(CORE_TILE + (landmarks["return"] as Vector2i), "portal_to_origin")
 		if landmarks.has("dungeon"):
@@ -824,10 +828,9 @@ func _decorate_dungeon_sanctuary() -> void:
 	_place_prop(CORE_TILE + Vector2i(10, -1), "torch")
 	_place_prop(CORE_TILE + Vector2i(-7, -2), "torch")
 
-	# Glowing Sky City Portal right on the west side of the Sanctuary plaza!
-	_place_prop(CORE_TILE + Vector2i(-4, 0), "portal_to_sky")
-
-	_place_prop(CORE_TILE + SHRINE_OFFSET, "job_shrine")
+	# Travel NPC (replaces Sky City portal) & Return Portal (to Star Ring Origin / 6 Villages)
+	_place_prop(CORE_TILE + TRAVEL_NPC_OFFSET, "travel_npc")
+	_place_prop(CORE_TILE + RETURN_PORTAL_OFFSET, "portal_to_hub")
 	_place_prop(CORE_TILE + SHOP_OFFSET, "shop_npc")
 	_place_prop(CORE_TILE + Vector2i(6, 0), "door")
 
@@ -1241,8 +1244,8 @@ func _decorate_sky_city() -> void:
 	_place_prop(CORE_TILE + Vector2i(-2, -3), "sky_lantern")
 	_place_prop(CORE_TILE + Vector2i(2, -3), "sky_lantern")
 
-	_place_prop(CORE_TILE + Vector2i(-4, 1), "portal_to_dungeon")
-	_place_prop(CORE_TILE + SHRINE_OFFSET, "job_shrine")
+	_place_prop(CORE_TILE + SKY_TRAVEL_NPC_OFFSET, "travel_npc")
+	_place_prop(CORE_TILE + RETURN_PORTAL_OFFSET, "portal_to_hub")
 	_place_prop(CORE_TILE + SHOP_OFFSET, "shop_npc")
 	_place_prop(CORE_TILE + Vector2i(4, -1), "chest")
 
@@ -1498,7 +1501,9 @@ func find_clickable_npc_at(world_pos: Vector2, click_radius: float = 34.0) -> Di
 	for cell: Vector2i in placed_props:
 		var data: Dictionary = placed_props[cell]
 		var kind: String = data.kind
-		if not (_is_story_npc(kind) or kind == "shop_npc" or kind == "job_shrine"):
+		var is_clickable: bool = _is_story_npc(kind) or kind == "shop_npc" or kind == "travel_npc" \
+			or kind == "portal_to_hub" or _portal_destination(kind) != ""
+		if not is_clickable:
 			continue
 		var position := tile_to_world(cell)
 		var distance := position.distance_squared_to(world_pos)
@@ -1508,6 +1513,24 @@ func find_clickable_npc_at(world_pos: Vector2, click_radius: float = 34.0) -> Di
 			nearest_distance = distance
 			nearest = {"cell": cell, "kind": kind, "position": position}
 	return nearest
+
+func _interact_key_label() -> String:
+	InputCfg.ensure_actions_registered()
+	return InputCfg.get_action_key_label("secondary_action")
+
+func _register_interact_tag(label: Label, template: String) -> void:
+	label.text = template % _interact_key_label()
+	_interact_tag_labels.append({"label": label, "template": template})
+
+func refresh_interact_labels() -> void:
+	var key_lbl := _interact_key_label()
+	for i in range(_interact_tag_labels.size() - 1, -1, -1):
+		var entry: Dictionary = _interact_tag_labels[i]
+		var lbl: Variant = entry.get("label", null)
+		if not is_instance_valid(lbl):
+			_interact_tag_labels.remove_at(i)
+			continue
+		(lbl as Label).text = str(entry.get("template", "%s")) % key_lbl
 
 func _is_story_npc(kind: String) -> bool:
 	return kind == "star_guide_npc" or kind.begins_with("instructor_")
@@ -1540,6 +1563,15 @@ func try_interact_prop(cell: Vector2i, player: Node) -> bool:
 
 	if kind == "shop_npc":
 		shop_npc_interacted.emit()
+		return true
+
+	if kind == "travel_npc":
+		travel_npc_interacted.emit()
+		return true
+
+	if kind == "portal_to_hub":
+		_spawn_hit_particles(tile_to_world(cell), Color("#8ab9fa"))
+		return_portal_interacted.emit()
 		return true
 
 	if kind == "star_guide_npc":
@@ -1670,9 +1702,10 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			"amp": 0.05 if current_scene == SCENE_SKY_CITY else 0.08,
 			"freq": 7.5,
 		})
-	elif _portal_destination(kind) != "":
-		var destination := _portal_destination(kind)
-		var is_to_sky := destination == SCENE_SKY_CITY
+	elif _portal_destination(kind) != "" or kind == "portal_to_hub":
+		var is_hub_portal := kind == "portal_to_hub"
+		var destination := "hub_menu" if is_hub_portal else _portal_destination(kind)
+		var is_to_sky := destination == SCENE_SKY_CITY or is_hub_portal
 		var village_theme := Registry.village(current_scene)
 		var themed_portal_key := ""
 		if not village_theme.is_empty():
@@ -1728,17 +1761,20 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		tag_pill.add_theme_stylebox_override("panel", pill_sb)
 		tag_pill.material = unshaded_mat
 		tag_pill.scale = Vector2(0.52, 0.52)
-		tag_pill.position = Vector2(-46, -64 if themed_portal_key != "" else -48)
-		tag_pill.custom_minimum_size = Vector2(176, 30)
+		tag_pill.position = Vector2(-52, -64 if themed_portal_key != "" else -48)
+		tag_pill.custom_minimum_size = Vector2(200, 30)
 		tag_pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		tag_pill.z_index = 6
 
 		var tag := Label.new()
-		tag.text = {
-			SCENE_SKY_CITY: "天空之城 [E]",
-			SCENE_DUNGEON: "返回地下城 [E]" if current_scene == SCENE_SKY_CITY else "前往地下城 [E]",
-			SCENE_TUTORIAL: "返回星環原野 [E]",
-		}[destination]
+		var tag_tpl := "返回轉職區 [%s]"
+		if not is_hub_portal:
+			tag_tpl = {
+				SCENE_SKY_CITY: "天空之城 [%s]",
+				SCENE_DUNGEON: "返回地下城 [%s]" if current_scene == SCENE_SKY_CITY else "前往地下城 [%s]",
+				SCENE_TUTORIAL: "返回星環原野 [%s]",
+			}[destination]
+		_register_interact_tag(tag, tag_tpl)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		tag.material = unshaded_mat
@@ -1760,7 +1796,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		node.add_child(sb)
 		collider_shape = col
 		portal_cells[cell] = destination
-	elif _is_story_npc(kind):
+	elif _is_story_npc(kind) or kind == "travel_npc":
 		main_spr = _add_story_npc(node, kind)
 		var npc_body := StaticBody2D.new()
 		npc_body.collision_layer = 16
@@ -1840,7 +1876,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.z_index = 6
 			var tag := Label.new()
-			tag.text = "轉職祭壇 [E]"
+			_register_interact_tag(tag, "轉職祭壇 [%s]")
 			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			tag.material = unshaded_mat
@@ -1887,7 +1923,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.z_index = 6
 			var tag := Label.new()
-			tag.text = "補給商人 [E]"
+			_register_interact_tag(tag, "補給商人 [%s]")
 			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			tag.material = unshaded_mat
@@ -2004,18 +2040,19 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 
 func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	var guide := kind == "star_guide_npc"
+	var travel := kind == "travel_npc"
 	var meta := Registry.village(current_scene)
-	var accent: Color = Color("#8ab9fa") if guide else meta.accent
+	var accent: Color = Color("#67e8f9") if travel else (Color("#8ab9fa") if guide else meta.accent)
 	var sprite := Sprite2D.new()
-	sprite.texture = PixelArt.get_tex(kind)
+	sprite.texture = PixelArt.get_tex("star_guide_npc" if travel else kind)
 	sprite.position.y = -20.0
 	node.add_child(sprite)
 
 	var light := PointLight2D.new()
 	light.texture = PixelArt.get_light_texture()
 	light.color = accent
-	light.energy = 0.56 if guide else 0.30
-	light.texture_scale = 3.2 if guide else 2.4
+	light.energy = 0.56 if (guide or travel) else 0.30
+	light.texture_scale = 3.2 if (guide or travel) else 2.4
 	node.add_child(light)
 
 	var plate := PanelContainer.new()
@@ -2040,7 +2077,12 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	plate.material = unshaded
 
 	var label := Label.new()
-	label.text = "星環引導者 [點擊對話 / E]" if guide else "%s [點擊對話 / E]" % meta.instructor_name
+	var tpl := "%s [點擊對話 / %%s]" % meta.get("instructor_name", "教官")
+	if guide:
+		tpl = "星環引導者 [點擊對話 / %s]"
+	elif travel:
+		tpl = "領域傳送師 [點擊傳送 / %s]"
+	_register_interact_tag(label, tpl)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 17)
 	label.add_theme_color_override("font_color", Color("#f0f6ff"))

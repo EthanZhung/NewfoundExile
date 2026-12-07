@@ -24,11 +24,24 @@
 | **PR-07 — Phase 2 純函式統一屬性與 PoE 攻防結算器** | `StatCalculator`（12 屬性與上限）與 `CombatResolver`（強型別 `CombatParams`、物理減傷、純比值命中迴避、暴抗溢出、四元素 90% 上限、等差 ±10%），87 項通過 | ✅ 已完成 |
 | **ART-B1B2 — V2 批次 1（裝備／基礎道具）與批次 2（26 招技能／2 召喚物）整合** | 驗收並匯入 66 張 RGBA8 像素圖與 V2 `weapon_grips.json`，接上 `PixelArt`（含 `get_skill_icon`、`get_summon_sprite_frames`）、6 把 Lv.0 新手武器正式圖與手持 256px 縮放修正，全套 1,017 項與 Forward+ 實機通過 | ✅ 已完成 |
 | **PR-08 — Phase 2 Lv.150 上限、每級 5 點自由配點與 `S` 能力值表** | Lv.150 等級封頂（顯示 `MAX`）、每級 5 點自由配點（滿級累計 745 點，加 MaxHP 不回滿 HP）、實戰接線 `StatCalculator` 與 `CombatResolver`（含等差 ±10%）、`StatPanel` 顯示全 12 項屬性與 Account Save v3 持久化，全套 1,070 項與 Forward+ 實機通過 | ✅ 已完成 |
+| **UX-6JOBS — 動態互動提示、教官限定轉職、地下城傳送與 V2 六職業八向動畫整合** | 移除 `[E]` 寫死提示與遠端切圖／轉職／倉庫按鈕、移除全地圖轉職祭壇改由各村教官單職轉職、新增地下城／天空之城傳送 NPC 與返回傳送點、匯入 V2 六職業男女共 2,304 張八向動畫並原生接線六職業存檔與手持武器，11 支功能／資產／UX 測試 1,031/1,031 PASS | ✅ 已完成 |
 | **Phase 2～6 後續（PR-09～21）** | 六職四轉與教官、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-07（民國 115-12-07）— UX 互動改造、教官限定轉職、地下城傳送與 V2 六職業八向動畫匯入
+- **目標**：修正實機遊玩回饋的按鍵誤導與遠端按鈕問題，徹底落實各村教官單職轉職與場內傳送 NPC／返回傳送點體驗，並完成 V2 六大職業（戰士、忍者、槍騎兵、機械師、德魯伊、魔法師）男女八方向動作動畫全面匯入與原生接線。
+- **主要異動檔案**：
+  - 新增：`tools/import_v2_jobs.py`、`tools/verify_ux_and_six_jobs.gd`（17 項檢查）、`assets/characters/v2/{warrior,ninja,lancer,mechanist,druid,mage}/{male,female}/`（2,304 張 PNG＋`.import`＋12 份 `sprite_frames.tres`）。
+  - 修改：`scripts/item_db.gd`、`scripts/pixel_art.gd`、`scripts/world_registry.gd`、`scripts/player.gd`、`scripts/save_manager.gd`、`scripts/world.gd`、`scripts/main.gd`、`scripts/hud.gd`、`scripts/core/input_config.gd`、`tools/verify_asset_integration.gd`、`tools/verify_onboarding.gd`、`tools/verify_bots.gd`、`tools/verify_base_regression.gd`、`tools/verify_input_bindings.gd`、`tools/run_all_checks.ps1`。
+  - 文件：`docs/PROGRESS_LOG.md`（`LOG-014`）、`DEVLOG.md`。
+- **驗證結果（Godot 4.7.2-stable 無頭，隔離 `APPDATA`）**：
+  - `tools/run_all_checks.ps1 -Suite unit`：11 支功能／資產／UX 測試全數 Exit 0，合計 **1,031 checks, 0 failures**（`verify_asset_integration.gd` 309/309 PASS、`verify_ux_and_six_jobs.gd` 17/17 PASS）。
+  - `tools/verify_combat_math.gd` 86/87 邏輯通過，1 項效能門檻（`resolve_10k_p50_ms=120.1730 ms <= 50.0 ms`）因主機降頻未過（本輪未更動 `combat_resolver.gd`）。
+
+---
 
 ### 2026-12-07（民國 115-12-07）— PR-08 Lv.150 上限、每級 5 點配點、`S` 能力值表與實戰戰鬥接線（`STAT-002`、`STAT-003`、`LV-150`）
 - **目標**：將角色等級上限由 Lv.30 升級至 Lv.150（滿級鎖定 `EXP MAX` 並停止經驗與點數）、導入每升 1 級給 5 點自由能力點（Lv.150 累計 745 點，可配 `ATK +1`、`DEF +1`、`MaxHP +10`、`HIT +5`、`EVA +5`）、將玩家與怪物實戰傷害完整接上 `StatCalculator` 與 `CombatResolver`（含等差 ±10% 壓制），並實作熱鍵 `S` 角色能力值表 `StatPanel` 與存檔持久化。

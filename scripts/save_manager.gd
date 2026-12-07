@@ -32,7 +32,7 @@ static func _read(path: String) -> Dictionary:
 	for key in ["level", "exp", "hp", "gold", "selected_slot", "core_shards_inserted"]:
 		if typeof(parsed.get(key)) not in [TYPE_FLOAT, TYPE_INT]:
 			return {}
-	if str(parsed.get("job_id", "")) not in ["novice", "swordsman", "scout", "wind_mage"]:
+	if str(parsed.get("job_id", "")) not in ["novice", "swordsman", "scout", "wind_mage", "warrior", "ninja", "lancer", "mechanist", "druid", "mage"]:
 		return {}
 	if not Registry.is_valid_scene(str(parsed.get("current_scene", ""))) or not (parsed.get("slots") is Array):
 		return {}

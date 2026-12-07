@@ -252,14 +252,43 @@ func _verify_layouts_and_scenes() -> void:
 
 	world.load_scene(Registry.SCENE_DUNGEON)
 	var d_shop: Sprite2D = world.placed_props[world.CORE_TILE + world.SHOP_OFFSET].sprite
-	var d_shrine: Sprite2D = world.placed_props[world.CORE_TILE + world.SHRINE_OFFSET].sprite
-	_check(d_shop.texture == pixel_art.call("get_tex", "shop_npc") and d_shrine.texture == pixel_art.call("get_tex", "job_shrine"),
-		"Dungeon keeps legacy shop_npc and job_shrine sprites")
+	var d_travel_kind: String = str(world.placed_props.get(world.CORE_TILE + world.TRAVEL_NPC_OFFSET, {}).get("kind", ""))
+	var d_hub_kind: String = str(world.placed_props.get(world.CORE_TILE + world.RETURN_PORTAL_OFFSET, {}).get("kind", ""))
+	var d_has_shrine := false
+	for pdata: Dictionary in world.placed_props.values():
+		if str(pdata.get("kind", "")) == "job_shrine":
+			d_has_shrine = true
+	_check(d_shop.texture == pixel_art.call("get_tex", "shop_npc") and d_travel_kind == "travel_npc"
+		and d_hub_kind == "portal_to_hub" and not d_has_shrine,
+		"Dungeon has shop_npc, travel_npc, return portal, and no job_shrine")
 
 	world.load_scene(Registry.SCENE_SKY_CITY)
 	var s_shop: Sprite2D = world.placed_props[world.CORE_TILE + world.SHOP_OFFSET].sprite
-	var s_shrine: Sprite2D = world.placed_props[world.CORE_TILE + world.SHRINE_OFFSET].sprite
-	_check(s_shop.texture == pixel_art.call("get_tex", "shop_npc") and s_shrine.texture == pixel_art.call("get_tex", "job_shrine"),
-		"Sky City keeps legacy shop_npc and job_shrine sprites")
+	var s_travel_kind: String = str(world.placed_props.get(world.CORE_TILE + world.SKY_TRAVEL_NPC_OFFSET, {}).get("kind", ""))
+	var s_hub_kind: String = str(world.placed_props.get(world.CORE_TILE + world.RETURN_PORTAL_OFFSET, {}).get("kind", ""))
+	var s_has_shrine := false
+	for pdata: Dictionary in world.placed_props.values():
+		if str(pdata.get("kind", "")) == "job_shrine":
+			s_has_shrine = true
+	_check(s_shop.texture == pixel_art.call("get_tex", "shop_npc") and s_travel_kind == "travel_npc"
+		and s_hub_kind == "portal_to_hub" and not s_has_shrine,
+		"Sky City has shop_npc, travel_npc, return portal, and no job_shrine")
+
+	var novice_m := pixel_art.call("get_character_sprite_frames", "novice", "male", false) as SpriteFrames
+	var novice_f := pixel_art.call("get_character_sprite_frames", "novice", "female", false) as SpriteFrames
+	for jid: String in ["warrior", "ninja", "lancer", "mechanist", "druid", "mage"]:
+		var sf_m := pixel_art.call("get_character_sprite_frames", jid, "male", false) as SpriteFrames
+		var sf_f := pixel_art.call("get_character_sprite_frames", jid, "female", false) as SpriteFrames
+		_check(sf_m != null and sf_f != null and sf_m != sf_f and sf_m != novice_m and sf_f != novice_f,
+			"V2 job male/female SpriteFrames are distinct and non-fallback: %s" % jid)
+		for gen: String in ["male", "female"]:
+			var sf: SpriteFrames = sf_m if gen == "male" else sf_f
+			var ok_all := sf != null and sf.get_animation_names().size() >= 40
+			for action: String in ["idle", "walk", "jump", "attack", "die"]:
+				for d: String in DIRS8:
+					var anim := "%s_%s" % [action, d]
+					if not (ok_all and sf.has_animation(anim) and sf.get_frame_count(anim) > 0):
+						ok_all = false
+			_check(ok_all, "V2 job SpriteFrames loaded with all 40 8-dir animations: %s/%s" % [jid, gen])
 
 	game.free()

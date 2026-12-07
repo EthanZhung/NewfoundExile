@@ -69,17 +69,27 @@ func _check_roster_and_saves() -> void:
 	stray.set_script(load("res://scripts/wind_projectile.gd"))
 	stray.setup(Vector2.ZERO, Vector2.RIGHT, 1, false, world, 430.0, 235.0, 0.0, null, false)
 	game.add_child(stray)
-	var portal: Vector2i = world.portal_cells.keys()[0]
-	_check(world.try_interact_prop(portal, player) and world.current_scene == "sky_city", "Portal uses the normal switch flow")
+	var travel_cell: Vector2i = world.CORE_TILE + world.TRAVEL_NPC_OFFSET
+	_check(world.try_interact_prop(travel_cell, player) and hud._travel_panel.visible,
+		"Travel NPC opens TravelPanel in dungeon")
+	var sky_btn := hud.find_child("TravelTo_sky_city", true, false) as Button
+	_check(sky_btn != null, "Travel NPC provides Sky City option")
+	if sky_btn != null:
+		sky_btn.pressed.emit()
+		var t_limit := Time.get_ticks_msec() + 3500
+		while game._is_transitioning and Time.get_ticks_msec() < t_limit:
+			await process_frame
+		await process_frame
+	_check(world.current_scene == "sky_city", "Travel NPC uses the normal switch flow")
 	_check_roster()
 	_check(world.enemy_container.get_child_count() == 10, "Sky starts with ten monsters")
-	_check(game.get_party_bots().is_empty() and not before.is_inside_tree(), "Switch removes old actors and dissolves party")
-	_check(not stray.is_inside_tree(), "Switch removes even projectiles outside their container")
+	_check(game.get_party_bots().is_empty() and (not is_instance_valid(before) or not before.is_inside_tree()), "Switch removes old actors and dissolves party")
+	_check(not is_instance_valid(stray) or not stray.is_inside_tree(), "Switch removes even projectiles outside their container")
 	_check(game.invite_all_eligible() == 0, "Lv.1 cannot invite Lv.8–11 sky candidates")
 	player.gain_exp(1800)
 	_check(player.level >= 10 and game.invite_all_eligible() == 5, "Lv.10+ can invite every sky candidate")
-	hud.scene_switch_requested.emit()
-	_check(world.current_scene == "dungeon", "HUD uses the normal switch flow")
+	game.switch_scene("dungeon")
+	_check(world.current_scene == "dungeon", "Switch returns cleanly to dungeon")
 	var second := _check_roster()
 	for id in first:
 		_check(id not in second, "Returned roster excludes prior bot " + id)
@@ -88,7 +98,8 @@ func _check_roster_and_saves() -> void:
 	key.pressed = true
 	Input.parse_input_event(key)
 	await process_frame
-	_check(world.current_scene == "sky_city", "M key uses the normal switch flow")
+	_check(world.current_scene == "dungeon", "M key does not bypass travel NPC inside dungeon")
+	game.switch_scene("sky_city")
 	game.switch_scene("dungeon")
 	var third := _check_roster()
 	for id in second:

@@ -4,6 +4,7 @@ signal scene_switch_requested
 signal save_requested
 signal restart_requested
 signal village_teleport_requested(scene_id: String, village_name: String)
+signal scene_teleport_requested(target_scene: String, banner_name: String)
 signal stats_panel_requested
 signal forge_panel_requested
 signal keybinds_changed(keybinds: Dictionary)
@@ -37,6 +38,7 @@ var _backpack_panel: PanelContainer
 var _job_panel: PanelContainer
 var _shop_panel: PanelContainer
 var _shop_gold_lbl: Label
+var _shop_bag_btn: Button
 var _shop_buy_rows: Array[Dictionary] = []
 var _shop_sell_list: VBoxContainer
 var _shop_sell_empty_lbl: Label
@@ -137,6 +139,15 @@ var _story_text: Label
 var _story_page_indicator: Label
 var _story_previous_button: Button
 var _story_next_button: Button
+var _instructor_job_card: PanelContainer
+var _instructor_job_portrait: TextureRect
+var _instructor_job_weapon: TextureRect
+var _instructor_job_info: Label
+var _instructor_advance_btn: Button
+var _travel_panel: PanelContainer
+var _travel_title: Label
+var _travel_subtitle: Label
+var _travel_grid: GridContainer
 var _first_village_button: Button
 var _fade_overlay: ColorRect
 var _fade_title: Label
@@ -253,7 +264,7 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("toggle_backpack"):
 			_set_panel(_backpack_panel)
 		elif event.is_action_pressed("toggle_job_panel"):
-			_set_panel(_job_panel)
+			show_toast("請前往對應職業村莊與教官對話進行轉職。")
 		elif event.is_action_pressed("toggle_party_panel") and is_instance_valid(_party_manager):
 			_set_panel(_party_panel)
 		elif event.is_action_pressed("toggle_stats"):
@@ -273,7 +284,19 @@ func _toggle_panel(panel: PanelContainer) -> void:
 	_set_panel(null if panel.visible else panel)
 
 func open_job_panel() -> void:
-	_set_panel(_job_panel)
+	show_toast("請前往對應職業村莊與教官對話進行轉職。")
+
+func open_travel_npc_dialogue() -> void:
+	if _fade_overlay.visible:
+		return
+	_populate_travel_panel("travel_npc")
+	_set_panel(_travel_panel)
+
+func open_return_portal_menu() -> void:
+	if _fade_overlay.visible:
+		return
+	_populate_travel_panel("return_portal")
+	_set_panel(_travel_panel)
 
 func open_shop_panel() -> void:
 	_set_panel(_shop_panel)
@@ -395,7 +418,7 @@ func _update_scene_switch_texts(scene_id: String) -> void:
 func refresh_keybind_labels() -> void:
 	InputCfg.ensure_actions_registered()
 	if _help_lbl:
-		_help_lbl.text = "1 職業武器 | %s/%s/%s/%s 技能 | %s 背包 | %s 能力 | %s 鍛造 | J 轉職 | %s 組隊 | %s 場景 | %s 跳躍 | 方向鍵/左鍵 移動攻擊 | 右鍵/%s 互動" % [
+		_help_lbl.text = "1 職業武器 | %s/%s/%s/%s 技能 | %s 背包 | %s 能力 | %s 鍛造 | %s 組隊 | %s 跳躍 | 方向鍵/左鍵 移動攻擊 | 右鍵/%s 互動" % [
 			InputCfg.get_action_key_label("skill_q"),
 			InputCfg.get_action_key_label("skill_w"),
 			InputCfg.get_action_key_label("skill_e"),
@@ -404,10 +427,11 @@ func refresh_keybind_labels() -> void:
 			InputCfg.get_action_key_label("toggle_stats"),
 			InputCfg.get_action_key_label("toggle_forge"),
 			InputCfg.get_action_key_label("toggle_party_panel"),
-			InputCfg.get_action_key_label("toggle_world_map"),
 			InputCfg.get_action_key_label("jump"),
 			InputCfg.get_action_key_label("secondary_action"),
 		]
+	if _shop_bag_btn:
+		_shop_bag_btn.text = "背包 (%s)" % InputCfg.get_action_key_label("toggle_backpack")
 	if _skill_key_lbl:
 		_skill_key_lbl.text = "[%s]" % InputCfg.get_action_key_label("skill_q")
 	if is_instance_valid(world_ref) and "current_scene" in world_ref:
@@ -440,8 +464,9 @@ func _set_panel(panel: PanelContainer) -> void:
 	var leaving_dialogue := _dialogue_panel.visible and panel != _dialogue_panel
 	if panel != _keybind_panel:
 		_rebinding_action = ""
-	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel]:
-		entry.visible = entry == panel
+	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel]:
+		if entry != null:
+			entry.visible = entry == panel
 	_shade.visible = panel != null
 	player_ref.ui_modal_open = panel != null
 	get_tree().paused = (panel == _pause_panel or panel == _keybind_panel)
@@ -667,7 +692,7 @@ func _build_ui() -> void:
 	_exp_lbl.add_theme_color_override("font_color", Color("#a7f3d0"))
 	info_vb.add_child(_exp_lbl)
 	_goal_lbl = Label.new()
-	_goal_lbl.text = "遠古核心：0 / 3 碎片 (靠近按 E)"
+	_goal_lbl.text = ""
 	_goal_lbl.add_theme_font_size_override("font_size", 14)
 	_goal_lbl.add_theme_color_override("font_color", Color("#5eead4"))
 	tl_vb.add_child(_goal_lbl)
@@ -678,18 +703,10 @@ func _build_ui() -> void:
 	_coord_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
 	tl_vb.add_child(_coord_lbl)
 
-	_scene_switch_btn = Button.new()
-	_scene_switch_btn.text = "切換場景：地下城 ⇄ 天空之城 (M)"
-	_scene_switch_btn.focus_mode = Control.FOCUS_NONE
-	_scene_switch_btn.add_theme_font_size_override("font_size", 15)
-	_style_button(_scene_switch_btn, Color("#0f2b46"), Color("#164066"), Color("#38bdf8"))
-	_scene_switch_btn.pressed.connect(_trigger_scene_switch)
-	tl_vb.add_child(_scene_switch_btn)
-
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
 	tl_vb.add_child(actions)
-	_bag_button = _action_button(actions, "背包 (B) 0/24", func(): _set_panel(_backpack_panel))
+	_bag_button = _action_button(actions, "背包 (I) 0/24", func(): _set_panel(_backpack_panel))
 	_bag_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bag_button.add_theme_font_size_override("font_size", 14)
 	_style_button(_bag_button, Color("#172a3a"), Color("#1f3b52"), Color("#38d9a9"))
@@ -697,10 +714,6 @@ func _build_ui() -> void:
 	_stat_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stat_button.add_theme_font_size_override("font_size", 14)
 	_style_button(_stat_button, Color("#17253d"), Color("#22385c"), Color("#38bdf8"))
-	_job_button = _action_button(actions, "轉職 (J)", open_job_panel)
-	_job_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_job_button.add_theme_font_size_override("font_size", 14)
-	_style_button(_job_button, Color("#1e293b"), Color("#334155"), Color("#64748b"))
 	_party_button = _action_button(actions, "冒險者 (P) 0/5", func(): _toggle_panel(_party_panel))
 	_party_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_party_button.add_theme_font_size_override("font_size", 14)
@@ -997,27 +1010,12 @@ func _build_ui() -> void:
 	btn_resume.pressed.connect(_toggle_pause_menu)
 	p_vb.add_child(btn_resume)
 
-	_pause_scene_switch_btn = Button.new()
-	_pause_scene_switch_btn.text = "切換場景：地下城 ⇄ 天空之城 (M)"
-	_pause_scene_switch_btn.focus_mode = Control.FOCUS_NONE
-	_pause_scene_switch_btn.add_theme_font_size_override("font_size", 18)
-	_pause_scene_switch_btn.pressed.connect(_trigger_scene_switch)
-	p_vb.add_child(_pause_scene_switch_btn)
-
 	var btn_keybind := Button.new()
 	btn_keybind.text = "按鍵設定"
 	btn_keybind.focus_mode = Control.FOCUS_NONE
 	btn_keybind.add_theme_font_size_override("font_size", 18)
 	btn_keybind.pressed.connect(open_keybind_panel)
 	p_vb.add_child(btn_keybind)
-
-	var btn_stash := Button.new()
-	btn_stash.name = "PauseStashBtn"
-	btn_stash.text = "共用倉庫"
-	btn_stash.focus_mode = Control.FOCUS_NONE
-	btn_stash.add_theme_font_size_override("font_size", 18)
-	btn_stash.pressed.connect(open_stash_panel)
-	p_vb.add_child(btn_stash)
 
 	var btn_login := Button.new()
 	btn_login.name = "PauseReturnLoginBtn"
@@ -1058,6 +1056,7 @@ func _build_ui() -> void:
 
 	_build_keybind_panel(root)
 	_build_onboarding_dialogue(root)
+	_build_travel_panel(root)
 	_build_teleport_overlay(root)
 	refresh_keybind_labels()
 
@@ -1257,11 +1256,39 @@ func _build_onboarding_dialogue(root: Control) -> void:
 	story_header.add_child(head)
 	_story_speaker = _onboarding_label(head, "", 21, Color("#a5c8f8"))
 	_story_chapter = _onboarding_label(head, "", 34, Color("#f8fafc"))
-	_story_text = _onboarding_label(_story_view, "", 24, Color("#e2e8f0"))
+	_story_text = _onboarding_label(_story_view, "", 22, Color("#e2e8f0"))
 	_story_text.name = "StoryPage"
 	_story_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_story_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_story_text.add_theme_constant_override("line_spacing", 9)
+	_story_text.add_theme_constant_override("line_spacing", 8)
+
+	_instructor_job_card = PanelContainer.new()
+	_instructor_job_card.name = "InstructorJobCard"
+	_style_panel(_instructor_job_card, Color("#102033"), Color("#38bdf8"), 1, 8, 14, 10)
+	_story_view.add_child(_instructor_job_card)
+	var job_row := HBoxContainer.new()
+	job_row.add_theme_constant_override("separation", 14)
+	_instructor_job_card.add_child(job_row)
+	_instructor_job_portrait = TextureRect.new()
+	_instructor_job_portrait.custom_minimum_size = Vector2(72, 72)
+	_instructor_job_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_instructor_job_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_instructor_job_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	job_row.add_child(_instructor_job_portrait)
+	_instructor_job_weapon = TextureRect.new()
+	_instructor_job_weapon.custom_minimum_size = Vector2(56, 56)
+	_instructor_job_weapon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_instructor_job_weapon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_instructor_job_weapon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	job_row.add_child(_instructor_job_weapon)
+	_instructor_job_info = _onboarding_label(job_row, "", 16, Color("#e2e8f0"))
+	_instructor_job_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_instructor_job_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_instructor_advance_btn = _onboarding_button(job_row, "轉職", _on_instructor_advance_pressed, Color("#facc15"))
+	_instructor_advance_btn.name = "InstructorAdvanceBtn"
+	_instructor_advance_btn.custom_minimum_size = Vector2(180, 44)
+	_instructor_job_card.hide()
+
 	var story_actions := HBoxContainer.new()
 	story_actions.add_theme_constant_override("separation", 10)
 	_story_view.add_child(story_actions)
@@ -1318,24 +1345,144 @@ func _build_village_view(content: Control) -> void:
 
 func _show_story_view() -> void:
 	onboarding_phase = Registry.OnboardingPhase.IN_DIALOGUE
-	_dialogue_panel.offset_top = -247
-	_dialogue_panel.offset_bottom = 247
+	_dialogue_panel.offset_top = -275
+	_dialogue_panel.offset_bottom = 275
 	_story_view.show()
 	_village_view.hide()
 	_tutorial_panel.hide()
 	var instructor := not _active_instructor.is_empty()
 	_story_previous_button.visible = not instructor
 	_story_page_indicator.visible = not instructor
+	if _instructor_job_card != null:
+		_instructor_job_card.visible = instructor
 	if instructor:
 		_story_portrait.texture = PixelArt.get_tex(_active_instructor.prop_key)
 		_story_speaker.text = _active_instructor.instructor_name
 		_story_chapter.text = _active_instructor.village_name
-		_story_text.text = "%s\n\n此地可補給，也有轉職祭壇與通往地下城的傳送門。" % _active_instructor.summary
+		_story_text.text = "%s\n\n達到 Lv.10 後可直接向我轉職為「%s」。此地亦可補給，並可由傳送門前往地下城或返回星環原野。" % [
+			_active_instructor.summary, _active_instructor.job_theme
+		]
+		_refresh_instructor_job_card()
 		_story_next_button.text = "結束對話"
 		return
 	_story_portrait.texture = PixelArt.get_tex("star_guide_portrait")
 	_story_speaker.text = "星環引導者"
 	_render_story_page()
+
+func _refresh_instructor_job_card() -> void:
+	if _instructor_job_card == null or _active_instructor.is_empty() or not is_instance_valid(player_ref):
+		return
+	var target_job := str(_active_instructor.get("job_id", ""))
+	var spec: Dictionary = ItemDB.get_class_spec(target_job)
+	var accent: Color = _active_instructor.get("accent", Color("#38bdf8"))
+	_style_panel(_instructor_job_card, Color("#102033"), accent, 1, 8, 14, 10)
+	var gen: String = str(player_ref.gender) if "gender" in player_ref else "male"
+	_instructor_job_portrait.texture = PixelArt.get_character_portrait(target_job, gen)
+	var def_wpn := str(spec.get("default_weapon", "class_unarmed"))
+	_instructor_job_weapon.texture = PixelArt.get_tex(str(ItemDB.get_item(def_wpn).get("icon", "class_unarmed")))
+	_instructor_job_info.text = "%s（%s）｜武器：%s\n生命 +%d　攻擊 +%d　暴擊 %d%%\n%s" % [
+		str(spec.get("name", target_job)),
+		str(spec.get("title", "")),
+		str(spec.get("weapon_category", ItemDB.get_item_name(def_wpn))),
+		int(spec.get("hp_bonus", 0)),
+		int(spec.get("atk_bonus", 0)),
+		roundi(float(spec.get("crit_chance", 0.05)) * 100.0),
+		str(spec.get("summary", "")),
+	]
+	var cur_job := str(player_ref.job_id)
+	var can_adv: bool = player_ref.can_advance_job()
+	if cur_job == target_job:
+		_instructor_advance_btn.disabled = true
+		_instructor_advance_btn.text = "目前已是%s" % str(spec.get("name", target_job))
+	elif cur_job != "novice":
+		_instructor_advance_btn.disabled = true
+		_instructor_advance_btn.text = "已轉職其他職業"
+	elif not can_adv:
+		_instructor_advance_btn.disabled = true
+		_instructor_advance_btn.text = "需達 Lv.10（目前 Lv.%d）" % int(player_ref.level)
+	else:
+		_instructor_advance_btn.disabled = false
+		_instructor_advance_btn.text = "轉職為%s" % str(spec.get("name", target_job))
+
+func _on_instructor_advance_pressed() -> void:
+	if _active_instructor.is_empty() or not is_instance_valid(player_ref):
+		return
+	var target_job := str(_active_instructor.get("job_id", ""))
+	if target_job != "" and player_ref.advance_job(target_job):
+		close_panels()
+
+func _build_travel_panel(root: Control) -> void:
+	_travel_panel = _new_panel(root, Vector2(525, 315))
+	_travel_panel.name = "TravelPanel"
+	_style_panel(_travel_panel, Color("#142232"), Color("#67e8f9"), 2, 11, 24, 20)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	_travel_panel.add_child(body)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	body.add_child(head)
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 2)
+	head.add_child(title_box)
+	_travel_title = _onboarding_label(title_box, "選擇傳送目的地", 26, Color("#f8fafc"))
+	_travel_subtitle = _onboarding_label(title_box, "", 16, Color("#cbd5e1"))
+	var close_btn := _action_button(head, "關閉 (Esc)", close_panels)
+	_style_button(close_btn, Color("#2a1b24"), Color("#452735"), Color("#fb7185"))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	_travel_grid = GridContainer.new()
+	_travel_grid.name = "TravelChoices"
+	_travel_grid.columns = 3
+	_travel_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_travel_grid.add_theme_constant_override("h_separation", 12)
+	_travel_grid.add_theme_constant_override("v_separation", 12)
+	scroll.add_child(_travel_grid)
+
+func _add_travel_card(scene_id: String, title: String, subtitle: String, desc: String, accent: Color) -> void:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(0, 146)
+	_style_panel(card, Color("#192b40"), accent, 1, 7, 12, 10)
+	_travel_grid.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	card.add_child(vb)
+	_onboarding_label(vb, title, 20, Color("#f8fafc"))
+	_onboarding_label(vb, subtitle, 15, accent)
+	var dlbl := _onboarding_label(vb, desc, 14, Color("#e2e8f0"))
+	dlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dlbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var btn := _onboarding_button(vb, "前往此區域", func():
+		close_panels()
+		scene_teleport_requested.emit(scene_id, title)
+	, accent)
+	btn.name = "TravelTo_" + scene_id
+
+func _populate_travel_panel(mode: String) -> void:
+	if _travel_grid == null:
+		return
+	for child in _travel_grid.get_children():
+		child.queue_free()
+	var current_scene: String = str(world_ref.current_scene) if (is_instance_valid(world_ref) and "current_scene" in world_ref) else ""
+	if mode == "return_portal":
+		_travel_title.text = "返回轉職區傳送門"
+		_travel_subtitle.text = "可返回星環原野，或直接傳送至六座職業村莊找教官轉職與補給。"
+		_add_travel_card(Registry.SCENE_TUTORIAL, "星環原野", "初始區域・星環引導者", "回到最初抵達的星環原野廣場。", Color("#8ab9fa"))
+		for meta: Dictionary in Registry.VILLAGES:
+			_add_travel_card(str(meta.scene_id), str(meta.village_name), "%s・%s" % [meta.region_name, meta.job_theme], str(meta.summary), meta.accent)
+	else:
+		_travel_title.text = "領域傳送師"
+		_travel_subtitle.text = "透過傳送陣前往天空之城、地下城或各職業庇護村莊。"
+		if current_scene != Registry.SCENE_SKY_CITY:
+			_add_travel_card(Registry.SCENE_SKY_CITY, "天空之城", "高空浮空聖殿", "漫步雲海浮空島嶼，挑戰天空史萊姆王。", Color("#7dd3fc"))
+		if current_scene != Registry.SCENE_DUNGEON:
+			_add_travel_card(Registry.SCENE_DUNGEON, "地下城", "深層迷宮與聖殿", "探索古老水道與深淵迷宮，挑戰深淵史萊姆王。", Color("#5eead4"))
+		_add_travel_card(Registry.SCENE_TUTORIAL, "星環原野", "初始區域・星環引導者", "返回星環原野。", Color("#8ab9fa"))
+		for meta: Dictionary in Registry.VILLAGES:
+			_add_travel_card(str(meta.scene_id), str(meta.village_name), "%s・%s" % [meta.region_name, meta.job_theme], str(meta.summary), meta.accent)
 
 func _render_story_page() -> void:
 	var pages := Registry.STAR_GUIDE_PAGES
@@ -1489,11 +1636,14 @@ func _refresh_all() -> void:
 	if not is_instance_valid(player_ref):
 		return
 	for i in range(8):
-		_update_slot_visual(player_ref.slots[i], _hotbar_icons[i], _hotbar_counts[i])
+		var display_slot: Dictionary = player_ref.slots[i]
+		if i == 0 and str(player_ref.job_id) == "novice" and "starter_weapon_id" in player_ref and str(player_ref.starter_weapon_id) != "":
+			display_slot = {"id": str(player_ref.starter_weapon_id), "count": 1}
+		_update_slot_visual(display_slot, _hotbar_icons[i], _hotbar_counts[i])
 		var is_locked: bool = (player_ref.has_method("is_locked_slot") and player_ref.is_locked_slot(i)) or (i == 0)
 		var is_sel: bool = (i == player_ref.selected_slot)
 		if is_locked:
-			var wpn_id: String = player_ref.slots[i].get("id", "")
+			var wpn_id: String = str(display_slot.get("id", ""))
 			var slot_btn := _hotbar_boxes[i].get_child(0)
 			if slot_btn is Button:
 				(slot_btn as Button).tooltip_text = "%s（職業預設武器）" % ItemDB.get_item_name(wpn_id) if wpn_id != "" else "職業預設武器"
@@ -1505,6 +1655,8 @@ func _refresh_all() -> void:
 
 	for idx in range(_bag_boxes.size()):
 		var slot: Dictionary = player_ref.slots[idx]
+		if idx == 0 and str(player_ref.job_id) == "novice" and "starter_weapon_id" in player_ref and str(player_ref.starter_weapon_id) != "":
+			slot = {"id": str(player_ref.starter_weapon_id), "count": 1}
 		_update_slot_visual(slot, _bag_icons[idx], _bag_counts[idx])
 		if idx == 0:
 			_style_panel(_bag_boxes[idx], Color(0.08, 0.17, 0.25, 0.96), Color("#2dd4bf"), 2, 6, 4, 4)
@@ -1524,7 +1676,9 @@ func _refresh_all() -> void:
 	_refresh_progress()
 	_refresh_details()
 	var sel_id: String = player_ref.get_selected_item_id()
-	if sel_id == "":
+	if player_ref.selected_slot == 0 and str(player_ref.job_id) == "novice" and "starter_weapon_id" in player_ref and str(player_ref.starter_weapon_id) != "":
+		_selected_lbl.text = "%s [新手武器]" % ItemDB.get_item_name(str(player_ref.starter_weapon_id))
+	elif sel_id == "":
 		if player_ref.has_method("get_default_weapon_id"):
 			var def_id: String = player_ref.get_default_weapon_id()
 			_selected_lbl.text = "%s（預設武器）" % ItemDB.get_item_name(def_id)
@@ -1542,7 +1696,7 @@ func _refresh_all() -> void:
 		if scene_id == Registry.SCENE_TUTORIAL:
 			_goal_lbl.text = "與星環引導者對話，選擇前往的村莊。"
 		elif not village.is_empty():
-			_goal_lbl.text = "向%s請教，或從傳送門前往地下城。" % village.instructor_name
+			_goal_lbl.text = "向%s請教或轉職，或從傳送門前往地下城。" % village.instructor_name
 		elif world_ref.core_is_active:
 			_goal_lbl.text = "風晶聖殿：遠古核心共鳴守護中！" if is_sky else "遠古核心：已覺醒！(地心守護啟用中)"
 		else:
@@ -1778,15 +1932,15 @@ func _mark_points_of_interest() -> void:
 			continue
 		var prop: Dictionary = world_ref.placed_props[cell]
 		var kind: String = str(prop.get("kind", ""))
-		var shrine: bool = kind == "job_shrine"
+		var portal_or_travel: bool = kind == "travel_npc" or kind == "portal_to_hub" or world_ref.portal_cells.has(cell)
 		var shop: bool = kind == "shop_npc"
-		if not shrine and not shop and (kind != "chest" or prop.get("opened", false)):
+		if not portal_or_travel and not shop and (kind != "chest" or prop.get("opened", false)):
 			continue
 		var pixel := cell
 		if world_ref.current_scene == "sky_city":
 			var offset := Vector2(cell - Vector2i(world_ref.CORE_TILE)) * 2.5
 			pixel = Vector2i(60, 60) + Vector2i(offset.round())
-		var dot_col := Color("#c4a3ff") if shrine else (Color("#34d399") if shop else Color("#f4c45e"))
+		var dot_col := Color("#67e8f9") if portal_or_travel else (Color("#34d399") if shop else Color("#f4c45e"))
 		_stamp_minimap_dot(pixel.x, pixel.y, dot_col, 1)
 
 func _action_button(parent: Control, caption: String, callback: Callable) -> Button:
@@ -2166,7 +2320,7 @@ func _build_backpack(root: Control) -> void:
 	head.add_child(_bag_title)
 	var btn_sort := _action_button(head, "整理背包", func(): player_ref.sort_backpack())
 	_style_button(btn_sort, Color("#1e293b"), Color("#334155"), Color("#38d9a9"))
-	var btn_close := _action_button(head, "關閉 (X)", close_panels)
+	var btn_close := _action_button(head, "關閉 (Esc)", close_panels)
 	_style_button(btn_close, Color("#2a1b24"), Color("#452735"), Color("#fb7185"))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 20)
@@ -2222,9 +2376,9 @@ func _build_backpack(root: Control) -> void:
 	body.add_child(hint)
 
 func _build_job_panel(root: Control) -> void:
-	_job_panel = _new_panel(root, Vector2(495, 250))
+	_job_panel = _new_panel(root, Vector2(540, 320))
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
+	body.add_theme_constant_override("separation", 10)
 	_job_panel.add_child(body)
 	var heading := HBoxContainer.new()
 	body.add_child(heading)
@@ -2233,7 +2387,7 @@ func _build_job_panel(root: Control) -> void:
 	_job_status.add_theme_font_size_override("font_size", 22)
 	_job_status.add_theme_color_override("font_color", Color("#fde047"))
 	heading.add_child(_job_status)
-	var close_btn := _action_button(heading, "關閉 (X)", close_panels)
+	var close_btn := _action_button(heading, "關閉 (Esc)", close_panels)
 	_style_button(close_btn, Color("#2a1b24"), Color("#452735"), Color("#fb7185"))
 	_job_progress = ProgressBar.new()
 	_job_progress.max_value = 10
@@ -2248,23 +2402,25 @@ func _build_job_panel(root: Control) -> void:
 	_job_progress.add_theme_stylebox_override("fill", jp_fill)
 	_job_progress.add_theme_stylebox_override("background", jp_bg)
 	body.add_child(_job_progress)
-	var cards := HBoxContainer.new()
-	cards.add_theme_constant_override("separation", 16)
+	var cards := GridContainer.new()
+	cards.columns = 3
+	cards.add_theme_constant_override("h_separation", 12)
+	cards.add_theme_constant_override("v_separation", 12)
 	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(cards)
-	for id: String in ["swordsman", "scout", "wind_mage"]:
+	for id: String in ItemDB.ADVANCED_JOBS:
 		var spec: Dictionary = ItemDB.CLASS_SPECS[id]
 		var accent := Color(str(spec.get("accent", "#38bdf8")))
 		var card_panel := PanelContainer.new()
 		card_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_style_panel(card_panel, Color(0.07, 0.11, 0.18, 0.95), accent, 2, 8, 14, 12)
+		_style_panel(card_panel, Color(0.07, 0.11, 0.18, 0.95), accent, 2, 8, 12, 10)
 		cards.add_child(card_panel)
 		var card := VBoxContainer.new()
-		card.add_theme_constant_override("separation", 10)
+		card.add_theme_constant_override("separation", 6)
 		card_panel.add_child(card)
 		var images := HBoxContainer.new()
-		images.add_theme_constant_override("separation", 12)
+		images.add_theme_constant_override("separation", 10)
 		images.alignment = BoxContainer.ALIGNMENT_CENTER
 		card.add_child(images)
 		for texture: Texture2D in [PixelArt.get_character_portrait(id), PixelArt.get_tex(str(ItemDB.get_item(spec.default_weapon).icon))]:
@@ -2273,23 +2429,24 @@ func _build_job_panel(root: Control) -> void:
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			icon.custom_minimum_size = Vector2(68, 68)
+			icon.custom_minimum_size = Vector2(54, 54)
 			images.add_child(icon)
 		var stats := Label.new()
 		stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		stats.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		stats.add_theme_font_size_override("font_size", 15)
-		stats.text = "%s（%s）\n專屬武器：%s\n生命 +%d　攻擊 +%d\n移速 %d%%　暴擊 %d%%\n%s" % [
-			spec.name, str(spec.get("title", "")), ItemDB.get_item_name(spec.default_weapon),
-			spec.hp_bonus, spec.atk_bonus, roundi(float(spec.speed_mult) * 100),
-			roundi(float(spec.crit_chance) * 100), spec.summary
+		stats.add_theme_font_size_override("font_size", 13)
+		var vmeta := Registry.village_for_job(id)
+		var vhint := "轉職地點：%s" % str(vmeta.get("village_name", "")) if not vmeta.is_empty() else ""
+		stats.text = "%s（%s）\n武器：%s\n生命 +%d　攻擊 +%d　暴擊 %d%%\n%s" % [
+			spec.name, str(spec.get("title", "")), str(spec.get("weapon_category", ItemDB.get_item_name(spec.default_weapon))),
+			spec.hp_bonus, spec.atk_bonus, roundi(float(spec.crit_chance) * 100), vhint
 		]
 		card.add_child(stats)
-		var act_btn := _action_button(card, "轉職", func():
-			if player_ref.advance_job(id):
-				close_panels()
+		var act_btn := _action_button(card, "前往教官轉職", func():
+			show_toast("請前往對應職業村莊與教官對話進行轉職。")
 		)
-		act_btn.add_theme_font_size_override("font_size", 16)
+		act_btn.disabled = true
+		act_btn.add_theme_font_size_override("font_size", 14)
 		_style_button(act_btn, Color("#1e293b"), Color("#334155"), accent)
 		_job_actions[id] = act_btn
 
@@ -2314,8 +2471,9 @@ func _refresh_progress() -> void:
 	_exp_lbl.text = ("EXP MAX" if maxed else "EXP %d / %d" % [player_ref.exp, needed]) + "　金幣 %d" % player_ref.gold
 	var available: bool = player_ref.can_advance_job()
 	var beginner: bool = player_ref.job_id == "novice"
-	_job_button.modulate = Color("#ffe095") if available else Color.WHITE
-	_job_button.text = "★ 可轉職 (J)" if available else ("轉職 (J)　尚差 %d 級" % (10-lv) if beginner else "職業資訊 (J)")
+	if _job_button != null:
+		_job_button.modulate = Color("#ffe095") if available else Color.WHITE
+		_job_button.text = "★ 可轉職 (J)" if available else ("轉職 (J)　尚差 %d 級" % (10-lv) if beginner else "職業資訊 (J)")
 	_refresh_character_info()
 	_update_stat_button()
 	var bag_used: int = player_ref.get_backpack_used_count()
@@ -2326,8 +2484,8 @@ func _refresh_progress() -> void:
 	_job_progress.value = mini(lv, 10)
 	for id in _job_actions:
 		var btn: Button = _job_actions[id]
-		btn.disabled = not available
-		btn.text = "確認轉職為%s" % ItemDB.CLASS_SPECS[id].name if available else ("需達 Lv.10" if beginner else ("目前職業" if player_ref.job_id == id else "已鎖定"))
+		btn.disabled = true
+		btn.text = "目前職業" if player_ref.job_id == id else "請找對應教官"
 	if _shop_panel and _shop_panel.visible:
 		_refresh_shop()
 	if _stash_panel and _stash_panel.visible:
@@ -2359,9 +2517,9 @@ func _build_shop_panel(root: Control) -> void:
 	var btn_stash := _action_button(head, "共用倉庫", open_stash_panel)
 	btn_stash.name = "ShopStashBtn"
 	_style_button(btn_stash, Color("#0f2b46"), Color("#164066"), Color("#38bdf8"))
-	var btn_bag := _action_button(head, "背包 (B)", func(): _set_panel(_backpack_panel))
-	_style_button(btn_bag, Color("#172a3a"), Color("#1f3b52"), Color("#38d9a9"))
-	var btn_close := _action_button(head, "關閉 (X)", close_panels)
+	_shop_bag_btn = _action_button(head, "背包 (%s)" % InputCfg.get_action_key_label("toggle_backpack"), func(): _set_panel(_backpack_panel))
+	_style_button(_shop_bag_btn, Color("#172a3a"), Color("#1f3b52"), Color("#38d9a9"))
+	var btn_close := _action_button(head, "關閉 (Esc)", close_panels)
 	_style_button(btn_close, Color("#2a1b24"), Color("#452735"), Color("#fb7185"))
 
 	var cols := HBoxContainer.new()

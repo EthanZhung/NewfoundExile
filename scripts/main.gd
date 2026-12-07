@@ -53,11 +53,13 @@ func _ready() -> void:
 	world.scene_change_requested.connect(_on_scene_change_requested)
 
 	hud.setup(player, world, self, self)
-	world.job_shrine_interacted.connect(hud.open_job_panel)
 	world.shop_npc_interacted.connect(hud.open_shop_panel)
 	world.star_guide_interacted.connect(hud.open_star_guide)
 	world.instructor_interacted.connect(hud.open_instructor_dialogue)
+	world.travel_npc_interacted.connect(hud.open_travel_npc_dialogue)
+	world.return_portal_interacted.connect(hud.open_return_portal_menu)
 	hud.village_teleport_requested.connect(_on_village_teleport_requested)
+	hud.scene_teleport_requested.connect(_on_scene_teleport_requested)
 	player.movement_action_performed.connect(hud.record_tutorial_move)
 	world.progress_committed.connect(_schedule_save)
 	hud.save_requested.connect(_manual_save)
@@ -111,7 +113,12 @@ func _ready() -> void:
 	if invalid_save:
 		hud.show_toast("存檔無法讀取，請於選單確認重新開始或手動儲存。")
 	elif world.current_scene != Registry.SCENE_TUTORIAL:
-		hud.show_toast("1 職業武器、Q 主動技、B 背包、J 轉職、P 組隊、M 切換場景")
+		hud.show_toast("1 職業武器、Q/W/E/R 技能、%s 背包、%s 能力、%s 組隊、右鍵/%s 互動" % [
+			InputCfg.get_action_key_label("toggle_backpack"),
+			InputCfg.get_action_key_label("toggle_stats"),
+			InputCfg.get_action_key_label("toggle_party_panel"),
+			InputCfg.get_action_key_label("secondary_action"),
+		])
 
 func _schedule_bot_save() -> void:
 	if _autosave_enabled:
@@ -313,6 +320,8 @@ func _notification(what: int) -> void:
 			_flush_save()
 
 func _on_keybinds_changed(keybinds: Dictionary) -> void:
+	if is_instance_valid(world) and world.has_method("refresh_interact_labels"):
+		world.refresh_interact_labels()
 	if active_account_slot >= 0 and not _account_data.is_empty():
 		if not (_account_data.get("settings", null) is Dictionary):
 			_account_data["settings"] = {"keybinds": {}, "reduced_ancient_vfx": false}
@@ -374,10 +383,15 @@ func toggle_scene() -> void:
 	if current == Registry.SCENE_TUTORIAL:
 		hud.show_toast("請先與星環引導者對話，選擇一座村莊出發。")
 	elif not Registry.village(current).is_empty():
-		teleport_to_scene(Registry.SCENE_DUNGEON, "地下城")
+		hud.show_toast("請透過村內的傳送門前往地下城或返回星環原野。")
 	else:
-		var target := Registry.SCENE_SKY_CITY if current == Registry.SCENE_DUNGEON else Registry.SCENE_DUNGEON
-		switch_scene(target)
+		hud.show_toast("此區域無法直接切換地圖，請透過場內「領域傳送師」或「返回傳送門」移動。")
+
+func _on_scene_teleport_requested(target_scene: String, banner_name: String) -> void:
+	if _is_transitioning or not Registry.is_valid_scene(target_scene):
+		return
+	var title := banner_name if not banner_name.is_empty() else str(Registry.scene(target_scene).get("display_name", target_scene))
+	teleport_to_scene(target_scene, title)
 
 func _on_scene_change_requested(target_scene: String) -> void:
 	if _is_transitioning or not Registry.is_valid_scene(target_scene):
@@ -410,9 +424,9 @@ func switch_scene(target_scene: String) -> void:
 	if _is_transitioning or not _change_scene(target_scene):
 		return
 	if target_scene == Registry.SCENE_SKY_CITY:
-		hud.show_toast("已傳送至【天空之城】！漫步雲海浮空聖殿，按 M 或互動傳送門隨時返回地下城。")
+		hud.show_toast("已傳送至【天空之城】！可透過領域傳送師或返回傳送門前往其他區域。")
 	elif target_scene == Registry.SCENE_DUNGEON:
-		hud.show_toast("已返回【地下城】！探索水晶水道與古老迷宮，按 M 或互動傳送門前往天空之城。")
+		hud.show_toast("已進入【地下城】！可透過領域傳送師或返回傳送門移動。")
 
 func _change_scene(target_scene: String) -> bool:
 	if not Registry.is_valid_scene(target_scene) or target_scene == world.current_scene:

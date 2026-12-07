@@ -252,3 +252,15 @@ Git commit 或差異位置（如有）：
   - 效能基準（`bench_baseline.gd`，5 輪取樣，`errors=0`）：正常頻率實測 `step_p50=3.464 ms`（`2.825`～`3.878 ms`，修復史萊姆移動後 `moved_entities=194` 仍遠低於 8.0 ms 門檻）、`switch_p50=103.400 ms`（快於 `PR-01` 基線 21.2%）、`village_p50=36.784 ms`（快於基線 25.9%）；後續全套複跑因主機降頻測得 `step_p50=21.823 ms`（同輪 `verify_base_regression` 亦同步放慢 1.87×）。
   - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證 `StatPanel` 不遮擋血條、配點 `+5 MaxHP/+5 ATK/+5 HIT` 後受傷 HP 維持 60/150 不回滿、實戰攻擊綠史萊姆精確造成 15 點等差減傷傷害、Lv.150 顯示 `EXP MAX`（`PR08_LIVE_SMOKE` 13/13 PASS，3 張實機圖目視通過）。
 - 解鎖相依：`WP-001` 與 `JOB-001` 準備推進，下一個任務為 Phase 2 `PR-09`（六職業資料、10/30/60/100 四階轉職與六村教官互動）。
+
+## 紀錄 LOG-014｜2026-12-07｜UX 互動改造、教官限定單職轉職、地下城傳送系統與 V2 六職業八向動畫全面匯入
+
+- 實作摘要：
+  - 動態互動提示與去遠端按鈕：全面移除場內與 UI 寫死的 `[E]`、`(X)`、`(B)`，改依 `InputConfig` 動態顯示互動鍵（預設 `[F]` 與右鍵）並於改鍵後即時更新；移除所有遠端傳送、遠端轉職與暫停遠端倉庫按鈕，停用地下城／天空之城／村莊的 `M` 鍵直接切圖，僅保留補給商人共用倉庫入口。
+  - 教官限定單職轉職與去祭壇化：移除六座轉職村莊、地下城與天空之城廣場所有 `job_shrine`；改由各職業村莊教官對話視窗提供該職業專屬轉職卡片（Lv.10 解鎖，不可跨職轉職）。
+  - 地下城與天空之城區域移動重構：以場內傳送 NPC（`travel_npc`）取代 `portal_to_sky`，並於廣場新增返回傳送點（`portal_to_hub`），透過 `TravelPanel` 提供前往星環原野與六座轉職村莊之選單；支援左鍵直接點擊傳送點與遠距 NPC 自動尋路靠近後互動。
+  - V2 六職業男女八向動畫全面匯入：撰寫 `tools/import_v2_jobs.py` 匯入 `warrior`、`ninja`、`lancer`、`mechanist`、`druid`、`mage` 六職業男女各 192 張 `110×99` RGBA8 影格（共 2,304 張 PNG＋12 份 `sprite_frames.tres`，每份 40 組八方向動畫）；`ItemDB`、`PixelArt`、`Player`、`SaveManager` 全面升級為原生六職業與 Account Save v3 持久化，修正 Lv.0 新手武器與無內建武器 V2 職業的手持武器顯示與遠程攻擊判定。
+- 驗證結果（Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite unit -GodotExe "C:\Users\user\Desktop\Downloads\Godot_v4.7.2-stable_win64_console.exe"`：
+    - 11 支功能／資產／UX 測試全數 Exit 0，合計 **1,031 checks, 0 failures**（`verify_asset_integration.gd` 309/309 PASS，完整驗證六職男女共 12 組 40 動畫獨立 `SpriteFrames`；`verify_ux_and_six_jobs.gd` 17/17 PASS；`verify_onboarding.gd` 163/163 PASS；`verify_bots.gd` 93/93 PASS；`verify_base_regression.gd` 142/142 PASS；`verify_input_bindings.gd` 52/52 PASS）。
+    - `tools/verify_combat_math.gd` 86/87 邏輯項通過，僅 1 項既有主機降頻效能門檻未達標（`resolve_10k_p50_ms=120.1730 ms <= 50.0 ms`，本輪未改動 `combat_resolver.gd`）。

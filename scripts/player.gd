@@ -119,6 +119,9 @@ var guaranteed_crit_timer: float = 0.0
 var _move_target: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
 var _locked_target: WeakRef = null
+var _has_pending_interact: bool = false
+var _pending_interact_cell: Vector2i = Vector2i(-999, -999)
+var _pending_interact_pos: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
@@ -268,26 +271,12 @@ func get_display_title() -> String:
 	return base
 
 func _account_job_to_runtime(acc_job: String) -> String:
-	match acc_job:
-		"warrior":
-			return "swordsman"
-		"ninja":
-			return "scout"
-		"mage":
-			return "wind_mage"
-		_:
-			return acc_job if ItemDB.CLASS_SPECS.has(acc_job) else "novice"
+	var norm := ItemDB.normalize_v2_job(acc_job)
+	return norm if ItemDB.CLASS_SPECS.has(norm) else "novice"
 
 func _runtime_job_to_account(rt_job: String) -> String:
-	match rt_job:
-		"swordsman":
-			return "warrior"
-		"scout":
-			return "ninja"
-		"wind_mage":
-			return "mage"
-		_:
-			return "novice"
+	var norm := ItemDB.normalize_v2_job(rt_job)
+	return norm if norm in AccountSaveScript.VALID_JOBS else "novice"
 
 func can_equip_item(item_id: String) -> Dictionary:
 	var info := ItemDB.get_item(item_id)
@@ -453,6 +442,7 @@ func _vec_to_dir8(v: Vector2) -> String:
 func clear_mouse_move_target() -> void:
 	_has_move_target = false
 	_locked_target = null
+	_has_pending_interact = false
 
 func command_move_to(world_pos: Vector2) -> void:
 	if _is_dead or ui_modal_open or transition_locked:
@@ -460,6 +450,7 @@ func command_move_to(world_pos: Vector2) -> void:
 	_move_target = world_pos
 	_has_move_target = true
 	_locked_target = null
+	_has_pending_interact = false
 
 func command_attack_target(enemy: Node2D) -> void:
 	if _is_dead or ui_modal_open or transition_locked:
@@ -468,13 +459,14 @@ func command_attack_target(enemy: Node2D) -> void:
 		return
 	_locked_target = weakref(enemy)
 	_has_move_target = false
+	_has_pending_interact = false
 
 func get_primary_attack_range() -> float:
-	var item_id := get_selected_item_id()
+	var item_id := _get_displayed_weapon_id()
 	var info := ItemDB.get_item(item_id)
 	var spec: Dictionary = ItemDB.get_class_spec(job_id)
 	var using_default_wpn := _is_using_default_weapon()
-	if using_default_wpn and bool(spec.get("ranged", false)):
+	if using_default_wpn and (bool(spec.get("ranged", false)) or bool(info.get("ranged", false))):
 		return float(spec.get("projectile_range", 235.0))
 	if using_default_wpn:
 		return float(spec.get("reach", 62.0))
@@ -515,7 +507,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			var click_world: Vector2 = get_canvas_transform().affine_inverse() * event.position
 			if _try_click_npc(click_world):
-				clear_mouse_move_target()
 				get_viewport().set_input_as_handled()
 				return
 			var clicked_enemy := find_clickable_enemy_at(click_world)
@@ -577,9 +568,15 @@ func _try_click_npc(click_world: Vector2) -> bool:
 		return false
 	_await_world_release = true
 	if global_position.distance_to(hit.position) <= NPC_CLICK_REACH:
+		clear_mouse_move_target()
 		world_ref.try_interact_prop(hit.cell, self)
 	else:
-		status_message.emit("請再靠近一點再點擊對話")
+		_locked_target = null
+		_move_target = hit.position
+		_has_move_target = true
+		_has_pending_interact = true
+		_pending_interact_cell = hit.cell
+		_pending_interact_pos = hit.position
 	return true
 
 func select_slot(idx: int) -> void:
@@ -594,12 +591,23 @@ func select_slot(idx: int) -> void:
 	recalculate_stats()
 	hotbar_selected.emit(selected_slot)
 
+func _get_displayed_weapon_id() -> String:
+	if _is_using_default_weapon():
+		if job_id == "novice" and starter_weapon_id != "":
+			return starter_weapon_id
+		return get_default_weapon_id(job_id)
+	return get_selected_item_id()
+
 func _should_show_held_tool() -> bool:
 	if _is_dead:
 		return false
-	# Slot 0 / empty / class default weapon uses native armed sprite with ZERO overlay
+	var meta: Dictionary = PixelArt.get_character_meta(job_id)
+	var in_sprite := bool(meta.get("in_sprite_weapon", false))
 	if _is_using_default_weapon():
-		return false
+		if in_sprite:
+			return false
+		var wid := _get_displayed_weapon_id()
+		return wid != "" and wid != "class_unarmed"
 	return get_selected_item_id() != ""
 
 func _refresh_held_tool() -> void:
@@ -608,7 +616,7 @@ func _refresh_held_tool() -> void:
 	if not _should_show_held_tool():
 		_tool_sprite.visible = false
 		return
-	var item_id := get_selected_item_id()
+	var item_id := _get_displayed_weapon_id()
 	var info := ItemDB.get_item(item_id)
 	var icon_key: String = str(info.get("icon", "novice_club"))
 	var cat: String = str(info.get("category", ""))
@@ -786,10 +794,10 @@ func _update_held_tool_pose(is_moving: bool) -> void:
 		return
 	_tool_sprite.visible = true
 
-	var item_id := get_selected_item_id()
+	var item_id := _get_displayed_weapon_id()
 	var info := ItemDB.get_item(item_id)
 	var cat: String = str(info.get("category", ""))
-	var is_tool_or_wpn := (cat == "weapon")
+	var is_tool_or_wpn := (cat == "weapon" or cat == "class_weapon")
 
 	if _swing_timer > 0.0 and _swing_uses_body_attack and _sprite != null and String(_sprite.animation).begins_with("attack_"):
 		var f0: int = clampi(_sprite.frame, 0, 5)
@@ -1005,8 +1013,16 @@ func _physics_process(delta: float) -> void:
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 620.0 * delta)
 	move_and_slide()
 	_report_movement_actions(move_dir, get_position_delta())
+	if _has_pending_interact and world_ref != null and global_position.distance_to(_pending_interact_pos) <= NPC_CLICK_REACH - 8.0:
+		var interact_cell := _pending_interact_cell
+		clear_mouse_move_target()
+		velocity = Vector2.ZERO
+		world_ref.try_interact_prop(interact_cell, self)
+		return
+
 	if _has_move_target and not Input.is_action_pressed("primary_action") and get_position_delta().length() < 0.25:
 		_has_move_target = false
+		_has_pending_interact = false
 
 	if world_ref:
 		var cur_cell: Vector2i = world_ref.world_to_tile(global_position)
@@ -1109,7 +1125,7 @@ func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
 func _do_primary_action(mouse_pos: Vector2) -> void:
 	if computed_stats.is_empty():
 		recalculate_stats()
-	var item_id := get_selected_item_id()
+	var item_id := _get_displayed_weapon_id()
 	var info := ItemDB.get_item(item_id)
 	var cat: String = str(info.get("category", ""))
 	var spec: Dictionary = ItemDB.get_class_spec(job_id)
@@ -1120,7 +1136,8 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 	_facing = _vec_to_dir8(aim_dir)
 
 	var is_weapon := (not using_default_wpn) and cat == "weapon"
-	var is_ranged_cast := using_default_wpn and bool(spec.get("ranged", false))
+	var is_ranged_cast := using_default_wpn and (bool(spec.get("ranged", false)) or bool(info.get("ranged", false)))
+	var overlay_weapon_swing := _should_show_held_tool() and (cat == "weapon" or cat == "class_weapon")
 
 	if using_default_wpn:
 		_action_cd = float(spec.get("atk_cd", 0.28))
@@ -1147,17 +1164,7 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 				var res := resolve_attack_against(enemy, 1.0)
 				apply_attack_result(enemy, res, aim_dir * kb_force)
 
-	if using_default_wpn:
-		_apply_character_frames(false)
-		_attack_timer = minf(ATTACK_DURATION, _action_cd + 0.12)
-		_swing_timer = 0.0
-		_swing_uses_body_attack = false
-		_swing_arc_spawned = false
-		_swing_aim_dir = aim_dir
-		_play_anim("attack_" + _facing, 1.35 if job_id == "scout" else 1.0, true)
-		if job_id == "swordsman":
-			_spawn_swing_arc("class_sword")
-	elif is_weapon:
+	if overlay_weapon_swing:
 		_apply_character_frames(false)
 		_attack_timer = 0.0
 		_swing_timer = TOOL_SWING_DURATION
@@ -1166,6 +1173,16 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 		_swing_aim_dir = aim_dir
 		_play_anim("attack_" + _facing, 1.25, true)
 		_update_held_tool_pose(false)
+	elif using_default_wpn:
+		_apply_character_frames(false)
+		_attack_timer = minf(ATTACK_DURATION, _action_cd + 0.12)
+		_swing_timer = 0.0
+		_swing_uses_body_attack = false
+		_swing_arc_spawned = false
+		_swing_aim_dir = aim_dir
+		_play_anim("attack_" + _facing, 1.35 if job_id in ["scout", "ninja"] else 1.0, true)
+		if job_id in ["swordsman", "warrior"]:
+			_spawn_swing_arc("class_sword")
 	else:
 		_attack_timer = 0.0
 		_swing_timer = 0.22
@@ -1228,7 +1245,7 @@ func try_use_active_skill() -> bool:
 	var class_spec := ItemDB.get_class_spec(job_id)
 
 	match job_id:
-		"swordsman":
+		"swordsman", "warrior":
 			var radius := float(skill.get("radius", 108.0))
 			var dmg_mult := float(skill.get("damage_mult", 1.85))
 			var kb_force := float(skill.get("knockback", 340.0))
@@ -1239,7 +1256,7 @@ func try_use_active_skill() -> bool:
 				var offset: Vector2 = enemy.global_position - global_position
 				if offset.length() <= radius:
 					var push_dir := offset.normalized() if offset.length() > 1.0 else _facing_vector()
-					var res := resolve_attack_against(enemy, dmg_mult, {"guaranteed_crit": true})
+					var res := resolve_attack_against(enemy, dmg_mult, {"guaranteed_crit": job_id == "swordsman"})
 					apply_attack_result(enemy, res, push_dir * kb_force)
 					if bool(res.get("hit", false)):
 						hit_count += 1
@@ -1249,6 +1266,118 @@ func try_use_active_skill() -> bool:
 			_play_anim("attack_" + _facing, 1.35, true)
 			_float_message("%s!" % skill_name, accent, 18)
 			status_message.emit("施放【%s】命中 %d 個敵人！" % [skill_name, hit_count])
+		"ninja":
+			var reach := float(skill.get("reach", 84.0))
+			var dmg_mult := float(skill.get("damage_mult", 0.95))
+			var kb_force := float(skill.get("knockback", 180.0))
+			var aim_dir := _facing_vector()
+			var hit_count := 0
+			for enemy in get_tree().get_nodes_in_group("enemies"):
+				if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+					continue
+				var offset: Vector2 = enemy.global_position - global_position
+				if offset.length() <= reach and (offset.length() < 24.0 or offset.normalized().dot(aim_dir) > 0.1):
+					for _strike in range(2):
+						if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+							break
+						var res := resolve_attack_against(enemy, dmg_mult)
+						apply_attack_result(enemy, res, aim_dir * kb_force * 0.5)
+						if bool(res.get("hit", false)):
+							hit_count += 1
+			_celebrate(accent)
+			_swing_timer = TOOL_SWING_DURATION
+			_swing_uses_body_attack = true
+			_play_anim("attack_" + _facing, 1.4, true)
+			_float_message("%s!" % skill_name, accent, 18)
+			status_message.emit("施放【%s】造成 %d 段命中！" % [skill_name, hit_count])
+		"lancer":
+			var reach := float(skill.get("reach", 135.0))
+			var dmg_mult := float(skill.get("damage_mult", 1.5))
+			var kb_force := float(skill.get("knockback", 260.0))
+			var aim_dir := _facing_vector()
+			var hit_count := 0
+			for enemy in get_tree().get_nodes_in_group("enemies"):
+				if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+					continue
+				var offset: Vector2 = enemy.global_position - global_position
+				if offset.length() <= reach and (offset.length() < 24.0 or offset.normalized().dot(aim_dir) > 0.55):
+					var res := resolve_attack_against(enemy, dmg_mult)
+					apply_attack_result(enemy, res, aim_dir * kb_force)
+					if bool(res.get("hit", false)):
+						hit_count += 1
+			_celebrate(accent)
+			_swing_timer = TOOL_SWING_DURATION
+			_swing_uses_body_attack = true
+			_play_anim("attack_" + _facing, 1.3, true)
+			_float_message("%s!" % skill_name, accent, 18)
+			status_message.emit("施放【%s】貫通 %d 個敵人！" % [skill_name, hit_count])
+		"mechanist":
+			var dmg_mult := float(skill.get("damage_mult", 0.9))
+			var dmg := maxi(1, int(round(float(int(get_combat_stats().get("attack", 12))) * dmg_mult)))
+			var aim_dir := (get_global_mouse_position() - global_position).normalized()
+			if aim_dir.length() < 0.01:
+				aim_dir = _facing_vector()
+			_facing = _vec_to_dir8(aim_dir)
+			for i in range(2):
+				var spread := -0.06 if i == 0 else 0.06
+				_spawn_wind_projectile(aim_dir.rotated(spread), dmg, false, class_spec, dmg_mult)
+			_celebrate(accent)
+			_swing_timer = TOOL_SWING_DURATION
+			_swing_uses_body_attack = true
+			_play_anim("attack_" + _facing, 1.25, true)
+			_float_message("%s!" % skill_name, accent, 18)
+			status_message.emit("施放【%s】連續射擊 2 發！" % skill_name)
+		"druid":
+			var heal_amt := maxi(10, int(get_combat_stats().get("attack", 12)))
+			var before_hp := hp
+			hp = mini(max_hp, hp + heal_amt)
+			if not computed_stats.is_empty():
+				computed_stats["hp"] = hp
+			var gained := hp - before_hp
+			if gained > 0:
+				hp_changed.emit(hp, max_hp)
+			_celebrate(accent)
+			_float_message("%s +%d HP" % [skill_name, gained], accent, 17)
+			status_message.emit("施放【%s】回復 %d 點生命值！" % [skill_name, gained])
+		"mage":
+			var rng_px := float(skill.get("range", 280.0))
+			var chain_r := float(skill.get("chain_radius", 160.0))
+			var dmg_mult := float(skill.get("damage_mult", 1.8))
+			var primary: Node2D = null
+			var best_dist := rng_px
+			for enemy in get_tree().get_nodes_in_group("enemies"):
+				if not (enemy is Node2D) or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+					continue
+				var d := global_position.distance_to((enemy as Node2D).global_position)
+				if d <= best_dist:
+					best_dist = d
+					primary = enemy as Node2D
+			var hit_count := 0
+			if primary != null:
+				var res1 := resolve_attack_against(primary, dmg_mult)
+				apply_attack_result(primary, res1, (primary.global_position - global_position).normalized() * 180.0)
+				if bool(res1.get("hit", false)):
+					hit_count += 1
+				var secondary: Node2D = null
+				var best_chain := chain_r
+				for enemy in get_tree().get_nodes_in_group("enemies"):
+					if enemy == primary or not (enemy is Node2D) or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+						continue
+					var d2 := primary.global_position.distance_to((enemy as Node2D).global_position)
+					if d2 <= best_chain:
+						best_chain = d2
+						secondary = enemy as Node2D
+				if secondary != null:
+					var res2 := resolve_attack_against(secondary, dmg_mult)
+					apply_attack_result(secondary, res2, (secondary.global_position - primary.global_position).normalized() * 140.0)
+					if bool(res2.get("hit", false)):
+						hit_count += 1
+			_celebrate(accent)
+			_swing_timer = TOOL_SWING_DURATION
+			_swing_uses_body_attack = true
+			_play_anim("attack_" + _facing, 1.2, true)
+			_float_message("%s!" % skill_name, accent, 18)
+			status_message.emit("施放【%s】命中 %d 個目標！" % [skill_name, hit_count])
 		"scout":
 			var dur := float(skill.get("buff_duration", 3.5))
 			skill_buff_timer = dur
@@ -1696,7 +1825,7 @@ func gain_exp(amount: int) -> void:
 		_celebrate(Color.GOLD)
 		var unlocked := old_level < JOB_ADVANCE_LEVEL and can_advance_job()
 		if unlocked:
-			status_message.emit("已達 Lv.10，可按 J 轉職！")
+			status_message.emit("已達 Lv.10，可前往對應職業村莊向教官轉職！")
 		leveled_up.emit(level, unlocked)
 		stats_changed.emit(computed_stats, unspent_stat_points, allocated_stats.duplicate())
 	progression_changed.emit(level, exp, get_exp_to_next(), gold)
@@ -1781,16 +1910,17 @@ func advance_job(target_job: String) -> bool:
 	if not can_advance_job():
 		status_message.emit("需達到 Lv.10 才能轉職" if job_id == "novice" else "你已完成轉職")
 		return false
-	if target_job not in ["swordsman", "scout", "wind_mage"]:
+	var resolved_job := ItemDB.normalize_v2_job(target_job)
+	if resolved_job not in ItemDB.ADVANCED_JOBS:
 		return false
 	if starter_weapon_id != "":
 		starter_weapon_id = ""
 	var wpn_entry: Variant = equipment_slots.get("weapon", null)
 	if wpn_entry is Dictionary and ItemDB.is_starter_weapon(str((wpn_entry as Dictionary).get("id", ""))):
 		equipment_slots["weapon"] = null
-	account_job_id = _runtime_job_to_account(target_job)
+	account_job_id = _runtime_job_to_account(resolved_job)
 	selected_slot = 0
-	set_character(target_job)
+	set_character(resolved_job)
 	select_slot(0)
 	hp = max_hp
 	if not computed_stats.is_empty():
@@ -1856,7 +1986,7 @@ func pickup_item(item_id: String, amount: int, prefer_backpack: bool = true) -> 
 		if Time.get_ticks_msec() >= _next_full_hint:
 			_next_full_hint = Time.get_ticks_msec() + 1500
 			backpack_full.emit()
-			status_message.emit("背包已滿！請按 B 整理或丟棄物品")
+			status_message.emit("背包已滿！請按 %s 整理或丟棄物品" % InputCfg.get_action_key_label("toggle_backpack"))
 		return false
 	var entered_bag := false
 	for i in range(BACKPACK_START, TOTAL_SLOTS):

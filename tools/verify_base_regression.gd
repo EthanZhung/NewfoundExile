@@ -236,18 +236,22 @@ func _check_base_05() -> void:
 func _check_base_06() -> void:
 	var item_db: Node = root.get_node("ItemDB")
 	var advanced_jobs: Array = item_db.ADVANCED_JOBS
-	_check(advanced_jobs.size() == 3 and "swordsman" in advanced_jobs
-		and "scout" in advanced_jobs and "wind_mage" in advanced_jobs,
-		"ItemDB.ADVANCED_JOBS lists swordsman, scout, and wind_mage")
-	_check(not player.can_advance_job() and not player.advance_job("swordsman") and player.job_id == "novice",
+	_check(advanced_jobs.size() == 6 and "warrior" in advanced_jobs and "ninja" in advanced_jobs
+		and "lancer" in advanced_jobs and "mechanist" in advanced_jobs
+		and "druid" in advanced_jobs and "mage" in advanced_jobs,
+		"ItemDB.ADVANCED_JOBS lists all 6 V2 jobs")
+	_check(not player.can_advance_job() and not player.advance_job("warrior") and player.job_id == "novice",
 		"advance_job is blocked at Lv.1")
 	_level_player_to(9)
-	_check(not player.can_advance_job() and not player.advance_job("swordsman") and player.job_id == "novice",
+	_check(not player.can_advance_job() and not player.advance_job("warrior") and player.job_id == "novice",
 		"advance_job is blocked at Lv.9")
 	var expected_weapons := {
-		"swordsman": "class_sword",
-		"scout": "class_daggers",
-		"wind_mage": "class_staff",
+		"warrior": "class_greatsword",
+		"ninja": "class_ninja_dagger",
+		"lancer": "class_lancer_lance",
+		"mechanist": "class_mechanist_pistol",
+		"druid": "class_druid_staff",
+		"mage": "class_mage_grimoire",
 	}
 	var seen_skills := {}
 	for job: String in advanced_jobs:
@@ -264,8 +268,8 @@ func _check_base_06() -> void:
 		_check(not skill.is_empty() and skill == player.get_active_skill_spec()
 			and skill_name != "" and float(skill.get("cooldown", 0.0)) > 0.0,
 			"ItemDB.get_active_skill provides active skill spec for " + job)
-	_check(seen_skills.size() == 3, "Each advanced job maps to a distinct active skill")
-	_check(not player.can_advance_job() and not player.advance_job("swordsman"),
+	_check(seen_skills.size() == 6, "Each advanced job maps to a distinct active skill")
+	_check(not player.can_advance_job() and not player.advance_job("warrior"),
 		"Cannot advance a second time after leaving novice")
 
 func _check_base_07() -> void:
@@ -345,7 +349,7 @@ func _check_base_09() -> void:
 		"consume_item rejects amount exceeding stock")
 	game.switch_scene(Registry.SCENE_DUNGEON)
 	_level_player_to(12)
-	_check(player.advance_job("scout"), "Setup job advance before save")
+	_check(player.advance_job("ninja"), "Setup job advance before save")
 	player.gold = 345
 	_check(player.pickup_item("berry", 3), "Setup secondary item before save")
 	_check(saves.save_game(player, world, game.bot_roster), "Saves.save_game persists state")
@@ -353,7 +357,7 @@ func _check_base_09() -> void:
 	_open_game()
 	_check(player.slots.size() == 32 and player.get_item_count("slime_gel") == 8 and player.get_item_count("berry") == 3,
 		"Reload into fresh main.tscn preserves inventory slots and counts")
-	_check(player.gold == 345 and player.level == 12 and player.job_id == "scout"
+	_check(player.gold == 345 and player.level == 12 and player.job_id == "ninja"
 		and world.current_scene == Registry.SCENE_DUNGEON,
 		"Reload preserves gold, level, job, and current scene")
 

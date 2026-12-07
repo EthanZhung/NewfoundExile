@@ -133,10 +133,11 @@ func _check_tutorial() -> void:
 	_click(guide, true)
 	Input.action_press("primary_action")
 	await _wait_physics()
-	_check(not _control("OnboardingDialogue").visible and "請再靠近一點再點擊對話" in status_messages
-		and player._attack_timer == 0 and player._swing_timer == 0, "Distant guide click is consumed without punching or mining")
+	_check(not _control("OnboardingDialogue").visible and player._has_pending_interact
+		and player._attack_timer == 0 and player._swing_timer == 0, "Distant guide click starts auto-walk without punching or mining")
 	Input.action_release("primary_action")
 	_click(guide, false)
+	player.clear_mouse_move_target()
 	await _wait_physics()
 
 	guide = _go_near_guide()
@@ -237,7 +238,8 @@ func _check_villages() -> void:
 		var teacher: Vector2i = world.get_scene_landmark_cell("instructor")
 		_check(world.find_clickable_npc_at(world.tile_to_world(teacher)).get("kind") == village.prop_key
 			and world.try_interact_prop(teacher, player) and _control("OnboardingDialogue").visible
-			and village.summary in _label("StoryPage").text, "Instructor props open local briefing: " + scene_id)
+			and _control("InstructorJobCard").visible and _button("InstructorAdvanceBtn").disabled
+			and village.summary in _label("StoryPage").text, "Instructor opens local briefing and exclusive job card: " + scene_id)
 		hud.close_panels()
 		var pixel_art := root.get_node("PixelArt")
 		var merchant_cell: Vector2i = world.get_scene_landmark_cell("merchant")
@@ -246,10 +248,7 @@ func _check_villages() -> void:
 			"Themed merchant uses normal shop panel: " + scene_id)
 		hud.close_panels()
 		var altar_cell: Vector2i = world.get_scene_landmark_cell("altar")
-		_check(world.try_interact_prop(altar_cell, player) and hud._job_panel.visible
-			and (world.placed_props[altar_cell].sprite as Sprite2D).texture == pixel_art.call("get_tex", village.altar_key),
-			"Themed job shrine uses normal job panel: " + scene_id)
-		hud.close_panels()
+		_check(not world.placed_props.has(altar_cell), "Village removes legacy job_shrine altar: " + scene_id)
 		var landmark_cell: Vector2i = world.get_scene_landmark_cell("landmark")
 		_check(world.placed_props.get(landmark_cell, {}).get("kind", "") == village.landmark_key
 			and world.is_cell_walkable_for_bot(landmark_cell), "Themed landmark placed non-blocking: " + scene_id)
@@ -350,12 +349,12 @@ func _check_legacy_economy_and_job() -> void:
 	_check(berry_slot >= 0 and player.sell_slot_item(berry_slot) == 6 and player.gold == 21 and player.get_item_count("berry") == 0,
 		"Merchant resale credits gold and removes the item")
 	_check(player.sell_slot_item(0) == 0 and player.gold == 21, "Class weapon slot remains protected")
-	_check(not player.advance_job("swordsman") and player.job_id == "novice", "Shrine still requires level 10")
+	_check(not player.advance_job("warrior") and player.job_id == "novice", "Job advance still requires level 10")
 	for step in range(9):
 		player.gain_exp(player.get_exp_to_next())
-	_check(player.advance_job("swordsman") and player.job_id == "swordsman" and not player.can_advance_job()
-		and player.get_selected_item_id() == player.get_default_weapon_id("swordsman"),
-		"Existing level 10 job advance and weapon assignment still work")
+	_check(player.advance_job("warrior") and player.job_id == "warrior" and not player.can_advance_job()
+		and player.get_selected_item_id() == player.get_default_weapon_id("warrior"),
+		"Level 10 V2 job advance and weapon assignment work")
 
 func _all_landmarks_reachable_around_solid_props(layout: Dictionary) -> bool:
 	var walkable: Dictionary = {}

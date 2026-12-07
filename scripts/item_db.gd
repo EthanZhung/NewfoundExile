@@ -1,7 +1,12 @@
 extends Node
 
 const JOB_ADVANCE_LEVEL := 10
-const ADVANCED_JOBS: Array[String] = ["swordsman", "scout", "wind_mage"]
+const ADVANCED_JOBS: Array[String] = ["warrior", "ninja", "lancer", "mechanist", "druid", "mage"]
+const LEGACY_TO_V2_JOB: Dictionary = {
+	"swordsman": "warrior",
+	"scout": "ninja",
+	"wind_mage": "mage",
+}
 const STARTER_WEAPON_IDS: Array[String] = ["starter_warrior", "starter_ninja", "starter_lancer", "starter_mechanist", "starter_druid", "starter_mage"]
 
 const ACTIVE_SKILLS: Dictionary = {
@@ -39,6 +44,58 @@ const ACTIVE_SKILLS: Dictionary = {
 		"damage_mult": 1.25,
 		"accent": "#38bdf8",
 		"desc": "向四周 360° 釋放 6 道穿透風刃法球，壓制包圍的敵人。"
+	},
+	"warrior": {
+		"name": "旋風斬",
+		"cooldown": 4.0,
+		"radius": 108.0,
+		"damage_mult": 1.6,
+		"knockback": 320.0,
+		"accent": "#fb927d",
+		"desc": "揮舞雙手武器施展 360° 迴旋斬擊，對周圍敵人造成 1.6 倍傷害。"
+	},
+	"ninja": {
+		"name": "雙重打擊",
+		"cooldown": 2.5,
+		"reach": 84.0,
+		"hits": 2,
+		"damage_mult": 0.95,
+		"knockback": 180.0,
+		"accent": "#a7a2fa",
+		"desc": "揮舞短武器快速連續斬擊前方目標 2 次，每段造成 0.95 倍傷害。"
+	},
+	"lancer": {
+		"name": "突刺",
+		"cooldown": 2.5,
+		"reach": 135.0,
+		"damage_mult": 1.5,
+		"knockback": 260.0,
+		"accent": "#e1d580",
+		"desc": "持長型武器向前直線貫通刺擊，造成 1.5 倍傷害並擊退敵人。"
+	},
+	"mechanist": {
+		"name": "雙重射擊",
+		"cooldown": 2.0,
+		"bolt_count": 2,
+		"damage_mult": 0.9,
+		"accent": "#f0ba72",
+		"desc": "迅速向瞄準方向連射 2 發強化彈藥，每發造成 0.9 倍傷害。"
+	},
+	"druid": {
+		"name": "治療術",
+		"cooldown": 3.0,
+		"radius": 220.0,
+		"accent": "#8be6a2",
+		"desc": "以自然之力治療自身與周圍友軍，回復量等於自身攻擊力。"
+	},
+	"mage": {
+		"name": "連鎖閃電",
+		"cooldown": 3.5,
+		"range": 280.0,
+		"chain_radius": 160.0,
+		"damage_mult": 1.8,
+		"accent": "#d6a3fb",
+		"desc": "釋放高壓雷電攻擊目標並彈射至鄰近敵人，造成 1.8 倍傷害。"
 	},
 }
 
@@ -113,6 +170,120 @@ const CLASS_SPECS: Dictionary = {
 		"accent": "#38bdf8",
 		"summary": "以風晶法杖發射遠程穿透風刃法球，在安全距離風箏擊退敵人。"
 	},
+	"warrior": {
+		"name": "戰士",
+		"title": "雙手重武",
+		"weapon_category": "雙手武器",
+		"default_weapon": "class_greatsword",
+		"hp_bonus": 45,
+		"atk_bonus": 6,
+		"speed_mult": 1.02,
+		"atk_cd": 0.30,
+		"reach": 84.0,
+		"dot_thresh": -0.15,
+		"knockback": 300.0,
+		"crit_chance": 0.10,
+		"crit_mult": 1.5,
+		"ranged": false,
+		"accent": "#fb927d",
+		"summary": "使用雙手大劍、大斧與大錘，擁有高生命與大範圍正面壓制能力。"
+	},
+	"ninja": {
+		"name": "忍者",
+		"title": "短刃疾影",
+		"weapon_category": "短武器",
+		"default_weapon": "class_ninja_dagger",
+		"hp_bonus": 15,
+		"atk_bonus": 4,
+		"speed_mult": 1.20,
+		"atk_cd": 0.20,
+		"reach": 66.0,
+		"dot_thresh": 0.10,
+		"knockback": 205.0,
+		"crit_chance": 0.20,
+		"crit_mult": 1.6,
+		"ranged": false,
+		"accent": "#a7a2fa",
+		"summary": "使用匕首與飛鏢，具備高移速、高命中與高暴擊連斬。"
+	},
+	"lancer": {
+		"name": "槍騎兵",
+		"title": "長槍突刺",
+		"weapon_category": "長型武器",
+		"default_weapon": "class_lancer_lance",
+		"hp_bonus": 30,
+		"atk_bonus": 5,
+		"speed_mult": 1.08,
+		"atk_cd": 0.27,
+		"reach": 96.0,
+		"dot_thresh": 0.20,
+		"knockback": 270.0,
+		"crit_chance": 0.25,
+		"crit_mult": 1.55,
+		"ranged": false,
+		"accent": "#e1d580",
+		"summary": "使用長槍與長矛，憑藉超長突刺距離與高暴擊率主導中距戰場。"
+	},
+	"mechanist": {
+		"name": "機械師",
+		"title": "現代火器",
+		"weapon_category": "現代射擊武器",
+		"default_weapon": "class_mechanist_pistol",
+		"hp_bonus": 20,
+		"atk_bonus": 4,
+		"speed_mult": 1.06,
+		"atk_cd": 0.25,
+		"reach": 64.0,
+		"dot_thresh": 0.15,
+		"knockback": 215.0,
+		"crit_chance": 0.20,
+		"crit_mult": 1.5,
+		"ranged": true,
+		"projectile_range": 270.0,
+		"projectile_speed": 480.0,
+		"accent": "#f0ba72",
+		"summary": "使用手槍、火炮與衝鋒槍，擅長穩定遠程射擊與機械火力支援。"
+	},
+	"druid": {
+		"name": "德魯伊",
+		"title": "自然守護",
+		"weapon_category": "魔法杖",
+		"default_weapon": "class_druid_staff",
+		"hp_bonus": 25,
+		"atk_bonus": 3,
+		"speed_mult": 1.05,
+		"atk_cd": 0.28,
+		"reach": 64.0,
+		"dot_thresh": 0.15,
+		"knockback": 230.0,
+		"crit_chance": 0.30,
+		"crit_mult": 1.5,
+		"ranged": true,
+		"projectile_range": 260.0,
+		"projectile_speed": 440.0,
+		"accent": "#8be6a2",
+		"summary": "使用短杖與長杖施放魔法彈，能以自然之力治療與守護隊友。"
+	},
+	"mage": {
+		"name": "魔法師",
+		"title": "元素奧術",
+		"weapon_category": "巫師道具",
+		"default_weapon": "class_mage_grimoire",
+		"hp_bonus": 10,
+		"atk_bonus": 5,
+		"speed_mult": 1.05,
+		"atk_cd": 0.28,
+		"reach": 64.0,
+		"dot_thresh": 0.15,
+		"knockback": 245.0,
+		"crit_chance": 0.30,
+		"crit_mult": 1.55,
+		"ranged": true,
+		"projectile_range": 265.0,
+		"projectile_speed": 440.0,
+		"accent": "#d6a3fb",
+		"summary": "使用魔法書與魔法球施放冰霜彈與高爆發範圍元素法術。"
+	},
 }
 
 const ITEMS: Dictionary = {
@@ -151,6 +322,81 @@ const ITEMS: Dictionary = {
 		"attack": 12,
 		"max_stack": 1,
 		"desc": "初心者的赤手空拳，左鍵施展近身拳擊。"
+	},
+	"class_greatsword": {
+		"name": "戰士大劍",
+		"category": "class_weapon",
+		"class_default": true,
+		"weapon_category": "雙手武器",
+		"icon": "weapon_warrior_greatsword",
+		"attack": 18,
+		"crit_bonus": 0.10,
+		"hit_bonus": 80,
+		"max_stack": 1,
+		"desc": "戰士專屬雙手大劍，左鍵施展寬弧重斬。"
+	},
+	"class_ninja_dagger": {
+		"name": "忍者匕首",
+		"category": "class_weapon",
+		"class_default": true,
+		"weapon_category": "短武器",
+		"icon": "weapon_ninja_dagger",
+		"attack": 14,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"max_stack": 1,
+		"desc": "忍者專屬短刃，出手極快且擁有高暴擊與高命中。"
+	},
+	"class_lancer_lance": {
+		"name": "騎士長槍",
+		"category": "class_weapon",
+		"class_default": true,
+		"weapon_category": "長型武器",
+		"icon": "weapon_lancer_lance",
+		"attack": 13,
+		"crit_bonus": 0.25,
+		"hit_bonus": 80,
+		"max_stack": 1,
+		"desc": "槍騎兵專屬長槍，具備優秀中距離直線刺擊範圍。"
+	},
+	"class_mechanist_pistol": {
+		"name": "機械手槍",
+		"category": "class_weapon",
+		"class_default": true,
+		"weapon_category": "現代射擊武器",
+		"icon": "weapon_mechanist_pistol",
+		"attack": 13,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"ranged": true,
+		"max_stack": 1,
+		"desc": "機械師專屬制式手槍，可於中遠距離精準射擊。"
+	},
+	"class_druid_staff": {
+		"name": "自然法杖",
+		"category": "class_weapon",
+		"class_default": true,
+		"weapon_category": "魔法杖",
+		"icon": "weapon_druid_staff",
+		"attack": 11,
+		"crit_bonus": 0.30,
+		"hit_bonus": 130,
+		"ranged": true,
+		"max_stack": 1,
+		"desc": "德魯伊專屬魔法杖，左鍵發射自然魔法彈。"
+	},
+	"class_mage_grimoire": {
+		"name": "星輝魔法書",
+		"category": "class_weapon",
+		"class_default": true,
+		"weapon_category": "巫師道具",
+		"icon": "weapon_mage_grimoire",
+		"attack": 11,
+		"crit_bonus": 0.30,
+		"hit_bonus": 130,
+		"ranged": true,
+		"max_stack": 1,
+		"desc": "魔法師專屬巫師道具，左鍵施放冰霜彈攻擊敵人。"
 	},
 	"starter_warrior": {
 		"name": "新手大劍",
@@ -419,6 +665,11 @@ func get_active_skill(job_id: String) -> Dictionary:
 
 func is_advanced_job(job_id: String) -> bool:
 	return job_id in ADVANCED_JOBS
+
+func normalize_v2_job(job_id: String) -> String:
+	if LEGACY_TO_V2_JOB.has(job_id):
+		return str(LEGACY_TO_V2_JOB[job_id])
+	return job_id
 
 func is_starter_weapon(item_id: String) -> bool:
 	return item_id in STARTER_WEAPON_IDS
