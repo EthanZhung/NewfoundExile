@@ -95,18 +95,21 @@ func _level_player_to(target_level: int) -> void:
 		player.gain_exp(player.get_exp_to_next() - player.exp)
 
 func _check_base_01() -> void:
-	_check(player.MAX_LEVEL == 30, "Player MAX_LEVEL is 30")
-	_check(player.level == 1 and player.exp == 0 and player.max_hp == 100 and player.base_attack == 0,
-		"Fresh player starts at Lv.1 with base stats")
+	_check(player.MAX_LEVEL == 150 and player.get_max_level() == 150, "Player MAX_LEVEL is 150")
+	_check(player.level == 1 and player.exp == 0 and player.max_hp == 100
+		and int(player.computed_stats.get("attack", -1)) == 12 and player.unspent_stat_points == 0,
+		"Fresh player starts at Lv.1 with initial StatCalculator stats")
 	var first_needed: int = player.get_exp_to_next()
 	player.gain_exp(first_needed)
-	_check(player.level == 2 and player.exp == 0 and player.max_hp == 110 and player.hp == 110 and player.base_attack == 2,
-		"gain_exp advances level and scales HP and attack")
-	player.gain_exp(250000)
-	_check(player.level == 30 and player.exp == 0 and player.max_hp == 100 + 29 * 10 and player.base_attack == 29 * 2,
-		"gain_exp caps cleanly at Lv.30 with zero overflow EXP")
-	player.gain_exp(5000)
-	_check(player.level == 30 and player.exp == 0, "Further EXP at MAX_LEVEL stays capped")
+	_check(player.level == 2 and player.exp == 0 and player.max_hp == 100 and player.hp == 100
+		and player.unspent_stat_points == 5,
+		"gain_exp advances to Lv.2 and grants 5 free stat points")
+	player.gain_exp(10000000)
+	_check(player.level == 150 and player.exp == 0 and player.unspent_stat_points == 745,
+		"gain_exp caps cleanly at Lv.150 with zero overflow EXP and 745 total points")
+	player.gain_exp(1000000)
+	_check(player.level == 150 and player.exp == 0 and player.unspent_stat_points == 745,
+		"Further EXP at MAX_LEVEL stays capped with zero extra points")
 	var tiers: Dictionary = slime_script.TIERS
 	_check(tiers.has("green") and tiers.has("orange") and tiers.has("purple"),
 		"SlimeScript.TIERS defines green, orange, and purple")

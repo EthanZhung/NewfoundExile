@@ -23,11 +23,29 @@
 | **PR-06 — Phase 1 登入選角（3 角色欄）、創角、Lv.0 武器與共用倉庫** | `scenes/login_screen.tscn`、`LoginScreen`（0/3～3/3 三鍵狀態機、V2 初心者男女預覽、6 職 Lv.0 新手武器）、`StashPanel` 跨角色共用倉庫與 `World` 共用 `TileSet` 快取，62 項與 Forward+ 4 階段實機通過（**Phase 1 全部完成**） | ✅ 已完成 |
 | **PR-07 — Phase 2 純函式統一屬性與 PoE 攻防結算器** | `StatCalculator`（12 屬性與上限）與 `CombatResolver`（強型別 `CombatParams`、物理減傷、純比值命中迴避、暴抗溢出、四元素 90% 上限、等差 ±10%），87 項通過 | ✅ 已完成 |
 | **ART-B1B2 — V2 批次 1（裝備／基礎道具）與批次 2（26 招技能／2 召喚物）整合** | 驗收並匯入 66 張 RGBA8 像素圖與 V2 `weapon_grips.json`，接上 `PixelArt`（含 `get_skill_icon`、`get_summon_sprite_frames`）、6 把 Lv.0 新手武器正式圖與手持 256px 縮放修正，全套 1,017 項與 Forward+ 實機通過 | ✅ 已完成 |
-| **Phase 2～6 後續（PR-08～21）** | Lv.150 與 `S` 能力值表、六職四轉、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+| **PR-08 — Phase 2 Lv.150 上限、每級 5 點自由配點與 `S` 能力值表** | Lv.150 等級封頂（顯示 `MAX`）、每級 5 點自由配點（滿級累計 745 點，加 MaxHP 不回滿 HP）、實戰接線 `StatCalculator` 與 `CombatResolver`（含等差 ±10%）、`StatPanel` 顯示全 12 項屬性與 Account Save v3 持久化，全套 1,070 項與 Forward+ 實機通過 | ✅ 已完成 |
+| **Phase 2～6 後續（PR-09～21）** | 六職四轉與教官、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-07（民國 115-12-07）— PR-08 Lv.150 上限、每級 5 點配點、`S` 能力值表與實戰戰鬥接線（`STAT-002`、`STAT-003`、`LV-150`）
+- **目標**：將角色等級上限由 Lv.30 升級至 Lv.150（滿級鎖定 `EXP MAX` 並停止經驗與點數）、導入每升 1 級給 5 點自由能力點（Lv.150 累計 745 點，可配 `ATK +1`、`DEF +1`、`MaxHP +10`、`HIT +5`、`EVA +5`）、將玩家與怪物實戰傷害完整接上 `StatCalculator` 與 `CombatResolver`（含等差 ±10% 壓制），並實作熱鍵 `S` 角色能力值表 `StatPanel` 與存檔持久化。
+- **主要異動檔案**：
+  - 新增：`scripts/ui/stat_panel.gd`（`StatPanel`）、`tools/verify_stats_and_lv150.gd`（52 項檢查）。
+  - 修改：`scripts/player.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/wind_projectile.gd`、`scripts/hud.gd`、`scripts/main.gd`、`scripts/save_manager.gd`、`scripts/core/account_save.gd`、`tools/verify_base_regression.gd`（`BASE-01` 對齊 Lv.150）、`tools/verify_input_bindings.gd`、`tools/verify_bots.gd`、`tools/run_all_checks.ps1`（全套達 12 支腳本）。
+  - 文件：`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`（`LOG-013`）、`docs/SYSTEM_PRODUCTION_PLAN.md`、`DEVLOG.md`、`../開發日誌/115-12-07_開發日誌.md`。
+- **實作重點**：
+  - `player.gd` 提升 `MAX_LEVEL = 150`，`get_exp_to_next()` 保留 Lv.1～30 線性成長（相容既有測試）並於 Lv.31～150 加入 `SafeMath` 二次曲線；升級發放 `5 * N` 點；`allocate_stat()` 嚴格邊界保護防負數，加 MaxHP 依 `StatCalculator` 僅截斷 `[0, max_hp]` 不自動補滿 HP；實戰普攻、技能、風刃與受擊全面經 `CombatResolver.resolve_hit()` 結算，同時保留舊 `take_damage()` 直接扣血契約供既有圓盾回歸測試相容。
+  - `slime.gd` 與 `slime_king.gd` 新增快取式 `get_combat_stats(player_level)` 並自動套用 `CombatResolver.apply_level_diff_to_monster`（等差 ±10%）；依 `comment-sicko` 審查一併修復 `slime.gd` 既有縮排缺陷，讓索敵史萊姆確實追擊且待機史萊姆恢復漫步。
+  - `StatPanel`（590×520 置中不遮擋血條）完整列出全部 12 項屬性與 `+1`／`+5` 加點按鈕，隨熱鍵重綁同步更新關閉標籤並於受擊時即時刷新 HP；`main.gd` 改接專屬 `stat_allocated` 訊號避免切格與 Buff 跳動誤觸存檔；`account_save.gd` 遷移舊檔時同步保留 `unspent_stat_points` 與 `allocated_stats`。
+- **驗證結果（Godot 4.7.2-stable 無頭＋Forward+ 實機）**：
+  - `tools/run_all_checks.ps1 -Suite all`（12 支腳本全數 Exit 0）：合計 **1,070 checks, 0 failures**（其中 `verify_stats_and_lv150.gd` 52/52 PASS）。
+  - 效能探針（`bench_baseline.gd`，5 輪取樣，`errors=0`）：正常頻率實測 `step_p50=3.464 ms`（`2.825`～`3.878 ms`，遠低於 8.0 ms 門檻，且修復史萊姆移動後 `moved_entities` 升至 194 仍零退化）、`switch_p50=103.400 ms`（快於 `PR-01` 基線 21.2%）、`village_p50=36.784 ms`（快於基線 25.9%）。
+  - Forward+ 實機視窗驗收（RTX 4060）：驗證 Lv.5 開啟 `S` 面板不遮擋血條、配點 `+5 MaxHP/+5 ATK/+5 HIT` 後受傷 HP 維持 60/150 不回滿、實戰攻擊 Lv.2 綠史萊姆精確造成 15 點等差減傷傷害、達 Lv.150 顯示 `EXP MAX` 並拒絕百萬溢出經驗（`PR08_LIVE_SMOKE` 13/13 PASS，3 張實機圖目視通過）。
+
+---
 
 ### 2026-12-07（民國 115-12-07）— 美術批次 1 與批次 2 驗收整合（66 張 V2 裝備、基礎道具、26 招技能與 2 隻召喚物）
 - **目標**：盤點並驗收 Codex 生成之批次 1（14 件六職業武器、6 件防具／飾品欄圖示、4 件基礎道具圖示＋`裝備握點.json`）與批次 2（26 招職業技能圖示、2 隻四向召喚物精靈共 16 格），正式匯入 `main_project/assets/` 並接入遊戲與回歸測試。

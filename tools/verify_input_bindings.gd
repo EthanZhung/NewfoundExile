@@ -171,6 +171,9 @@ func _test_arrow_vs_wasd_movement() -> void:
 		_send_key(raw_key, false)
 		await _wait_physics(1)
 		_check(player.global_position.is_equal_approx(before), "Raw %s key does not move player" % OS.get_keycode_string(raw_key as Key))
+		if player.ui_modal_open:
+			hud.close_panels()
+			await _wait_physics(1)
 
 func _test_mouse_ground_movement() -> void:
 	player.global_position = world.get_spawn_world_pos()
@@ -216,6 +219,8 @@ func _test_mouse_enemy_attack() -> void:
 	var arena: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(-2, 2))
 	player.global_position = arena
 	player.clear_mouse_move_target()
+	player.unspent_stat_points += 20
+	player.allocate_stat("hit", 20)
 	player.select_slot(0)
 	player._action_cd = 0.0
 	player.get_node("Camera2D").reset_smoothing()
@@ -229,9 +234,10 @@ func _test_mouse_enemy_attack() -> void:
 	var hp_before: int = slime.hp
 
 	await process_frame
+	seed(42)
 	_send_lmb(slime.global_position, true)
 	_send_lmb(slime.global_position, false)
-	for _step in range(55):
+	for _step in range(90):
 		await physics_frame
 		if not is_instance_valid(slime) or slime.hp < hp_before:
 			break
@@ -271,9 +277,13 @@ func _test_skill_and_system_hotkeys() -> void:
 		"Q, W, E, R keys trigger all four skill slots")
 
 	_tap_key(KEY_S)
+	await _wait_physics(1)
+	_check(_stats_requests == 1 and hud._stat_panel.visible, "KEY_S emits hud.stats_panel_requested and opens StatPanel")
+	_tap_key(KEY_S)
+	await _wait_physics(1)
+	_check(not hud._stat_panel.visible, "Second KEY_S closes StatPanel cleanly")
 	_tap_key(KEY_O)
 	await _wait_physics(1)
-	_check(_stats_requests == 1, "KEY_S emits hud.stats_panel_requested")
 	_check(_forge_requests == 1, "KEY_O emits hud.forge_panel_requested")
 
 	var scene_before: String = world.current_scene

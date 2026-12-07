@@ -4,6 +4,9 @@ const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const IdGen = preload("res://scripts/core/id_generator.gd")
 const AccountSaveScript = preload("res://scripts/core/account_save.gd")
+const StatCalculator = preload("res://scripts/combat/stat_calculator.gd")
+const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
+const SafeMath = preload("res://scripts/core/safe_math.gd")
 
 signal inventory_changed
 signal hotbar_selected(idx: int)
@@ -17,8 +20,9 @@ const SPRINT_SPEED := 275.0
 const MAX_HP := 100
 const TOTAL_SLOTS := 32
 const BACKPACK_START := 8
-const MAX_LEVEL := 30
+const MAX_LEVEL := 150
 const JOB_ADVANCE_LEVEL := 10
+const STAT_ALLOC_KEYS: Array[String] = ["attack", "defense", "max_hp", "hit", "evasion"]
 const NPC_CLICK_REACH := 128.0
 const HOTBAR_SLOTS := 8
 const REACH_PX := 82.0
@@ -37,12 +41,18 @@ signal job_panel_requested
 signal movement_action_performed(direction_key: String)
 signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: float, buff_remaining: float)
 signal skill_slot_triggered(slot_id: String)
+signal stats_changed(stats: Dictionary, unspent_points: int, allocated: Dictionary)
+signal stat_allocated(stat_key: String, points: int)
 
 var level := 1
 var exp := 0
 var gold := 0
 var max_hp := MAX_HP
 var base_attack := 0
+var unspent_stat_points: int = 0
+var allocated_stats: Dictionary = {"attack": 0, "defense": 0, "max_hp": 0, "hit": 0, "evasion": 0}
+var computed_stats: Dictionary = {}
+var _combat_params: CombatResolver.CombatParams = null
 var _next_full_hint := 0
 var _await_world_release := false
 var ui_modal_open := false:
@@ -304,6 +314,7 @@ func try_equip_starter_weapon(weapon_id: String) -> bool:
 		"enhance_level": 0,
 		"affixes": [],
 	}
+	recalculate_stats()
 	inventory_changed.emit()
 	return true
 
@@ -330,6 +341,8 @@ func apply_account_character(ch: Dictionary) -> void:
 		"gender": str(ch.get("gender", "male")),
 		"slots": inv_slots,
 		"selected_slot": 0,
+		"unspent_stat_points": int(ch.get("unspent_stat_points", 0)),
+		"allocated_stats": ch.get("allocated_stats", {}),
 	})
 
 func export_account_character(base_ch: Dictionary) -> Dictionary:
@@ -341,6 +354,8 @@ func export_account_character(base_ch: Dictionary) -> Dictionary:
 	out["exp"] = exp
 	out["hp"] = maxi(1, hp)
 	out["gold"] = maxi(0, gold)
+	out["unspent_stat_points"] = maxi(0, unspent_stat_points)
+	out["allocated_stats"] = allocated_stats.duplicate()
 	var cloned := _clone_slots()
 	var inv_out: Array = []
 	for i in range(TOTAL_SLOTS):
@@ -378,9 +393,9 @@ func set_character(new_job_id: String, new_gender: String = "") -> void:
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
 	_swing_arc_spawned = false
-	recalculate_stats()
 	_sync_default_weapon_slot()
 	_reset_skill_state()
+	recalculate_stats()
 	_apply_character_frames(true)
 	inventory_changed.emit()
 	appearance_changed.emit(job_id, gender, get_character_display_name())
@@ -576,6 +591,7 @@ func select_slot(idx: int) -> void:
 	_swing_arc_spawned = false
 	_apply_character_frames(false)
 	_refresh_held_tool()
+	recalculate_stats()
 	hotbar_selected.emit(selected_slot)
 
 func _should_show_held_tool() -> bool:
@@ -907,6 +923,7 @@ func _physics_process(delta: float) -> void:
 		skill_buff_timer = maxf(0.0, skill_buff_timer - delta)
 		if skill_buff_timer <= 0.0:
 			_skill_speed_mult = 1.0
+			recalculate_stats()
 		skill_ticked = true
 	if guaranteed_crit_timer > 0.0:
 		guaranteed_crit_timer = maxf(0.0, guaranteed_crit_timer - delta)
@@ -969,8 +986,10 @@ func _physics_process(delta: float) -> void:
 				else:
 					move_dir = to_goal.normalized()
 
+	if computed_stats.is_empty():
+		recalculate_stats()
 	var is_sprinting := Input.is_action_pressed("sprint")
-	var cur_speed := (SPRINT_SPEED if is_sprinting else SPEED) * float(ItemDB.CLASS_SPECS[job_id]["speed_mult"]) * (_skill_speed_mult if skill_buff_timer > 0.0 else 1.0)
+	var cur_speed := (SPRINT_SPEED if is_sprinting else SPEED) * float(computed_stats.get("move_speed_mult", 1.0))
 	if _jump_timer > 0.0:
 		_jump_timer = maxf(0.0, _jump_timer - delta)
 		cur_speed *= 1.15
@@ -1062,6 +1081,10 @@ func _respawn_at_core() -> void:
 	_swing_arc_spawned = false
 	_facing = "s"
 	_reset_skill_state()
+	recalculate_stats()
+	hp = max_hp
+	if not computed_stats.is_empty():
+		computed_stats["hp"] = hp
 	if world_ref:
 		if world_ref.has_method("get_spawn_world_pos"):
 			global_position = world_ref.get_spawn_world_pos()
@@ -1084,17 +1107,14 @@ func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
 	return Vector2i.ZERO
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
+	if computed_stats.is_empty():
+		recalculate_stats()
 	var item_id := get_selected_item_id()
 	var info := ItemDB.get_item(item_id)
 	var cat: String = str(info.get("category", ""))
 	var spec: Dictionary = ItemDB.get_class_spec(job_id)
 	var using_default_wpn := _is_using_default_weapon()
-	var weapon_atk: int = int(info.get("attack", info.get("damage", 5)))
-	var raw_damage: int = weapon_atk + base_attack
-	var crit_chance: float = float(spec.get("crit_chance", 0.05)) + (0.0 if using_default_wpn else float(info.get("crit_bonus", 0.0)))
-	var crit_mult: float = float(spec.get("crit_mult", 1.5))
-	var is_crit := (guaranteed_crit_timer > 0.0) or (randf() < crit_chance)
-	var atk_damage: int = maxi(1, int(round(float(raw_damage) * (crit_mult if is_crit else 1.0))))
+	var fallback_atk: int = int(computed_stats.get("attack", 12))
 	var aim_vec := mouse_pos - global_position
 	var aim_dir := aim_vec.normalized() if aim_vec.length() > 0.01 else Vector2.DOWN
 	_facing = _vec_to_dir8(aim_dir)
@@ -1114,7 +1134,7 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 		_action_cd = 0.25
 
 	if is_ranged_cast:
-		_spawn_wind_projectile(aim_dir, atk_damage, is_crit, spec)
+		_spawn_wind_projectile(aim_dir, fallback_atk, guaranteed_crit_timer > 0.0, spec, 1.0)
 	else:
 		var reach: float = float(spec.get("reach", 62.0)) if using_default_wpn else float(info.get("attack_range", 66.0))
 		var dot_thresh: float = float(spec.get("dot_thresh", 0.15)) if using_default_wpn else 0.12
@@ -1124,8 +1144,8 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 				continue
 			var to_e: Vector2 = enemy.global_position - global_position
 			if to_e.length() <= reach and (to_e.length() < 24.0 or to_e.normalized().dot(aim_dir) > dot_thresh):
-				record_combat_hit(enemy)
-				enemy.take_damage(atk_damage, aim_dir * kb_force, is_crit, self)
+				var res := resolve_attack_against(enemy, 1.0)
+				apply_attack_result(enemy, res, aim_dir * kb_force)
 
 	if using_default_wpn:
 		_apply_character_frames(false)
@@ -1152,7 +1172,7 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 		_swing_uses_body_attack = false
 		_swing_arc_spawned = false
 
-func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: Dictionary) -> void:
+func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: Dictionary, p_skill_mult: float = 1.0) -> void:
 	if not is_inside_tree():
 		return
 	var bolt := Node2D.new()
@@ -1161,7 +1181,7 @@ func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: 
 	var rng_px: float = float(spec.get("projectile_range", 235.0))
 	var kb: float = float(spec.get("knockback", 265.0))
 	var spawn_pos := global_position + aim_dir * 16.0
-	bolt.setup(spawn_pos, aim_dir, damage, is_crit, world_ref, spd, rng_px, kb, self)
+	bolt.setup(spawn_pos, aim_dir, damage, is_crit, world_ref, spd, rng_px, kb, self, true, p_skill_mult)
 	bolt.visual_offset = Vector2(0.0, -12.0)
 	var parent_node: Node = world_ref.projectile_container if is_instance_valid(world_ref) else get_parent()
 	if is_instance_valid(parent_node):
@@ -1206,13 +1226,11 @@ func try_use_active_skill() -> bool:
 	skill_cd_max = cd_val
 	var accent := Color(str(skill.get("accent", "#38bdf8")))
 	var class_spec := ItemDB.get_class_spec(job_id)
-	var def_info := ItemDB.get_item(get_default_weapon_id(job_id))
-	var skill_base_dmg := int(def_info.get("attack", 14)) + base_attack
 
 	match job_id:
 		"swordsman":
 			var radius := float(skill.get("radius", 108.0))
-			var dmg := maxi(1, int(round(float(skill_base_dmg) * float(skill.get("damage_mult", 1.85)))))
+			var dmg_mult := float(skill.get("damage_mult", 1.85))
 			var kb_force := float(skill.get("knockback", 340.0))
 			var hit_count := 0
 			for enemy in get_tree().get_nodes_in_group("enemies"):
@@ -1221,9 +1239,10 @@ func try_use_active_skill() -> bool:
 				var offset: Vector2 = enemy.global_position - global_position
 				if offset.length() <= radius:
 					var push_dir := offset.normalized() if offset.length() > 1.0 else _facing_vector()
-					record_combat_hit(enemy)
-					enemy.take_damage(dmg, push_dir * kb_force, true, self)
-					hit_count += 1
+					var res := resolve_attack_against(enemy, dmg_mult, {"guaranteed_crit": true})
+					apply_attack_result(enemy, res, push_dir * kb_force)
+					if bool(res.get("hit", false)):
+						hit_count += 1
 			_spawn_whirlwind_vfx()
 			_celebrate(accent)
 			_attack_timer = ATTACK_DURATION
@@ -1235,6 +1254,7 @@ func try_use_active_skill() -> bool:
 			skill_buff_timer = dur
 			guaranteed_crit_timer = dur
 			_skill_speed_mult = float(skill.get("speed_mult", 1.32))
+			recalculate_stats()
 			var move_input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 			var dash_dir := move_input.normalized() if move_input.length() > 0.1 else _facing_vector()
 			_facing = _vec_to_dir8(dash_dir)
@@ -1245,11 +1265,12 @@ func try_use_active_skill() -> bool:
 			status_message.emit("施放【%s】！%.1f 秒內必定暴擊且移速提升！" % [skill_name, dur])
 		"wind_mage":
 			var bolt_count := int(skill.get("bolt_count", 6))
-			var dmg := maxi(1, int(round(float(skill_base_dmg) * float(skill.get("damage_mult", 1.25)))))
+			var dmg_mult := float(skill.get("damage_mult", 1.25))
+			var dmg := maxi(1, int(round(float(int(get_combat_stats().get("attack", 12))) * dmg_mult)))
 			var base_angle := _facing_vector().angle()
 			for i in range(bolt_count):
 				var dir := Vector2.RIGHT.rotated(base_angle + TAU * float(i) / float(bolt_count))
-				_spawn_wind_projectile(dir, dmg, false, class_spec)
+				_spawn_wind_projectile(dir, dmg, false, class_spec, dmg_mult)
 			_celebrate(accent)
 			_attack_timer = ATTACK_DURATION
 			_play_anim("attack_" + _facing, 1.15, true)
@@ -1259,9 +1280,12 @@ func try_use_active_skill() -> bool:
 			var dur := float(skill.get("buff_duration", 2.5))
 			skill_buff_timer = dur
 			_skill_speed_mult = float(skill.get("speed_mult", 1.38))
+			recalculate_stats()
 			var heal_amt := int(skill.get("heal", 20))
 			var before_hp := hp
 			hp = mini(max_hp, hp + heal_amt)
+			if not computed_stats.is_empty():
+				computed_stats["hp"] = hp
 			var gained := hp - before_hp
 			if gained > 0:
 				hp_changed.emit(hp, max_hp)
@@ -1338,13 +1362,12 @@ func is_dead() -> bool:
 func can_invite_bot_level(bot_level: int) -> bool:
 	return level >= JOB_ADVANCE_LEVEL or bot_level <= maxi(level + 3, 5)
 
-func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
-	if _is_dead or _invuln_timer > 0.0:
-		return
+func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> void:
 	if is_instance_valid(source_enemy):
 		last_attacker_enemy = weakref(source_enemy)
-	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
-	hp = maxi(0, hp - mitigated)
+	hp = maxi(0, hp - dmg)
+	if not computed_stats.is_empty():
+		computed_stats["hp"] = hp
 	_invuln_timer = 0.72
 	_hurt_flash_timer = 0.22
 	_knock_vel = knockback
@@ -1362,6 +1385,67 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> 
 		if _offhand_sprite != null:
 			_offhand_sprite.visible = false
 		_play_anim("die_" + _facing, 1.0, true)
+
+func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
+	if _is_dead or _invuln_timer > 0.0:
+		return
+	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
+	_apply_hp_loss(mitigated, knockback, source_enemy)
+
+func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: Vector2, source_enemy: Node = null, rng_rolls: Dictionary = {}) -> Dictionary:
+	if _is_dead or _invuln_timer > 0.0:
+		return {"hit": false, "ignored": true}
+	var res := CombatResolver.resolve_hit(attacker_stats, get_combat_stats(), {"skill_mult": skill_mult}, rng_rolls, _get_combat_params())
+	if not bool(res.get("hit", false)):
+		_invuln_timer = 0.25
+		_float_message("MISS", Color("#38bdf8"), 15)
+		return res
+	if bool(res.get("invincible_blocked", false)):
+		_float_message("無敵", Color("#38bdf8"), 15)
+		return res
+	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
+	return res
+
+func resolve_attack_against(enemy: Node, skill_mult: float = 1.0, extra_spec: Dictionary = {}, rng_rolls: Dictionary = {}) -> Dictionary:
+	var attacker := get_combat_stats()
+	var defender: Dictionary
+	if is_instance_valid(enemy) and enemy.has_method("get_combat_stats"):
+		defender = enemy.get_combat_stats(level)
+	else:
+		defender = {
+			"level": 1,
+			"defense": 0,
+			"evasion": 0,
+			"crit_resist": 0.0,
+			"hp": int(enemy.get("hp")) if (is_instance_valid(enemy) and "hp" in enemy) else 100,
+		}
+	var spec := extra_spec.duplicate()
+	spec["skill_mult"] = skill_mult
+	if guaranteed_crit_timer > 0.0:
+		spec["guaranteed_crit"] = true
+	return CombatResolver.resolve_hit(attacker, defender, spec, rng_rolls, _get_combat_params())
+
+func apply_attack_result(enemy: Node, res: Dictionary, knockback: Vector2) -> void:
+	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+		return
+	if not bool(res.get("hit", false)):
+		if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):
+			world_ref.spawn_floating_text(enemy.global_position + Vector2(0, -28), "MISS", Color("#94a3b8"), 14)
+		return
+	if bool(res.get("invincible_blocked", false)):
+		if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):
+			world_ref.spawn_floating_text(enemy.global_position + Vector2(0, -28), "無敵", Color("#38bdf8"), 14)
+		return
+	record_combat_hit(enemy)
+	enemy.take_damage(int(res.get("total_damage", 1)), knockback, bool(res.get("is_crit", false)), self)
+	var heal := int(res.get("lifesteal_heal", 0))
+	if heal > 0 and not _is_dead:
+		var before := hp
+		hp = mini(max_hp, hp + heal)
+		if not computed_stats.is_empty():
+			computed_stats["hp"] = hp
+		if hp > before:
+			hp_changed.emit(hp, max_hp)
 
 func get_item_count(item_id: String) -> int:
 	var total := 0
@@ -1388,6 +1472,7 @@ func consume_item(item_id: String, amount: int) -> bool:
 				slots[i]["count"] = cur
 			if rem <= 0:
 				break
+	recalculate_stats()
 	inventory_changed.emit()
 	_apply_character_frames(false)
 	_refresh_held_tool()
@@ -1400,11 +1485,24 @@ func reset_new_character() -> void:
 	account_job_id = "novice"
 	equipment_slots = {}
 	starter_weapon_id = ""
+	unspent_stat_points = 0
+	allocated_stats = {"attack": 0, "defense": 0, "max_hp": 0, "hit": 0, "evasion": 0}
 	var empty_slots: Array[Dictionary] = []
 	empty_slots.resize(TOTAL_SLOTS)
 	for i in range(TOTAL_SLOTS):
 		empty_slots[i] = {}
-	restore_progress({"level": 1, "exp": 0, "hp": MAX_HP, "gold": 0, "job_id": "novice", "gender": "male", "slots": empty_slots, "selected_slot": 0})
+	restore_progress({
+		"level": 1,
+		"exp": 0,
+		"hp": MAX_HP,
+		"gold": 0,
+		"job_id": "novice",
+		"gender": "male",
+		"slots": empty_slots,
+		"selected_slot": 0,
+		"unspent_stat_points": 0,
+		"allocated_stats": {"attack": 0, "defense": 0, "max_hp": 0, "hit": 0, "evasion": 0},
+	})
 
 func apply_inventory_slots(inv_slots: Array) -> void:
 	slots.resize(TOTAL_SLOTS)
@@ -1425,10 +1523,42 @@ func _clone_slots() -> Array[Dictionary]:
 			copy[i] = {}
 	return copy
 
+func _get_combat_config() -> Dictionary:
+	var tree := get_tree()
+	if tree != null and tree.root != null:
+		var gc := tree.root.get_node_or_null("GameConfig")
+		if gc != null and gc.has_method("get_section"):
+			var sec: Variant = gc.call("get_section", "combat")
+			if sec is Dictionary:
+				return sec as Dictionary
+	return {}
+
+func _get_combat_params() -> CombatResolver.CombatParams:
+	if _combat_params != null:
+		return _combat_params
+	var cfg := _get_combat_config()
+	if not cfg.is_empty():
+		_combat_params = CombatResolver.compile_params(cfg)
+		return _combat_params
+	return CombatResolver.compile_params({})
+
+func get_max_level() -> int:
+	return int(_get_combat_config().get("max_level", MAX_LEVEL))
+
+func _sanitize_allocated_stats(raw: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	var src: Dictionary = raw as Dictionary if raw is Dictionary else {}
+	for key: String in STAT_ALLOC_KEYS:
+		out[key] = maxi(0, int(src.get(key, 0)))
+	return out
+
 func restore_progress(data: Dictionary) -> void:
-	level = clampi(int(data.get("level", 1)), 1, MAX_LEVEL)
-	exp = int(data.get("exp", 0)) if level < MAX_LEVEL else 0
+	var cap_lv := get_max_level()
+	level = clampi(int(data.get("level", 1)), 1, cap_lv)
+	exp = maxi(0, int(data.get("exp", 0))) if level < cap_lv else 0
 	gold = maxi(0, int(data.get("gold", 0)))
+	unspent_stat_points = maxi(0, int(data.get("unspent_stat_points", 0)))
+	allocated_stats = _sanitize_allocated_stats(data.get("allocated_stats", {}))
 	var raw_slots: Array = data.get("slots", [])
 	slots.resize(TOTAL_SLOTS)
 	for i in range(TOTAL_SLOTS):
@@ -1453,32 +1583,114 @@ func restore_progress(data: Dictionary) -> void:
 	hp_changed.emit(hp, max_hp)
 	progression_changed.emit(level, exp, get_exp_to_next(), gold)
 
-func recalculate_stats() -> void:
-	var spec: Dictionary = ItemDB.CLASS_SPECS[job_id]
-	max_hp = MAX_HP + (level - 1) * 10 + int(spec.hp_bonus)
-	base_attack = (level - 1) * 2 + int(spec.atk_bonus)
+func recalculate_stats(emit_signal: bool = true) -> void:
+	var cfg := _get_combat_config()
+	var spec: Dictionary = ItemDB.get_class_spec(job_id)
+	var weapon_atk := 0
+	var weapon_crit := 0.0
+	var weapon_hit := 0
+	var using_default := _is_using_default_weapon()
+	if using_default and job_id == "novice" and starter_weapon_id != "":
+		var winfo := ItemDB.get_item(starter_weapon_id)
+		weapon_atk = int(winfo.get("attack", winfo.get("damage", 0)))
+		weapon_crit = float(winfo.get("crit_bonus", 0.0))
+		weapon_hit = int(winfo.get("hit_bonus", 0))
+	else:
+		var active_id := get_default_weapon_id(job_id) if using_default else get_selected_item_id()
+		if active_id != "" and active_id != "class_unarmed":
+			var winfo := ItemDB.get_item(active_id)
+			var cat := str(winfo.get("category", ""))
+			if cat == "weapon" or cat == "class_weapon":
+				weapon_atk = int(winfo.get("attack", winfo.get("damage", 0)))
+				weapon_crit = float(winfo.get("crit_bonus", 0.0))
+				weapon_hit = int(winfo.get("hit_bonus", 0))
+	var class_crit_bonus := maxf(0.0, float(spec.get("crit_chance", 0.05)) - 0.05)
+	var move_speed_pct := (float(spec.get("speed_mult", 1.0)) * (_skill_speed_mult if skill_buff_timer > 0.0 else 1.0)) - 1.0
+	var flat := {
+		"max_hp": int(spec.get("hp_bonus", 0)),
+		"attack": int(spec.get("atk_bonus", 0)) + weapon_atk,
+		"defense": get_equipment_defense_bonus(),
+		"hit": weapon_hit,
+		"weapon_crit_rate": weapon_crit,
+		"crit_rate": class_crit_bonus,
+		"move_speed_pct": move_speed_pct,
+	}
+	computed_stats = StatCalculator.compute_stats({
+		"level": level,
+		"allocated_points": allocated_stats,
+		"flat": flat,
+		"pct": {},
+		"current_hp": hp,
+	}, cfg)
+	max_hp = int(computed_stats["max_hp"])
+	hp = int(computed_stats["hp"])
+	var gains_v: Variant = cfg.get("stat_point_gains", {})
+	var atk_gain: int = int((gains_v as Dictionary).get("attack", 1)) if gains_v is Dictionary else 1
+	base_attack = int(allocated_stats.get("attack", 0)) * atk_gain + int(spec.get("atk_bonus", 0))
+	if emit_signal:
+		stats_changed.emit(computed_stats, unspent_stat_points, allocated_stats.duplicate())
+
+func get_combat_stats() -> Dictionary:
+	if computed_stats.is_empty():
+		recalculate_stats()
+	var stats := computed_stats.duplicate()
+	stats["hp"] = hp
+	stats["max_hp"] = max_hp
+	stats["level"] = level
+	stats["invincible"] = false
+	return stats
+
+func allocate_stat(stat_key: String, points: int = 1) -> bool:
+	if points <= 0 or not (stat_key in STAT_ALLOC_KEYS) or unspent_stat_points < points:
+		return false
+	unspent_stat_points -= points
+	allocated_stats[stat_key] = int(allocated_stats.get(stat_key, 0)) + points
+	var old_max_hp := max_hp
+	recalculate_stats()
+	if max_hp != old_max_hp:
+		hp_changed.emit(hp, max_hp)
+	stat_allocated.emit(stat_key, points)
+	return true
 
 func get_exp_to_next(lv: int = -1) -> int:
-	var current := level if lv < 0 else lv
-	return 60 + (current - 1) * 35
+	var current: int = maxi(1, level if lv < 0 else lv)
+	var curve_v: Variant = _get_combat_config().get("exp_curve", {})
+	var curve: Dictionary = curve_v as Dictionary if curve_v is Dictionary else {}
+	var base_exp: int = int(curve.get("base", 60))
+	var linear_per_level: int = int(curve.get("linear_per_level", 35))
+	var quad_factor: int = int(curve.get("high_tier_quad_factor", 4))
+	var needed: int = SafeMath.safe_add(base_exp, SafeMath.safe_mul(current - 1, linear_per_level))
+	if current > 30:
+		var over: int = current - 30
+		needed = SafeMath.safe_add(needed, SafeMath.safe_mul(SafeMath.safe_mul(over, over), quad_factor))
+	return maxi(1, needed)
 
 func _float_message(message: String, tint: Color, size: int = 16) -> void:
 	if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):
 		world_ref.spawn_floating_text(global_position + Vector2.UP * 48, message, tint, size)
 
 func gain_exp(amount: int) -> void:
-	if amount <= 0 or level >= MAX_LEVEL:
+	var cap_lv := get_max_level()
+	if amount <= 0 or level >= cap_lv:
+		if level >= cap_lv:
+			exp = 0
 		return
-	exp += amount
+	exp = SafeMath.safe_add(exp, amount)
 	var old_level := level
-	while level < MAX_LEVEL and exp >= get_exp_to_next():
+	while level < cap_lv and exp >= get_exp_to_next():
 		exp -= get_exp_to_next()
 		level += 1
-	if level == MAX_LEVEL:
+	if level >= cap_lv:
+		level = cap_lv
 		exp = 0
-	if level != old_level:
-		recalculate_stats()
+	var gained := level - old_level
+	if gained > 0:
+		var pts_per_lv := int(_get_combat_config().get("stat_points_per_level", 5))
+		unspent_stat_points += gained * pts_per_lv
+		recalculate_stats(false)
 		hp = max_hp
+		if not computed_stats.is_empty():
+			computed_stats["hp"] = hp
 		hp_changed.emit(hp, max_hp)
 		_float_message("LEVEL UP! Lv.%d" % level, Color.GOLD, 23)
 		_celebrate(Color.GOLD)
@@ -1486,6 +1698,7 @@ func gain_exp(amount: int) -> void:
 		if unlocked:
 			status_message.emit("已達 Lv.10，可按 J 轉職！")
 		leveled_up.emit(level, unlocked)
+		stats_changed.emit(computed_stats, unspent_stat_points, allocated_stats.duplicate())
 	progression_changed.emit(level, exp, get_exp_to_next(), gold)
 
 func _celebrate(tint: Color) -> void:
@@ -1580,7 +1793,10 @@ func advance_job(target_job: String) -> bool:
 	set_character(target_job)
 	select_slot(0)
 	hp = max_hp
+	if not computed_stats.is_empty():
+		computed_stats["hp"] = hp
 	hp_changed.emit(hp, max_hp)
+	stats_changed.emit(computed_stats, unspent_stat_points, allocated_stats.duplicate())
 	_celebrate(Color.AQUAMARINE)
 	_float_message("轉職成功！", Color.AQUAMARINE, 22)
 	progression_changed.emit(level, exp, get_exp_to_next(), gold)
@@ -1657,6 +1873,7 @@ func _inventory_updated() -> void:
 	_apply_character_frames(false)
 	_refresh_held_tool()
 	_refresh_offhand_sprite()
+	recalculate_stats()
 	inventory_changed.emit()
 
 func _movable(i: int) -> bool:
@@ -1714,6 +1931,8 @@ func use_slot_item(idx: int) -> bool:
 		return false
 	var before_hp := hp
 	hp = mini(max_hp, hp + heal)
+	if not computed_stats.is_empty():
+		computed_stats["hp"] = hp
 	var actual_heal := hp - before_hp
 	slots[idx]["count"] = int(slots[idx].get("count", 1)) - 1
 	if int(slots[idx]["count"]) <= 0:

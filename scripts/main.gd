@@ -102,6 +102,7 @@ func _ready() -> void:
 	player.job_advanced.connect(func(_job: String, _title: String): _schedule_save())
 	player.inventory_changed.connect(_schedule_save)
 	player.progression_changed.connect(func(_level: int, _xp: int, _next: int, _gold: int): _schedule_save())
+	player.stat_allocated.connect(func(_stat_key: String, _points: int): _schedule_save())
 	_respawn_timer = Timer.new()
 	_respawn_timer.wait_time = 20.0
 	add_child(_respawn_timer)

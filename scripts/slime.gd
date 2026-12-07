@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
+
 const TIERS := {
 	"green": {"level": 2, "hp": 38, "damage": 10, "speed": 66.0, "exp": 55, "gold": [4, 8],
 		"drops": {"berry": 0.30, "hp_potion": 0.18, "novice_club": 0.08}},
@@ -34,6 +36,7 @@ var _knock_vel: Vector2 = Vector2.ZERO
 var _hop_time: float = 0.0
 var _health_bar: ProgressBar
 var _health_timer: float = 0.0
+var _base_combat_stats: Dictionary = {}
 
 func setup(p_kind: String, pos: Vector2, p_world: Node2D) -> void:
 	kind = p_kind if TIERS.has(p_kind) else "green"
@@ -45,6 +48,50 @@ func setup(p_kind: String, pos: Vector2, p_world: Node2D) -> void:
 	move_speed = tier.speed
 	contact_dmg = tier.damage
 	aggro_range = 215.0 if kind == "green" else 255.0
+	_rebuild_base_combat_stats()
+
+func _rebuild_base_combat_stats() -> void:
+	var tier: Dictionary = TIERS[kind]
+	var lv: int = int(tier.level)
+	_base_combat_stats = {
+		"level": lv,
+		"max_hp": max_hp,
+		"hp": hp,
+		"attack": contact_dmg,
+		"defense": 4 + lv * 2,
+		"hit": 10 + lv * 4,
+		"evasion": 6 + lv * 3,
+		"crit_rate": 0.03,
+		"crit_damage": 0.01,
+		"crit_resist": 0.02,
+		"lifesteal": 0.0,
+		"fire_resist": 0.0,
+		"ice_resist": 0.0,
+		"lightning_resist": 0.0,
+		"poison_resist": 0.0,
+		"invincible": false,
+	}
+
+func _get_combat_config() -> Dictionary:
+	var tree := get_tree()
+	if tree != null and tree.root != null:
+		var gc := tree.root.get_node_or_null("GameConfig")
+		if gc != null and gc.has_method("get_section"):
+			var sec: Variant = gc.call("get_section", "combat")
+			if sec is Dictionary:
+				return sec as Dictionary
+	return {}
+
+func get_combat_stats(player_level: int = -1) -> Dictionary:
+	if _base_combat_stats.is_empty():
+		_rebuild_base_combat_stats()
+	var stats := _base_combat_stats.duplicate()
+	stats["hp"] = hp
+	stats["max_hp"] = max_hp
+	var m_lv := int(stats.get("level", 1))
+	if player_level > 0 and player_level != m_lv:
+		return CombatResolver.apply_level_diff_to_monster(stats, m_lv, player_level, _get_combat_config())
+	return stats
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -117,12 +164,17 @@ func _physics_process(delta: float) -> void:
 		desired_vel = offset.normalized() * move_speed
 		if offset.length_squared() <= 28.0 * 28.0 and _atk_cd <= 0.0:
 			_atk_cd = 0.9
-			_target.take_damage(contact_dmg, offset.normalized() * 260.0, self)
-		else:
-			_wander_timer -= delta
-			if _wander_timer <= 0.0:
-				_pick_wander()
-			desired_vel = _wander_dir * (move_speed * 0.55)
+			var push := offset.normalized() * 260.0
+			if _target.has_method("take_combat_hit"):
+				var target_lv := int(_target.get("level")) if "level" in _target else 1
+				_target.take_combat_hit(get_combat_stats(target_lv), 1.0, push, self)
+			else:
+				_target.take_damage(contact_dmg, push, self)
+	else:
+		_wander_timer -= delta
+		if _wander_timer <= 0.0:
+			_pick_wander()
+		desired_vel = _wander_dir * (move_speed * 0.55)
 
 	velocity = desired_vel + _knock_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 600.0 * delta)

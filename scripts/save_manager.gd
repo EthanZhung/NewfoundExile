@@ -41,17 +41,24 @@ static func _read(path: String) -> Dictionary:
 		return {}
 	parsed["tutorial_completed"] = tutorial
 	var level := int(parsed["level"])
-	if level < 1 or level > 30 or (str(parsed["job_id"]) != "novice" and level < 10):
+	if level < 1 or level > 150 or (str(parsed["job_id"]) != "novice" and level < 10):
 		return {}
 	var raw_slots: Array = parsed["slots"]
 	if raw_slots.size() != 32 or not (parsed.get("core_is_active") is bool):
 		return {}
 	parsed["level"] = level
 	parsed["selected_slot"] = clampi(int(parsed["selected_slot"]), 0, 7)
-	parsed["exp"] = 0 if level == 30 else clampi(int(parsed["exp"]), 0, 59 + (level - 1) * 35)
+	parsed["exp"] = 0 if level >= 150 else maxi(0, int(parsed["exp"]))
 	parsed["hp"] = maxi(1, int(parsed["hp"]))
 	parsed["gold"] = maxi(0, int(parsed["gold"]))
 	parsed["gender"] = "female" if str(parsed.get("gender", "male")) == "female" else "male"
+	parsed["unspent_stat_points"] = maxi(0, int(parsed.get("unspent_stat_points", 0)))
+	var alloc_out: Dictionary = {}
+	var raw_alloc: Variant = parsed.get("allocated_stats", {})
+	var alloc_dict: Dictionary = raw_alloc as Dictionary if raw_alloc is Dictionary else {}
+	for stat_key: String in AccountSaveScript.ALLOCATED_STAT_KEYS:
+		alloc_out[stat_key] = maxi(0, int(alloc_dict.get(stat_key, 0)))
+	parsed["allocated_stats"] = alloc_out
 	for i in range(1, 32):
 		var slot: Variant = raw_slots[i]
 		if not (slot is Dictionary):
@@ -102,6 +109,8 @@ static func save_game(player: Node, world: Node, bot_roster: RefCounted = null) 
 		"exp": int(player.exp),
 		"hp": maxi(1, int(player.hp)),
 		"gold": int(player.gold),
+		"unspent_stat_points": maxi(0, int(player.unspent_stat_points)) if "unspent_stat_points" in player else 0,
+		"allocated_stats": (player.allocated_stats as Dictionary).duplicate(true) if "allocated_stats" in player else {"attack": 0, "defense": 0, "max_hp": 0, "hit": 0, "evasion": 0},
 		"selected_slot": int(player.selected_slot),
 		"slots": serialized_slots,
 		"current_scene": str(world.current_scene),

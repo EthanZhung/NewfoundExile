@@ -7,6 +7,7 @@ var damage: int = 26
 var knockback_force: float = 265.0
 var is_crit: bool = false
 var pierce_left: int = 2
+var skill_mult: float = 1.0
 var world_ref: Node2D = null
 var visual_offset := Vector2.ZERO
 
@@ -16,7 +17,7 @@ var _sprite: Sprite2D = null
 var _attacker: WeakRef
 var _enable_light := true
 
-func setup(start_pos: Vector2, p_dir: Vector2, p_damage: int, p_is_crit: bool, p_world: Node2D, p_speed: float = 430.0, p_range: float = 235.0, p_kb: float = 265.0, p_attacker: Node = null, p_enable_light: bool = true) -> void:
+func setup(start_pos: Vector2, p_dir: Vector2, p_damage: int, p_is_crit: bool, p_world: Node2D, p_speed: float = 430.0, p_range: float = 235.0, p_kb: float = 265.0, p_attacker: Node = null, p_enable_light: bool = true, p_skill_mult: float = 1.0) -> void:
 	global_position = start_pos
 	direction = p_dir.normalized() if p_dir.length() > 0.01 else Vector2.DOWN
 	damage = p_damage
@@ -27,6 +28,7 @@ func setup(start_pos: Vector2, p_dir: Vector2, p_damage: int, p_is_crit: bool, p
 	knockback_force = p_kb
 	_attacker = weakref(p_attacker) if is_instance_valid(p_attacker) else null
 	_enable_light = p_enable_light
+	skill_mult = p_skill_mult
 
 func _ready() -> void:
 	add_to_group("projectiles")
@@ -88,13 +90,16 @@ func _check_hits() -> bool:
 		if _hit_ids.has(eid):
 			continue
 		if global_position.distance_to(enemy.global_position) <= 22.0:
-			if is_instance_valid(attacker):
-				if attacker.has_method("can_attack_enemy") and not attacker.can_attack_enemy(enemy):
-					continue
-				if attacker.has_method("record_combat_hit"):
-					attacker.record_combat_hit(enemy)
+			if is_instance_valid(attacker) and attacker.has_method("can_attack_enemy") and not attacker.can_attack_enemy(enemy):
+				continue
 			_hit_ids[eid] = true
-			enemy.take_damage(damage, direction * knockback_force, is_crit, attacker)
+			if is_instance_valid(attacker) and attacker.has_method("resolve_attack_against") and attacker.has_method("apply_attack_result"):
+				var res: Dictionary = attacker.resolve_attack_against(enemy, skill_mult)
+				attacker.apply_attack_result(enemy, res, direction * knockback_force)
+			else:
+				if is_instance_valid(attacker) and attacker.has_method("record_combat_hit"):
+					attacker.record_combat_hit(enemy)
+				enemy.take_damage(damage, direction * knockback_force, is_crit, attacker)
 			pierce_left -= 1
 			if pierce_left <= 0:
 				_burst_and_free()

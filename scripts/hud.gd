@@ -15,6 +15,7 @@ const SlotButton = preload("res://scripts/inventory_slot_button.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
+const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
 const TUTORIAL_KEYS := {
 	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
@@ -44,6 +45,7 @@ var _shade: ColorRect
 var _exp_bar: ProgressBar
 var _exp_lbl: Label
 var _bag_button: Button
+var _stat_button: Button
 var _job_button: Button
 var _bag_title: Label
 var _job_status: Label
@@ -144,6 +146,7 @@ var _keybind_status_lbl: Label
 var _keybind_buttons: Dictionary = {}
 var _rebinding_action: String = ""
 var _stash_panel: PanelContainer
+var _stat_panel: PanelContainer
 
 func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_provider: Node = null) -> void:
 	player_ref = p_player
@@ -163,6 +166,8 @@ func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_prov
 		player_ref.appearance_changed.connect(_on_appearance_changed)
 	if player_ref.has_signal("active_skill_updated"):
 		player_ref.active_skill_updated.connect(_on_active_skill_updated)
+	if player_ref.has_signal("stats_changed"):
+		player_ref.stats_changed.connect(_on_stats_changed)
 	world_ref.status_message.connect(show_toast)
 	world_ref.core_activated.connect(_on_core_activated)
 	world_ref.map_revealed.connect(func(): _minimap_dirty = true)
@@ -171,6 +176,7 @@ func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_prov
 
 	_refresh_character_info()
 	_refresh_all()
+	refresh_stat_panel()
 	_on_hp_changed(player_ref.hp, player_ref.max_hp)
 	on_scene_changed(world_ref.current_scene if "current_scene" in world_ref else "dungeon")
 	_minimap_dirty = true
@@ -240,6 +246,9 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("toggle_party_panel") and _party_panel.visible:
 				close_panels()
 				get_viewport().set_input_as_handled()
+			elif event.is_action_pressed("toggle_stats") and _stat_panel.visible:
+				close_panels()
+				get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("toggle_backpack"):
 			_set_panel(_backpack_panel)
@@ -249,7 +258,7 @@ func _input(event: InputEvent) -> void:
 			_set_panel(_party_panel)
 		elif event.is_action_pressed("toggle_stats"):
 			stats_panel_requested.emit()
-			show_toast("【能力值面板 (%s)】熱鍵已綁定（PR-08 實裝面板）" % InputCfg.get_action_key_label("toggle_stats"))
+			_set_panel(_stat_panel)
 		elif event.is_action_pressed("toggle_forge"):
 			forge_panel_requested.emit()
 			show_toast("【強化鍛造系統 (%s)】熱鍵已綁定（PR-11 實裝面板）" % InputCfg.get_action_key_label("toggle_forge"))
@@ -271,6 +280,44 @@ func open_shop_panel() -> void:
 
 func open_stash_panel() -> void:
 	_set_panel(_stash_panel)
+
+func open_stat_panel() -> void:
+	_set_panel(_stat_panel)
+
+func _update_stat_button() -> void:
+	if _stat_button == null:
+		return
+	var key_lbl := InputCfg.get_action_key_label("toggle_stats")
+	var pts: int = int(player_ref.unspent_stat_points) if (is_instance_valid(player_ref) and "unspent_stat_points" in player_ref) else 0
+	if pts > 0:
+		_stat_button.text = "能力 (%s) +%d" % [key_lbl, pts]
+		_stat_button.modulate = Color("#fde047")
+	else:
+		_stat_button.text = "能力 (%s)" % key_lbl
+		_stat_button.modulate = Color.WHITE
+
+func refresh_stat_panel() -> void:
+	_update_stat_button()
+	if _stat_panel == null or not is_instance_valid(player_ref):
+		return
+	var title_str: String = player_ref.get_display_title() if player_ref.has_method("get_display_title") else "Lv.%d" % int(player_ref.level)
+	var max_lv: int = player_ref.get_max_level() if player_ref.has_method("get_max_level") else int(player_ref.MAX_LEVEL)
+	var stats: Dictionary = player_ref.get_combat_stats() if player_ref.has_method("get_combat_stats") else {}
+	var unspent: int = int(player_ref.unspent_stat_points) if "unspent_stat_points" in player_ref else 0
+	var allocated: Dictionary = player_ref.allocated_stats if "allocated_stats" in player_ref else {}
+	_stat_panel.refresh_view(title_str, int(player_ref.level), max_lv, int(player_ref.hp), stats, unspent, allocated)
+
+func _on_stats_changed(_stats: Dictionary, _unspent: int, _allocated: Dictionary) -> void:
+	_update_stat_button()
+	if _stat_panel != null and _stat_panel.visible:
+		refresh_stat_panel()
+
+func _on_stat_allocate_requested(stat_key: String, points: int) -> void:
+	if not is_instance_valid(player_ref) or not player_ref.has_method("allocate_stat"):
+		return
+	if not player_ref.allocate_stat(stat_key, points):
+		show_toast("自由能力點數不足，無法分配。")
+	refresh_stat_panel()
 
 func refresh_stash_panel() -> void:
 	if _stash_panel == null or not is_instance_valid(player_ref):
@@ -375,6 +422,9 @@ func refresh_keybind_labels() -> void:
 			_bag_button.text = "背包 (%s) 0/24" % InputCfg.get_action_key_label("toggle_backpack")
 		if _party_button:
 			_party_button.text = "冒險者 (%s) 0/5" % InputCfg.get_action_key_label("toggle_party_panel")
+	_update_stat_button()
+	if _stat_panel != null and _stat_panel.has_method("set_close_key_label"):
+		_stat_panel.set_close_key_label(InputCfg.get_action_key_label("toggle_stats"))
 	if is_instance_valid(world_ref) and _tutorial_panel:
 		_refresh_tutorial_panel()
 	for action: String in _keybind_buttons.keys():
@@ -390,7 +440,7 @@ func _set_panel(panel: PanelContainer) -> void:
 	var leaving_dialogue := _dialogue_panel.visible and panel != _dialogue_panel
 	if panel != _keybind_panel:
 		_rebinding_action = ""
-	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _pause_panel, _keybind_panel, _dialogue_panel]:
+	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel]:
 		entry.visible = entry == panel
 	_shade.visible = panel != null
 	player_ref.ui_modal_open = panel != null
@@ -404,6 +454,8 @@ func _set_panel(panel: PanelContainer) -> void:
 		_refresh_shop()
 	elif panel == _stash_panel:
 		refresh_stash_panel()
+	elif panel == _stat_panel:
+		refresh_stat_panel()
 	elif panel == _keybind_panel:
 		refresh_keybind_labels()
 	if leaving_dialogue and not _fade_overlay.visible:
@@ -641,6 +693,10 @@ func _build_ui() -> void:
 	_bag_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bag_button.add_theme_font_size_override("font_size", 14)
 	_style_button(_bag_button, Color("#172a3a"), Color("#1f3b52"), Color("#38d9a9"))
+	_stat_button = _action_button(actions, "能力 (S)", open_stat_panel)
+	_stat_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stat_button.add_theme_font_size_override("font_size", 14)
+	_style_button(_stat_button, Color("#17253d"), Color("#22385c"), Color("#38bdf8"))
 	_job_button = _action_button(actions, "轉職 (J)", open_job_panel)
 	_job_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_job_button.add_theme_font_size_override("font_size", 14)
@@ -911,6 +967,7 @@ func _build_ui() -> void:
 	_build_shop_panel(root)
 	_build_party_panel(root)
 	_build_stash_panel(root)
+	_build_stat_panel(root)
 
 	_pause_panel = PanelContainer.new()
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -1513,6 +1570,8 @@ func _on_hp_changed(cur: int, mx: int) -> void:
 	_hp_bar.max_value = mx
 	_hp_bar.value = cur
 	_hp_lbl.text = "HP %d/%d" % [cur, mx]
+	if _stat_panel != null and _stat_panel.visible:
+		refresh_stat_panel()
 
 func _on_player_moved(cell: Vector2i) -> void:
 	if _coord_lbl:
@@ -1794,6 +1853,18 @@ func _build_stash_panel(root: Control) -> void:
 	_stash_panel.deposit_requested.connect(func(inv_index: int): stash_deposit_requested.emit(inv_index))
 	_stash_panel.withdraw_requested.connect(func(stash_index: int): stash_withdraw_requested.emit(stash_index))
 	_stash_panel.close_requested.connect(close_panels)
+
+func _build_stat_panel(root: Control) -> void:
+	_stat_panel = StatPanelScript.new()
+	root.add_child(_stat_panel)
+	_stat_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_stat_panel.offset_left = -295
+	_stat_panel.offset_right = 295
+	_stat_panel.offset_top = -260
+	_stat_panel.offset_bottom = 260
+	_stat_panel.hide()
+	_stat_panel.allocate_requested.connect(_on_stat_allocate_requested)
+	_stat_panel.close_requested.connect(close_panels)
 
 func _build_party_panel(root: Control) -> void:
 	_party_panel = _new_panel(root, Vector2(435, 265))
@@ -2236,7 +2307,8 @@ func _on_item_picked_up(_id: String, _amount: int, in_bag: bool) -> void:
 func _refresh_progress() -> void:
 	var lv: int = player_ref.level
 	var needed: int = player_ref.get_exp_to_next()
-	var maxed: bool = lv >= player_ref.MAX_LEVEL
+	var max_lv: int = player_ref.get_max_level() if player_ref.has_method("get_max_level") else int(player_ref.MAX_LEVEL)
+	var maxed: bool = lv >= max_lv
 	_exp_bar.max_value = maxi(1, needed)
 	_exp_bar.value = _exp_bar.max_value if maxed else player_ref.exp
 	_exp_lbl.text = ("EXP MAX" if maxed else "EXP %d / %d" % [player_ref.exp, needed]) + "　金幣 %d" % player_ref.gold
@@ -2245,6 +2317,7 @@ func _refresh_progress() -> void:
 	_job_button.modulate = Color("#ffe095") if available else Color.WHITE
 	_job_button.text = "★ 可轉職 (J)" if available else ("轉職 (J)　尚差 %d 級" % (10-lv) if beginner else "職業資訊 (J)")
 	_refresh_character_info()
+	_update_stat_button()
 	var bag_used: int = player_ref.get_backpack_used_count()
 	var bag_cap: int = player_ref.get_backpack_capacity()
 	_bag_title.text = "角色背包　%d / %d" % [bag_used, bag_cap]
@@ -2259,6 +2332,8 @@ func _refresh_progress() -> void:
 		_refresh_shop()
 	if _stash_panel and _stash_panel.visible:
 		refresh_stash_panel()
+	if _stat_panel and _stat_panel.visible:
+		refresh_stat_panel()
 
 func _build_shop_panel(root: Control) -> void:
 	_shop_panel = _new_panel(root, Vector2(495, 290))

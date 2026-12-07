@@ -236,3 +236,19 @@ Git commit 或差異位置（如有）：
   - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 **11 支腳本全數 Exit 0**，合計 **1,017 checks, 0 failures**（`verify_asset_integration.gd` 291/291 PASS、`bench_baseline.gd` `errors=0`）。
   - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：創角頁 6 把新手武器圖示與進場星環原野畫面目視驗收通過，0 腳本錯誤。
 - 下一個建議任務：進入 Phase 2 `PR-08`（Lv.150 上限、每級 5 點配點、`S` 鍵能力值表與即時戰鬥接線 `StatCalculator`／`CombatResolver`），同時美術端可續跑批次 3～5。
+
+## 紀錄 LOG-013｜2026-12-07｜PR-08 Lv.150 上限、每級 5 點配點、`S` 能力值表與實戰戰鬥接線（`STAT-002`、`STAT-003`、`LV-150`）
+
+- 任務 ID：`PR-08` / `STAT-002`、`STAT-003`、`LV-150`（`READY/TODO → DONE`）。
+- 實作摘要：
+  - 新增 `scripts/ui/stat_panel.gd`（`StatPanel`，590×520 置中視窗）：顯示角色等級／`MAX` 標記、剩餘自由能力點、5 項基礎配點列（`+1`／`+5`）與全部其餘戰鬥／抗性／移速／掉落屬性（共完整 12 項），並同步反映 `toggle_stats` 改鍵標籤。
+  - 更新 `scripts/player.gd`：`MAX_LEVEL` 升級至 150、Lv.31～150 接入 `SafeMath` 二次經驗曲線、每次升 `N` 級發放 `5 * N` 點（Lv.150 累計 745 點，滿級停止新經驗與新點數）、`recalculate_stats()` 與 `allocate_stat()` 全走 `StatCalculator`（加 MaxHP 不自動補滿當前 HP、空快捷格維持預設／新手武器屬性）、實戰普攻／技能／風刃／受擊接線 `CombatResolver.resolve_hit()`（保留舊 `take_damage` 直接扣血契約供圓盾舊測試相容）、以 `stat_allocated` 獨立觸發存檔防切格誤存。
+  - 更新 `scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/wind_projectile.gd`：新增快取式 `get_combat_stats(player_level)` 並套用 `CombatResolver.apply_level_diff_to_monster`（等差 ±10%），修復 `slime.gd` 追擊縮排。
+  - 更新 `scripts/hud.gd`、`scripts/main.gd`、`scripts/save_manager.gd`、`scripts/core/account_save.gd`：接入 `S` 鍵開關 `StatPanel`、頂部 `能力 (S) +N` 按鈕、受擊刷新與 Account Save v3／v2 遷移配點保存。
+  - 新增 `tools/verify_stats_and_lv150.gd`（52 項檢查）並接入 `tools/run_all_checks.ps1`（全套達 12 支腳本）；同步更新 `verify_base_regression.gd`（`BASE-01` 對齊 Lv.150）、`verify_input_bindings.gd`、`verify_bots.gd`。
+- `no-comments`（`comment-sicko`）審查：PR-08 新增程式碼 0 註解；依審查修正 `slime.gd` 追擊縮排、空快捷格武器屬性、`stat_allocated` 存檔防抖、`gain_exp` 重複事件、死碼 `skill_base_dmg`、舊檔遷移保留配點與測試腳本私欄清理。
+- 驗證結果（審查修正後最終實測，Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 **12 支腳本全數 Exit 0**，合計 **1,070 checks, 0 failures**（`verify_stats_and_lv150.gd` 52/52 PASS）。
+  - 效能基準（`bench_baseline.gd`，5 輪取樣，`errors=0`）：正常頻率實測 `step_p50=3.464 ms`（`2.825`～`3.878 ms`，修復史萊姆移動後 `moved_entities=194` 仍遠低於 8.0 ms 門檻）、`switch_p50=103.400 ms`（快於 `PR-01` 基線 21.2%）、`village_p50=36.784 ms`（快於基線 25.9%）；後續全套複跑因主機降頻測得 `step_p50=21.823 ms`（同輪 `verify_base_regression` 亦同步放慢 1.87×）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證 `StatPanel` 不遮擋血條、配點 `+5 MaxHP/+5 ATK/+5 HIT` 後受傷 HP 維持 60/150 不回滿、實戰攻擊綠史萊姆精確造成 15 點等差減傷傷害、Lv.150 顯示 `EXP MAX`（`PR08_LIVE_SMOKE` 13/13 PASS，3 張實機圖目視通過）。
+- 解鎖相依：`WP-001` 與 `JOB-001` 準備推進，下一個任務為 Phase 2 `PR-09`（六職業資料、10/30/60/100 四階轉職與六村教官互動）。

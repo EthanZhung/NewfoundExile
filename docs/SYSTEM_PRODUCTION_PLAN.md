@@ -205,14 +205,14 @@ PR-01 (Baseline & Bench)
 
 ### PR-08｜Phase 2 Lv.150 上限、每級 5 點配點與 `S` 能力值表（`STAT-002`、`STAT-003`、`LV-150`）
 
-- [ ] **Depends on**：`PR-04`、`PR-05`、`PR-07`。
-- [ ] **Files**：`scripts/player.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/hud.gd`、`scripts/ui/stat_panel.gd`、`tools/verify_stats_and_lv150.gd`。
-- [ ] **Change**：角色等級上限提升至 Lv.150（滿級顯示 `MAX` 並停止新經驗與新點數）；每次升 `N` 級發放 `5 * N` 自由能力點（Lv.150 累計 745 點），可分配 `ATK +1`、`DEF +1`、`MaxHP +10`、`HIT +5`、`EVA +5`。將玩家與怪物實戰傷害接入 `StatCalculator` 與 `CombatResolver`，並實作熱鍵 `S` 角色能力值面板顯示全部 12 項屬性與剩餘點數。
-- [ ] **Observable result**：按 `S` 開啟能力值表，升級取得 5 點並即時加點生效；升至 Lv.150 後經驗條鎖定顯示 `MAX`，實戰中打高等怪與低等怪正確套用等差 ±10%。
-- [ ] **Unit**：`tools/verify_stats_and_lv150.gd` 驗證 Lv.1→10 連升給 45 點、Lv.149→150 後再給 100 萬經驗不加等級與點數、剩餘點數為 0 時連點不扣成負數、加 MaxHP 不自動補滿當前 HP、讀檔後配點與數值一致。
-- [ ] **Live**：Forward+ 實機按 `S` 開啟能力值表、配點後立即攻擊史萊姆，確認飄字傷害與面板計算數值一致且 UI 不遮擋血條。
-- [ ] **Perf**：指標 `avg_step_ms`（接入 `CombatResolver` 後地下城 42 怪戰鬥 300 物理幀），探針 `tools/bench_baseline.gd`。對照 `PR-01` 基線，失敗門檻為退化超過 10% 或 > 8.0 ms。
-- [ ] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md` 與當日 `../開發日誌/<民國年-月-日>_開發日誌.md`。
+- [x] **Depends on**：`PR-04`、`PR-05`、`PR-07`。
+- [x] **Files**：`scripts/player.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/wind_projectile.gd`、`scripts/hud.gd`、`scripts/main.gd`、`scripts/save_manager.gd`、`scripts/core/account_save.gd`、`scripts/ui/stat_panel.gd`、`tools/verify_stats_and_lv150.gd`、`tools/verify_base_regression.gd`、`tools/verify_input_bindings.gd`、`tools/verify_bots.gd`、`tools/run_all_checks.ps1`。
+- [x] **Change**：角色等級上限提升至 Lv.150（滿級顯示 `MAX` 並停止新經驗與新點數）；每次升 `N` 級發放 `5 * N` 自由能力點（Lv.150 累計 745 點），可分配 `ATK +1`、`DEF +1`、`MaxHP +10`、`HIT +5`、`EVA +5`（加 MaxHP 不自動補滿 HP）。將玩家與怪物實戰傷害接入 `StatCalculator` 與 `CombatResolver`（含等差 ±10%），實作熱鍵 `S` 角色能力值面板 `StatPanel` 顯示全部 12 項屬性與剩餘點數，並持久化至 Account Save v3。
+- [x] **Observable result**：按 `S` 開啟能力值表，升級取得 5 點並即時加點生效；升至 Lv.150 後經驗條鎖定顯示 `EXP MAX`，實戰中打高等怪與低等怪正確套用等差 ±10%。
+- [x] **Unit**：`tools/verify_stats_and_lv150.gd` 52/52 PASS，全套 12 支腳本 `tools/run_all_checks.ps1 -Suite all` 共 **1,070 checks, 0 failures**（Exit 0）。
+- [x] **Live**：Forward+ 實機（Vulkan 1.4.357 / RTX 4060）按 `S` 開啟 590×520 `StatPanel`（不遮擋血條）、配點 `+5 MaxHP/+5 ATK/+5 HIT` 驗證受傷 HP 維持 60/150 不回滿、攻擊 Lv.2 綠史萊姆精確造成 15 點等差減傷傷害、Lv.150 顯示 `EXP MAX`（`PR08_LIVE_SMOKE` 13/13 PASS，3 張實機圖目視通過）。
+- [x] **Perf**：`tools/bench_baseline.gd`（5 輪取樣，`errors=0`）：正常頻率實測 `step_p50=3.464 ms`（`2.825`～`3.878 ms`，低於 `8.0 ms` 門檻，且修復史萊姆追擊後 `moved_entities=194` 零退化）、`switch_p50=103.400 ms`（快於 `PR-01` 基線 21.2%）、`village_p50=36.784 ms`（快於基線 25.9%）。
+- [x] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md`（`LOG-013`）、`docs/TASK_BOARD.md` 與 `../開發日誌/115-12-07_開發日誌.md`。
 - [ ] **Review gate**：新增 `S` 能力值 UI 與戰鬥公式切換，合併前等待負責人確認數值手感與版面。
 
 ### PR-09｜Phase 2 六職業資料、四階轉職（10/30/60/100）與六村教官流程（`WP-001`、`JOB-001`、`JOB-002`、`DEC-304`）

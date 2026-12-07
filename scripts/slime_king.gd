@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const SlimeScript = preload("res://scripts/slime.gd")
+const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
 signal boss_defeated(boss_name: String)
@@ -83,6 +84,7 @@ var _charge_cd: float = 3.5
 var _telegraph_timer: float = 0.0
 var _charge_timer: float = 0.0
 var _charge_dir: Vector2 = Vector2.DOWN
+var _base_combat_stats: Dictionary = {}
 
 func setup(p_boss_id: String, pos: Vector2, p_world: Node2D) -> void:
 	boss_id = p_boss_id if BOSS_CONFIGS.has(p_boss_id) else "dungeon_king"
@@ -96,6 +98,48 @@ func setup(p_boss_id: String, pos: Vector2, p_world: Node2D) -> void:
 	move_speed = float(cfg["speed"])
 	enrage_speed = float(cfg["enrage_speed"])
 	contact_dmg = int(cfg["damage"])
+	_rebuild_base_combat_stats()
+
+func _rebuild_base_combat_stats() -> void:
+	_base_combat_stats = {
+		"level": boss_level,
+		"max_hp": max_hp,
+		"hp": hp,
+		"attack": contact_dmg,
+		"defense": 8 + boss_level * 3,
+		"hit": 15 + boss_level * 5,
+		"evasion": 10 + boss_level * 3,
+		"crit_rate": 0.05,
+		"crit_damage": 0.10,
+		"crit_resist": 0.05,
+		"lifesteal": 0.0,
+		"fire_resist": 0.0,
+		"ice_resist": 0.0,
+		"lightning_resist": 0.0,
+		"poison_resist": 0.0,
+		"invincible": false,
+	}
+
+func _get_combat_config() -> Dictionary:
+	var tree := get_tree()
+	if tree != null and tree.root != null:
+		var gc := tree.root.get_node_or_null("GameConfig")
+		if gc != null and gc.has_method("get_section"):
+			var sec: Variant = gc.call("get_section", "combat")
+			if sec is Dictionary:
+				return sec as Dictionary
+	return {}
+
+func get_combat_stats(player_level: int = -1) -> Dictionary:
+	if _base_combat_stats.is_empty():
+		_rebuild_base_combat_stats()
+	var stats := _base_combat_stats.duplicate()
+	stats["hp"] = hp
+	stats["max_hp"] = max_hp
+	var m_lv := int(stats.get("level", boss_level))
+	if player_level > 0 and player_level != m_lv:
+		return CombatResolver.apply_level_diff_to_monster(stats, m_lv, player_level, _get_combat_config())
+	return stats
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -181,8 +225,12 @@ func _physics_process(delta: float) -> void:
 			var offset := _target.global_position - global_position
 			if offset.length_squared() <= 40.0 * 40.0 and _atk_cd <= 0.0:
 				_atk_cd = 0.75
-				var dmg := int(round(float(contact_dmg) * 1.25))
-				_target.take_damage(dmg, _charge_dir * 340.0, self)
+				if _target.has_method("take_combat_hit"):
+					var target_lv := int(_target.get("level")) if "level" in _target else 1
+					_target.take_combat_hit(get_combat_stats(target_lv), 1.25, _charge_dir * 340.0, self)
+				else:
+					var dmg := int(round(float(contact_dmg) * 1.25))
+					_target.take_damage(dmg, _charge_dir * 340.0, self)
 	elif _target != null:
 		var offset := _target.global_position - global_position
 		var dist := offset.length()
@@ -191,7 +239,11 @@ func _physics_process(delta: float) -> void:
 		if dist <= 38.0 and _atk_cd <= 0.0:
 			_atk_cd = 0.95 if not is_enraged else 0.75
 			var push := (offset / maxf(1.0, dist)) * 300.0
-			_target.take_damage(contact_dmg, push, self)
+			if _target.has_method("take_combat_hit"):
+				var target_lv := int(_target.get("level")) if "level" in _target else 1
+				_target.take_combat_hit(get_combat_stats(target_lv), 1.0, push, self)
+			else:
+				_target.take_damage(contact_dmg, push, self)
 		elif _charge_cd <= 0.0 and dist >= 75.0 and dist <= 280.0:
 			_charge_cd = 4.0 if is_enraged else 5.2
 			_telegraph_timer = TELEGRAPH_DURATION

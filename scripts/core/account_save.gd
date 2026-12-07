@@ -430,6 +430,11 @@ static func migrate_legacy_v1_v2(legacy: Dictionary) -> Dictionary:
 	ch["level"] = clampi(int(legacy.get("level", 1)), 1, MAX_LEVEL)
 	ch["exp"] = maxi(0, int(legacy.get("exp", 0)))
 	ch["hp"] = maxi(1, int(legacy.get("hp", 100)))
+	ch["unspent_stat_points"] = maxi(0, int(legacy.get("unspent_stat_points", 0)))
+	var legacy_alloc: Variant = legacy.get("allocated_stats", null)
+	if legacy_alloc is Dictionary:
+		for skey: String in ALLOCATED_STAT_KEYS:
+			ch["allocated_stats"][skey] = maxi(0, int((legacy_alloc as Dictionary).get(skey, 0)))
 	ch["tutorial_completed"] = bool(legacy.get("tutorial_completed", true))
 
 	var scene_id := str(legacy.get("current_scene", _Registry.SCENE_TUTORIAL))

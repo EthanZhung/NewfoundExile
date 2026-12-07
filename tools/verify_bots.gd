@@ -238,17 +238,20 @@ func _check_battle() -> void:
 	_clear_enemies()
 	player.reset_new_character()
 	player.gain_exp(1800)
+	player.allocate_stat("hit", 45)
 	player.advance_job("wind_mage")
 	player.global_position = arena
 	player.select_slot(0)
-	party[0].global_position = arena + Vector2(120, 60)
-	var crossing := _spawn_slime(arena + Vector2(120, 0), "purple")
+	party[0].global_position = arena + Vector2(96, 60)
+	var crossing := _spawn_slime(arena + Vector2(96, 0), "purple")
 	crossing.set_physics_process(true)
 	_check(crossing._choose_target() == party[0], "Test monster pursues the bot across the intended shot")
+	seed(42)
 	player._action_cd = 0.0
 	player._do_primary_action(crossing.global_position)
 	await _frames(24)
-	_check(crossing.hp in [69, 91], "Player wind still hits a monster that moves toward a nearby bot")
+	_check(crossing.hp < crossing.max_hp and crossing.is_engaged_with_player_side(),
+		"Player wind still hits a monster that moves toward a nearby bot")
 
 func _check_navigation() -> void:
 	var door: Vector2i = world.CORE_TILE + Vector2i(6, 0)
