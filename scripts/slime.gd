@@ -1,0 +1,247 @@
+extends CharacterBody2D
+
+const TIERS := {
+	"green": {"level": 2, "hp": 38, "damage": 10, "speed": 66.0, "exp": 55, "gold": [4, 8],
+		"drops": {"berry": 0.30, "hp_potion": 0.18, "novice_club": 0.08}},
+	"orange": {"level": 6, "hp": 82, "damage": 18, "speed": 88.0, "exp": 135, "gold": [12, 20],
+		"drops": {"slime_gel": 0.45, "hp_potion": 0.30, "slime_core": 0.25, "novice_dagger": 0.15, "core_shard": 0.30}},
+	"purple": {"level": 9, "hp": 135, "damage": 25, "speed": 96.0, "exp": 260, "gold": [25, 40],
+		"drops": {"slime_core": 1.0, "high_potion": 0.60, "hp_potion": 0.55, "core_shard": 0.60}},
+}
+const EXP_RADIUS := 320.0
+const EFFECT_RADIUS := 450.0
+
+var kind: String = "green"
+var hp: int = 36
+var max_hp: int = 36
+var move_speed: float = 66.0
+var contact_dmg: int = 12
+var aggro_range: float = 215.0
+
+var world_ref: Node2D
+var _sprite: Sprite2D
+var _player_ref: Node2D
+var _target: Node2D
+var _last_attacker: WeakRef
+var _attackers: Dictionary = {}
+var _damaged_by_player_side := false
+var _is_dead := false
+var _wander_dir: Vector2 = Vector2.ZERO
+var _wander_timer: float = 0.0
+var _atk_cd: float = 0.0
+var _flash_timer: float = 0.0
+var _knock_vel: Vector2 = Vector2.ZERO
+var _hop_time: float = 0.0
+var _health_bar: ProgressBar
+var _health_timer: float = 0.0
+
+func setup(p_kind: String, pos: Vector2, p_world: Node2D) -> void:
+	kind = p_kind if TIERS.has(p_kind) else "green"
+	global_position = pos
+	world_ref = p_world
+	var tier: Dictionary = TIERS[kind]
+	max_hp = tier.hp
+	hp = max_hp
+	move_speed = tier.speed
+	contact_dmg = tier.damage
+	aggro_range = 215.0 if kind == "green" else 255.0
+
+func _ready() -> void:
+	add_to_group("enemies")
+	collision_layer = 4 # Enemy
+	collision_mask = 1 | 2 | 4 | 32
+
+	var col := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 10.5
+	col.shape = circle
+	add_child(col)
+
+	_sprite = Sprite2D.new()
+	_sprite.texture = PixelArt.get_tex("slime_" + kind)
+	var base_scale := 2.35 if kind == "purple" else 2.0
+	_sprite.scale = Vector2(base_scale, base_scale)
+	add_child(_sprite)
+	var title := Label.new()
+	title.text = "Lv.%d%s" % [TIERS[kind].level, " 菁英" if kind == "purple" else ""]
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_constant_override("outline_size", 3)
+	title.set_position(Vector2(-35, -36))
+	title.size.x = 70
+	title.material = CanvasItemMaterial.new()
+	(title.material as CanvasItemMaterial).light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	add_child(title)
+	_health_bar = ProgressBar.new()
+	_health_bar.show_percentage = false
+	_health_bar.position = Vector2(-14, -18)
+	_health_bar.size = Vector2(28, 4)
+	_health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_health_bar.max_value = max_hp
+	_health_bar.material = title.material
+	var bar_style := StyleBoxFlat.new()
+	bar_style.bg_color = Color("#e86b6b")
+	_health_bar.add_theme_stylebox_override("fill", bar_style)
+	_health_bar.hide()
+	add_child(_health_bar)
+
+	_player_ref = get_tree().get_first_node_in_group("player")
+	_pick_wander()
+
+func _pick_wander() -> void:
+	var ang := randf() * TAU
+	_wander_dir = Vector2(cos(ang), sin(ang)) if randf() < 0.7 else Vector2.ZERO
+	_wander_timer = randf_range(1.0, 2.4)
+
+func _physics_process(delta: float) -> void:
+	if _is_dead:
+		return
+	_health_timer = maxf(0.0, _health_timer - delta)
+	_health_bar.visible = _health_timer > 0.0
+	if _atk_cd > 0.0:
+		_atk_cd -= delta
+	if _flash_timer > 0.0:
+		_flash_timer -= delta
+		_sprite.modulate = Color(2.5, 0.7, 0.7, 1.0)
+	else:
+		_sprite.modulate = Color.WHITE
+
+	if not is_instance_valid(_player_ref):
+		_player_ref = get_tree().get_first_node_in_group("player")
+
+	_target = _choose_target()
+	var desired_vel := Vector2.ZERO
+	if _target != null:
+		var offset := _target.global_position - global_position
+		desired_vel = offset.normalized() * move_speed
+		if offset.length_squared() <= 28.0 * 28.0 and _atk_cd <= 0.0:
+			_atk_cd = 0.9
+			_target.take_damage(contact_dmg, offset.normalized() * 260.0, self)
+		else:
+			_wander_timer -= delta
+			if _wander_timer <= 0.0:
+				_pick_wander()
+			desired_vel = _wander_dir * (move_speed * 0.55)
+
+	velocity = desired_vel + _knock_vel
+	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 600.0 * delta)
+	if _in_sky_sanctuary(global_position + velocity * delta):
+		velocity = Vector2.ZERO
+		_wander_timer = 0.0
+	move_and_slide()
+
+	var base_scale := 2.35 if kind == "purple" else 2.0
+	if velocity.length() > 8.0:
+		_hop_time += delta * 9.0
+		var s := 1.0 + sin(_hop_time) * 0.12
+		_sprite.scale = Vector2((2.0 - s) * base_scale, s * base_scale)
+	else:
+		_sprite.scale = Vector2(base_scale, base_scale)
+
+func _choose_target() -> Node2D:
+	var attacker: Node2D = _last_attacker.get_ref() if _last_attacker != null else null
+	if _can_target(attacker):
+		return attacker
+	var nearest: Node2D = _player_ref if _can_target(_player_ref) else null
+	var closest := global_position.distance_squared_to(nearest.global_position) if nearest != null else INF
+	for bot in get_tree().get_nodes_in_group("bots"):
+		if not _can_target(bot):
+			continue
+		var distance := global_position.distance_squared_to(bot.global_position)
+		if distance < closest:
+			nearest = bot
+			closest = distance
+	return nearest
+
+func _can_target(actor: Node2D) -> bool:
+	return _is_alive(actor) and global_position.distance_squared_to(actor.global_position) <= aggro_range * aggro_range \
+		and not _in_sky_sanctuary(actor.global_position)
+
+func _in_sky_sanctuary(pos: Vector2) -> bool:
+	return is_instance_valid(world_ref) and world_ref.is_sky_safe_cell(world_ref.world_to_tile(pos))
+
+func _is_alive(actor: Node) -> bool:
+	return is_instance_valid(actor) and actor.is_inside_tree() and not actor.is_queued_for_deletion() and actor.hp > 0
+
+func _is_player_side(actor: Node) -> bool:
+	return is_instance_valid(actor) and (actor == _player_ref or (actor.is_in_group("bots") and actor.in_party))
+
+func is_targeting(actor: Node) -> bool:
+	return is_instance_valid(actor) and _target == actor and not _is_dead
+
+func is_engaged_with_player_side() -> bool:
+	return _damaged_by_player_side or (is_instance_valid(_target) and _is_player_side(_target))
+
+func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacker: Node = null) -> void:
+	if _is_dead or hp <= 0 or is_queued_for_deletion() or amount <= 0:
+		return
+	if is_instance_valid(attacker):
+		_last_attacker = weakref(attacker)
+		_attackers[attacker.get_instance_id()] = _last_attacker
+		_damaged_by_player_side = _damaged_by_player_side or _is_player_side(attacker)
+	hp = maxi(0, hp - amount)
+	_health_timer = 2.5
+	if is_instance_valid(_health_bar):
+		_health_bar.value = hp
+		_health_bar.show()
+	var text := ("CRIT! " if is_crit else "") + str(amount)
+	if is_instance_valid(world_ref) and (_is_player_side(attacker) or _player_within(EFFECT_RADIUS)):
+		world_ref.spawn_floating_text(global_position + Vector2(0, -28), text,
+			Color("#ffbc43") if is_crit else Color.WHITE, 20 if is_crit else 14)
+	_knock_vel = knockback
+	_flash_timer = 0.14
+	if hp <= 0:
+		_die(attacker)
+
+func _die(killer: Node) -> void:
+	_is_dead = true
+	var tier: Dictionary = TIERS[kind]
+	if is_instance_valid(world_ref) and _damaged_by_player_side:
+		world_ref.spawn_loot("slime_gel", randi_range(1, 2), global_position)
+		world_ref.spawn_loot("gold_coin", randi_range(tier.gold[0], tier.gold[1]), global_position)
+		for item_id: String in tier.drops:
+			if randf() < float(tier.drops[item_id]) or tier.drops[item_id] == 1.0:
+				world_ref.spawn_loot(item_id, 1, global_position)
+	_award_exp(tier.exp, killer)
+	queue_free()
+
+func _player_within(radius: float) -> bool:
+	return is_instance_valid(_player_ref) and global_position.distance_squared_to(_player_ref.global_position) <= radius * radius
+
+func _add_exp_recipient(recipients: Dictionary, actor: Node) -> void:
+	if _is_alive(actor) and global_position.distance_squared_to(actor.global_position) <= EXP_RADIUS * EXP_RADIUS:
+		recipients[actor.get_instance_id()] = actor
+
+func _award_exp(base_exp: int, killer: Node) -> void:
+	var recipients := {}
+	for ref: WeakRef in _attackers.values():
+		_add_exp_recipient(recipients, ref.get_ref())
+	if _damaged_by_player_side:
+		_add_exp_recipient(recipients, _player_ref)
+		for bot in get_tree().get_nodes_in_group("bots"):
+			if bot.in_party:
+				_add_exp_recipient(recipients, bot)
+	var count := recipients.size()
+	if count == 0:
+		return
+	var party_count := 0
+	if _damaged_by_player_side:
+		for actor: Node in recipients.values():
+			if _is_player_side(actor):
+				party_count += 1
+	var pool := roundi(base_exp * (1.0 + 0.30 * maxi(0, party_count - 1)))
+	@warning_ignore("integer_division")
+	var share: int = pool / count
+	var receivers: Array = recipients.values()
+	var remainder_receiver: Node = killer if is_instance_valid(killer) and killer in receivers else _player_ref
+	if remainder_receiver not in receivers:
+		remainder_receiver = receivers[0]
+	var player_exp := 0
+	for actor: Node in receivers:
+		var amount := share + (pool % count if actor == remainder_receiver else 0)
+		actor.gain_exp(amount)
+		if actor == _player_ref:
+			player_exp = amount
+	if is_instance_valid(world_ref) and (player_exp > 0 or _player_within(EFFECT_RADIUS)):
+		world_ref.spawn_floating_text(global_position, "+%d EXP" % (player_exp if player_exp > 0 else share), Color("#84efd1"))

@@ -1,0 +1,1494 @@
+extends CharacterBody2D
+
+const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
+
+signal inventory_changed
+signal hotbar_selected(idx: int)
+signal hp_changed(hp: int, max_hp: int)
+signal status_message(text: String)
+signal moved_to_cell(cell: Vector2i)
+signal appearance_changed(job_id: String, gender: String, display_name: String)
+
+const SPEED := 180.0
+const SPRINT_SPEED := 275.0
+const MAX_HP := 100
+const TOTAL_SLOTS := 32
+const BACKPACK_START := 8
+const MAX_LEVEL := 30
+const JOB_ADVANCE_LEVEL := 10
+const NPC_CLICK_REACH := 128.0
+const HOTBAR_SLOTS := 8
+const REACH_PX := 82.0
+const JUMP_DURATION := 0.48
+const ATTACK_DURATION := 0.44
+const TOOL_SWING_DURATION := 0.36
+const DEATH_DURATION := 1.05
+
+signal progression_changed(level: int, exp: int, exp_to_next: int, gold: int)
+signal leveled_up(new_level: int, unlocked_job_advance: bool)
+signal job_advanced(new_job_id: String, display_name: String)
+signal item_picked_up(item_id: String, amount: int, placed_in_backpack: bool)
+signal backpack_full
+signal job_panel_requested
+signal movement_action_performed(direction_key: String)
+signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: float, buff_remaining: float)
+
+var level := 1
+var exp := 0
+var gold := 0
+var max_hp := MAX_HP
+var base_attack := 0
+var _next_full_hint := 0
+var _await_world_release := false
+var ui_modal_open := false:
+	set(value):
+		if ui_modal_open and not value:
+			_await_world_release = Input.is_action_pressed("primary_action")
+		ui_modal_open = value
+		if value:
+			velocity = Vector2.ZERO
+var transition_locked := false:
+	set(value):
+		transition_locked = value
+		if value:
+			velocity = Vector2.ZERO
+		else:
+			_await_world_release = Input.is_action_pressed("primary_action")
+
+var hp: int = MAX_HP
+var selected_slot: int = 0
+var slots: Array[Dictionary] = []
+var job_id: String = "novice"
+var gender: String = "male"
+
+var world_ref: Node2D
+var _sprite: AnimatedSprite2D
+var _shadow: Sprite2D
+var _tool_pivot: Node2D
+var _tool_sprite: Sprite2D
+var _offhand_sprite: Sprite2D
+var _light: PointLight2D
+
+# 8-direction facing: "s", "sw", "w", "nw", "n", "ne", "e", "se"
+var _facing: String = "s"
+var _using_unarmed_frames: bool = false
+var _action_cd: float = 0.0
+var _swing_timer: float = 0.0
+var _swing_uses_body_attack: bool = false
+var _swing_arc_spawned: bool = false
+var _swing_aim_dir: Vector2 = Vector2.DOWN
+var _attack_timer: float = 0.0
+var _jump_timer: float = 0.0
+var _hurt_flash_timer: float = 0.0
+var _invuln_timer: float = 0.0
+var _death_timer: float = 0.0
+var _is_dead: bool = false
+var last_combat_target: WeakRef = null
+var last_combat_time: float = 0.0
+var last_attacker_enemy: WeakRef = null
+var _hand_bob_time: float = 0.0
+var _knock_vel: Vector2 = Vector2.ZERO
+var _last_cell: Vector2i = Vector2i(-999, -999)
+var skill_cd: float = 0.0
+var skill_cd_max: float = 0.0
+var skill_buff_timer: float = 0.0
+var _skill_speed_mult: float = 1.0
+var guaranteed_crit_timer: float = 0.0
+
+func _ready() -> void:
+	add_to_group("player")
+	collision_layer = 2
+	collision_mask = 1 | 16
+
+	if has_node("Shadow"):
+		_shadow = $Shadow
+	else:
+		_shadow = Sprite2D.new()
+		_shadow.position = Vector2(0, 7)
+		_shadow.z_index = 3
+		add_child(_shadow)
+	_shadow.texture = PixelArt.get_shadow_texture()
+
+	if has_node("Sprite") and $Sprite is AnimatedSprite2D:
+		_sprite = $Sprite
+	else:
+		_sprite = AnimatedSprite2D.new()
+		_sprite.position = Vector2(0, -25)
+		_sprite.scale = Vector2(0.84, 0.84)
+		_sprite.z_index = 4
+		add_child(_sprite)
+
+	if has_node("ToolPivot"):
+		_tool_pivot = $ToolPivot
+		_tool_sprite = $ToolPivot/ToolSprite
+	else:
+		_tool_pivot = Node2D.new()
+		_tool_pivot.position = Vector2(10.5, -17.8)
+		_tool_pivot.z_index = 5
+		add_child(_tool_pivot)
+		_tool_sprite = Sprite2D.new()
+		_tool_sprite.position = Vector2(5, -5)
+		_tool_sprite.scale = Vector2(1.05, 1.05)
+		_tool_pivot.add_child(_tool_sprite)
+
+	_offhand_sprite = Sprite2D.new()
+	_offhand_sprite.name = "OffhandSprite"
+	_offhand_sprite.centered = true
+	_offhand_sprite.visible = false
+	_offhand_sprite.z_index = 5
+	add_child(_offhand_sprite)
+
+	if has_node("LanternLight"):
+		_light = $LanternLight
+	else:
+		_light = PointLight2D.new()
+		_light.color = Color("#ffd699")
+		_light.energy = 0.56
+		_light.texture_scale = 3.2
+		_light.shadow_enabled = true
+		_light.shadow_filter = PointLight2D.SHADOW_FILTER_PCF5
+		_light.shadow_filter_smooth = 2.0
+		add_child(_light)
+	_light.texture = PixelArt.get_light_texture()
+
+	if not has_node("Camera2D"):
+		var cam := Camera2D.new()
+		cam.zoom = Vector2(2.4, 2.4)
+		cam.position_smoothing_enabled = true
+		cam.position_smoothing_speed = 9.0
+		add_child(cam)
+
+	reset_new_character()
+
+func get_default_weapon_id(p_job_id: String = "") -> String:
+	var jid := job_id if p_job_id == "" else p_job_id
+	return str(ItemDB.CLASS_SPECS.get(jid, ItemDB.CLASS_SPECS["novice"])["default_weapon"])
+
+func is_locked_slot(idx: int) -> bool:
+	return idx == 0
+
+func _sync_default_weapon_slot() -> void:
+	if slots.size() > 0:
+		slots[0] = {"id": get_default_weapon_id(job_id), "count": 1}
+
+func _is_using_default_weapon() -> bool:
+	if selected_slot == 0:
+		return true
+	var item_id := get_selected_item_id()
+	if item_id == "":
+		return true
+	var info := ItemDB.get_item(item_id)
+	return str(info.get("category", "")) == "class_weapon"
+
+func _apply_character_frames(force_reload: bool = false) -> void:
+	if _sprite == null:
+		return
+	var want_unarmed := not _is_using_default_weapon()
+	if not force_reload and _sprite.sprite_frames != null and want_unarmed == _using_unarmed_frames:
+		return
+
+	var prev_anim: StringName = _sprite.animation if _sprite.sprite_frames != null else &""
+	var prev_frame: int = _sprite.frame
+	var prev_progress: float = _sprite.frame_progress
+	var was_playing: bool = _sprite.is_playing()
+
+	_using_unarmed_frames = want_unarmed
+	var meta: Dictionary = PixelArt.get_character_meta(job_id)
+	var new_frames := PixelArt.get_character_sprite_frames(job_id, gender, want_unarmed)
+	_sprite.sprite_frames = new_frames
+
+	var offset_val: Variant = meta.get("sprite_offset", Vector2(0, -25))
+	var scale_val: Variant = meta.get("sprite_scale", Vector2(0.84, 0.84))
+	_sprite.position = offset_val if offset_val is Vector2 else Vector2(0, -25)
+	_sprite.scale = scale_val if scale_val is Vector2 else Vector2(0.84, 0.84)
+
+	if want_unarmed:
+		_attack_timer = 0.0
+
+	# Preserve walk/jump/die frame seamlessly when switching armed <-> unarmed (zero visual stutter)
+	if not force_reload and prev_anim != &"" and new_frames.has_animation(prev_anim):
+		if was_playing:
+			_sprite.play(prev_anim)
+		else:
+			_sprite.animation = prev_anim
+		var fc := new_frames.get_frame_count(prev_anim)
+		if fc > 0:
+			_sprite.set_frame_and_progress(mini(prev_frame, fc - 1), prev_progress)
+	elif _is_dead:
+		_play_anim("die_" + _facing)
+	elif _jump_timer > 0.0:
+		_play_anim("jump_" + _facing)
+	elif _attack_timer > 0.0 and not want_unarmed and new_frames.has_animation("attack_" + _facing):
+		_play_anim("attack_" + _facing)
+	elif _swing_timer > 0.0 and _swing_uses_body_attack and want_unarmed and new_frames.has_animation("attack_" + _facing):
+		_play_anim("attack_" + _facing, 1.25)
+	else:
+		_attack_timer = 0.0
+		_play_anim("idle_" + _facing)
+
+	if _tool_pivot != null and _tool_sprite != null:
+		_refresh_held_tool()
+	_refresh_offhand_sprite()
+
+func get_available_jobs() -> Array[String]:
+	return PixelArt.get_character_jobs()
+
+func get_character_display_name() -> String:
+	return PixelArt.get_character_display_name(job_id, gender)
+
+func set_character(new_job_id: String, new_gender: String = "") -> void:
+	var jobs := PixelArt.get_character_jobs()
+	job_id = new_job_id if new_job_id in jobs else "novice"
+	if new_gender != "":
+		gender = "female" if new_gender == "female" else "male"
+	_attack_timer = 0.0
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	recalculate_stats()
+	_sync_default_weapon_slot()
+	_reset_skill_state()
+	_apply_character_frames(true)
+	inventory_changed.emit()
+	appearance_changed.emit(job_id, gender, get_character_display_name())
+
+func set_job(new_job_id: String) -> void:
+	set_character(new_job_id, "")
+
+func cycle_job() -> void:
+	job_panel_requested.emit()
+
+func toggle_gender() -> void:
+	gender = "female" if gender == "male" else "male"
+	var display_name := get_character_display_name()
+	var meta: Dictionary = PixelArt.get_character_meta(job_id)
+	if bool(meta.get("supports_gender", false)):
+		_apply_character_frames(true)
+		appearance_changed.emit(job_id, gender, display_name)
+		status_message.emit("已切換角色外觀：%s" % display_name)
+	else:
+		appearance_changed.emit(job_id, gender, display_name)
+		status_message.emit("%s為專屬統一外觀" % display_name)
+
+func set_lantern_energy(energy_val: float) -> void:
+	if _light != null:
+		_light.energy = energy_val
+		_light.visible = energy_val > 0.01
+
+func reset_cell_tracking() -> void:
+	_last_cell = Vector2i(-999, -999)
+
+func trigger_jump() -> void:
+	if _is_dead or _jump_timer > 0.0:
+		return
+	_attack_timer = 0.0
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	_jump_timer = JUMP_DURATION
+	_play_anim("jump_" + _facing, 1.0, true)
+
+func _play_anim(anim_name: String, speed_scale: float = 1.0, force_restart: bool = false) -> void:
+	if _sprite == null or _sprite.sprite_frames == null:
+		return
+	if not _sprite.sprite_frames.has_animation(anim_name):
+		return
+	_sprite.speed_scale = speed_scale
+	if force_restart or _sprite.animation != anim_name or not _sprite.is_playing():
+		_sprite.play(anim_name)
+
+func _vec_to_dir8(v: Vector2) -> String:
+	const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
+	var oct: int = int(round(v.angle() / (PI * 0.25))) & 7
+	return DIRS8[oct]
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _is_dead or ui_modal_open or transition_locked:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var click_world: Vector2 = get_canvas_transform().affine_inverse() * event.position
+		if _try_click_npc(click_world):
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kc: int = event.keycode
+		if kc >= KEY_1 and kc <= KEY_8:
+			select_slot(kc - KEY_1)
+		elif kc == KEY_F:
+			toggle_gender()
+		elif kc == KEY_SPACE:
+			trigger_jump()
+		elif kc == KEY_Q:
+			try_use_active_skill()
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			select_slot((selected_slot - 1 + HOTBAR_SLOTS) % HOTBAR_SLOTS)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			select_slot((selected_slot + 1) % HOTBAR_SLOTS)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_do_secondary_action()
+
+	if event.is_action_pressed("secondary_action") and not (event is InputEventMouseButton):
+		_do_secondary_action()
+	elif event.is_action_pressed("use_active_skill") and not (event is InputEventKey and event.keycode == KEY_Q):
+		try_use_active_skill()
+
+func _try_click_npc(click_world: Vector2) -> bool:
+	if world_ref == null or not world_ref.has_method("find_clickable_npc_at"):
+		return false
+	var hit: Dictionary = world_ref.find_clickable_npc_at(click_world)
+	if hit.is_empty():
+		return false
+	_await_world_release = true
+	if global_position.distance_to(hit.position) <= NPC_CLICK_REACH:
+		world_ref.try_interact_prop(hit.cell, self)
+	else:
+		status_message.emit("請再靠近一點再點擊對話")
+	return true
+
+func select_slot(idx: int) -> void:
+	selected_slot = clampi(idx, 0, HOTBAR_SLOTS - 1)
+	if not _is_using_default_weapon():
+		_attack_timer = 0.0
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	_apply_character_frames(false)
+	_refresh_held_tool()
+	hotbar_selected.emit(selected_slot)
+
+func _should_show_held_tool() -> bool:
+	if _is_dead:
+		return false
+	# Slot 0 / empty / class default weapon uses native armed sprite with ZERO overlay
+	if _is_using_default_weapon():
+		return false
+	return get_selected_item_id() != ""
+
+func _refresh_held_tool() -> void:
+	if _tool_sprite == null:
+		return
+	if not _should_show_held_tool():
+		_tool_sprite.visible = false
+		return
+	var item_id := get_selected_item_id()
+	var info := ItemDB.get_item(item_id)
+	var icon_key: String = str(info.get("icon", "novice_club"))
+	var cat: String = str(info.get("category", ""))
+	var tex := PixelArt.get_tex(icon_key)
+	_tool_sprite.texture = tex
+	var sz: int = maxi(tex.get_width(), tex.get_height())
+	var grip: Dictionary = PixelArt.get_weapon_grip(icon_key)
+
+	if not grip.is_empty():
+		var world_size_px: float = float(grip.get("world_size_px", 26.0))
+		var s: float = world_size_px / float(maxi(1, sz))
+		_tool_sprite.scale = Vector2(s, s)
+		_tool_sprite.centered = true
+		var grip_px: Array = grip.get("grip_px", [])
+		var gx: float = float(grip_px[0]) if grip_px.size() >= 2 else float(tex.get_width()) * 0.5
+		var gy: float = float(grip_px[1]) if grip_px.size() >= 2 else float(tex.get_height()) * 0.5
+		_tool_sprite.offset = Vector2(float(tex.get_width()) * 0.5 - gx, float(tex.get_height()) * 0.5 - gy)
+		_tool_sprite.position = Vector2.ZERO
+	else:
+		_tool_sprite.centered = true
+		_tool_sprite.offset = Vector2.ZERO
+		if cat == "weapon":
+			var s := clampf(18.0 / float(maxi(1, sz)), 0.5, 1.1)
+			_tool_sprite.scale = Vector2(s, s)
+			_tool_sprite.position = Vector2(5.0, -5.0)
+		else:
+			var s := clampf(13.0 / float(maxi(1, sz)), 0.38, 0.85)
+			_tool_sprite.scale = Vector2(s, s)
+			_tool_sprite.position = Vector2(2.0, -2.0)
+
+	_tool_sprite.visible = true
+	_update_held_tool_pose(false)
+
+func has_round_shield() -> bool:
+	return get_item_count("round_shield") > 0
+
+func get_equipment_defense_bonus() -> int:
+	var bonus := 0
+	var seen := {}
+	for i in range(1, TOTAL_SLOTS):
+		if i >= slots.size():
+			break
+		var sid := str(slots[i].get("id", ""))
+		if sid == "" or seen.has(sid):
+			continue
+		var info := ItemDB.get_item(sid)
+		if str(info.get("category", "")) == "equipment":
+			seen[sid] = true
+			bonus += int(info.get("defense_bonus", 0))
+	return bonus
+
+func _refresh_offhand_sprite() -> void:
+	if _offhand_sprite == null:
+		return
+	if _is_dead or not has_round_shield():
+		_offhand_sprite.visible = false
+		return
+	var tex := PixelArt.get_tex("round_shield")
+	var grip: Dictionary = PixelArt.get_weapon_grip("round_shield")
+	var sz: int = maxi(tex.get_width(), tex.get_height())
+	var world_size_px: float = float(grip.get("world_size_px", 18.0))
+	var s: float = world_size_px / float(maxi(1, sz))
+	_offhand_sprite.texture = tex
+	_offhand_sprite.scale = Vector2(s, s)
+	_offhand_sprite.centered = true
+	var grip_px: Array = grip.get("grip_px", [])
+	var gx: float = float(grip_px[0]) if grip_px.size() >= 2 else float(tex.get_width()) * 0.5
+	var gy: float = float(grip_px[1]) if grip_px.size() >= 2 else float(tex.get_height()) * 0.5
+	_offhand_sprite.offset = Vector2(float(tex.get_width()) * 0.5 - gx, float(tex.get_height()) * 0.5 - gy)
+	_offhand_sprite.visible = true
+	_update_offhand_pose(false)
+
+func _update_offhand_pose(is_moving: bool) -> void:
+	if _offhand_sprite == null:
+		return
+	if _is_dead or not has_round_shield():
+		_offhand_sprite.visible = false
+		return
+	if not _offhand_sprite.visible or _offhand_sprite.texture == null:
+		_refresh_offhand_sprite()
+		return
+	var pose: Dictionary = _get_hand_pose(_facing, true)
+	var hand_pos: Vector2 = pose["pos"]
+	var jump_lift := 0.0
+	if _jump_timer > 0.0:
+		var jt := 1.0 - (_jump_timer / JUMP_DURATION)
+		jump_lift = -sin(jt * PI) * 11.5
+	var bob_y := sin(_hand_bob_time + PI) * 1.1 if is_moving else sin(_hand_bob_time * 0.35 + PI) * 0.35
+	_offhand_sprite.position = Vector2(-hand_pos.x * 0.92, hand_pos.y + 1.5 + bob_y + jump_lift)
+	_offhand_sprite.z_index = 3 if _facing in ["n", "ne", "nw"] else 5
+
+func _get_hand_pose(dir: String, is_tool_or_wpn: bool) -> Dictionary:
+	# Pixel-verified 8-direction fist anchors for unified 110x99 (offset (0,-25), scale 0.84) sprites
+	match job_id:
+		"swordsman":
+			match dir:
+				"s":
+					return {"pos": Vector2(10.5, -17.8), "flip_x": false, "rot": 0.26 if is_tool_or_wpn else 0.0, "z": 5}
+				"se":
+					return {"pos": Vector2(9.8, -17.8), "flip_x": false, "rot": 0.20 if is_tool_or_wpn else 0.0, "z": 5}
+				"e":
+					return {"pos": Vector2(7.5, -17.8), "flip_x": false, "rot": 0.14 if is_tool_or_wpn else 0.0, "z": 5}
+				"ne":
+					return {"pos": Vector2(-9.0, -18.5), "flip_x": true, "rot": -0.15 if is_tool_or_wpn else 0.0, "z": 3}
+				"n":
+					return {"pos": Vector2(-10.5, -18.5), "flip_x": true, "rot": -0.20 if is_tool_or_wpn else 0.0, "z": 3}
+				"nw":
+					return {"pos": Vector2(9.0, -18.5), "flip_x": false, "rot": -0.15 if is_tool_or_wpn else 0.0, "z": 3}
+				"w":
+					return {"pos": Vector2(-7.5, -17.8), "flip_x": true, "rot": 0.14 if is_tool_or_wpn else 0.0, "z": 5}
+				"sw":
+					return {"pos": Vector2(-9.8, -17.8), "flip_x": true, "rot": 0.20 if is_tool_or_wpn else 0.0, "z": 5}
+		"wind_mage":
+			match dir:
+				"s":
+					return {"pos": Vector2(-11.2, -16.2), "flip_x": true, "rot": 0.26 if is_tool_or_wpn else 0.0, "z": 5}
+				"se":
+					return {"pos": Vector2(-8.2, -15.4), "flip_x": true, "rot": 0.20 if is_tool_or_wpn else 0.0, "z": 5}
+				"e":
+					return {"pos": Vector2(-5.8, -15.4), "flip_x": true, "rot": 0.14 if is_tool_or_wpn else 0.0, "z": 5}
+				"ne":
+					return {"pos": Vector2(-9.8, -16.2), "flip_x": true, "rot": -0.15 if is_tool_or_wpn else 0.0, "z": 3}
+				"n":
+					return {"pos": Vector2(-11.2, -17.0), "flip_x": true, "rot": -0.20 if is_tool_or_wpn else 0.0, "z": 3}
+				"nw":
+					return {"pos": Vector2(9.8, -16.2), "flip_x": false, "rot": -0.15 if is_tool_or_wpn else 0.0, "z": 3}
+				"w":
+					return {"pos": Vector2(5.8, -15.4), "flip_x": false, "rot": 0.14 if is_tool_or_wpn else 0.0, "z": 5}
+				"sw":
+					return {"pos": Vector2(8.2, -15.4), "flip_x": false, "rot": 0.20 if is_tool_or_wpn else 0.0, "z": 5}
+		"scout":
+			match dir:
+				"s":
+					return {"pos": Vector2(10.5, -17.0), "flip_x": false, "rot": 0.26 if is_tool_or_wpn else 0.0, "z": 5}
+				"se":
+					return {"pos": Vector2(9.8, -17.8), "flip_x": false, "rot": 0.20 if is_tool_or_wpn else 0.0, "z": 5}
+				"e":
+					return {"pos": Vector2(7.5, -17.8), "flip_x": false, "rot": 0.14 if is_tool_or_wpn else 0.0, "z": 5}
+				"ne":
+					return {"pos": Vector2(9.0, -17.8), "flip_x": false, "rot": -0.15 if is_tool_or_wpn else 0.0, "z": 3}
+				"n":
+					return {"pos": Vector2(10.5, -17.8), "flip_x": false, "rot": -0.20 if is_tool_or_wpn else 0.0, "z": 3}
+				"nw":
+					return {"pos": Vector2(-9.0, -17.8), "flip_x": true, "rot": -0.15 if is_tool_or_wpn else 0.0, "z": 3}
+				"w":
+					return {"pos": Vector2(-7.5, -17.8), "flip_x": true, "rot": 0.14 if is_tool_or_wpn else 0.0, "z": 5}
+				"sw":
+					return {"pos": Vector2(-9.8, -17.8), "flip_x": true, "rot": 0.20 if is_tool_or_wpn else 0.0, "z": 5}
+		_:
+			# Brand-new Novice (110x99, scale 0.84, y=-25) fist anchors
+			match dir:
+				"s":
+					return {"pos": Vector2(10.2, -16.2), "flip_x": false, "rot": 0.26 if is_tool_or_wpn else 0.0, "z": 5}
+				"se":
+					return {"pos": Vector2(9.2, -16.5), "flip_x": false, "rot": 0.20 if is_tool_or_wpn else 0.0, "z": 5}
+				"e":
+					return {"pos": Vector2(7.2, -16.8), "flip_x": false, "rot": 0.14 if is_tool_or_wpn else 0.0, "z": 5}
+				"ne":
+					return {"pos": Vector2(8.8, -16.5), "flip_x": false, "rot": -0.15 if is_tool_or_wpn else 0.0, "z": 3}
+				"n":
+					return {"pos": Vector2(10.0, -16.2), "flip_x": false, "rot": -0.20 if is_tool_or_wpn else 0.0, "z": 3}
+				"nw":
+					return {"pos": Vector2(-8.8, -16.5), "flip_x": true, "rot": -0.15 if is_tool_or_wpn else 0.0, "z": 3}
+				"w":
+					return {"pos": Vector2(-7.2, -16.8), "flip_x": true, "rot": 0.14 if is_tool_or_wpn else 0.0, "z": 5}
+				"sw":
+					return {"pos": Vector2(-9.2, -16.5), "flip_x": true, "rot": 0.20 if is_tool_or_wpn else 0.0, "z": 5}
+	return {"pos": Vector2(9.5, -17.0), "flip_x": false, "rot": 0.2, "z": 5}
+
+func _update_held_tool_pose(is_moving: bool) -> void:
+	if _tool_pivot == null or _tool_sprite == null:
+		return
+	if not _should_show_held_tool():
+		_tool_sprite.visible = false
+		return
+	_tool_sprite.visible = true
+
+	var item_id := get_selected_item_id()
+	var info := ItemDB.get_item(item_id)
+	var cat: String = str(info.get("category", ""))
+	var is_tool_or_wpn := (cat == "weapon")
+
+	if _swing_timer > 0.0 and _swing_uses_body_attack and _sprite != null and String(_sprite.animation).begins_with("attack_"):
+		var f0: int = clampi(_sprite.frame, 0, 5)
+		var f1: int = mini(5, f0 + 1)
+		var prog: float = clampf(_sprite.frame_progress, 0.0, 1.0)
+		var p0: Dictionary = PixelArt.get_tool_swing_pose(job_id, _facing, f0)
+		var p1: Dictionary = PixelArt.get_tool_swing_pose(job_id, _facing, f1)
+		if not p0.is_empty():
+			var pos0: Vector2 = p0["pos"]
+			var rot0: float = float(p0["rot"])
+			var flip0: bool = bool(p0["flip_x"])
+			var z0: int = int(p0["z"])
+			var final_pos := pos0
+			var final_rot := rot0
+			if not p1.is_empty() and f1 != f0:
+				var pos1: Vector2 = p1["pos"]
+				var rot1: float = float(p1["rot"])
+				var flip1: bool = bool(p1["flip_x"])
+				final_pos = pos0.lerp(pos1, prog)
+				if flip0 == flip1:
+					final_rot = lerp_angle(rot0, rot1, prog)
+			_tool_pivot.position = final_pos
+			_tool_pivot.scale.x = -1.0 if flip0 else 1.0
+			_tool_pivot.rotation = final_rot
+			_tool_pivot.z_index = z0
+			if f0 >= 3 and not _swing_arc_spawned:
+				_swing_arc_spawned = true
+				_spawn_swing_arc(item_id)
+			return
+
+	var pose: Dictionary = _get_hand_pose(_facing, is_tool_or_wpn)
+	var hand_pos: Vector2 = pose["pos"]
+	var flip_x: bool = bool(pose["flip_x"])
+	var rest_rot: float = float(pose["rot"])
+	var z_val: int = int(pose["z"])
+
+	var jump_lift := 0.0
+	if _jump_timer > 0.0:
+		var jt := 1.0 - (_jump_timer / JUMP_DURATION)
+		jump_lift = -sin(jt * PI) * 11.5
+
+	var bob_y := sin(_hand_bob_time) * 1.3 if is_moving else sin(_hand_bob_time * 0.35) * 0.4
+	_tool_pivot.position = hand_pos + Vector2(0.0, bob_y + jump_lift)
+	_tool_pivot.z_index = z_val
+	_tool_pivot.scale.x = -1.0 if flip_x else 1.0
+
+	if _swing_timer > 0.0:
+		var t := 1.0 - (_swing_timer / 0.22)
+		var swing_local := lerpf(-1.05, 1.35, ease(t, 0.55))
+		if _facing in ["n", "ne", "nw"]:
+			swing_local = lerpf(-1.25, 0.55, ease(t, 0.55))
+		elif _facing in ["s", "se", "sw"]:
+			swing_local = lerpf(-0.65, 1.50, ease(t, 0.55))
+		_tool_pivot.rotation = -swing_local if flip_x else swing_local
+	else:
+		var walk_sway := sin(_hand_bob_time) * 0.11 if is_moving else 0.0
+		var local_rot := rest_rot + walk_sway
+		_tool_pivot.rotation = -local_rot if flip_x else local_rot
+
+func _spawn_swing_arc(item_id: String) -> void:
+	if not is_inside_tree():
+		return
+	var arc := Sprite2D.new()
+	arc.texture = PixelArt.get_tex("swing_arc")
+	var dir := _swing_aim_dir.normalized() if _swing_aim_dir.length() > 0.01 else Vector2.DOWN
+	if _facing in ["n", "ne", "nw"]:
+		arc.z_index = 3
+		arc.position = Vector2(0.0, -28.0) + dir * 18.0
+	elif _facing in ["e", "w"]:
+		arc.z_index = 6
+		arc.position = Vector2(0.0, -23.0) + dir * 21.0
+	else:
+		arc.z_index = 6
+		arc.position = Vector2(0.0, -15.0) + dir * 16.0
+	var base_ang := dir.angle()
+	var sweep_sign := -1.0 if _facing in ["sw", "w", "nw"] else 1.0
+	if sweep_sign < 0.0:
+		arc.scale = Vector2(0.76, -0.76)
+	else:
+		arc.scale = Vector2(0.76, 0.76)
+	arc.rotation = base_ang - 0.36 * sweep_sign
+
+	var tint := Color(1.0, 0.95, 0.78, 0.86)
+	if item_id == "class_sword":
+		tint = Color(1.0, 0.76, 0.34, 0.94)
+		arc.scale *= 1.32
+	elif item_id == "battle_axe":
+		tint = Color(1.0, 0.58, 0.36, 0.94)
+		arc.scale *= 1.18
+	elif item_id == "scimitar":
+		tint = Color(0.72, 0.96, 1.0, 0.92)
+	elif item_id == "iron_sword":
+		tint = Color(0.75, 0.95, 1.0, 0.90)
+	elif item_id == "copper_sword":
+		tint = Color(1.0, 0.74, 0.40, 0.90)
+	arc.modulate = tint
+	add_child(arc)
+
+	var tw := arc.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(arc, "rotation", base_ang + 0.44 * sweep_sign, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var end_scale := Vector2(1.16, -1.16) if sweep_sign < 0.0 else Vector2(1.16, 1.16)
+	tw.tween_property(arc, "scale", end_scale, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(arc, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(arc.queue_free)
+
+func get_selected_item_id() -> String:
+	if selected_slot < 0 or selected_slot >= slots.size():
+		return ""
+	var s: Dictionary = slots[selected_slot]
+	return str(s.get("id", ""))
+
+func _physics_process(delta: float) -> void:
+	if _is_dead:
+		_death_timer -= delta
+		velocity = _knock_vel
+		_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 500.0 * delta)
+		move_and_slide()
+		_sprite.modulate = Color.WHITE
+		if _death_timer <= 0.0:
+			_respawn_at_core()
+		return
+
+	if _action_cd > 0.0:
+		_action_cd -= delta
+	var skill_ticked := false
+	if skill_cd > 0.0:
+		skill_cd = maxf(0.0, skill_cd - delta)
+		skill_ticked = true
+	if skill_buff_timer > 0.0:
+		skill_buff_timer = maxf(0.0, skill_buff_timer - delta)
+		if skill_buff_timer <= 0.0:
+			_skill_speed_mult = 1.0
+		skill_ticked = true
+	if guaranteed_crit_timer > 0.0:
+		guaranteed_crit_timer = maxf(0.0, guaranteed_crit_timer - delta)
+		skill_ticked = true
+	if skill_ticked:
+		_emit_skill_state()
+	if _hurt_flash_timer > 0.0:
+		_hurt_flash_timer -= delta
+	if _invuln_timer > 0.0:
+		_invuln_timer -= delta
+		var blink_alpha := 0.6 if int(_invuln_timer * 18.0) % 2 == 0 else 1.0
+		_sprite.modulate = Color(1.35, 0.65, 0.65, blink_alpha) if _hurt_flash_timer > 0.0 else Color(1.0, 1.0, 1.0, blink_alpha)
+	elif skill_buff_timer > 0.0:
+		_sprite.modulate = Color(0.88, 1.15, 1.05, 1.0)
+	else:
+		_sprite.modulate = Color.WHITE
+
+	if ui_modal_open or transition_locked:
+		velocity = Vector2.ZERO
+		_knock_vel = Vector2.ZERO
+		_attack_timer = 0.0
+		_swing_timer = 0.0
+		_swing_uses_body_attack = false
+		_swing_arc_spawned = false
+		_jump_timer = 0.0
+		_shadow.scale = Vector2.ONE
+		_shadow.modulate.a = 1.0
+		_play_anim("idle_" + _facing)
+		_update_held_tool_pose(false)
+		_update_offhand_pose(false)
+		return
+
+	var move_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var is_sprinting := Input.is_action_pressed("sprint")
+	var cur_speed := (SPRINT_SPEED if is_sprinting else SPEED) * float(ItemDB.CLASS_SPECS[job_id]["speed_mult"]) * (_skill_speed_mult if skill_buff_timer > 0.0 else 1.0)
+	if _jump_timer > 0.0:
+		_jump_timer = maxf(0.0, _jump_timer - delta)
+		cur_speed *= 1.15
+		var jt := 1.0 - (_jump_timer / JUMP_DURATION)
+		var arc := sin(jt * PI)
+		_shadow.scale = Vector2(1.0 - arc * 0.32, 1.0 - arc * 0.32)
+		_shadow.modulate.a = 1.0 - arc * 0.35
+	else:
+		_shadow.scale = Vector2.ONE
+		_shadow.modulate.a = 1.0
+
+	velocity = move_dir * cur_speed + _knock_vel
+	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 620.0 * delta)
+	move_and_slide()
+	_report_movement_actions(move_dir, get_position_delta())
+
+	if world_ref:
+		var cur_cell: Vector2i = world_ref.world_to_tile(global_position)
+		if cur_cell != _last_cell:
+			_last_cell = cur_cell
+			world_ref.reveal_around(cur_cell, 7)
+			moved_to_cell.emit(cur_cell)
+
+	var mouse_pos := get_global_mouse_position()
+	var aim_vec := mouse_pos - global_position
+	var is_moving := move_dir.length() > 0.1
+	_hand_bob_time += delta * (13.0 if is_sprinting else (9.5 if is_moving else 4.0))
+
+	if _swing_timer > 0.0:
+		_swing_timer = maxf(0.0, _swing_timer - delta)
+		if _swing_timer <= 0.0:
+			_swing_uses_body_attack = false
+			_swing_arc_spawned = false
+	if _attack_timer > 0.0:
+		_attack_timer = maxf(0.0, _attack_timer - delta)
+
+	_apply_character_frames(false)
+
+	# Update 8-direction facing & play matching character animation
+	if _jump_timer > 0.0:
+		if is_moving:
+			_facing = _vec_to_dir8(move_dir)
+		_play_anim("jump_" + _facing, 1.0)
+	elif _attack_timer > 0.0 and not _using_unarmed_frames:
+		_play_anim("attack_" + _facing, 1.0)
+	elif _swing_timer > 0.0 and _swing_uses_body_attack:
+		_play_anim("attack_" + _facing, 1.25)
+	elif _swing_timer > 0.0:
+		if aim_vec.length() > 4.0:
+			_facing = _vec_to_dir8(aim_vec)
+		if is_moving:
+			_play_anim("walk_" + _facing, 1.2)
+		else:
+			_play_anim("idle_" + _facing, 1.0)
+	elif is_moving:
+		_facing = _vec_to_dir8(move_dir)
+		_play_anim("walk_" + _facing, 1.35 if is_sprinting else 1.0)
+	else:
+		_play_anim("idle_" + _facing, 1.0)
+
+	_update_held_tool_pose(is_moving)
+	_update_offhand_pose(is_moving)
+
+	if not Input.is_action_pressed("primary_action"):
+		_await_world_release = false
+	if not ui_modal_open and not _await_world_release and Input.is_action_pressed("primary_action") and _action_cd <= 0.0:
+		_do_primary_action(mouse_pos)
+
+func _report_movement_actions(requested: Vector2, traveled: Vector2) -> void:
+	if requested.x < 0.0 and traveled.x < -0.01:
+		movement_action_performed.emit("move_left")
+	elif requested.x > 0.0 and traveled.x > 0.01:
+		movement_action_performed.emit("move_right")
+	if requested.y < 0.0 and traveled.y < -0.01:
+		movement_action_performed.emit("move_up")
+	elif requested.y > 0.0 and traveled.y > 0.01:
+		movement_action_performed.emit("move_down")
+
+func _respawn_at_core() -> void:
+	_is_dead = false
+	hp = max_hp
+	_knock_vel = Vector2.ZERO
+	_invuln_timer = 1.0
+	_attack_timer = 0.0
+	_jump_timer = 0.0
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	_facing = "s"
+	_reset_skill_state()
+	if world_ref:
+		if world_ref.has_method("get_spawn_world_pos"):
+			global_position = world_ref.get_spawn_world_pos()
+		else:
+			global_position = world_ref.tile_to_world(world_ref.CORE_TILE + Vector2i(0, 2))
+	hp_changed.emit(hp, max_hp)
+	_apply_character_frames(true)
+	_play_anim("idle_" + _facing)
+	_refresh_held_tool()
+	_refresh_offhand_sprite()
+	status_message.emit("你在冒險途中倒下了，已被傳送回安全廣場！")
+
+func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
+	var diff := mouse_pos - global_position
+	if diff.length() > REACH_PX:
+		diff = diff.normalized() * REACH_PX
+	var clamped_world := global_position + diff
+	if world_ref:
+		return world_ref.world_to_tile(clamped_world)
+	return Vector2i.ZERO
+
+func _do_primary_action(mouse_pos: Vector2) -> void:
+	var item_id := get_selected_item_id()
+	var info := ItemDB.get_item(item_id)
+	var cat: String = str(info.get("category", ""))
+	var spec: Dictionary = ItemDB.get_class_spec(job_id)
+	var using_default_wpn := _is_using_default_weapon()
+	var weapon_atk: int = int(info.get("attack", info.get("damage", 5)))
+	var raw_damage: int = weapon_atk + base_attack
+	var crit_chance: float = float(spec.get("crit_chance", 0.05)) + (0.0 if using_default_wpn else float(info.get("crit_bonus", 0.0)))
+	var crit_mult: float = float(spec.get("crit_mult", 1.5))
+	var is_crit := (guaranteed_crit_timer > 0.0) or (randf() < crit_chance)
+	var atk_damage: int = maxi(1, int(round(float(raw_damage) * (crit_mult if is_crit else 1.0))))
+	var aim_vec := mouse_pos - global_position
+	var aim_dir := aim_vec.normalized() if aim_vec.length() > 0.01 else Vector2.DOWN
+	_facing = _vec_to_dir8(aim_dir)
+
+	var is_weapon := (not using_default_wpn) and cat == "weapon"
+	var is_ranged_cast := using_default_wpn and bool(spec.get("ranged", false))
+
+	if using_default_wpn:
+		_action_cd = float(spec.get("atk_cd", 0.28))
+	elif info.has("attack_cooldown"):
+		_action_cd = float(info["attack_cooldown"])
+	elif item_id == "novice_dagger":
+		_action_cd = 0.22
+	elif is_weapon:
+		_action_cd = 0.28
+	else:
+		_action_cd = 0.25
+
+	if is_ranged_cast:
+		_spawn_wind_projectile(aim_dir, atk_damage, is_crit, spec)
+	else:
+		var reach: float = float(spec.get("reach", 62.0)) if using_default_wpn else float(info.get("attack_range", 66.0))
+		var dot_thresh: float = float(spec.get("dot_thresh", 0.15)) if using_default_wpn else 0.12
+		var kb_force: float = float(spec.get("knockback", 230.0)) if using_default_wpn else float(info.get("knockback", 230.0))
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+				continue
+			var to_e: Vector2 = enemy.global_position - global_position
+			if to_e.length() <= reach and (to_e.length() < 24.0 or to_e.normalized().dot(aim_dir) > dot_thresh):
+				record_combat_hit(enemy)
+				enemy.take_damage(atk_damage, aim_dir * kb_force, is_crit, self)
+
+	if using_default_wpn:
+		_apply_character_frames(false)
+		_attack_timer = minf(ATTACK_DURATION, _action_cd + 0.12)
+		_swing_timer = 0.0
+		_swing_uses_body_attack = false
+		_swing_arc_spawned = false
+		_swing_aim_dir = aim_dir
+		_play_anim("attack_" + _facing, 1.35 if job_id == "scout" else 1.0, true)
+		if job_id == "swordsman":
+			_spawn_swing_arc("class_sword")
+	elif is_weapon:
+		_apply_character_frames(false)
+		_attack_timer = 0.0
+		_swing_timer = TOOL_SWING_DURATION
+		_swing_uses_body_attack = true
+		_swing_arc_spawned = false
+		_swing_aim_dir = aim_dir
+		_play_anim("attack_" + _facing, 1.25, true)
+		_update_held_tool_pose(false)
+	else:
+		_attack_timer = 0.0
+		_swing_timer = 0.22
+		_swing_uses_body_attack = false
+		_swing_arc_spawned = false
+
+func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	var bolt := Node2D.new()
+	bolt.set_script(WindProjectileScript)
+	var spd: float = float(spec.get("projectile_speed", 430.0))
+	var rng_px: float = float(spec.get("projectile_range", 235.0))
+	var kb: float = float(spec.get("knockback", 265.0))
+	var spawn_pos := global_position + aim_dir * 16.0
+	bolt.setup(spawn_pos, aim_dir, damage, is_crit, world_ref, spd, rng_px, kb, self)
+	bolt.visual_offset = Vector2(0.0, -12.0)
+	var parent_node: Node = world_ref.projectile_container if is_instance_valid(world_ref) else get_parent()
+	if is_instance_valid(parent_node):
+		parent_node.add_child(bolt)
+
+func _reset_skill_state() -> void:
+	var spec := ItemDB.get_active_skill(job_id)
+	skill_cd = 0.0
+	skill_cd_max = float(spec.get("cooldown", 6.0))
+	skill_buff_timer = 0.0
+	_skill_speed_mult = 1.0
+	guaranteed_crit_timer = 0.0
+	_emit_skill_state()
+
+func _emit_skill_state() -> void:
+	var spec := ItemDB.get_active_skill(job_id)
+	active_skill_updated.emit(str(spec.get("name", "主動技")), skill_cd, maxf(0.1, skill_cd_max), maxf(skill_buff_timer, guaranteed_crit_timer))
+
+func get_active_skill_spec() -> Dictionary:
+	return ItemDB.get_active_skill(job_id)
+
+func can_use_active_skill() -> bool:
+	return not _is_dead and not ui_modal_open and not transition_locked and skill_cd <= 0.0
+
+func _facing_vector() -> Vector2:
+	var idx := ["e", "se", "s", "sw", "w", "nw", "n", "ne"].find(_facing)
+	if idx < 0:
+		return Vector2.DOWN
+	return Vector2.RIGHT.rotated(float(idx) * PI * 0.25)
+
+func try_use_active_skill() -> bool:
+	if _is_dead or ui_modal_open or transition_locked:
+		return false
+	var skill := ItemDB.get_active_skill(job_id)
+	var skill_name: String = str(skill.get("name", "主動技"))
+	if skill_cd > 0.0:
+		status_message.emit("%s冷卻中（剩餘 %.1f 秒）" % [skill_name, skill_cd])
+		return false
+
+	var cd_val := float(skill.get("cooldown", 6.0))
+	skill_cd = cd_val
+	skill_cd_max = cd_val
+	var accent := Color(str(skill.get("accent", "#38bdf8")))
+	var class_spec := ItemDB.get_class_spec(job_id)
+	var def_info := ItemDB.get_item(get_default_weapon_id(job_id))
+	var skill_base_dmg := int(def_info.get("attack", 14)) + base_attack
+
+	match job_id:
+		"swordsman":
+			var radius := float(skill.get("radius", 108.0))
+			var dmg := maxi(1, int(round(float(skill_base_dmg) * float(skill.get("damage_mult", 1.85)))))
+			var kb_force := float(skill.get("knockback", 340.0))
+			var hit_count := 0
+			for enemy in get_tree().get_nodes_in_group("enemies"):
+				if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+					continue
+				var offset: Vector2 = enemy.global_position - global_position
+				if offset.length() <= radius:
+					var push_dir := offset.normalized() if offset.length() > 1.0 else _facing_vector()
+					record_combat_hit(enemy)
+					enemy.take_damage(dmg, push_dir * kb_force, true, self)
+					hit_count += 1
+			_spawn_whirlwind_vfx()
+			_celebrate(accent)
+			_attack_timer = ATTACK_DURATION
+			_play_anim("attack_" + _facing, 1.35, true)
+			_float_message("%s!" % skill_name, accent, 18)
+			status_message.emit("施放【%s】命中 %d 個敵人！" % [skill_name, hit_count])
+		"scout":
+			var dur := float(skill.get("buff_duration", 3.5))
+			skill_buff_timer = dur
+			guaranteed_crit_timer = dur
+			_skill_speed_mult = float(skill.get("speed_mult", 1.32))
+			var move_input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+			var dash_dir := move_input.normalized() if move_input.length() > 0.1 else _facing_vector()
+			_facing = _vec_to_dir8(dash_dir)
+			var dash_dist := float(skill.get("dash_distance", 84.0))
+			move_and_collide(dash_dir * dash_dist)
+			_celebrate(accent)
+			_float_message("%s！必暴擊" % skill_name, accent, 17)
+			status_message.emit("施放【%s】！%.1f 秒內必定暴擊且移速提升！" % [skill_name, dur])
+		"wind_mage":
+			var bolt_count := int(skill.get("bolt_count", 6))
+			var dmg := maxi(1, int(round(float(skill_base_dmg) * float(skill.get("damage_mult", 1.25)))))
+			var base_angle := _facing_vector().angle()
+			for i in range(bolt_count):
+				var dir := Vector2.RIGHT.rotated(base_angle + TAU * float(i) / float(bolt_count))
+				_spawn_wind_projectile(dir, dmg, false, class_spec)
+			_celebrate(accent)
+			_attack_timer = ATTACK_DURATION
+			_play_anim("attack_" + _facing, 1.15, true)
+			_float_message("%s!" % skill_name, accent, 18)
+			status_message.emit("施放【%s】！釋放 %d 道穿透風刃！" % [skill_name, bolt_count])
+		_:
+			var dur := float(skill.get("buff_duration", 2.5))
+			skill_buff_timer = dur
+			_skill_speed_mult = float(skill.get("speed_mult", 1.38))
+			var heal_amt := int(skill.get("heal", 20))
+			var before_hp := hp
+			hp = mini(max_hp, hp + heal_amt)
+			var gained := hp - before_hp
+			if gained > 0:
+				hp_changed.emit(hp, max_hp)
+			_celebrate(accent)
+			_float_message("%s +%d HP" % [skill_name, gained] if gained > 0 else "%s!" % skill_name, accent, 17)
+			status_message.emit("施放【%s】！移速提升 %.1f 秒%s" % [skill_name, dur, ("並回復 %d HP" % gained) if gained > 0 else ""])
+
+	_emit_skill_state()
+	return true
+
+func _spawn_whirlwind_vfx() -> void:
+	if not is_inside_tree():
+		return
+	for i in range(4):
+		var arc := Sprite2D.new()
+		arc.texture = PixelArt.get_tex("swing_arc")
+		var ang := float(i) * PI * 0.5
+		arc.z_index = 6
+		arc.position = Vector2(0.0, -18.0) + Vector2.RIGHT.rotated(ang) * 26.0
+		arc.rotation = ang
+		arc.scale = Vector2(1.45, 1.45)
+		arc.modulate = Color(1.0, 0.72, 0.25, 0.95)
+		add_child(arc)
+		var tw := arc.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(arc, "rotation", ang + PI * 0.75, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(arc, "scale", Vector2(2.15, 2.15), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(arc, "modulate:a", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(arc.queue_free)
+
+func _do_secondary_action() -> void:
+	if ui_modal_open or transition_locked or world_ref == null:
+		return
+	var mouse_pos := get_global_mouse_position()
+	var cell := _get_target_cell(mouse_pos)
+
+	if world_ref.has_method("try_interact_prop"):
+		if world_ref.try_interact_prop(cell, self):
+			return
+		var pcell: Vector2i = world_ref.world_to_tile(global_position)
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var nc := pcell + Vector2i(dx, dy)
+				if world_ref.try_interact_prop(nc, self):
+					return
+
+	if world_ref.has_method("is_near_core") and world_ref.is_near_core(global_position):
+		if Vector2(cell - world_ref.CORE_TILE).length() <= 2.4:
+			world_ref.interact_core(self)
+			return
+
+	var item_id := get_selected_item_id()
+	if item_id == "":
+		return
+	var info := ItemDB.get_item(item_id)
+	var cat: String = str(info.get("category", ""))
+	if cat == "consumable":
+		use_slot_item(selected_slot)
+		return
+
+func record_combat_hit(enemy: Node) -> void:
+	last_combat_target = weakref(enemy)
+	last_combat_time = Time.get_ticks_msec() / 1000.0
+
+func clear_combat_targets() -> void:
+	last_combat_target = null
+	last_attacker_enemy = null
+	last_combat_time = 0.0
+
+func is_dead() -> bool:
+	return _is_dead
+
+func can_invite_bot_level(bot_level: int) -> bool:
+	return level >= JOB_ADVANCE_LEVEL or bot_level <= maxi(level + 3, 5)
+
+func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
+	if _is_dead or _invuln_timer > 0.0:
+		return
+	if is_instance_valid(source_enemy):
+		last_attacker_enemy = weakref(source_enemy)
+	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
+	hp = maxi(0, hp - mitigated)
+	_invuln_timer = 0.72
+	_hurt_flash_timer = 0.22
+	_knock_vel = knockback
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0:
+		_is_dead = true
+		_death_timer = DEATH_DURATION
+		_jump_timer = 0.0
+		_swing_timer = 0.0
+		_swing_uses_body_attack = false
+		_swing_arc_spawned = false
+		_attack_timer = 0.0
+		_tool_sprite.visible = false
+		if _offhand_sprite != null:
+			_offhand_sprite.visible = false
+		_play_anim("die_" + _facing, 1.0, true)
+
+func get_item_count(item_id: String) -> int:
+	var total := 0
+	for i in range(1, TOTAL_SLOTS):
+		var s: Dictionary = slots[i]
+		if s.get("id", "") == item_id:
+			total += int(s.get("count", 0))
+	return total
+
+func consume_item(item_id: String, amount: int) -> bool:
+	if get_item_count(item_id) < amount:
+		return false
+	var rem := amount
+	# Never clear Slot 0 (locked class default weapon)
+	for i in range(1, TOTAL_SLOTS):
+		if slots[i].get("id", "") == item_id:
+			var cur: int = int(slots[i]["count"])
+			var take := mini(cur, rem)
+			cur -= take
+			rem -= take
+			if cur <= 0:
+				slots[i] = {}
+			else:
+				slots[i]["count"] = cur
+			if rem <= 0:
+				break
+	inventory_changed.emit()
+	_apply_character_frames(false)
+	_refresh_held_tool()
+	_refresh_offhand_sprite()
+	return true
+
+func reset_new_character() -> void:
+	var empty_slots: Array[Dictionary] = []
+	empty_slots.resize(TOTAL_SLOTS)
+	for i in range(TOTAL_SLOTS):
+		empty_slots[i] = {}
+	restore_progress({"level": 1, "exp": 0, "hp": MAX_HP, "gold": 0, "job_id": "novice", "gender": "male", "slots": empty_slots, "selected_slot": 0})
+
+func _clone_slots() -> Array[Dictionary]:
+	var copy: Array[Dictionary] = []
+	copy.resize(TOTAL_SLOTS)
+	for i in range(TOTAL_SLOTS):
+		if i < slots.size() and not slots[i].is_empty():
+			copy[i] = slots[i].duplicate(true)
+		else:
+			copy[i] = {}
+	return copy
+
+func restore_progress(data: Dictionary) -> void:
+	level = clampi(int(data.get("level", 1)), 1, MAX_LEVEL)
+	exp = int(data.get("exp", 0)) if level < MAX_LEVEL else 0
+	gold = maxi(0, int(data.get("gold", 0)))
+	var raw_slots: Array = data.get("slots", [])
+	slots.resize(TOTAL_SLOTS)
+	for i in range(TOTAL_SLOTS):
+		if i < raw_slots.size() and raw_slots[i] is Dictionary:
+			slots[i] = (raw_slots[i] as Dictionary).duplicate(true)
+		else:
+			slots[i] = {}
+	selected_slot = clampi(int(data.get("selected_slot", 0)), 0, HOTBAR_SLOTS - 1)
+	_is_dead = false
+	_invuln_timer = 0.0
+	_hurt_flash_timer = 0.0
+	_jump_timer = 0.0
+	_action_cd = 0.0
+	_knock_vel = Vector2.ZERO
+	velocity = Vector2.ZERO
+	_facing = "s"
+	set_character(str(data.get("job_id", "novice")), str(data.get("gender", "male")))
+	hp = clampi(int(data.get("hp", max_hp)), 1, max_hp)
+	select_slot(selected_slot)
+	_refresh_offhand_sprite()
+	hp_changed.emit(hp, max_hp)
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+
+func recalculate_stats() -> void:
+	var spec: Dictionary = ItemDB.CLASS_SPECS[job_id]
+	max_hp = MAX_HP + (level - 1) * 10 + int(spec.hp_bonus)
+	base_attack = (level - 1) * 2 + int(spec.atk_bonus)
+
+func get_exp_to_next(lv: int = -1) -> int:
+	var current := level if lv < 0 else lv
+	return 60 + (current - 1) * 35
+
+func _float_message(message: String, tint: Color, size: int = 16) -> void:
+	if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):
+		world_ref.spawn_floating_text(global_position + Vector2.UP * 48, message, tint, size)
+
+func gain_exp(amount: int) -> void:
+	if amount <= 0 or level >= MAX_LEVEL:
+		return
+	exp += amount
+	var old_level := level
+	while level < MAX_LEVEL and exp >= get_exp_to_next():
+		exp -= get_exp_to_next()
+		level += 1
+	if level == MAX_LEVEL:
+		exp = 0
+	if level != old_level:
+		recalculate_stats()
+		hp = max_hp
+		hp_changed.emit(hp, max_hp)
+		_float_message("LEVEL UP! Lv.%d" % level, Color.GOLD, 23)
+		_celebrate(Color.GOLD)
+		var unlocked := old_level < JOB_ADVANCE_LEVEL and can_advance_job()
+		if unlocked:
+			status_message.emit("已達 Lv.10，可按 J 轉職！")
+		leveled_up.emit(level, unlocked)
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+
+func _celebrate(tint: Color) -> void:
+	var burst := CPUParticles2D.new()
+	burst.one_shot = true
+	burst.amount = 20
+	burst.lifetime = 0.65
+	burst.explosiveness = 1.0
+	burst.spread = 180.0
+	burst.initial_velocity_min = 30.0
+	burst.initial_velocity_max = 65.0
+	burst.gravity = Vector2(0, -30)
+	burst.color = tint
+	burst.z_index = 8
+	add_child(burst)
+	burst.position = Vector2.UP * 20
+	burst.finished.connect(burst.queue_free)
+	burst.emitting = true
+
+func add_gold(amount: int) -> void:
+	if amount > 0:
+		gold += amount
+		progression_changed.emit(level, exp, get_exp_to_next(), gold)
+
+func spend_gold(amount: int) -> bool:
+	if amount <= 0:
+		return true
+	if gold < amount:
+		return false
+	gold -= amount
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+	return true
+
+func buy_shop_item(item_id: String, amount: int, total_cost: int) -> bool:
+	if amount <= 0 or total_cost < 0 or ItemDB.get_item(item_id).is_empty():
+		return false
+	if gold < total_cost:
+		status_message.emit("金幣不足！（需要 %d G，目前 %d G）" % [total_cost, gold])
+		return false
+	var updated := _clone_slots()
+	if not _insert_into(updated, item_id, amount, true):
+		backpack_full.emit()
+		status_message.emit("背包空間不足，無法購買！")
+		return false
+	gold -= total_cost
+	slots = updated
+	_inventory_updated()
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+	_float_message("-%d G" % total_cost, Color("#fde047"), 14)
+	status_message.emit("已購買 %s ×%d（花費 %d G）" % [ItemDB.get_item_name(item_id), amount, total_cost])
+	return true
+
+func sell_slot_item(idx: int, sell_all: bool = false) -> int:
+	if not _movable(idx) or slots[idx].is_empty():
+		return 0
+	var item_id := str(slots[idx].get("id", ""))
+	var unit_price := ItemDB.get_sell_price(item_id)
+	if unit_price <= 0:
+		status_message.emit("此物品無法出售。")
+		return 0
+	var cur_count := int(slots[idx].get("count", 1))
+	var sell_count := cur_count if sell_all else 1
+	var earned := unit_price * sell_count
+	cur_count -= sell_count
+	if cur_count <= 0:
+		slots[idx] = {}
+	else:
+		slots[idx]["count"] = cur_count
+	gold += earned
+	_inventory_updated()
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+	_float_message("+%d G" % earned, Color.GOLD, 14)
+	status_message.emit("已出售 %s ×%d，獲得 %d G" % [ItemDB.get_item_name(item_id), sell_count, earned])
+	return earned
+
+func can_advance_job() -> bool:
+	return job_id == "novice" and level >= JOB_ADVANCE_LEVEL
+
+func advance_job(target_job: String) -> bool:
+	if not can_advance_job():
+		status_message.emit("需達到 Lv.10 才能轉職" if job_id == "novice" else "你已完成轉職")
+		return false
+	if target_job not in ["swordsman", "scout", "wind_mage"]:
+		return false
+	selected_slot = 0
+	set_character(target_job)
+	select_slot(0)
+	hp = max_hp
+	hp_changed.emit(hp, max_hp)
+	_celebrate(Color.AQUAMARINE)
+	_float_message("轉職成功！", Color.AQUAMARINE, 22)
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+	job_advanced.emit(job_id, get_character_display_name())
+	status_message.emit("已轉職為【%s】，獲得專屬武器：%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id))])
+	return true
+
+func _insert_into(target: Array[Dictionary], item_id: String, amount: int, prefer_backpack: bool) -> bool:
+	var info := ItemDB.get_item(item_id)
+	if amount <= 0 or info.is_empty() or bool(info.get("class_default", false)):
+		return false
+	var limit: int = int(info.get("max_stack", 99))
+	var remaining := amount
+	for i in range(1, TOTAL_SLOTS):
+		if str(target[i].get("id", "")) == item_id:
+			var cur_cnt: int = int(target[i].get("count", 0))
+			var add := mini(limit - cur_cnt, remaining)
+			if add > 0:
+				target[i]["count"] = cur_cnt + add
+				remaining -= add
+				if remaining == 0:
+					return true
+	var indices: Array = []
+	if prefer_backpack:
+		for i in range(BACKPACK_START, TOTAL_SLOTS):
+			indices.append(i)
+		for i in range(1, HOTBAR_SLOTS):
+			indices.append(i)
+	else:
+		for i in range(1, TOTAL_SLOTS):
+			indices.append(i)
+	for i_val in indices:
+		var idx: int = int(i_val)
+		if target[idx].is_empty():
+			var add := mini(remaining, limit)
+			target[idx] = {"id": item_id, "count": add}
+			remaining -= add
+			if remaining == 0:
+				return true
+	return false
+
+func can_pickup_item(item_id: String, amount: int) -> bool:
+	if item_id == "gold_coin":
+		return amount > 0
+	return _insert_into(_clone_slots(), item_id, amount, true)
+
+func pickup_item(item_id: String, amount: int, prefer_backpack: bool = true) -> bool:
+	if amount <= 0 or ItemDB.get_item(item_id).is_empty():
+		return false
+	if item_id == "gold_coin":
+		add_gold(amount)
+		_float_message("+%d G" % amount, Color.GOLD)
+		item_picked_up.emit(item_id, amount, false)
+		return true
+	var updated := _clone_slots()
+	if not _insert_into(updated, item_id, amount, prefer_backpack):
+		if Time.get_ticks_msec() >= _next_full_hint:
+			_next_full_hint = Time.get_ticks_msec() + 1500
+			backpack_full.emit()
+			status_message.emit("背包已滿！請按 B 整理或丟棄物品")
+		return false
+	var entered_bag := false
+	for i in range(BACKPACK_START, TOTAL_SLOTS):
+		if slots[i] != updated[i]:
+			entered_bag = true
+			break
+	slots = updated
+	_inventory_updated()
+	item_picked_up.emit(item_id, amount, entered_bag)
+	_float_message("+%s ×%d" % [ItemDB.get_item_name(item_id), amount], Color.LIGHT_GREEN, 13)
+	return true
+
+func _inventory_updated() -> void:
+	_apply_character_frames(false)
+	_refresh_held_tool()
+	_refresh_offhand_sprite()
+	inventory_changed.emit()
+
+func _movable(i: int) -> bool:
+	return i > 0 and i < TOTAL_SLOTS
+
+func _transfer(source: int, destination: int) -> void:
+	var from := slots[source]
+	var to := slots[destination]
+	var limit := int(ItemDB.get_item(str(from.id)).max_stack)
+	var amount := mini(int(from.count), limit - int(to.get("count", 0)))
+	slots[destination] = {"id": from.id, "count": int(to.get("count", 0)) + amount}
+	from.count -= amount
+	if from.count == 0:
+		slots[source] = {}
+
+func swap_or_merge_slots(a: int, b: int) -> bool:
+	if not _movable(a) or not _movable(b) or a == b or slots[a].is_empty():
+		return false
+	if slots[a].get("id") == slots[b].get("id") and int(ItemDB.get_item(slots[a].id).max_stack) > 1:
+		_transfer(a,b)
+	else:
+		var temp := slots[a]
+		slots[a] = slots[b]
+		slots[b] = temp
+	_inventory_updated()
+	return true
+
+func quick_move_slot(idx: int) -> bool:
+	if not _movable(idx) or slots[idx].is_empty():
+		return false
+	var destinations := range(1,HOTBAR_SLOTS) if idx >= BACKPACK_START else range(BACKPACK_START,TOTAL_SLOTS)
+	var before := int(slots[idx].count)
+	for empties in [false, true]:
+		for i in destinations:
+			if slots[i].is_empty() == empties and (empties or slots[i].get("id") == slots[idx].id):
+				_transfer(idx,i)
+				if slots[idx].is_empty():
+					_inventory_updated()
+					return true
+	if int(slots[idx].count) != before:
+		_inventory_updated()
+		return true
+	return false
+
+func use_slot_item(idx: int) -> bool:
+	if not _movable(idx) or slots[idx].is_empty() or _is_dead:
+		return false
+	var item_id := str(slots[idx].get("id", ""))
+	var info := ItemDB.get_item(item_id)
+	var heal := int(info.get("heal", 0))
+	if heal <= 0:
+		return false
+	if hp >= max_hp:
+		status_message.emit("生命值已滿")
+		return false
+	var before_hp := hp
+	hp = mini(max_hp, hp + heal)
+	var actual_heal := hp - before_hp
+	slots[idx]["count"] = int(slots[idx].get("count", 1)) - 1
+	if int(slots[idx]["count"]) <= 0:
+		slots[idx] = {}
+	_inventory_updated()
+	hp_changed.emit(hp, max_hp)
+	_float_message("+%d HP" % actual_heal, Color("#4ade80"), 15)
+	status_message.emit("已使用%s，回復 %d 點生命值" % [ItemDB.get_item_name(item_id), actual_heal])
+	return true
+
+func drop_slot_item(idx: int, drop_all: bool = true) -> bool:
+	if not _movable(idx) or slots[idx].is_empty() or not is_instance_valid(world_ref):
+		return false
+	var count := int(slots[idx].count) if drop_all else 1
+	var angle := ["e","se","s","sw","w","nw","n","ne"].find(_facing) * PI / 4.0
+	world_ref.spawn_loot(slots[idx].id, count, global_position + Vector2.RIGHT.rotated(angle)*20, 1.2)
+	slots[idx].count -= count
+	if slots[idx].count <= 0:
+		slots[idx] = {}
+	_inventory_updated()
+	return true
+
+func get_backpack_capacity() -> int:
+	return TOTAL_SLOTS - BACKPACK_START
+
+func get_backpack_used_count() -> int:
+	var count := 0
+	for i in range(BACKPACK_START,TOTAL_SLOTS):
+		if not slots[i].is_empty():
+			count += 1
+	return count
+
+func sort_backpack() -> void:
+	var totals := {}
+	for i in range(BACKPACK_START,TOTAL_SLOTS):
+		var slot := slots[i]
+		if not slot.is_empty():
+			totals[slot.id] = int(totals.get(slot.id,0)) + int(slot.count)
+			slots[i] = {}
+	var keys := totals.keys()
+	keys.sort_custom(func(a:String,b:String)->bool:
+		var x := ItemDB.get_category_sort_order(ItemDB.get_item(a).category)
+		var y := ItemDB.get_category_sort_order(ItemDB.get_item(b).category)
+		return a < b if x == y else x < y)
+	var i := BACKPACK_START
+	for id: String in keys:
+		while totals[id] > 0:
+			var amount := mini(totals[id], ItemDB.get_item(id).max_stack)
+			slots[i] = {"id":id, "count":amount}
+			totals[id] -= amount
+			i += 1
+	_inventory_updated()

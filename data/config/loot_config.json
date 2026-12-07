@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "ground_expiry_sec": 30.0,
+  "enhancement_stone_drop": {
+    "chance": 0.15,
+    "min_qty": 1,
+    "max_qty": 3
+  },
+  "magnifier_drop_chance": 0.03,
+  "atlas_drop_chance": 0.02,
+  "auto_battle_defaults": {
+    "enabled": false,
+    "disable_on_scene_change": true,
+    "manual_override": true,
+    "auto_potion_enabled": false,
+    "auto_potion_hp_threshold": 0.40,
+    "auto_target_enabled": false,
+    "auto_target_radius_px": 260.0,
+    "auto_pickup_enabled": false,
+    "auto_pickup_radius_px": 180.0,
+    "rarity_filters": {
+      "common": true,
+      "uncommon": true,
+      "rare": true,
+      "epic": true,
+      "unique": true,
+      "legendary": true,
+      "ancient": true
+    },
+    "non_equipment_filters": {
+      "gold": true,
+      "potion": true,
+      "enhancement_stone": true,
+      "reforge_stone": true,
+      "magnifier": true,
+      "atlas": true
+    }
+  }
+}

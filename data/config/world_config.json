@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "tutorial_scene": "star_ring_origin",
+  "hub_scene": {
+    "id": "star_ring_city",
+    "name": "星環城",
+    "facilities": [
+      "atlas_portal",
+      "shared_stash_npc",
+      "shop_npc",
+      "social_plaza"
+    ]
+  },
+  "regions": [
+    {
+      "id": "red_rock_highland",
+      "name": "赤岩高原",
+      "job_id": "warrior",
+      "village_scene_id": "village_warrior",
+      "village_name": "鐵誓營地",
+      "wild_style": "赤紅岩石峽谷與部落要塞",
+      "wild_maps": [
+        {
+          "scene_id": "wild_red_rock_1",
+          "name": "赤岩峽谷 I",
+          "is_boss_map": false,
+          "recommended_level_min": 10,
+          "recommended_level_max": 25
+        },
+        {
+          "scene_id": "wild_red_rock_2",
+          "name": "赤岩部落外圍 II",
+          "is_boss_map": false,
+          "recommended_level_min": 26,
+          "recommended_level_max": 45
+        },
+        {
+          "scene_id": "wild_red_rock_boss",
+          "name": "赤岩巨猩領地",
+          "is_boss_map": true,
+          "recommended_level_min": 46,
+          "recommended_level_max": 60
+        }
+      ],
+      "normal_monsters": [
+        "戴微笑面具的野猴",
+        "戴兇狠面具的持刀猴"
+      ],
+      "wild_boss": {
+        "id": "boss_gorilla",
+        "name": "巨大肌肉黑猩猩",
+        "basic_attack": "揮臂",
+        "basic_interval_sec": 2.0,
+        "ultimate_name": "震盪大地",
+        "ultimate_cd_sec": 20.0,
+        "telegraph_sec": 3.0,
+        "charge_sec": 3.0,
+        "aoe_radius_px": 180.0
+      }
+    },
+    {
+      "id": "starlight_peaks",
+      "name": "星輝群峰",
+      "job_id": "mage",
+      "village_scene_id": "village_mage",
+      "village_name": "星塔村",
+      "wild_style": "雲霧與森林深處浮空魔法學院",
+      "wild_maps": [
+        {
+          "scene_id": "wild_starlight_1",
+          "name": "星霧林徑 I",
+          "is_boss_map": false,
+          "recommended_level_min": 10,
+          "recommended_level_max": 30
+        },
+        {
+          "scene_id": "wild_starlight_2",
+          "name": "浮空學院外廊 II",
+          "is_boss_map": false,
+          "recommended_level_min": 31,
+          "recommended_level_max": 55
+        },
+        {
+          "scene_id": "wild_starlight_boss",
+          "name": "不死法師聖壇",
+          "is_boss_map": true,
+          "recommended_level_min": 56,
+          "recommended_level_max": 75
+        }
+      ],
+      "normal_monsters": [
+        "飛行失控的魔法書",
+        "憤怒的小精靈"
+      ],
+      "wild_boss": {
+        "id": "boss_skeleton_mage",
+        "name": "不死的骷髏魔法師",
+        "basic_attack": "遠程魔法彈",
+        "basic_interval_sec": 2.0,
+        "ultimate_name": "亡靈召喚",
+        "ultimate_cd_sec": 30.0,
+        "telegraph_sec": 1.0,
+        "summon_name": "學徒小骷髏",
+        "summon_count": 5,
+        "summon_cap": 15,
+        "summon_stat_ratio": 0.5,
+        "self_destruct_count": 5,
+        "self_destruct_delay_sec": 2.0,
+        "self_destruct_radius_px": 72.0
+      }
+    },
+    {
+      "id": "emerald_forest",
+      "name": "翡翠森境",
+      "job_id": "druid",
+      "village_scene_id": "village_druid",
+      "village_name": "古木庇護所",
+      "wild_style": "陽光草原與受暗蝕自然秘境",
+      "wild_maps": [
+        {
+          "scene_id": "wild_emerald_1",
+          "name": "翡翠草原 I",
+          "is_boss_map": false,
+          "recommended_level_min": 10,
+          "recommended_level_max": 35
+        },
+        {
+          "scene_id": "wild_emerald_2",
+          "name": "暗蝕古林 II",
+          "is_boss_map": false,
+          "recommended_level_min": 36,
+          "recommended_level_max": 65
+        },
+        {
+          "scene_id": "wild_emerald_boss",
+          "name": "狂暴巨熊秘境",
+          "is_boss_map": true,
+          "recommended_level_min": 66,
+          "recommended_level_max": 85
+        }
+      ],
+      "normal_monsters": [
+        "受污染的梅花鹿",
+        "受污染的小熊"
+      ],
+      "wild_boss": {
+        "id": "boss_corrupted_bear",
+        "name": "受污染的狂暴巨熊",
+        "basic_attack": "巨掌",
+        "basic_interval_sec": 2.0,
+        "ultimate_name": "狂暴威嚇",
+        "ultimate_cd_sec": 30.0,
+        "telegraph_sec": 2.0,
+        "roar_sec": 2.0,
+        "player_slow_ratio": 0.5,
+        "player_slow_sec": 5.0,
+        "frenzy_attack_interval_sec": 0.5,
+        "frenzy_sec": 3.0
+      }
+    },
+    {
+      "id": "gear_wasteland",
+      "name": "齒輪荒原",
+      "job_id": "mechanist",
+      "village_scene_id": "village_mechanist",
+      "village_name": "銅輪工坊",
+      "wild_style": "陰雨鋼鐵蒸汽工業都市",
+      "wild_maps": [
+        {
+          "scene_id": "wild_gear_1",
+          "name": "蒸汽外區 I",
+          "is_boss_map": false,
+          "recommended_level_min": 30,
+          "recommended_level_max": 55
+        },
+        {
+          "scene_id": "wild_gear_2",
+          "name": "鋼鐵廢廠 II",
+          "is_boss_map": false,
+          "recommended_level_min": 56,
+          "recommended_level_max": 85
+        },
+        {
+          "scene_id": "wild_gear_boss",
+          "name": "機樞反應廣場",
+          "is_boss_map": true,
+          "recommended_level_min": 86,
+          "recommended_level_max": 105
+        }
+      ],
+      "normal_monsters": [
+        "不受控的機器人"
+      ],
+      "wild_boss": {
+        "id": "boss_mech_titan",
+        "name": "不受控的多功能大型機器人",
+        "basic_attack": "遠程子彈",
+        "basic_interval_sec": 2.0,
+        "ultimate_name": "機群與飛彈齊射",
+        "ultimate_cd_sec": 15.0,
+        "telegraph_sec": 1.2,
+        "summon_count": 5,
+        "missile_count": 10,
+        "missile_radius_px": 76.0
+      }
+    },
+    {
+      "id": "azure_wind_plains",
+      "name": "蒼風草原",
+      "job_id": "lancer",
+      "village_scene_id": "village_lancer",
+      "village_name": "風矛前哨",
+      "wild_style": "外圍三圖採深山竹林與武道高地",
+      "wild_maps": [
+        {
+          "scene_id": "wild_azure_1",
+          "name": "深山竹林 I",
+          "is_boss_map": false,
+          "recommended_level_min": 45,
+          "recommended_level_max": 75
+        },
+        {
+          "scene_id": "wild_azure_2",
+          "name": "武道高地 II",
+          "is_boss_map": false,
+          "recommended_level_min": 76,
+          "recommended_level_max": 105
+        },
+        {
+          "scene_id": "wild_azure_boss",
+          "name": "山賊頭目營寨",
+          "is_boss_map": true,
+          "recommended_level_min": 106,
+          "recommended_level_max": 125
+        }
+      ],
+      "normal_monsters": [
+        "蒙面的黑衣人",
+        "蒙面的刀客"
+      ],
+      "wild_boss": {
+        "id": "boss_bandit_chief",
+        "name": "可怕的山賊頭目",
+        "basic_attack": "大刀大範圍斬擊",
+        "basic_interval_sec": 2.5,
+        "ultimate_name": "狂風陀螺斬",
+        "ultimate_cd_sec": 15.0,
+        "telegraph_sec": 2.0,
+        "buff_atk_bonus": 0.30,
+        "buff_speed_penalty": 0.30,
+        "buff_sec": 7.0,
+        "spin_delay_sec": 2.0,
+        "spin_sec": 4.0,
+        "spin_tick_sec": 1.0,
+        "weak_sec": 2.0,
+        "weak_def_penalty": 0.30
+      }
+    },
+    {
+      "id": "shadow_woods",
+      "name": "幽影林地",
+      "job_id": "ninja",
+      "village_scene_id": "village_ninja",
+      "village_name": "暮影聚落",
+      "wild_style": "終年漆黑密林與詭譎石像",
+      "wild_maps": [
+        {
+          "scene_id": "wild_shadow_1",
+          "name": "漆黑密林 I",
+          "is_boss_map": false,
+          "recommended_level_min": 60,
+          "recommended_level_max": 95
+        },
+        {
+          "scene_id": "wild_shadow_2",
+          "name": "詭譎石像道 II",
+          "is_boss_map": false,
+          "recommended_level_min": 96,
+          "recommended_level_max": 125
+        },
+        {
+          "scene_id": "wild_shadow_boss",
+          "name": "妖刀幽谷",
+          "is_boss_map": true,
+          "recommended_level_min": 126,
+          "recommended_level_max": 150
+        }
+      ],
+      "normal_monsters": [
+        "會移動的雕像",
+        "會移動的持刀雕像"
+      ],
+      "wild_boss": {
+        "id": "boss_cursed_samurai",
+        "name": "持妖刀的蒙面刀客",
+        "basic_attack": "180° 大範圍妖刀斬",
+        "basic_interval_sec": 3.0,
+        "basic_arc_degrees": 180.0,
+        "ultimate_name": "居合瞬身斬",
+        "ultimate_cd_sec": 10.0,
+        "telegraph_sec": 2.0,
+        "charge_sec": 2.0,
+        "lock_target_position_on_start": true,
+        "tracks_target": false,
+        "slash_radius_px": 110.0
+      }
+    }
+  ],
+  "atlas_dungeon": {
+    "drop_rate": 0.02,
+    "max_gen_retries": 20,
+    "template_themes": [
+      "dungeon",
+      "sky_city"
+    ],
+    "lock_level_on_entry": true
+  }
+}

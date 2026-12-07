@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "tier_levels": [10, 30, 60, 100],
+  "jobs": {
+    "novice": {
+      "id": "novice",
+      "name": "初心者",
+      "weapon_category": "新手武器",
+      "weapon_examples": ["大劍", "匕首", "長槍", "手槍", "短杖", "魔法書"],
+      "base_weapon_attack": 3,
+      "base_weapon_crit_rate": 0.05,
+      "base_weapon_hit": 50,
+      "village_scene_id": "star_ring_origin",
+      "region_id": "star_ring_origin",
+      "basic_skill_id": "",
+      "tier_skills": {}
+    },
+    "warrior": {
+      "id": "warrior",
+      "name": "戰士",
+      "weapon_category": "雙手武器",
+      "weapon_examples": ["大劍", "大斧", "大錘"],
+      "base_weapon_attack": 10,
+      "base_weapon_crit_rate": 0.10,
+      "base_weapon_hit": 80,
+      "village_scene_id": "village_warrior",
+      "region_id": "red_rock_highland",
+      "basic_skill_id": "",
+      "tier_skills": {
+        "Q": "SK-WAR-01",
+        "W": "SK-WAR-02",
+        "E": "SK-WAR-03",
+        "R": "SK-WAR-04"
+      }
+    },
+    "ninja": {
+      "id": "ninja",
+      "name": "忍者",
+      "weapon_category": "短武器",
+      "weapon_examples": ["匕首", "飛鏢"],
+      "base_weapon_attack": 7,
+      "base_weapon_crit_rate": 0.20,
+      "base_weapon_hit": 100,
+      "village_scene_id": "village_ninja",
+      "region_id": "shadow_woods",
+      "basic_skill_id": "",
+      "tier_skills": {
+        "Q": "SK-NIN-01",
+        "W": "SK-NIN-02",
+        "E": "SK-NIN-03",
+        "R": "SK-NIN-04"
+      }
+    },
+    "lancer": {
+      "id": "lancer",
+      "name": "槍騎兵",
+      "weapon_category": "長型武器",
+      "weapon_examples": ["長槍", "長矛"],
+      "base_weapon_attack": 5,
+      "base_weapon_crit_rate": 0.25,
+      "base_weapon_hit": 80,
+      "village_scene_id": "village_lancer",
+      "region_id": "azure_wind_plains",
+      "basic_skill_id": "",
+      "tier_skills": {
+        "Q": "SK-LAN-01",
+        "W": "SK-LAN-02",
+        "E": "SK-LAN-03",
+        "R": "SK-LAN-04"
+      }
+    },
+    "mechanist": {
+      "id": "mechanist",
+      "name": "機械師",
+      "weapon_category": "現代射擊武器",
+      "weapon_examples": ["手槍", "火炮", "衝鋒槍"],
+      "base_weapon_attack": 6,
+      "base_weapon_crit_rate": 0.20,
+      "base_weapon_hit": 100,
+      "village_scene_id": "village_mechanist",
+      "region_id": "gear_wasteland",
+      "basic_skill_id": "",
+      "tier_skills": {
+        "Q": "SK-MEC-01",
+        "W": "SK-MEC-02",
+        "E": "SK-MEC-03",
+        "R": "SK-MEC-04"
+      }
+    },
+    "druid": {
+      "id": "druid",
+      "name": "德魯伊",
+      "weapon_category": "魔法杖",
+      "weapon_examples": ["短杖", "長杖"],
+      "base_weapon_attack": 3,
+      "base_weapon_crit_rate": 0.30,
+      "base_weapon_hit": 130,
+      "village_scene_id": "village_druid",
+      "region_id": "emerald_forest",
+      "basic_skill_id": "SK-DRU-01",
+      "tier_skills": {
+        "Q": "SK-DRU-02",
+        "W": "SK-DRU-03",
+        "E": "SK-DRU-04",
+        "R": "SK-DRU-05"
+      }
+    },
+    "mage": {
+      "id": "mage",
+      "name": "魔法師",
+      "weapon_category": "巫師道具",
+      "weapon_examples": ["魔法書", "魔法球"],
+      "base_weapon_attack": 3,
+      "base_weapon_crit_rate": 0.30,
+      "base_weapon_hit": 130,
+      "village_scene_id": "village_mage",
+      "region_id": "starlight_peaks",
+      "basic_skill_id": "SK-MAG-01",
+      "tier_skills": {
+        "Q": "SK-MAG-02",
+        "W": "SK-MAG-03",
+        "E": "SK-MAG-04",
+        "R": "SK-MAG-05"
+      }
+    }
+  }
+}

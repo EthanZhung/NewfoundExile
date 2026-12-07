@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "max_level": 150,
+  "stat_points_per_level": 5,
+  "stat_point_gains": {
+    "attack": 1,
+    "defense": 1,
+    "max_hp": 10,
+    "hit": 5,
+    "evasion": 5
+  },
+  "initial_stats": {
+    "max_hp": 100,
+    "attack": 12,
+    "defense": 9,
+    "hit": 10,
+    "evasion": 10,
+    "crit_rate": 0.01,
+    "crit_damage": 0.01,
+    "crit_resist": 0.01,
+    "lifesteal": 0.0,
+    "fire_resist": 0.0,
+    "ice_resist": 0.0,
+    "lightning_resist": 0.0,
+    "poison_resist": 0.0,
+    "move_speed": 100.0,
+    "gold_drop_bonus": 0.0,
+    "item_drop_bonus": 0.0
+  },
+  "caps": {
+    "crit_rate": 1.0,
+    "crit_resist": 1.0,
+    "lifesteal": 1.0,
+    "element_resist": 0.9,
+    "move_speed_soft_cap": 1.6,
+    "hit_rate_min": 0.05,
+    "hit_rate_max": 1.0,
+    "crit_multiplier_base": 1.5,
+    "crit_multiplier_min": 1.0
+  },
+  "formulas": {
+    "defense_level_factor": 10.0,
+    "defense_flat_offset": 50.0,
+    "evasion_weight": 0.25,
+    "over_level_monster_bonus": 0.10,
+    "under_level_monster_resist_penalty": 0.10
+  },
+  "monster_growth": {
+    "normal_base_hp": 38.0,
+    "boss_base_hp": 680.0,
+    "hp_linear_per_level": 0.15,
+    "hp_exp_base": 1.03,
+    "stat_linear_per_level": 0.09
+  },
+  "monster_rarities": {
+    "normal": {
+      "label": "普通怪物",
+      "color": "#F2F2F2",
+      "scale": 1.0,
+      "stat_mult": 1.0
+    },
+    "magic": {
+      "label": "魔法怪物",
+      "color": "#4CA7FF",
+      "scale": 1.2,
+      "stat_mult": 1.2
+    },
+    "rare": {
+      "label": "稀有金怪",
+      "color": "#F2C84B",
+      "scale": 1.4,
+      "stat_mult": 1.4
+    }
+  },
+  "exp_curve": {
+    "base": 60,
+    "linear_per_level": 35,
+    "high_tier_quad_factor": 4
+  }
+}

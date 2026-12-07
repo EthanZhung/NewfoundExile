@@ -1,0 +1,405 @@
+{
+  "schema_version": 1,
+  "level_growth_per_level": 0.08,
+  "slots": {
+    "weapon": {
+      "name": "武器",
+      "category": "主武器",
+      "class_restricted": true,
+      "lv0_stats": {}
+    },
+    "armor": {
+      "name": "衣服",
+      "category": "防具",
+      "class_restricted": false,
+      "lv0_stats": {
+        "max_hp": 10,
+        "defense": 5,
+        "evasion": 5
+      }
+    },
+    "pants": {
+      "name": "褲子",
+      "category": "防具",
+      "class_restricted": false,
+      "lv0_stats": {
+        "max_hp": 10,
+        "defense": 5,
+        "evasion": 5
+      }
+    },
+    "boots": {
+      "name": "鞋子",
+      "category": "防具",
+      "class_restricted": false,
+      "lv0_stats": {
+        "defense": 5,
+        "evasion": 5
+      }
+    },
+    "gloves": {
+      "name": "手套",
+      "category": "防具",
+      "class_restricted": false,
+      "lv0_stats": {
+        "attack": 2,
+        "defense": 5,
+        "evasion": 5
+      }
+    },
+    "earring": {
+      "name": "耳環",
+      "category": "飾品",
+      "class_restricted": false,
+      "lv0_stats": {
+        "hit": 5,
+        "evasion": 5
+      }
+    },
+    "ring": {
+      "name": "戒指",
+      "category": "飾品",
+      "class_restricted": false,
+      "lv0_stats": {
+        "attack": 2,
+        "hit": 2
+      }
+    }
+  },
+  "rarities": [
+    {
+      "tier": 1,
+      "id": "common",
+      "name": "一般",
+      "color": "#F2F2F2",
+      "drop_weight": 55.0,
+      "stat_mult": 1.0,
+      "affix_count": 1,
+      "unappraised_rate": 0.10,
+      "dismantle_stones": 1,
+      "animated_gradient": false
+    },
+    {
+      "tier": 2,
+      "id": "uncommon",
+      "name": "特殊",
+      "color": "#4CA7FF",
+      "drop_weight": 25.0,
+      "stat_mult": 1.2,
+      "affix_count": 2,
+      "unappraised_rate": 0.20,
+      "dismantle_stones": 2,
+      "animated_gradient": false
+    },
+    {
+      "tier": 3,
+      "id": "rare",
+      "name": "稀有",
+      "color": "#B47CFF",
+      "drop_weight": 12.0,
+      "stat_mult": 1.5,
+      "affix_count": 3,
+      "unappraised_rate": 0.35,
+      "dismantle_stones": 4,
+      "animated_gradient": false
+    },
+    {
+      "tier": 4,
+      "id": "epic",
+      "name": "罕見",
+      "color": "#F2C84B",
+      "drop_weight": 5.0,
+      "stat_mult": 1.9,
+      "affix_count": 4,
+      "unappraised_rate": 0.50,
+      "dismantle_stones": 8,
+      "animated_gradient": false
+    },
+    {
+      "tier": 5,
+      "id": "unique",
+      "name": "獨特",
+      "color": "#FF5E66",
+      "drop_weight": 2.0,
+      "stat_mult": 2.4,
+      "affix_count": 5,
+      "unappraised_rate": 0.65,
+      "dismantle_stones": 16,
+      "animated_gradient": false
+    },
+    {
+      "tier": 6,
+      "id": "legendary",
+      "name": "傳奇",
+      "color": "#4DDC83",
+      "drop_weight": 0.8,
+      "stat_mult": 3.0,
+      "affix_count": 6,
+      "unappraised_rate": 0.80,
+      "dismantle_stones": 32,
+      "animated_gradient": false
+    },
+    {
+      "tier": 7,
+      "id": "ancient",
+      "name": "古代",
+      "color": "#FF9AE6",
+      "drop_weight": 0.2,
+      "stat_mult": 4.0,
+      "affix_count": 6,
+      "unappraised_rate": 1.00,
+      "dismantle_stones": 64,
+      "animated_gradient": true
+    }
+  ],
+  "enhancement": {
+    "success_rate": 1.0,
+    "can_downgrade": false,
+    "can_break": false,
+    "cost_double_step": 10,
+    "base_stones": 1,
+    "base_gold": 100,
+    "tiers": [
+      {
+        "min": 1,
+        "max": 10,
+        "bonus_per_level": 0.05
+      },
+      {
+        "min": 11,
+        "max": 20,
+        "bonus_per_level": 0.06
+      },
+      {
+        "min": 21,
+        "max": 30,
+        "bonus_per_level": 0.08
+      },
+      {
+        "min": 31,
+        "max": 999,
+        "bonus_per_level": 0.10
+      }
+    ]
+  },
+  "appraisal": {
+    "magnifier_shop_price": 50,
+    "magnifier_drop_rate": 0.03
+  },
+  "reforge": {
+    "allow_duplicate_affixes": true,
+    "lock_costs": [1, 2, 6, 18, 54, 162]
+  },
+  "potential_affixes": [
+    {
+      "id": "hp_flat",
+      "label": "HP + #",
+      "stat": "max_hp",
+      "is_percent": false,
+      "min": 100.0,
+      "max": 120.0,
+      "scales_with_level": true,
+      "level_growth_rate": 0.08
+    },
+    {
+      "id": "attack_flat",
+      "label": "攻擊力 + #",
+      "stat": "attack",
+      "is_percent": false,
+      "min": 20.0,
+      "max": 40.0,
+      "scales_with_level": true,
+      "level_growth_rate": 0.08
+    },
+    {
+      "id": "defense_flat",
+      "label": "防禦力 + #",
+      "stat": "defense",
+      "is_percent": false,
+      "min": 20.0,
+      "max": 40.0,
+      "scales_with_level": true,
+      "level_growth_rate": 0.08
+    },
+    {
+      "id": "hit_flat",
+      "label": "命中值 + #",
+      "stat": "hit",
+      "is_percent": false,
+      "min": 50.0,
+      "max": 70.0,
+      "scales_with_level": true,
+      "level_growth_rate": 0.08
+    },
+    {
+      "id": "evasion_flat",
+      "label": "迴避值 + #",
+      "stat": "evasion",
+      "is_percent": false,
+      "min": 50.0,
+      "max": 70.0,
+      "scales_with_level": true,
+      "level_growth_rate": 0.08
+    },
+    {
+      "id": "hp_pct",
+      "label": "HP + #%",
+      "stat": "max_hp",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.10,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "attack_pct",
+      "label": "攻擊力 + #%",
+      "stat": "attack",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.15,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "defense_pct",
+      "label": "防禦力 + #%",
+      "stat": "defense",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.15,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "hit_pct",
+      "label": "命中值 + #%",
+      "stat": "hit",
+      "is_percent": true,
+      "min": 0.20,
+      "max": 0.40,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "evasion_pct",
+      "label": "迴避值 + #%",
+      "stat": "evasion",
+      "is_percent": true,
+      "min": 0.20,
+      "max": 0.40,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "crit_rate_pct",
+      "label": "暴擊率 + #%",
+      "stat": "crit_rate",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.10,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "crit_damage_pct",
+      "label": "暴擊傷害 + #%",
+      "stat": "crit_damage",
+      "is_percent": true,
+      "min": 0.10,
+      "max": 0.20,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "crit_resist_pct",
+      "label": "暴擊抵抗 + #%",
+      "stat": "crit_resist",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.15,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "lifesteal_pct",
+      "label": "造成傷害的 #% 吸血",
+      "stat": "lifesteal",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.10,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "fire_resist_pct",
+      "label": "火抗性 + #%",
+      "stat": "fire_resist",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.20,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "ice_resist_pct",
+      "label": "冰抗性 + #%",
+      "stat": "ice_resist",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.20,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "lightning_resist_pct",
+      "label": "電抗性 + #%",
+      "stat": "lightning_resist",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.20,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "poison_resist_pct",
+      "label": "毒抗性 + #%",
+      "stat": "poison_resist",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.20,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "move_speed_pct",
+      "label": "移動速度 + #%",
+      "stat": "move_speed",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.15,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "gold_drop_pct",
+      "label": "金幣掉落率 + #%",
+      "stat": "gold_drop_bonus",
+      "is_percent": true,
+      "min": 0.10,
+      "max": 0.25,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    },
+    {
+      "id": "item_drop_pct",
+      "label": "物品掉落率 + #%",
+      "stat": "item_drop_bonus",
+      "is_percent": true,
+      "min": 0.05,
+      "max": 0.15,
+      "scales_with_level": false,
+      "level_growth_rate": 0.0
+    }
+  ]
+}

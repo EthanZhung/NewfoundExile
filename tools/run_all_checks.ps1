@@ -1,0 +1,130 @@
+param(
+    [ValidateSet('all', 'unit', 'bench')]
+    [string]$Suite = 'all',
+    [string]$GodotExe = '',
+    [string]$ProjectPath = ''
+)
+
+Set-StrictMode -Version Latest
+
+if ([string]::IsNullOrWhiteSpace($ProjectPath)) {
+    $ProjectPath = Split-Path -Parent $PSScriptRoot
+}
+$ProjectPath = [System.IO.Path]::GetFullPath($ProjectPath)
+
+if (-not (Test-Path -LiteralPath (Join-Path $ProjectPath 'project.godot'))) {
+    Write-Error "project.godot not found under $ProjectPath"
+    exit 1
+}
+
+if ([string]::IsNullOrWhiteSpace($GodotExe)) {
+    $resolved = Get-Command 'Godot_v4.7.2-stable_win64_console.exe' -ErrorAction SilentlyContinue
+    if ($null -eq $resolved) {
+        $resolved = Get-Command 'Godot*console*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if ($null -eq $resolved) {
+        $resolved = Get-Command 'godot' -ErrorAction SilentlyContinue
+    }
+    if ($null -eq $resolved) {
+        Write-Error "Godot console executable not found in PATH"
+        exit 1
+    }
+    $GodotExe = $resolved.Source
+}
+
+$unitScripts = @(
+    'tools/verify_onboarding_assets.gd',
+    'tools/verify_asset_integration.gd',
+    'tools/verify_onboarding.gd',
+    'tools/verify_bots.gd',
+    'tools/verify_base_regression.gd',
+    'tools/verify_core_config.gd',
+    'tools/verify_save_v3.gd',
+    'tools/verify_combat_math.gd'
+)
+$benchScripts = @(
+    'tools/bench_baseline.gd'
+)
+
+$selected = New-Object System.Collections.Generic.List[string]
+if ($Suite -eq 'all' -or $Suite -eq 'unit') {
+    foreach ($s in $unitScripts) { $selected.Add($s) }
+}
+if ($Suite -eq 'all' -or $Suite -eq 'bench') {
+    foreach ($s in $benchScripts) { $selected.Add($s) }
+}
+
+$prevAppData = $env:APPDATA
+$tempAppData = Join-Path ([System.IO.Path]::GetTempPath()) ("NewfoundExile_checks_" + [System.Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tempAppData -Force | Out-Null
+
+$results = New-Object System.Collections.Generic.List[object]
+$totalWatch = [System.Diagnostics.Stopwatch]::StartNew()
+$failedCount = 0
+
+try {
+    $env:APPDATA = $tempAppData
+    Write-Host ("Isolated APPDATA: {0}" -f $tempAppData)
+
+    foreach ($rel in $selected) {
+        $diskPath = Join-Path $ProjectPath ($rel -replace '/', '\')
+        $watch = [System.Diagnostics.Stopwatch]::StartNew()
+        $keyLines = New-Object System.Collections.Generic.List[string]
+        $exitCode = 0
+
+        if (-not (Test-Path -LiteralPath $diskPath)) {
+            $exitCode = 1
+            $keyLines.Add("[FAIL] Missing script: $rel")
+        }
+        else {
+            $prevPref = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            $rawOutput = & $GodotExe --headless --path $ProjectPath --script ("res://" + $rel) 2>&1
+            $exitCode = $LASTEXITCODE
+            $ErrorActionPreference = $prevPref
+
+            foreach ($item in $rawOutput) {
+                $line = "$item"
+                if ($exitCode -ne 0 -or $line.TrimStart() -match '^(VERIFY_|BASE_CHECK|BENCH_BASELINE|\[FAIL\]|ERROR|SCRIPT ERROR)') {
+                    $keyLines.Add($line)
+                }
+            }
+        }
+
+        $watch.Stop()
+        $status = if ($exitCode -eq 0) { 'PASS' } else { 'FAIL' }
+        if ($exitCode -ne 0) {
+            $failedCount++
+        }
+
+        Write-Host ("[{0}] {1} ({2} ms, exit={3})" -f $status, $rel, $watch.ElapsedMilliseconds, $exitCode)
+        foreach ($line in $keyLines) {
+            Write-Host ("  {0}" -f $line)
+        }
+
+        $results.Add([pscustomobject]@{
+            Script   = $rel
+            Status   = $status
+            ExitCode = $exitCode
+            Ms       = $watch.ElapsedMilliseconds
+        })
+    }
+}
+finally {
+    $totalWatch.Stop()
+    $env:APPDATA = $prevAppData
+    if (Test-Path -LiteralPath $tempAppData) {
+        Remove-Item -LiteralPath $tempAppData -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host ""
+Write-Host ("=== Summary (suite={0}, total={1} ms, failed={2}) ===" -f $Suite, $totalWatch.ElapsedMilliseconds, $failedCount)
+foreach ($r in $results) {
+    Write-Host ("{0,-4} {1,-38} {2,7} ms  exit={3}" -f $r.Status, $r.Script, $r.Ms, $r.ExitCode)
+}
+
+if ($failedCount -gt 0) {
+    exit 1
+}
+exit 0

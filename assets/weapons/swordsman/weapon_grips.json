@@ -1,0 +1,11 @@
+{
+  "canvas_px": [256, 256],
+  "weapons": {
+    "class_sword":  { "file": "res://assets/weapons/swordsman/long_sword.png",   "slot": "main_hand", "grip_px": [128, 208], "orientation": "up",    "world_size_px": 44.0 },
+    "copper_sword": { "file": "res://assets/weapons/swordsman/copper_sword.png", "slot": "main_hand", "grip_px": [128, 208], "orientation": "up",    "world_size_px": 38.0 },
+    "iron_sword":   { "file": "res://assets/weapons/swordsman/iron_sword.png",   "slot": "main_hand", "grip_px": [128, 208], "orientation": "up",    "world_size_px": 42.0 },
+    "scimitar":     { "file": "res://assets/weapons/swordsman/scimitar.png",     "slot": "main_hand", "grip_px": [128, 208], "orientation": "up",    "world_size_px": 42.0 },
+    "battle_axe":   { "file": "res://assets/weapons/swordsman/battle_axe.png",   "slot": "main_hand", "grip_px": [128, 208], "orientation": "up",    "world_size_px": 40.0 },
+    "round_shield": { "file": "res://assets/weapons/swordsman/round_shield.png", "slot": "off_hand",  "grip_px": [128, 128], "orientation": "front", "world_size_px": 26.0 }
+  }
+}

@@ -1,0 +1,191 @@
+# AI 持續開發進度紀錄
+
+規則：新增紀錄於本檔末端，保留舊紀錄，不改寫歷史。只有具有實際驗收證據的任務可標 DONE。若任務受阻，說明可繼續的其他任務；不虛構程式檔、執行結果、Git commit 或完成百分比。
+
+## 目前狀態｜2026-12-04
+
+| 指標 | 現況 |
+|---|---|
+| 既有 BASE 回歸 | 11 項保留 REPORTED_DONE，逐項核對由 AUD-002 處理 |
+| 專案里程碑 | M1、M2、M3-A/B/C 已有歷史驗收，見 `../DEVLOG.md`；M3-D/E 依原紀錄待拍板 |
+| 任務表 | 原有 37 項加 V2 43 項，共 80 項（另有 11 項 BASE 盤點），本輪未新增 DONE |
+| 當前 READY | AUD-001 |
+| V2 已知阻塞 | SK-EXTRA-01 等待第五招正式解鎖與槽位核准 |
+| 最近實測紀錄 | 2026-12-03，四套無頭測試結果見 DEVLOG；本輪未重跑 |
+| 版本控制 | 本輪未偵測到 Git 倉庫 |
+
+## 2026-12-03 初始狀態（歷史）
+
+| 指標 | 初始值 |
+|---|---|
+| 使用者回報既有功能完成 | 11 項（REPORTED_DONE） |
+| 已驗證既有功能 | 0/11（尚未盤點） |
+| 新增開發任務 | 37 項（含盤點、驗收與美術） |
+| 已驗證完成新增任務 | 0/37 |
+| 當前 READY | AUD-001 |
+| 最近驗收版本 | 尚無 |
+| 最近 Git commit | 尚無，待實際專案確認 |
+
+更新方式：以 `TASK_BOARD.md` 當下 ID 及實際狀態重新計算，新增或拆分任務時同步更新分母。不要把 REPORTED_DONE 計入已驗證完成。可另外列出依模組的 DONE/總數，避免不同大小任務被錯誤解讀為工時百分比。
+
+## 紀錄 LOG-000｜2026-12-03｜需求文件建立
+
+- 整理既有 11 項回報完成的功能與新增功能，建立開發規則、任務相依及驗收、美術交接與決策清單。
+- 尚未接觸程式專案，未執行任何遊戲、程式修改、測試或素材生成。初始任務及驗收均未宣稱完成。
+- 下一步：AUD-001（讀取專案、盤點架構、執行方式、設定、存檔、版本控制及素材規格）。
+
+## 下一輪紀錄（複製模板新增，不覆蓋舊紀錄）
+
+```text
+紀錄 ID：LOG-001
+日期／時間：
+執行者：
+任務 ID：
+開始狀態 → 結束狀態：
+本輪目標及範圍：
+已實作／已驗證內容：
+修改檔案（實際路徑）：
+
+測試證據：
+- 測試名稱／命令：
+- 預期：
+- 實際結果：PASS / FAIL / NOT_RUN
+- 截圖／測試日誌路徑（若有）：
+- 回歸與存檔測試：
+
+驗收清單：
+- [ ] 正常流程
+- [ ] 邊界／失敗流程
+- [ ] 既有功能回歸
+- [ ] 存檔及重複操作（若適用）
+
+尚未驗證／風險／阻塞：
+解除條件或需核准的 DEC ID：
+新增／更新的素材 A ID（若有）：
+Git commit 或差異位置（如有）：
+新任務狀態／解鎖的相依：
+下一個建議任務：
+```
+
+## 紀錄 LOG-001｜2026-12-04｜V2 文件合併與實作差異核對
+
+- 依原始 `GAME_SPEC_V2_ADDENDUM.md` 更新專案規格、任務表、決策、美術清單與 Antigravity 入口。原有 37 項任務與 11 項 BASE 的 ID、狀態均保留。
+- 以本機 `project.godot`、`scripts/player.gd`、`scripts/item_db.gd`、`scripts/bot_roster.gd`、`scripts/main.gd` 及最新開發日誌核對。玩家和機器人目前各有 30 級上限；現行三個進階職業、Q 主動技、W 移動、E 互動及 M 地圖操作列入遷移／回歸。M1、M2、M3-A/B/C 驗收沿用歷史紀錄。
+- A-016～018 已從 Google Drive 核對 PNG 檔名與所在資料夾；Godot 中的匯入、顯示及核准待查。新增 26 張圖示及特效、召喚物與武器素材需求。
+- 驗證範圍為文件連結、ID／相依、狀態、技能與數值一致性。Godot 執行、玩法與存檔回歸本輪未執行。下一項仍為 AUD-001，完成相依後執行 V2-001。
+
+## 紀錄 LOG-002｜2026-12-04｜角色與道具素材匯入 Godot
+
+- 專案新增 18 張男女立繪、384 張初心者動作影格、3 張道具 PNG 及 2 份初心者 `SpriteFrames` 資源。立繪及道具保留來源 PNG；初心者影格按既有角色畫布匯入為 110 × 99 像素。
+- Godot 4.7.2 以無視窗匯入檢查並讀回素材，結果為 `ASSET_IMPORT_PASS textures=405 sprites=2 clips=80`。已核對圖檔尺寸、每組動畫的影格引用、循環與影格時間。
+- 新增素材位於 `assets/characters/v2/`、`assets/icons/v2/`。A-016～018 的遊戲呈現、角色選擇介面與動畫切換待接入。既有任務狀態、遊戲腳本、場景及存檔維持現況。
+
+## 紀錄 LOG-003｜2026-12-05｜星環新手教學、引導者與六村傳送
+
+- ONB-000～ONB-005 依序完成。新增 23 張可重生的像素素材、星環原野、六座教官村、五頁引導劇情、六村選單與傳送黑幕。
+- 新角色或確認重新冒險時從星環原野開始。保留地下城、天空之城、既有轉職與交易流程。舊存檔未含教學欄位時視為完成。六村只介紹對應職業，轉職仍走既有祭壇。
+- 使用隔離存檔執行 Godot 4.7.2。`verify_onboarding_assets.gd` 23 項、`verify_onboarding.gd` 145 項、`verify_bots.gd` 93 項，全部 0 失敗。涵蓋六村與兩種門、存檔重載、v1／v2 的兩座舊地圖、移動鎖定及舊系統回歸。
+- 實機使用 Forward+ 擷取星環原野、對話、六村選單、傳送黑幕與星塔村。依畫面驗收調整安全區小地圖與教官位置，避免遮擋。場景、角色與存檔測試使用隔離資料，保留玩家原存檔。
+
+## 紀錄 LOG-004｜2026-12-05｜遊戲素材全面盤點與整合（七張地圖、教學圖示、M3-D 劍士武器、V2 初心者與立繪）
+
+- 盤點 `AI專案/遊戲素材` 與 `CoreKeeperGodot/assets` 的所有落差，完成五項整合：
+  1. 七張地圖完整美術（119 張透明 PNG 替換 23 張原型圖並補齊 96 張邊界、燈籠、祭壇、商人、地標、雙傳送門與星塔石橋）與 7 份場景對齊 `格網配置.json` 資料驅動建圖。
+  2. 4 張教學移動方向圖示（`tutorial_move_*.png`）接入 `HUD` 教學徽章。
+  3. M3-D 劍士第一批 6 件 256×256 裝備與 `weapon_grips.json` 接入（長劍／銅劍／鐵劍換圖、新增可合成彎刀／單手戰斧／副手圓盾 +4 防禦，修正手持與掉落物縮放）。
+  4. 已匯入之 V2 初心者男女 40 組動畫（`F` 鍵切換）與 9 職業男女立繪接上 `PixelArt`。
+  5. 已匯入之 3 張 V2 道具圖示（`item_enhancement_stone`、`item_appraisal_magnifier`、`item_dungeon_atlas`）於 `PixelArt` 完成鍵值註冊（保留 V2 強化／鑑定／輿圖系統待後續任務實作）。
+- 修改檔案：`scripts/pixel_art.gd`、`scripts/world_registry.gd`、`scripts/world.gd`、`scripts/item_db.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/loot_drop.gd`、`scripts/inventory_slot_button.gd`、`tools/verify_onboarding.gd`、新增 `tools/verify_asset_integration.gd`，並同步更新 `DEVLOG.md`、`docs/ART_PIPELINE.md` 與 `../開發日誌/115-12-05_開發日誌.md`。
+- 使用隔離 `$env:APPDATA` 執行 Godot 4.7.2 無頭測試與 Vulkan Forward+ 實機擷圖：`verify_onboarding_assets.gd` 23 項、`verify_asset_integration.gd` 192 項、`verify_onboarding.gd` 160 項、`verify_bots.gd` 93 項，共 468 項檢查、0 失敗（全部 Exit 0）。地下城、天空之城、存檔 v1／v2 遷移與既有操作維持正常。
+- Forward+ 實機視覺驗收（`tools/capture_visual_evidence.gd`，10 張 1541×866 擷圖存於 `tools/evidence/v20261205/`）檢出並修正 4 項實機問題：暮影聚落商人移位（`[-5, 3]` → `[-2, 1]`）解除道路卡死並補入六村實體 NPC 連通性 BFS 回歸測試、銅輪工坊齒輪地標移至教官後方（`[0, 4]` → `[0, 1]`）、V2 頭像以 `AtlasTexture` 自動裁取上半身、調整 `weapon_grips.json` 手持武器與副手圓盾比例；修正後重拍與 468 項回歸全數通過。
+- 實機演示錄影（`tools/record_showcase_20261205.gd`）輸出至 `D:\Gemini\遊戲製作\CoreKeeperGodot_全素材整合實機錄影_20261205.mp4`（1280×720 @ 30 FPS、35.73 秒、1,072 影格），完成 7 張成片影格抽檢無異常。
+
+## 紀錄 LOG-005｜2026-12-06｜整合三份企劃文件並定稿《NewfoundExile》最終版企劃書
+
+- 完整比對 `GAME_SPEC_V2_ADDENDUM.md`、雲端最新版 `NewfoudExile_遊戲系統企劃書_v1.docx`（v1.1）與 `遊戲功能開發待辦.txt`，逐項與專案負責人討論並拍板 9 項關鍵決策（`DEC-301`～`DEC-309`）。
+- 產出最終權威規格 `../NewfoundExile_遊戲系統企劃書_最終版.md` 並同步鏡像至 `docs/GAME_SPEC_FINAL.md`，同步更新 `docs/DECISIONS.md` 與 `AGENTS.md`。
+- 本輪為規格定稿，未修改遊戲腳本或存檔，先前 468 項無頭測試與 10 張實機圖、35.7 秒實機錄影基線維持不變。後續開發將依 `docs/GAME_SPEC_FINAL.md` 第 8.2 節 Phase 0 → Phase 6 分階段推進。
+
+## 紀錄 LOG-006｜2026-12-06｜PR-01 基線鎖定、BASE-01～11 回歸與效能探針（`AUD-001`、`AUD-002`、`V2-001`）
+
+- 任務 ID：`PR-01`（`AUD-001`、`AUD-002`、`V2-001`、`BASE-01`～`BASE-11`），狀態 `READY/TODO → DONE`。
+- 本輪建立三支不改動遊戲玩法的工具腳本與一份總製作流程文件：
+  - 新增：`tools/verify_base_regression.gd`、`tools/bench_baseline.gd`、`tools/run_all_checks.ps1`、`docs/SYSTEM_PRODUCTION_PLAN.md`。
+  - 更新：`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`。
+  - 未修改任何 `scripts/*.gd`、`scenes/*.tscn` 或玩家正式存檔。
+- 專案盤點（`AUD-001`）：Godot 4.7.2-stable (official) Forward+，Windows PowerShell 5.1，尚未初始化 `.git` 倉庫；既有 16 支腳本、2 份主場景、9 場景格網與素材、存檔 v1/v2 機制與輸入映射均已完成核對。
+- 統一無頭測試證據（命令 `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`，隔離臨時 `$env:APPDATA` 並自動清理，總耗時 68,202 ms，Exit 0，0 失敗）：
+  - `tools/verify_onboarding_assets.gd`：23 checks, 0 failures（398 ms）
+  - `tools/verify_asset_integration.gd`：192 checks, 0 failures（2,610 ms）
+  - `tools/verify_onboarding.gd`：160 checks, 0 failures（17,071 ms）
+  - `tools/verify_bots.gd`：93 checks, 0 failures（23,940 ms）
+  - `tools/verify_base_regression.gd`：111 checks, 0 failures（7,246 ms；`BASE-01` 10、`BASE-02` 10、`BASE-03` 7、`BASE-04` 8、`BASE-05` 5、`BASE-06` 14、`BASE-07` 28、`BASE-08` 4、`BASE-09` 11、`BASE-10` 9、`BASE-11` 5 全數 PASS）
+  - 合計單元與回歸驗證：**579 checks, 0 failures**（51,265 ms）。
+- 效能基線實測（`tools/bench_baseline.gd`，1 次暖身加 5 輪正式取樣，`errors=0`，16,907 ms；確認工作量 `dungeon_enemies=42`、`dungeon_bots=5`、`dungeon_bosses=1`、`moved_entities=28`）：
+  - `dungeon_physics_step_ms`（每輪 120 物理幀 CPU 時間）：中位數 **2.719 ms**（區間 1.983～4.565 ms）
+  - `scene_switch_ms`（`dungeon` 往返 `sky_city`）：中位數 **131.281 ms**（區間 122.977～359.940 ms；往天空之城 33.823 ms、往地下城 97.458 ms）
+  - `village_switch_ms`（`game.switch_scene` 切 `village_warrior` 加 `village_mage`）：中位數 **49.638 ms**（區間 46.661～51.314 ms；鐵誓營地 24.907 ms、星塔村 23.922 ms）
+- Forward+ 實機視窗驗收（Vulkan 1.4.357 Forward+ on NVIDIA GeForce RTX 4060 Laptop GPU，隔離臨時存檔）：走訪星環原野、鐵誓營地與地下城並擷取 3 張 1541×866 實機圖目視檢查，0 腳本錯誤、0 破圖（`PR01_LIVE_SMOKE PASS`, Exit 0）。
+- 解鎖相依：`CORE-001`、`CORE-003`、`ART-001` 狀態更新為 `READY`；下一個建議任務為 `PR-02`（移除挖礦、鎬子、工作台與建築放置）與 `PR-03`（集中化 JSON 設定與安全數值，可平行）。
+
+## 紀錄 LOG-007｜2026-12-07｜PR-02 減法清理：移除挖礦、鎬子、工作台與建築放置（`DEC-303`，待人工審查）
+
+- 任務 ID：`PR-02`（`DEC-303`），狀態 `IN_PROGRESS → REVIEW`（等待負責人審查核心互動變更後核准）。
+- 實作摘要：
+  - 移除 `project.godot` 的 `toggle_craft` 輸入動作。
+  - `scripts/item_db.gd` 移除 11 項採礦與建築物品（`wood_pickaxe`、`copper_pickaxe`、`iron_pickaxe`、`torch`、`dirt`、`stone`、`wood_floor`、`wood_wall`、`workbench`、`copper_ore`、`iron_ore`）、`RECIPES`、商店火把與礦石、10 件武器殘留採礦 `power` 欄位與過時合成描述；完整保留 `assets/weapons/swordsman/` 6 件單手武器與圓盾。
+  - `scripts/save_manager.gd` 加入 `LEGACY_REMOVED_ITEMS` 邊界清洗，讀取既有 v1/v2 存檔時自動清掉已移除物品欄位與待領寶箱掉落，避免舊檔判損毀，同時持續拒絕非法未知 ID。
+  - `scripts/player.gd`、`scripts/world.gd`、`scripts/hud.gd`、`scripts/main.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/loot_drop.gd` 移除開局木鎬、挖掘與放置邏輯、方塊游標、`WALL_STATS`/`wall_hp`/`crack_sprites`、工作台節點與 `C` 合成工作坊介面；保留地下城裝飾光源火把、補給商人買賣、六村與星環原野流程。
+  - 更新 `tools/verify_onboarding.gd`、`tools/verify_bots.gd`、`tools/verify_base_regression.gd`（新增 `BASE-12` 22 項減法契約驗收）。
+- 統一無頭測試證據（命令 `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`，隔離臨時 `APPDATA`，Exit 0，0 失敗，0 腳本錯誤）：
+  - `tools/verify_onboarding_assets.gd`：23 checks, 0 failures
+  - `tools/verify_asset_integration.gd`：192 checks, 0 failures
+  - `tools/verify_onboarding.gd`：163 checks, 0 failures（含舊版 v2 存檔含木鎬清洗與非法 ID 拒絕測試）
+  - `tools/verify_bots.gd`：91 checks, 0 failures
+  - `tools/verify_base_regression.gd`：133 checks, 0 failures（`BASE-01`～`BASE-12` 全 PASS）
+  - 合計：**602 checks, 0 failures**。
+- Forward+ 實機視窗驗收（Vulkan 1.4.357 Forward+ on NVIDIA GeForce RTX 4060 Laptop GPU，隔離存檔）：地下城確認第 2 格無木鎬、廣場無工作台、環境火把正常發光、左鍵點牆無挖掘、右鍵空地無放置、按 `C` 無合成視窗、商店移除火把與礦石且買賣小型生命藥水一致（`PR02_LIVE_SMOKE PASS`, Exit 0，雙張 1541×866 截圖目視通過）。
+- 效能實測與環境說明：
+  - 同電源狀態實測（2026-12-06 23:51，最終 4 處註解與 10 個未讀 `power` 欄位清理前）：`dungeon_physics_step_ms` p50 `2.658 ms`（區間 `2.364`～`3.894 ms`）、`scene_switch_ms` p50 `104.131 ms`（區間 `100.596`～`106.731 ms`）、`village_switch_ms` p50 `35.529 ms`（區間 `34.968`～`36.973 ms`），全優於 `PR-01` 基線。
+  - 審查清理後於 2026-12-07 09:06～09:09 機台喚醒後重跑：功能 602/602 全過且 `bench_baseline.gd` `errors=0`，但主機處於喚醒降頻狀態（未改動的 `verify_asset_integration.gd` 由 2,354 ms 升至 26,369 ms，`step_p50` 9.588 / 17.419 ms），因此清理後的跨時段效能比對標記為環境降頻干擾（inconclusive），待正常供電下重跑 `-Suite bench` 即可複核。
+- `no-comments`（`comment-sicko`）審查：刪除 4 處殘留採礦／合成註解、移除 10 個未讀 `power` 欄位並更新 `slime_core` 描述；保留 `world.gd` 的 `indestructible_walls`（地圖迷宮生成仍用於保護聖殿石牆）。
+- 下一個建議任務：待負責人確認 `PR-02` 審查後，推進 `PR-03`（集中化 JSON 設定與安全數值模組）。
+
+## 紀錄 LOG-008｜2026-12-07｜PR-02 正常頻率複驗結案與 PR-03 集中化 JSON 設定及安全數值模組（`CORE-001`）
+
+- 任務 ID：`PR-02`（`REVIEW → DONE`）、`PR-03` / `CORE-001`（`READY → DONE`）。
+- `PR-02` 正常頻率複驗結案（2026-12-07 09:57，隔離 `APPDATA`，`run_all_checks.ps1 -Suite all`，總耗時 65,119 ms，Exit 0，602 checks 0 failures）：
+  - `dungeon_physics_step_ms` p50 `3.417 ms`（區間 `2.439`～`3.817 ms`）、`scene_switch_ms` p50 `102.268 ms`（快於 `PR-01` 基線 22%）、`village_switch_ms` p50 `38.443 ms`（快於基線 22.6%）、`verify_onboarding.gd` `16,680 ms`（快於基線）。`PR-02` 全 8 項核取完成結案。
+- `PR-03`（`CORE-001`）實作摘要：
+  - 新增 6 份集中設定檔：`data/config/combat_config.json`、`jobs_config.json`、`equipment_config.json`、`skills_config.json`、`world_config.json`、`loot_config.json`（完整對應 `GAME_SPEC_FINAL.md`；其中第 5.3 節 18 列展開四元素獨立抗性後實為 21 種潛能詞綴：5 種固定值成長＋16 種固定百分比，保留全部項目且與 `combat_config.initial_stats` 交叉驗證 0 缺失）。
+  - 新增純函式大數保護模組 `scripts/core/safe_math.gd`（`MAX_SAFE_INT = 2^53 - 1`、`pow2_clamped`、`enhance_cost`、`monster_hp_for_level`、`equipment_scaled_stat`、`validate_probability_weights`）。
+  - 新增邊界校驗與安全回退載入器 `scripts/core/game_config.gd`，於 `project.godot` 註冊為 Autoload `GameConfig`；缺檔、毀損 JSON 或權重／範圍越界時以 `push_warning` 紀錄並回退至合法預設值。
+  - 新增 `tools/verify_core_config.gd`（66 項檢查＋100 次重載效能探針）並接入 `tools/run_all_checks.ps1`。
+- `no-comments`（`comment-sicko`）審查：0 註解刪除；刪除 `safe_math.gd` 兩條冗餘 `-1` 分支，收斂 `game_config.gd` 與 `verify_core_config.gd` 為單一 canonical schema（刪除多別名猜測與私有 `_default_domain` 測試呼叫），並將回退預設值對齊企劃書（`normal_base_hp=38.0`、`atlas drop_rate=0.02`、`auto_potion_hp_threshold=0.40`）。
+- 驗證結果（審查修正後最終實測，Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：7 支腳本全數 Exit 0，合計 **668 checks, 0 failures**（`verify_onboarding_assets` 23、`verify_asset_integration` 192、`verify_onboarding` 163、`verify_bots` 91、`verify_base_regression` 133、`verify_core_config` 66、`bench_baseline` `errors=0`）。
+  - `PR-03` 專屬效能指標：`VERIFY_CORE_CONFIG_PERF avg_load_ms=2.3002 runs=100`（遠低於 5.0 ms 失敗門檻）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：啟動 `res://scenes/main.tscn` 即時讀取六大設定域、動態注入損毀 JSON 驗證 `push_warning` 紀錄與安全回退 10 幀不當機並成功恢復（`PR03_LIVE_SMOKE PASS`, Exit 0）。
+- 同步更新 `DEVLOG.md`、`docs/TASK_BOARD.md`、`docs/SYSTEM_PRODUCTION_PLAN.md` 與 `../開發日誌/115-12-07_開發日誌.md`。
+- 解鎖相依：`CORE-002`、`EQ-001`、`WORLD-001` 狀態轉為 `READY`；下一個建議任務為 `PR-04`（實例 ID 與 Account Save v3 遷移）或可平行的 `PR-07`（純函式統一屬性計算器與 PoE 攻防結算器）。
+
+## 紀錄 LOG-009｜2026-12-07｜PR-04 實例 ID 與 Account Save v3（待審查）及 PR-07 純函式屬性與 PoE 攻防結算器（已完成）
+
+- 目錄變更記要：專案根目錄已調整為 `D:\Gemini\遊戲製作\NewfoundExile\main_project`（外部日誌位於 `../開發日誌/`）。
+- 任務 ID：`PR-04` / `CORE-002`（`READY → REVIEW`，等待負責人確認舊檔遷移審查門檻）、`PR-07` / `STAT-001`（`TODO → DONE`）。
+- `PR-04`（`CORE-002`）實作摘要：
+  - 新增 `scripts/core/id_generator.gd`（`IdGenerator`，prefix＋微秒＋session salt＋單調序號，10,000 次零碰撞）。
+  - 新增 `scripts/core/account_save.gd`（`AccountSave`，`account_version: 3`、3 角色槽位、共用倉庫、設定檔、嚴格驗證與 JSON 整數正規化、`migrate_legacy_v1_v2` 將 `swordsman/scout/wind_mage` 轉為 `warrior/ninja/mage` 並依金幣表補償已移除採礦物品、含 128 筆 `processed_tx_ids` 環形防重放之冪等存倉／取倉交易）。
+  - 更新 `scripts/save_manager.gd`：完整保留既有 v1／v2 `save_game`/`load_game` 供舊回歸通過，新增 `account_path`、`save_account`（`.tmp` 寫入加讀回校驗、`.bak` 輪換與原子更名）、`load_account`（主檔損毀自動由 `.bak` 回復）與冪等 `migrate_legacy_save_to_v3`（自動保留 `.v1v2.bak`、損毀舊檔不覆寫原檔）；統一引用 `AccountSave.LEGACY_ITEM_COMPENSATION_GOLD` 消除重複清單。
+  - 新增 `tools/verify_save_v3.gd`（52 項檢查＋CPU 序列化／磁碟往返雙效能探針）並接入 `tools/run_all_checks.ps1`。
+- `PR-07`（`STAT-001`、`DEC-306`）實作摘要：
+  - 新增 `scripts/combat/stat_calculator.gd`（`StatCalculator`，12 項統一屬性、固定值與加算百分比、暴率／暴抗／吸血 100% 上限、四元素抗性各 90% 上限、移速 160% 軟上限、MaxHP 變動只做 `[0, max_hp]` 截斷不回滿）。
+  - 新增 `scripts/combat/combat_resolver.gd`（`CombatResolver`，含強型別 `CombatParams` 編譯與單一路徑 `resolve_hit`：物理減傷 `DEF/(DEF+10*AtkLv+50)`、純比值命中 `clamp(HIT/(HIT+EVA*0.25), 0.05, 1.00)`、暴抗溢出減暴傷底限 100%、必暴對無敵目標仍為 0 傷 0 吸血、四元素獨立 90% 上限、僅有效扣血吸血、等差 ±10% 不動元素抗性）。
+  - 新增 `tools/verify_combat_math.gd`（87 項邊界與 1,000 次模擬＋5 輪 10,000 次結算 p50 探針）並接入 `tools/run_all_checks.ps1`。
+- `no-comments`（`comment-sicko`）審查：0 註解刪除；刪除 `combat_resolver.gd` 151 行重複快路徑與脆弱鍵數猜測，改以強型別 `CombatParams` 維持單一路徑效能；刪除 `save_manager.gd` 靜態 MD5 快取與重複舊物品常數；刪除 `verify_combat_math.gd` 未使用 preload 與冗餘輸入。
+- 驗證結果（審查修正後最終實測，Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 **9 支腳本全數 Exit 0**，合計 **807 checks, 0 failures**（`verify_onboarding_assets` 23、`verify_asset_integration` 192、`verify_onboarding` 163、`verify_bots` 91、`verify_base_regression` 133、`verify_core_config` 66、`verify_save_v3` 52、`verify_combat_math` 87、`bench_baseline` `errors=0`）。
+  - `PR-04` 效能（10 輪取樣）：純序列化／校驗 `cpu_p50_ms=2.7295 ms`（區間 `2.292`～`4.365 ms`）、完整磁碟往返 `disk_p50_ms=17.7010 ms`（區間 `14.872`～`23.214 ms` `<= 25.0 ms`；瓶頸為 Windows Defender 對 `%TEMP%` 新檔同步掃描約 15～25 ms）。
+  - `PR-07` 效能（5 輪各 10,000 次 `resolve_hit`）：`resolve_10k_p50_ms=46.8380 ms`（區間 `45.970`～`52.559 ms` `<= 50.0 ms`，單次約 `4.68 us`）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證 v2 舊檔遷移產生 `.v1v2.bak`、職業與金幣補償正確、共用倉庫存取跨重載保存，以及即時 `GameConfig` 驅動 1,000 次實戰命中 813 次（`PR04_PR07_LIVE_SMOKE PASS`, Exit 0）。
+- 下一個建議任務：待負責人確認 `PR-04` 審查後，推進 `PR-05`（滑鼠移動與 `Q/W/E/R/S/O/M/I/F/P` 可重綁定輸入）。

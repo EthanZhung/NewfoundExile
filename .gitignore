@@ -1,0 +1,6 @@
+.godot/
+*.tmp
+*.bak
+*.import.tmp
+.DS_Store
+Thumbs.db

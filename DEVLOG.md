@@ -1,0 +1,195 @@
+# NewfoundExile 開發日誌（DEVLOG，原 CoreKeeperGodot）
+
+本檔案追蹤每個小階段的實作內容、異動檔案、驗證結果與後續待辦，確保專案能以小步快跑、每步可驗證的方式穩定推進。
+
+---
+
+## 總體進度總覽
+
+| 里程碑 / 階段 | 內容摘要 | 狀態 |
+| :--- | :--- | :--- |
+| **M1 — 初心者轉職與獨立背包** | Lv.1 初心者出生、Lv.10 三職業轉職（含風術師遠程風刃）、24 格獨立背包、三階史萊姆、轉職祭壇、存檔 v1 與 41.5 秒實機錄影 | ✅ 已完成 |
+| **M2 — 每圖 5 位可練等、可組隊機器人** | 獨立 Layer 6 (`Bot`)、共用增量 `AStarGrid2D` 尋路（含天空窄橋）、22 位候選 11 抽 5、自主狩獵與 Lv.10 自動轉職、組隊協戰與經驗加成、`P` 鍵組隊面板＋精簡隊友條＋小地圖標記、存檔 v1→v2 遷移與 2.5s 防抖存檔 | ✅ 已完成 |
+| **M3-A — 金幣補給商人 NPC** | 地下城與天空之城廣場「補給商人 [E]」、8 項常駐商品購買、背包／快捷欄單售與全售、滿包與第 1 欄鎖定防呆、小地圖綠點標記 | ✅ 已完成 |
+| **M3-B — `Q` 鍵職業主動技** | 四職業專屬主動技（初心者鼓舞衝刺、劍士 360° 旋風重斬、斥候疾風連閃必暴、風術師 6 道風暴新星）、HUD 快捷欄旁冷卻／增益顯示與點擊施放 | ✅ 已完成 |
+| **M3-C — 史萊姆王 Boss 戰** | 地下城深淵史萊姆王（Lv.12）與天空之城風晶史萊姆王（Lv.15）、半血狂暴＋召喚護衛史萊姆＋蓄力衝撞、頂部 Boss 血條與小地圖紅金標記、相容組隊協戰與單次結算掉落 | ✅ 已完成 |
+| **M3-D — 劍士第一批武器與握點對齊** | 匯入 6 張 256×256 裝備圖（長劍、銅劍、鐵劍、彎刀、單手戰斧、圓盾）與 `weapon_grips.json`，接上握點縮放對齊、可合成新武器與副手圓盾（防禦 +4） | ✅ 已完成 |
+| **M4 — 七張地圖完整美術、教學圖示與 V2 角色接線** | 替換 23 張原型圖並匯入 96 張七圖拆件＋7 份場景對齊格網 JSON（含星塔村石橋）、4 張教學方向圖示、V2 初心者男女 40 組動畫與 9 職業男女立繪、3 張 V2 道具圖示註冊 | ✅ 已完成 |
+| **PR-01 — Phase 0 基線鎖定與效能探針** | `SYSTEM_PRODUCTION_PLAN.md`、`verify_base_regression.gd`（`BASE-01`～`11`）、`bench_baseline.gd`、`run_all_checks.ps1`，579 項無頭回歸與 Forward+ 實機驗收 | ✅ 已完成 |
+| **PR-02 — Phase 1 減法清理（移除採礦／合成／放置）** | 移除挖牆、鎬子、`RECIPES` 與 `C` 合成介面、建築與火把放置，加入舊檔 `LEGACY_REMOVED_ITEMS` 清洗，602 項無頭回歸與 Forward+ 實機驗收 | ✅ 已完成 |
+| **PR-03 — Phase 1 集中化 JSON 設定與安全數值模組** | 6 份 `data/config/*.json`、`SafeMath` 大數保護、`GameConfig` 邊界校驗與安全回退 Autoload，`verify_core_config.gd` 66 項與全套 668 項回歸通過 | ✅ 已完成 |
+| **PR-04 — Phase 1 實例 ID 與 Account Save v3 遷移** | `IdGenerator`、`AccountSave`（3 角色＋共用倉庫＋冪等存倉交易）、`SaveManager` 原子讀寫與 `.v1v2.bak` 保護遷移，`verify_save_v3.gd` 52 項通過 | 🔍 待審查（REVIEW） |
+| **PR-07 — Phase 2 純函式統一屬性與 PoE 攻防結算器** | `StatCalculator`（12 屬性與上限）與 `CombatResolver`（強型別 `CombatParams`、物理減傷、純比值命中迴避、暴抗溢出、四元素 90% 上限、等差 ±10%），87 項通過 | ✅ 已完成 |
+| **Phase 1～6 後續（PR-05～06、PR-08～21）** | 滑鼠改鍵、登入選角、Lv.150 六職四轉、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+
+---
+
+## 詳細日誌紀錄
+
+### 2026-12-07（民國 115-12-07）— PR-04 實例 ID 與 Account Save v3（待審查）＋ PR-07 純函式統一屬性與 PoE 攻防結算器（已完成）
+- **目標**：平行完成 `PR-04`（`CORE-002`：唯一實例 ID、3 角色＋共用倉庫 Account Save v3、`.v1v2.bak` 舊檔保護遷移與冪等存倉交易）與 `PR-07`（`STAT-001`、`DEC-306`：純函式統一屬性計算器與 PoE 式攻防結算器），同時維持既有全部回歸綠燈。
+- **目錄同步**：專案根目錄已調整為 `D:\Gemini\遊戲製作\NewfoundExile\main_project`（外部開發日誌位於 `../開發日誌/`）。
+- **主要異動檔案**：
+  - `PR-04` 新增／修改：`scripts/core/id_generator.gd`、`scripts/core/account_save.gd`、`scripts/save_manager.gd`、`tools/verify_save_v3.gd`。
+  - `PR-07` 新增：`scripts/combat/stat_calculator.gd`、`scripts/combat/combat_resolver.gd`、`tools/verify_combat_math.gd`。
+  - 共同修改：`tools/run_all_checks.ps1`（納入兩支新驗證腳本，全套達 9 支）、`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`（`LOG-009`）、`docs/SYSTEM_PRODUCTION_PLAN.md`、`DEVLOG.md`、`../開發日誌/115-12-07_開發日誌.md`。
+- **實作重點**：
+  - `IdGenerator` 以 prefix＋微秒＋session salt＋單調序號生成短 hex ID，10,000 次連發 0 碰撞。
+  - `AccountSave` 定義 v3 帳號層與 3 角色槽位 schema、嚴格驗證與整數正規化；`migrate_legacy_v1_v2` 將舊職業 `swordsman`/`scout`/`wind_mage` 對應至 `warrior`/`ninja`/`mage` 並將已移除採礦物品折算金幣；共用倉庫進出以 `processed_tx_ids`（128 筆環形表）確保重試冪等、滿包原子失敗。
+  - `SaveManager` 保留既有 v1／v2 讀寫介面供舊測試穩定運行，新增 v3 `.tmp` 讀回校驗、`.bak` 輪換回復與 `.v1v2.bak` 非破壞性遷移。
+  - `StatCalculator` 與 `CombatResolver` 全採無場景樹純函式與強型別 `CombatParams` 單一路徑（經 `comment-sicko` 審查刪除 151 行重複快路徑與脆弱鍵數猜測），完整實作全部 12 項屬性上限、純比值命中迴避（相等 80%）、暴抗溢出減暴傷底限 100%、四元素 90% 上限、有效傷害吸血與等差 ±10% 不動元素抗性。
+- **驗證結果（Godot 4.7.2-stable 無頭＋Forward+ 實機）**：
+  - `tools/run_all_checks.ps1 -Suite all`（9 支腳本全數 Exit 0）：合計 **807 checks, 0 failures**（`verify_save_v3.gd` 52/52、`verify_combat_math.gd` 87/87）。
+  - `PR-04` 效能：10 輪取樣純序列化／驗證 `cpu_p50_ms=2.7295 ms`、完整磁碟往返 `disk_p50_ms=17.7010 ms`（`<= 25.0 ms`）。
+  - `PR-07` 效能：5 輪各 10,000 次 `resolve_hit` p50 `46.8380 ms`（區間 `45.970`～`52.559 ms`，`<= 50.0 ms`）。
+  - Forward+ 實機視窗驗收（RTX 4060）：驗證 v2 舊檔遷移備份、共用倉庫重載保存與即時 `GameConfig` 1,000 次實戰命中 813 次（`PR04_PR07_LIVE_SMOKE PASS`）。
+
+---
+
+### 2026-12-07（民國 115-12-07）— PR-03 集中化 JSON 設定載入器與安全數值模組（`CORE-001`）
+- **目標**：將《NewfoundExile》最終版企劃書所有可調數值集中至外部 JSON，建立邊界驗證與安全回退載入器 `GameConfig` 及無溢位純數值模組 `SafeMath`。
+- **主要異動檔案**：
+  - 新增：`data/config/combat_config.json`、`data/config/jobs_config.json`、`data/config/equipment_config.json`、`data/config/skills_config.json`、`data/config/world_config.json`、`data/config/loot_config.json`、`scripts/core/safe_math.gd`、`scripts/core/game_config.gd`、`tools/verify_core_config.gd`。
+  - 修改：`project.godot`（註冊 `GameConfig` Autoload）、`tools/run_all_checks.ps1`（納入 `verify_core_config.gd`）、`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`（`LOG-008`）、`docs/SYSTEM_PRODUCTION_PLAN.md`、`DEVLOG.md`、`../開發日誌/115-12-07_開發日誌.md`。
+- **實作重點**：
+  - 6 份 JSON 完整對應最終版企劃書（Lv.150、六職四轉、7 部位裝備、七品質權重總和 100.0%、26 招技能、6 區 18 張野外圖與 6 位野外 BOSS、30 秒掉落與自動掛機預設）；第 5.3 節 18 列展開四元素獨立抗性後實為 21 種潛能詞綴（5 固定成長＋16 固定百分比），完整保留並與屬性鍵交叉檢核 0 缺失。
+  - `SafeMath` 以 `MAX_SAFE_INT = 2^53 - 1` 封裝加減乘、`pow2_clamped`、`enhance_cost`、`monster_hp_for_level`、`equipment_scaled_stat` 與機率權重驗證，防止極端等級與高強化溢位。
+  - `GameConfig` 在邊界對 6 個設定域強制單一 canonical schema 驗證；缺檔、損毀 JSON 或非法機率以 `push_warning` 紀錄並回退至與企劃書對齊的安全預設值，不當機。
+- **驗證結果**：
+  - `tools/run_all_checks.ps1 -Suite all`（7 支腳本，隔離 `APPDATA`，Exit 0）：合計 **668 checks, 0 failures**（其中 `verify_core_config.gd` 66/66 PASS）。
+  - 專屬效能門檻：`config_load_ms` 100 次重載平均 **2.3002 ms／次**（門檻 `<= 5.0 ms`）。
+  - Forward+ 實機視窗驗收（RTX 4060）：執行期驗證全 6 域鍵值、動態注入損毀 JSON 確認警告回退續跑 10 幀不當機並正常恢復（`PR03_LIVE_SMOKE PASS`）。
+
+---
+
+### 2026-12-07（民國 115-12-07）— PR-02 減法清理：移除挖礦、鎬子、工作台與建築放置（已完成）
+- **目標**：依 `DEC-303` 與 `SYSTEM_PRODUCTION_PLAN.md` 執行 `PR-02`，全面移除採礦、鎬子、工作台合成與玩家放置方塊／火把功能，保留單手劍與圓盾素材庫、地下城環境火把光源、補給商人買賣與舊檔讀取相容性。
+- **主要異動檔案**：
+  - 修改：`project.godot`、`scripts/item_db.gd`、`scripts/save_manager.gd`、`scripts/player.gd`、`scripts/world.gd`、`scripts/hud.gd`、`scripts/main.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/loot_drop.gd`、`tools/verify_onboarding.gd`、`tools/verify_bots.gd`、`tools/verify_base_regression.gd`。
+  - 文件：`DEVLOG.md`、`docs/PROGRESS_LOG.md`（`LOG-007`）、`docs/SYSTEM_PRODUCTION_PLAN.md`、`../開發日誌/115-12-07_開發日誌.md`。
+- **實作重點**：
+  - 移除 `toggle_craft` 輸入綁定、`ItemDB.RECIPES`、11 項採礦與建築物品（`wood_pickaxe`、`copper_pickaxe`、`iron_pickaxe`、`torch`、`dirt`、`stone`、`wood_floor`、`wood_wall`、`workbench`、`copper_ore`、`iron_ore`）、10 件武器殘留採礦 `power` 欄位與商店火把／礦石。
+  - `save_manager.gd` 新增 `LEGACY_REMOVED_ITEMS` 邊界清洗，讀取既有 v1／v2 存檔時清除已移除物品欄位與待領寶箱鍵值而不判存檔損毀。
+  - 清理開局木鎬、挖掘／放置邏輯、方塊游標、`WALL_STATS`／`wall_hp`／`crack_sprites`、工作台節點與 `C` 合成介面，同時保留地下城環境火把光源與 `assets/weapons/swordsman/` 6 件裝備。
+  - `verify_base_regression.gd` 新增 `BASE-12`（22 項）驗證減法契約，完成 `no-comments` 審查並刪除 4 處殘留採礦／合成註解。
+- **驗證結果**：
+  - 隔離 `APPDATA` 無頭全套回歸（`tools/run_all_checks.ps1 -Suite all`）：**602 checks, 0 failures**（Exit 0；`verify_onboarding_assets` 23、`verify_asset_integration` 192、`verify_onboarding` 163、`verify_bots` 91、`verify_base_regression` 133）。
+  - Forward+ 實機視窗驗收（RTX 4060）：地下城第 2 格無木鎬、無工作台、點牆無挖掘、按 `C` 無合成視窗、商店移除火把與礦石且買賣小型生命藥水一致（`PR02_LIVE_SMOKE PASS`，2 張 1541×866 實機圖目視通過）。
+  - 效能說明：2026-12-07 09:57 正常頻率複測（全套 65,119 ms、Exit 0、602 checks 0 failures）測得 `step_p50` 3.417 ms（區間 2.439～3.817 ms）、`switch_p50` 102.268 ms（快於 `PR-01` 基線 22%）、`village_p50` 38.443 ms（快於基線 22.6%）、`verify_onboarding.gd` 16,680 ms（快於基線），全項通過並已結案。
+
+---
+
+### 2026-12-06（民國 115-12-06）— 最終版企劃書定稿與 PR-01 基線鎖定（`AUD-001`、`AUD-002`、`V2-001`）
+- **目標**：整合三份企劃文件並定稿《NewfoundExile》最終版企劃書（`DEC-301`～`DEC-309`），制定 21 個 PR 的系統製作計畫，並完成 `PR-01` 基線回歸與效能探針鎖定（不改動遊戲玩法）。
+- **主要異動檔案**：
+  - 新增：`../NewfoundExile_遊戲系統企劃書_最終版.md`、`docs/GAME_SPEC_FINAL.md`、`docs/SYSTEM_PRODUCTION_PLAN.md`、`tools/verify_base_regression.gd`、`tools/bench_baseline.gd`、`tools/run_all_checks.ps1`、`../開發日誌/115-12-06_開發日誌.md`。
+  - 修改：`AGENTS.md`、`docs/DECISIONS.md`、`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`（`LOG-005`、`LOG-006`）、`DEVLOG.md`。
+- **實作重點**：
+  - 產出涵蓋 Phase 0 至 Phase 6 共 21 個獨立 PR 的執行與三層驗收（Unit／Live／Perf）清單 `docs/SYSTEM_PRODUCTION_PLAN.md`。
+  - 建立 `verify_base_regression.gd` 逐項驗證 `BASE-01` 至 `BASE-11`（111 項檢查）、`bench_baseline.gd`（1 次暖身加 5 輪正式取樣，量測純物理幀 CPU 時間與切場耗時）與 Windows PowerShell 5.1 隔離執行器 `run_all_checks.ps1`。
+- **驗證結果（Godot 4.7.2 無頭模式＋Forward+ 實機）**：
+  - `tools/run_all_checks.ps1 -Suite all`：**579 checks, 0 failures**（68,202 ms，Exit 0；`verify_onboarding_assets` 23、`verify_asset_integration` 192、`verify_onboarding` 160、`verify_bots` 93、`verify_base_regression` 111）。
+  - 效能基線（5 輪取樣，`errors=0`，`dungeon_enemies=42`、`dungeon_bots=5`、`dungeon_bosses=1`、`moved_entities=28`）：`dungeon_physics_step_ms` 中位數 2.719 ms（1.983～4.565 ms）、`scene_switch_ms` 中位數 131.281 ms（122.977～359.940 ms）、`village_switch_ms` 中位數 49.638 ms（46.661～51.314 ms）。
+  - Forward+ 實機視窗驗收（RTX 4060）：星環原野、鐵誓營地與地下城 3 張 1541×866 實機畫面目視確認 0 破圖、0 腳本錯誤（`PR01_LIVE_SMOKE PASS`）。
+
+---
+
+### 2026-12-05（民國 115-12-05）— 素材全面盤點與整合：七張地圖完整美術與格網、教學方向圖示、M3-D 劍士武器、V2 初心者與立繪
+- **目標**：比對 `AI專案/遊戲素材` 與 `CoreKeeperGodot/assets` 的所有缺口，將尚未匯入或已匯入但未接線的美術素材整合進遊戲，同時維持地下城、天空之城、存檔相容性與既有回歸測試全部通過。
+- **主要異動檔案**：
+  - 新增資產：
+    - `assets/onboarding/`：替換 5 張原型圖並新增 `origin_edge_{e,n,ne,nw,s,se,sw,w}.png`、`origin_lantern.png`、`tutorial_move_{up,left,down,right}.png`（共 18 張 PNG）
+    - `assets/villages/tiles/`：替換 12 張地磚／牆磚原型並新增 48 張六村八向邊界與 3 張 `village_mage_bridge_{start,middle,end}.png`（共 63 張 PNG）
+    - `assets/villages/props/`：替換 6 位教官原型並新增 36 張六村專屬設施圖（祭壇、商人攤位、主題地標、燈籠、返回原野傳送門、前往地下城傳送門，共 42 張 PNG）
+    - `assets/maps/layouts/*.json`：7 份場景對齊格網配置（`star_ring_origin` 與 6 座村莊）
+    - `assets/weapons/swordsman/`：`long_sword.png`、`copper_sword.png`、`iron_sword.png`、`scimitar.png`、`battle_axe.png`、`round_shield.png` 與 `weapon_grips.json`
+  - 新增腳本：`tools/verify_asset_integration.gd`、外部開發日誌副本 `../開發日誌/115-12-05_開發日誌.md`
+  - 修改腳本：`scripts/pixel_art.gd`、`scripts/world_registry.gd`、`scripts/world.gd`、`scripts/item_db.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/loot_drop.gd`、`scripts/inventory_slot_button.gd`、`tools/verify_onboarding.gd`
+  - 修改文件：`DEVLOG.md`、`docs/PROGRESS_LOG.md`、`docs/ART_PIPELINE.md`
+- **實作重點**：
+  - **七張地圖完整美術與資料驅動格網**：以 `WorldRegistry.get_map_layout()` 與 `world.gd` 的 `_build_layout_scene()` 取代原先矩形方塊生成。星環原野與六座教官村改依各自 `格網配置.json` 建構有機地形、不可破壞八向邊界、外層空氣牆、星塔村 35 格石橋、專屬主題地標、燈籠、商人攤位、轉職祭壇與雙向傳送門，地下城與天空之城維持不變。
+  - **教學方向圖示**：將 4 張 `tutorial_move_*.png` 顯示於 `TutorialBadges`（`MoveUp`／`MoveLeft`／`MoveDown`／`MoveRight`），保留既有按鍵文字與完成勾號。
+  - **M3-D 劍士第一批武器與副手圓盾**：`PixelArt` 載入 `weapon_grips.json`；`銅劍`、`鐵劍` 與 `class_sword`（長劍）改用 256×256 實裝圖，新增可於工作台合成的 `彎刀`（`scimitar`）、`單手戰斧`（`battle_axe`）與副手 `圓盾`（`round_shield`，攜帶提供防禦 +4 並顯示於角色副手側）；修正 `player.gd` 手持縮放與握點偏移，並修正 `loot_drop.gd` 掉落物縮放下限與 `inventory_slot_button.gd` 拖曳預覽比例。
+  - **V2 初心者男女動畫與男女立繪**：`PixelArt` 將 `novice` 接入 `assets/characters/v2/novice/{male,female}/sprite_frames.tres`（40 組八方向動畫，按 `F` 可即時切換男女外觀），並將 `get_character_portrait(job_id, gender)` 接上 `assets/characters/v2/portraits/`（涵蓋 9 組職業男女立繪，`swordsman` 對應 `warrior`）。
+  - **V2 道具圖示鍵值註冊**：於 `PixelArt` 註冊 `item_enhancement_stone`、`item_appraisal_magnifier`、`item_dungeon_atlas`，供後續 V2 強化／鑑定／輿圖系統直接取用。
+- **驗證結果（2026-12-05 隔離存檔實測四套無頭測試＋Forward+ 實機視覺驗收全綠燈）**：
+  - `tools/verify_onboarding_assets.gd`：**23 checks, 0 failures**（Exit 0）
+  - `tools/verify_asset_integration.gd`：**192 checks, 0 failures**（Exit 0）
+  - `tools/verify_onboarding.gd`：**160 checks, 0 failures**（Exit 0，含六座村莊實體 NPC 碰撞連通性 BFS 回歸）
+  - `tools/verify_bots.gd`：**93 checks, 0 failures**（Exit 0）
+  - Forward+ 實機畫面驗收（`tools/capture_visual_evidence.gd` → `tools/evidence/v20261205/*.png` 10 張）：實機檢出並修正 4 項問題——暮影聚落商人擋路（`[-5, 3]` → `[-2, 1]`）、銅輪工坊齒輪地標遮擋教官（`[0, 4]` → `[0, 1]`）、V2 頭像留白過大（`PixelArt._crop_bust_portrait()` 自動裁取上半身 `AtlasTexture`）、以及手持武器／圓盾偏小（`weapon_grips.json` 主手 `38–44`／圓盾 `26`），修正後已重拍並全數目視複驗通過。
+  - 實機錄影（`tools/record_showcase_20261205.gd`）：以 Movie Maker 1280×720 @ 30 FPS 錄製並轉碼輸出 `D:\Gemini\遊戲製作\CoreKeeperGodot_全素材整合實機錄影_20261205.mp4`（35.73 秒、1,072 影格、H.264 `yuv420p`），完成 7 張等距成片影格抽檢通過。
+
+---
+
+### 2026-12-04 — V2 規格合併（文件）
+- 已依原始增補更新 [遊戲規格](docs/GAME_SPEC.md)、[任務表](docs/TASK_BOARD.md)、[決策](docs/DECISIONS.md)、[美術](docs/ART_PIPELINE.md) 與接續指令。V2 涵蓋 150 級上限、四轉、六種職業武器分類及 26 招技能。
+- 程式核對基線：現行 30 級上限、Lv.10 三職業、Q 主動技及 W／E／M 現有輸入。沿用下方 M1、M2、M3-A/B/C 驗收紀錄；本輪未執行 Godot 測試或實作 V2 玩法。
+- 遷移、鍵位、第五招及平衡待決事項見 DEC-212～216。後續依 AUD-001、AUD-002、V2-001 與表列相依執行；細節見 `docs/PROGRESS_LOG.md` 的 LOG-001。
+
+---
+
+### 2026-12-03（民國 115-12-03）— M3-A / M3-B / M3-C：補給商人、職業主動技與史萊姆王 Boss 戰
+- **目標**：以小步可驗證的方式一口氣推進三項核心 RPG 玩法——讓金幣有完整花費與變現循環、讓轉職後的四個職業擁有差異化主動技，並為兩張地圖各加入一位有階段機制與稀有戰利品的史萊姆王 Boss。
+- **主要異動檔案**：
+  - 新增：`scripts/slime_king.gd`、外部開發日誌副本 `../開發日誌/115-12-03_開發日誌.md`
+  - 修改：`project.godot`、`scripts/item_db.gd`、`scripts/pixel_art.gd`、`scripts/player.gd`、`scripts/world.gd`、`scripts/main.gd`、`scripts/hud.gd`、`scripts/bot_adventurer.gd`
+  - 刪除：無刪除任何既有功能或正式專案檔案
+- **實作重點**：
+  - **M3-A 金幣補給商人 NPC**：
+    - `item_db.gd` 新增 8 項常駐補給商品（發光漿果、小型／精良生命藥水、火把×4、橡木短棒、見習短刀、銅礦、鐵礦）與完整物品回收售價表 `SELL_PRICES`。
+    - `world.gd` 於地下城聖殿與天空之城中央廣場的 `CORE_TILE + (-3, 2)` 放置不可挖掘的「補給商人 [E]」（與轉職祭壇左右對稱），附程序化攤位精靈與小地圖翠綠標記。
+    - `player.gd` 與 `hud.gd` 實作雙欄買賣面板：購買前先檢查金幣與背包容量（滿包不扣錢），出售支援單賣／全賣並嚴格保護第 1 欄職業武器不被售出。
+  - **M3-B `Q` 鍵職業主動技**：
+    - `project.godot` 新增 `use_active_skill`（綁定 `Q` 鍵），`item_db.gd` 定義四職業主動技參數：
+      - 初心者「鼓舞衝刺」（CD 7s：立即回復 20 HP＋2.5s 移速 +38%）。
+      - 劍士「旋風重斬」（CD 6s：360° 108px 重斬 1.85 倍傷害＋340 擊退＋四向金弧特效）。
+      - 斥候「疾風連閃」（CD 5.5s：安全碰撞突進＋3.5s 移速 +32% 與 100% 必暴擊）。
+      - 風術師「風暴新星」（CD 6.5s：360° 射出 6 道穿透風刃法球）。
+    - `hud.gd` 於底部快捷欄右側新增 `[Q]` 技能框（支援滑鼠點擊或按 `Q` 施放，即時顯示就緒／增益／冷卻進度條），轉職時自動重置冷卻方便立即體驗。
+  - **M3-C 史萊姆王 Boss 戰**：
+    - 新增 `scripts/slime_king.gd` 與 `pixel_art.gd` 兩款 32×32 王冠史萊姆王精靈：地下城深層遺跡刷新 Lv.12「深淵史萊姆王」（680 HP）、天空之城北風晶祭壇島刷新 Lv.15「風晶史萊姆王」（920 HP）。
+    - 階段與戰鬥機制：具備蓄力紅金預告＋高速衝撞；血量 ≤50% 進入狂暴階段並召喚 2 隻護衛史萊姆；獨立放置於 `world.boss_container`（不影響既有一般怪數量與補怪計算），並同時加入 `enemies` 與 `bosses` 群組。
+    - 協戰與獎勵相容：`bot_adventurer.gd` 限制未組隊機器人不搶 Boss，入隊隊友可全力協戰；沿用單次結算鎖、360px 組隊經驗池加成與「玩家方造成傷害才掉落」規則，必掉核心碎片、史萊姆結晶、精良藥水與大量金幣。
+    - `hud.gd` 新增頂部中央 Boss 血條（靠近 460px 或開戰自動顯示，狂暴切換紅框徽章，擊殺後自動隱藏）與小地圖紅金 Boss 圓點。
+- **驗證結果（2026-12-03 實測四套無頭測試全綠燈）**：
+  - `verify_m3.gd`（M3-A/B/C 專項自動化）：**40 checks, 0 failures**（Exit 0）
+  - `tools/verify_bots.gd`（M2 機器人與組隊回歸）：**92 checks, 0 failures**（Exit 0）
+  - `verify_game.gd`（M1 核心系統回歸）：**ALL_TESTS_PASSED**（Exit 0）
+  - `verify_extra.gd`（M1 邊界案例回歸）：**ALL_EXTRA_TESTS_PASSED**（Exit 0）
+- **下一步**：可接續進行 M3-D（劍士武器視覺素材接入）或 M3-E（復古程序化音效）。
+
+---
+
+### 2026-12-03 — M2 驗收補登：每張地圖 5 位可練等、可組隊的機器人系統
+- **目標**：完成地下城與天空之城各 5 位可自主練等、自動轉職、可邀請組隊的 AI 冒險者系統，並確保換圖排重、窄橋尋路不互擋與舊存檔無痛遷移。
+- **主要異動檔案**：
+  - 新增：`scripts/bot_roster.gd`、`scripts/bot_adventurer.gd`、`tools/verify_bots.gd`
+  - 修改：`project.godot`、`scripts/world.gd`、`scripts/main.gd`、`scripts/slime.gd`、`scripts/player.gd`、`scripts/wind_projectile.gd`、`scripts/save_manager.gd`、`scripts/hud.gd`
+- **實作重點**：
+  - **尋路與物理層**：新增 Physics Layer 6 (`Bot`, bit 32) 與 `P` 鍵（`toggle_party_panel`）；`world.gd` 維護共用 `AStarGrid2D`，天空之城依 `sky_walkable_cells` 支援 1 格浮空橋，挖牆/蓋牆/開關門皆增量更新尋路格；機器人不撞玩家且互不堵路。
+  - **22 位持久化候選池**：地下城 11 位（Lv.1–3 初心者）與天空之城 11 位（Lv.8–11 混搭），換圖由未出場候選中隨機抽 5 位，達 Lv.10 自動轉職為預設進階職業。
+  - **自主戰鬥、協戰與獎勵結算**：史萊姆多目標索敵並採單次結算鎖；未組隊獨殺不給玩家經驗與掉落且避開玩家已交戰怪物；組隊時 320px 內存活隊友平分帶組隊加成的經驗池；機器人風刃不掛光源、脫戰 5s 回血、倒地 6s 保留隊伍復活、過遠自動傳送拉回。
+  - **UI 與存檔 v2**：`P` 鍵冒險者管理面板、右上小地圖下方精簡隊友列、小地圖機器人標記；`SaveManager` 支援 v1 舊檔自動遷移至 v2 與 2.5s 防抖存檔。
+- **驗證結果（2026-12-03 實測全綠燈）**：
+  - `tools/verify_bots.gd`：**92 checks, 0 failures**（Exit 0）
+  - `verify_game.gd`（M1 核心回歸）：**ALL_TESTS_PASSED**（Exit 0）
+  - `verify_extra.gd`（M1 戰鬥/合成/重開回歸）：**ALL_EXTRA_TESTS_PASSED**（Exit 0）
+  - 專案內另已有實機錄影檔：`bots-party-playtest.mp4`、`bots-party-recording-20261202.mp4`。
+- **下一步**：從 M3 候選項目中挑選一項小改動切分執行。
+
+---
+
+### 2026-12-02 — M1：初心者出生、Lv.10 轉職系統與獨立 24 格背包
+- **目標**：將開局改為 Lv.1 初心者（僅保留第 1 欄空手與第 2 欄木鎬）、加入獨立 24 格全空背包、達 Lv.10 才可轉職為劍士／斥候／風術師，並補齊周邊 RPG 系統。
+- **主要異動檔案**：
+  - 新增：`scripts/wind_projectile.gd`、`scripts/floating_text.gd`、`scripts/save_manager.gd`、`scripts/inventory_slot_button.gd`
+  - 修改：`project.godot`、`scripts/item_db.gd`、`scripts/pixel_art.gd`、`scripts/player.gd`、`scripts/slime.gd`、`scripts/loot_drop.gd`、`scripts/world.gd`、`scripts/main.gd`、`scripts/hud.gd`
+- **實作重點**：
+  - 初心者起點與 Lv.1–Lv.30 經驗成長曲線；地下城與天空之城中央廣場設置「轉職祭壇 [E]」。
+  - 三職業差異化戰鬥：劍士寬弧重斬、斥候疾速高暴擊、風術師遠程穿透風刃。
+  - 32 格欄位（快捷欄 8 + 背包 24），支援背包優先入包、拖曳／點選交換、右鍵喝水或快移、一鍵整理、丟棄防秒吸、滿包合成防呆。
+  - 三階史萊姆（綠 / 橘 / 紫晶菁英）、地標寶箱防切場重刷、定時安全補怪與本機 `savegame.json` 存檔。
+- **驗證結果**：
+  - Godot 4.7.2 無頭自動化測試（`verify_game.gd`、`verify_extra.gd`、`--quit-after 10`）全部通過（0 Error / 0 Warning / 0 Leak）。
+  - 實機錄製 1280×720 @ 30 FPS 演示影片保存至 `D:\Gemini\遊戲製作\CoreKeeperGodot_新機制測試錄影.mp4`（41.5 秒）並完成全段畫面抽檢。
