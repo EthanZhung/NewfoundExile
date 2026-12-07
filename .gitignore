@@ -4,3 +4,8 @@
 *.import.tmp
 .DS_Store
 Thumbs.db
+
+# Ignore future large video recordings
+*.mp4
+*.mov
+*.avi
