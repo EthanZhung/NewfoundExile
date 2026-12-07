@@ -4,11 +4,15 @@ signal scene_switch_requested
 signal save_requested
 signal restart_requested
 signal village_teleport_requested(scene_id: String, village_name: String)
+signal stats_panel_requested
+signal forge_panel_requested
+signal keybinds_changed(keybinds: Dictionary)
 
 const SlotButton = preload("res://scripts/inventory_slot_button.gd")
 const Registry = preload("res://scripts/world_registry.gd")
+const InputCfg = preload("res://scripts/core/input_config.gd")
 const TUTORIAL_KEYS := {
-	"move_up": "W / ↑", "move_left": "A / ←", "move_down": "S / ↓", "move_right": "D / →",
+	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
 const TUTORIAL_BADGE_NAMES := {
 	"move_up": "MoveUp", "move_left": "MoveLeft", "move_down": "MoveDown", "move_right": "MoveRight",
@@ -55,6 +59,7 @@ var world_ref: Node
 var _portrait_rect: TextureRect
 var _scene_badge_lbl: Label
 var _controls_help_panel: PanelContainer
+var _help_lbl: Label
 var _char_lbl: Label
 var _hp_bar: ProgressBar
 var _hp_lbl: Label
@@ -73,6 +78,7 @@ var _hotbar_icons: Array[TextureRect] = []
 var _hotbar_counts: Array[Label] = []
 var _skill_panel: PanelContainer
 var _skill_btn: Button
+var _skill_key_lbl: Label
 var _skill_name_lbl: Label
 var _skill_status_lbl: Label
 var _skill_cd_bar: ProgressBar
@@ -128,6 +134,10 @@ var _first_village_button: Button
 var _fade_overlay: ColorRect
 var _fade_title: Label
 var _pause_scene_switch_btn: Button
+var _keybind_panel: PanelContainer
+var _keybind_status_lbl: Label
+var _keybind_buttons: Dictionary = {}
+var _rebinding_action: String = ""
 
 func setup(p_player: Node, p_world: Node, party_manager: Node = null) -> void:
 	player_ref = p_player
@@ -170,6 +180,23 @@ func _input(event: InputEvent) -> void:
 		return
 	if _reset_confirm.visible:
 		return
+	if _rebinding_action != "":
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_ESCAPE:
+				_rebinding_action = ""
+				if _keybind_status_lbl:
+					_keybind_status_lbl.text = "已取消按鍵變更"
+					_keybind_status_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
+				refresh_keybind_labels()
+			else:
+				rebind_action_from_ui(_rebinding_action, event.keycode)
+			get_viewport().set_input_as_handled()
+		return
+	if InputCfg.is_text_input_focused(get_viewport()):
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			get_viewport().gui_release_focus()
+			get_viewport().set_input_as_handled()
+		return
 	if _dialogue_panel.visible and event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
@@ -187,18 +214,39 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F11:
 			_toggle_fullscreen()
-		elif event.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_ESCAPE:
 			if _shade.visible:
 				close_panels()
 			else:
 				_set_panel(_pause_panel)
-		elif event.is_action_pressed("toggle_backpack") and not _pause_panel.visible:
-			_toggle_panel(_backpack_panel)
-		elif event.is_action_pressed("toggle_job_panel") and not _pause_panel.visible:
-			_toggle_panel(_job_panel)
-		elif event.is_action_pressed("toggle_party_panel") and not _pause_panel.visible and is_instance_valid(_party_manager):
-			_toggle_panel(_party_panel)
-		elif event.keycode == KEY_F9 and OS.is_debug_build() and not _shade.visible:
+			get_viewport().set_input_as_handled()
+			return
+		if _shade.visible:
+			if event.is_action_pressed("toggle_backpack") and _backpack_panel.visible:
+				close_panels()
+				get_viewport().set_input_as_handled()
+			elif event.is_action_pressed("toggle_job_panel") and _job_panel.visible:
+				close_panels()
+				get_viewport().set_input_as_handled()
+			elif event.is_action_pressed("toggle_party_panel") and _party_panel.visible:
+				close_panels()
+				get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("toggle_backpack"):
+			_set_panel(_backpack_panel)
+		elif event.is_action_pressed("toggle_job_panel"):
+			_set_panel(_job_panel)
+		elif event.is_action_pressed("toggle_party_panel") and is_instance_valid(_party_manager):
+			_set_panel(_party_panel)
+		elif event.is_action_pressed("toggle_stats"):
+			stats_panel_requested.emit()
+			show_toast("【能力值面板 (%s)】熱鍵已綁定（PR-08 實裝面板）" % InputCfg.get_action_key_label("toggle_stats"))
+		elif event.is_action_pressed("toggle_forge"):
+			forge_panel_requested.emit()
+			show_toast("【強化鍛造系統 (%s)】熱鍵已綁定（PR-11 實裝面板）" % InputCfg.get_action_key_label("toggle_forge"))
+		elif event.keycode == KEY_F9 and OS.is_debug_build():
 			player_ref.gain_exp(player_ref.get_exp_to_next() - player_ref.exp)
 			show_toast("【測試】已提升等級至 Lv.%d" % player_ref.level)
 		else:
@@ -217,15 +265,116 @@ func open_shop_panel() -> void:
 func close_panels() -> void:
 	_set_panel(null)
 
+func open_keybind_panel() -> void:
+	_rebinding_action = ""
+	if _keybind_status_lbl:
+		_keybind_status_lbl.text = "點擊欲修改的按鍵按鈕，再按下新鍵。"
+		_keybind_status_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
+	_set_panel(_keybind_panel)
+
+func _begin_rebind(action: String) -> void:
+	_rebinding_action = action
+	if _keybind_status_lbl:
+		_keybind_status_lbl.text = "等待【%s】的新按鍵…（按 Esc 取消）" % InputCfg.get_action_display_name(action)
+		_keybind_status_lbl.add_theme_color_override("font_color", Color("#fde047"))
+	refresh_keybind_labels()
+
+func rebind_action_from_ui(action: String, keycode: int) -> Dictionary:
+	var result := InputCfg.rebind_action(action, keycode)
+	_rebinding_action = ""
+	if bool(result.get("ok", false)):
+		if _keybind_status_lbl:
+			_keybind_status_lbl.text = "已將【%s】改為 %s" % [InputCfg.get_action_display_name(action), OS.get_keycode_string(keycode as Key)]
+			_keybind_status_lbl.add_theme_color_override("font_color", Color("#86efac"))
+		refresh_keybind_labels()
+		keybinds_changed.emit(InputCfg.export_keybinds())
+	else:
+		var reason := str(result.get("reason", ""))
+		var msg := "無法綁定此按鍵"
+		if reason == "reserved_key":
+			msg = "該按鍵為系統保留鍵，無法重新綁定"
+		elif reason == "conflict":
+			var conflict_label := InputCfg.get_action_display_name(str(result.get("conflict_action", "")))
+			msg = "按鍵衝突：%s 已被【%s】使用" % [OS.get_keycode_string(keycode as Key), conflict_label]
+		if _keybind_status_lbl:
+			_keybind_status_lbl.text = msg
+			_keybind_status_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
+		refresh_keybind_labels()
+	return result
+
+func reset_keybinds_to_default() -> void:
+	_rebinding_action = ""
+	InputCfg.apply_defaults()
+	if _keybind_status_lbl:
+		_keybind_status_lbl.text = "已恢復預設按鍵配置"
+		_keybind_status_lbl.add_theme_color_override("font_color", Color("#86efac"))
+	refresh_keybind_labels()
+	keybinds_changed.emit(InputCfg.export_keybinds())
+
+func _update_scene_switch_texts(scene_id: String) -> void:
+	var map_key := InputCfg.get_action_key_label("toggle_world_map")
+	var switch_text := "切換場景：地下城 ⇄ 天空之城 (%s)" % map_key
+	if scene_id == Registry.SCENE_TUTORIAL:
+		switch_text = "前往下一站：尋找星環引導者 (%s)" % map_key
+	elif not Registry.village(scene_id).is_empty():
+		switch_text = "前往冒險地下城 (%s)" % map_key
+	elif scene_id == Registry.SCENE_SKY_CITY:
+		switch_text = "切換場景：天空之城 ⇄ 地下城 (%s)" % map_key
+	if _scene_switch_btn:
+		_scene_switch_btn.text = switch_text
+	if _pause_scene_switch_btn:
+		_pause_scene_switch_btn.text = switch_text
+
+func refresh_keybind_labels() -> void:
+	InputCfg.ensure_actions_registered()
+	if _help_lbl:
+		_help_lbl.text = "1 職業武器 | %s/%s/%s/%s 技能 | %s 背包 | %s 能力 | %s 鍛造 | J 轉職 | %s 組隊 | %s 場景 | %s 跳躍 | 方向鍵/左鍵 移動攻擊 | 右鍵/%s 互動" % [
+			InputCfg.get_action_key_label("skill_q"),
+			InputCfg.get_action_key_label("skill_w"),
+			InputCfg.get_action_key_label("skill_e"),
+			InputCfg.get_action_key_label("skill_r"),
+			InputCfg.get_action_key_label("toggle_backpack"),
+			InputCfg.get_action_key_label("toggle_stats"),
+			InputCfg.get_action_key_label("toggle_forge"),
+			InputCfg.get_action_key_label("toggle_party_panel"),
+			InputCfg.get_action_key_label("toggle_world_map"),
+			InputCfg.get_action_key_label("jump"),
+			InputCfg.get_action_key_label("secondary_action"),
+		]
+	if _skill_key_lbl:
+		_skill_key_lbl.text = "[%s]" % InputCfg.get_action_key_label("skill_q")
+	if is_instance_valid(world_ref) and "current_scene" in world_ref:
+		_update_scene_switch_texts(str(world_ref.current_scene))
+	else:
+		_update_scene_switch_texts(Registry.SCENE_DUNGEON)
+	if is_instance_valid(player_ref):
+		_refresh_progress()
+		_refresh_party()
+	else:
+		if _bag_button:
+			_bag_button.text = "背包 (%s) 0/24" % InputCfg.get_action_key_label("toggle_backpack")
+		if _party_button:
+			_party_button.text = "冒險者 (%s) 0/5" % InputCfg.get_action_key_label("toggle_party_panel")
+	if is_instance_valid(world_ref) and _tutorial_panel:
+		_refresh_tutorial_panel()
+	for action: String in _keybind_buttons.keys():
+		var btn: Button = _keybind_buttons[action]
+		if _rebinding_action == action:
+			btn.text = "請按鍵… (Esc取消)"
+		else:
+			btn.text = InputCfg.get_action_key_label(action)
+
 func _set_panel(panel: PanelContainer) -> void:
 	if panel != null and _fade_overlay.visible:
 		return
 	var leaving_dialogue := _dialogue_panel.visible and panel != _dialogue_panel
-	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _pause_panel, _dialogue_panel]:
+	if panel != _keybind_panel:
+		_rebinding_action = ""
+	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _pause_panel, _keybind_panel, _dialogue_panel]:
 		entry.visible = entry == panel
 	_shade.visible = panel != null
 	player_ref.ui_modal_open = panel != null
-	get_tree().paused = panel == _pause_panel
+	get_tree().paused = (panel == _pause_panel or panel == _keybind_panel)
 	_selected_bag_slot = -1
 	_inspected_slot = -1
 	_refresh_all()
@@ -233,6 +382,8 @@ func _set_panel(panel: PanelContainer) -> void:
 		_refresh_party()
 	elif panel == _shop_panel:
 		_refresh_shop()
+	elif panel == _keybind_panel:
+		refresh_keybind_labels()
 	if leaving_dialogue and not _fade_overlay.visible:
 		_refresh_tutorial_panel()
 
@@ -265,17 +416,7 @@ func on_scene_changed(scene_id: String) -> void:
 		_scene_badge_lbl.add_theme_color_override("font_color", accent)
 	var is_safe_map := scene_id == Registry.SCENE_TUTORIAL or not Registry.village(scene_id).is_empty()
 	_controls_help_panel.visible = not is_safe_map
-	var switch_text := "切換場景：地下城 ⇄ 天空之城 (M)"
-	if scene_id == Registry.SCENE_TUTORIAL:
-		switch_text = "前往下一站：尋找星環引導者 (M)"
-	elif not Registry.village(scene_id).is_empty():
-		switch_text = "前往冒險地下城 (M)"
-	elif scene_id == Registry.SCENE_SKY_CITY:
-		switch_text = "切換場景：天空之城 ⇄ 地下城 (M)"
-	if _scene_switch_btn:
-		_scene_switch_btn.text = switch_text
-	if _pause_scene_switch_btn:
-		_pause_scene_switch_btn.text = switch_text
+	_update_scene_switch_texts(scene_id)
 	if _map_title_lbl:
 		_map_title_lbl.text = "%s地圖 (2.5×)" % display_name if meta.get("minimap_zoomed", false) else "%s探索地圖 (121×121)" % display_name
 		_map_title_lbl.add_theme_color_override("font_color", accent)
@@ -328,7 +469,7 @@ func _on_active_skill_updated(skill_name: String, cd_remaining: float, cd_total:
 		_skill_status_lbl.add_theme_color_override("font_color", Color("#fde047"))
 		_style_panel(_skill_panel, Color(0.11, 0.17, 0.25, 0.96), Color("#facc15"), 2, 8, 8, 6)
 	elif ready:
-		_skill_status_lbl.text = "就緒（按 Q 施放）"
+		_skill_status_lbl.text = "就緒（按 %s 施放）" % InputCfg.get_action_key_label("skill_q")
 		_skill_status_lbl.add_theme_color_override("font_color", Color("#5eead4"))
 		_style_panel(_skill_panel, Color(0.06, 0.11, 0.19, 0.94), accent, 2, 8, 8, 6)
 	else:
@@ -460,7 +601,6 @@ func _build_ui() -> void:
 	_coord_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
 	tl_vb.add_child(_coord_lbl)
 
-	# Prominent Scene Switcher Button (Hotkey M)
 	_scene_switch_btn = Button.new()
 	_scene_switch_btn.text = "切換場景：地下城 ⇄ 天空之城 (M)"
 	_scene_switch_btn.focus_mode = Control.FOCUS_NONE
@@ -487,7 +627,6 @@ func _build_ui() -> void:
 	_style_button(_party_button, Color("#152b29"), Color("#1b3c37"), PARTY_MARKER)
 	_party_button.hide()
 
-	# Controls Help Banner (Top-Center, safely cleared from left panel & right minimap)
 	var help_panel := PanelContainer.new()
 	_controls_help_panel = help_panel
 	help_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -498,12 +637,12 @@ func _build_ui() -> void:
 	_style_panel(help_panel, Color(0.06, 0.08, 0.13, 0.80), Color("#334155"), 1, 6, 12, 6)
 	root.add_child(help_panel)
 
-	var help_lbl := Label.new()
-	help_lbl.text = "1 職業武器 | Q 主動技 | B 背包 | J 轉職 | P 組隊 | M 切換場景 | Space 跳躍 | WASD 移動 | 左鍵 攻擊 | 右鍵/E 互動"
-	help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help_lbl.add_theme_font_size_override("font_size", 14)
-	help_lbl.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0, 0.96))
-	help_panel.add_child(help_lbl)
+	_help_lbl = Label.new()
+	_help_lbl.text = ""
+	_help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_help_lbl.add_theme_font_size_override("font_size", 14)
+	_help_lbl.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0, 0.96))
+	help_panel.add_child(_help_lbl)
 
 	# Top-right Minimap (121x121 -> 242x242 px)
 	_map_panel = PanelContainer.new()
@@ -672,7 +811,6 @@ func _build_ui() -> void:
 		_hotbar_icons.append(slot_data["icon"])
 		_hotbar_counts.append(slot_data["count"])
 
-	# Active Class Skill Widget ([Q]) beside Bottom Hotbar
 	_skill_panel = PanelContainer.new()
 	_skill_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_skill_panel.offset_left = 290
@@ -689,11 +827,11 @@ func _build_ui() -> void:
 	var skill_top := HBoxContainer.new()
 	skill_top.add_theme_constant_override("separation", 6)
 	skill_vb.add_child(skill_top)
-	var skill_key := Label.new()
-	skill_key.text = "[Q]"
-	skill_key.add_theme_font_size_override("font_size", 14)
-	skill_key.add_theme_color_override("font_color", Color("#fde047"))
-	skill_top.add_child(skill_key)
+	_skill_key_lbl = Label.new()
+	_skill_key_lbl.text = "[Q]"
+	_skill_key_lbl.add_theme_font_size_override("font_size", 14)
+	_skill_key_lbl.add_theme_color_override("font_color", Color("#fde047"))
+	skill_top.add_child(_skill_key_lbl)
 	_skill_name_lbl = Label.new()
 	_skill_name_lbl.text = "鼓舞衝刺"
 	_skill_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -728,7 +866,9 @@ func _build_ui() -> void:
 	_skill_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_skill_btn.gui_input.connect(_block_party_click)
 	_skill_btn.pressed.connect(func():
-		if is_instance_valid(player_ref) and player_ref.has_method("try_use_active_skill"):
+		if is_instance_valid(player_ref) and player_ref.has_method("try_use_skill_slot"):
+			player_ref.try_use_skill_slot("q")
+		elif is_instance_valid(player_ref) and player_ref.has_method("try_use_active_skill"):
 			player_ref.try_use_active_skill()
 	)
 	_skill_panel.add_child(_skill_btn)
@@ -746,13 +886,12 @@ func _build_ui() -> void:
 	_build_shop_panel(root)
 	_build_party_panel(root)
 
-	# Pause / Exit Menu (Esc)
 	_pause_panel = PanelContainer.new()
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_pause_panel.offset_left = -200
 	_pause_panel.offset_right = 200
-	_pause_panel.offset_top = -150
-	_pause_panel.offset_bottom = 150
+	_pause_panel.offset_top = -175
+	_pause_panel.offset_bottom = 175
 	_pause_panel.visible = false
 	_style_panel(_pause_panel, Color(0.06, 0.08, 0.13, 0.96), Color("#38d9a9"), 2, 10, 20, 18)
 	root.add_child(_pause_panel)
@@ -782,6 +921,13 @@ func _build_ui() -> void:
 	_pause_scene_switch_btn.pressed.connect(_trigger_scene_switch)
 	p_vb.add_child(_pause_scene_switch_btn)
 
+	var btn_keybind := Button.new()
+	btn_keybind.text = "按鍵設定"
+	btn_keybind.focus_mode = Control.FOCUS_NONE
+	btn_keybind.add_theme_font_size_override("font_size", 18)
+	btn_keybind.pressed.connect(open_keybind_panel)
+	p_vb.add_child(btn_keybind)
+
 	_action_button(p_vb, "儲存進度", func(): save_requested.emit())
 	_action_button(p_vb, "重新開始新冒險", func(): _reset_confirm.popup_centered())
 	_reset_confirm = ConfirmationDialog.new()
@@ -808,8 +954,10 @@ func _build_ui() -> void:
 	btn_quit.pressed.connect(func(): get_tree().quit())
 	p_vb.add_child(btn_quit)
 
+	_build_keybind_panel(root)
 	_build_onboarding_dialogue(root)
 	_build_teleport_overlay(root)
+	refresh_keybind_labels()
 
 func record_tutorial_move(direction_key: String) -> void:
 	if onboarding_phase != Registry.OnboardingPhase.TUTORIAL_MOVE or not TUTORIAL_KEYS.has(direction_key):
@@ -855,7 +1003,8 @@ func _refresh_tutorial_panel() -> void:
 	_tutorial_panel.visible = at_origin and not completed
 	_tutorial_badge_row.visible = not moves_done
 	_tutorial_extra_hint.visible = not moves_done
-	_tutorial_instruction.text = "走到星環引導者身旁，點擊或按 E 對話。" if moves_done else "用 WASD 或方向鍵各走一次"
+	_tutorial_instruction.text = "走到星環引導者身旁，點擊、右鍵或按 %s 對話。" % InputCfg.get_action_key_label("secondary_action") if moves_done else "滑鼠左鍵點地移動，或用方向鍵各走一次"
+	_tutorial_extra_hint.text = "%s 衝刺　／　%s 跳躍" % [InputCfg.get_action_key_label("sprint"), InputCfg.get_action_key_label("jump")]
 	for direction_key: String in TUTORIAL_KEYS:
 		var checked := _tutorial_moves.has(direction_key)
 		var badge: Label = _tutorial_badges[direction_key]
@@ -912,6 +1061,72 @@ func _build_tutorial_panel(root: Control) -> void:
 	_tutorial_extra_hint = _onboarding_label(content, "Shift 衝刺　／　Space 跳躍", 16, Color("#cbd5e1"))
 	_tutorial_extra_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tutorial_panel.hide()
+
+func _build_keybind_panel(root: Control) -> void:
+	_keybind_panel = _new_panel(root, Vector2(360, 340))
+	_keybind_panel.name = "KeybindPanel"
+	_style_panel(_keybind_panel, Color(0.06, 0.08, 0.13, 0.96), Color("#38bdf8"), 2, 10, 20, 16)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	_keybind_panel.add_child(body)
+
+	var title := Label.new()
+	title.text = "按鍵設定（點擊按鈕後按新鍵）"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color("#5eead4"))
+	body.add_child(title)
+
+	_keybind_status_lbl = Label.new()
+	_keybind_status_lbl.text = "點擊欲修改的按鍵按鈕，再按下新鍵。"
+	_keybind_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_keybind_status_lbl.add_theme_font_size_override("font_size", 14)
+	_keybind_status_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
+	body.add_child(_keybind_status_lbl)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(grid)
+
+	_keybind_buttons.clear()
+	for action: String in InputCfg.REBINDABLE_ACTIONS:
+		var lbl := Label.new()
+		lbl.text = InputCfg.get_action_display_name(action)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 16)
+		lbl.add_theme_color_override("font_color", Color("#e2e8f0"))
+		grid.add_child(lbl)
+
+		var btn := _action_button(grid, InputCfg.get_action_key_label(action), _begin_rebind.bind(action))
+		btn.name = "KeybindBtn_" + action
+		btn.custom_minimum_size = Vector2(180, 34)
+		btn.add_theme_font_size_override("font_size", 15)
+		_style_button(btn, Color("#172a3a"), Color("#1f3b52"), Color("#38bdf8"))
+		_keybind_buttons[action] = btn
+
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	footer.add_theme_constant_override("separation", 12)
+	body.add_child(footer)
+
+	var btn_reset := _action_button(footer, "恢復預設按鍵", reset_keybinds_to_default)
+	btn_reset.add_theme_font_size_override("font_size", 15)
+	_style_button(btn_reset, Color("#3f1d2b"), Color("#5c263c"), Color("#fb7185"))
+
+	var btn_back := _action_button(footer, "返回選單", func():
+		_rebinding_action = ""
+		_set_panel(_pause_panel)
+	)
+	btn_back.add_theme_font_size_override("font_size", 15)
+	_style_button(btn_back, Color("#1e293b"), Color("#334155"), Color("#38d9a9"))
 
 func _build_onboarding_dialogue(root: Control) -> void:
 	_dialogue_panel = _new_panel(root, Vector2(525, 247))
@@ -1229,7 +1444,7 @@ func _refresh_all() -> void:
 		elif world_ref.core_is_active:
 			_goal_lbl.text = "風晶聖殿：遠古核心共鳴守護中！" if is_sky else "遠古核心：已覺醒！(地心守護啟用中)"
 		else:
-			_goal_lbl.text = "遠古核心：%d / %d 碎片 (靠近祭壇按 E)" % [world_ref.core_shards_inserted, world_ref.CORE_SHARDS_REQUIRED]
+			_goal_lbl.text = "遠古核心：%d / %d 碎片 (靠近祭壇按 %s)" % [world_ref.core_shards_inserted, world_ref.CORE_SHARDS_REQUIRED, InputCfg.get_action_key_label("secondary_action")]
 
 	if _shop_panel and _shop_panel.visible:
 		_refresh_shop()
@@ -1635,7 +1850,7 @@ func _refresh_party() -> void:
 		return
 	var bots: Array = _party_manager.active_bots
 	var members: Array = _party_manager.get_party_bots()
-	_party_button.text = "冒險者 (P) %d/%d" % [members.size(), ADVENTURER_COUNT]
+	_party_button.text = "冒險者 (%s) %d/%d" % [InputCfg.get_action_key_label("toggle_party_panel"), members.size(), ADVENTURER_COUNT]
 	_party_strip.visible = not members.is_empty()
 	for i in range(_party_strip_rows.size()):
 		var row: Dictionary = _party_strip_rows[i]
@@ -1729,9 +1944,7 @@ func _disband_adventurers() -> void:
 
 func _block_party_click(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not _shade.visible:
-		# Engage the player's release latch for buttons that sit outside a modal.
-		player_ref.ui_modal_open = true
-		player_ref.ui_modal_open = false
+		player_ref.latch_primary_release()
 
 func _update_bot_minimap(is_sky: bool) -> void:
 	var bots: Array = _party_manager.active_bots if is_instance_valid(_party_manager) else []
@@ -1975,7 +2188,7 @@ func _refresh_progress() -> void:
 	var bag_used: int = player_ref.get_backpack_used_count()
 	var bag_cap: int = player_ref.get_backpack_capacity()
 	_bag_title.text = "角色背包　%d / %d" % [bag_used, bag_cap]
-	_bag_button.text = "背包 (B)　%d/%d" % [bag_used, bag_cap]
+	_bag_button.text = "背包 (%s)　%d/%d" % [InputCfg.get_action_key_label("toggle_backpack"), bag_used, bag_cap]
 	_job_status.text = "%s　Lv.%d ／ 轉職門檻 Lv.10" % [player_ref.get_character_display_name(), lv]
 	_job_progress.value = mini(lv, 10)
 	for id in _job_actions:

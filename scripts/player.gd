@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
+const InputCfg = preload("res://scripts/core/input_config.gd")
 
 signal inventory_changed
 signal hotbar_selected(idx: int)
@@ -23,6 +24,7 @@ const JUMP_DURATION := 0.48
 const ATTACK_DURATION := 0.44
 const TOOL_SWING_DURATION := 0.36
 const DEATH_DURATION := 1.05
+const MOVE_ARRIVAL_TOLERANCE := 6.0
 
 signal progression_changed(level: int, exp: int, exp_to_next: int, gold: int)
 signal leveled_up(new_level: int, unlocked_job_advance: bool)
@@ -32,6 +34,7 @@ signal backpack_full
 signal job_panel_requested
 signal movement_action_performed(direction_key: String)
 signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: float, buff_remaining: float)
+signal skill_slot_triggered(slot_id: String)
 
 var level := 1
 var exp := 0
@@ -54,6 +57,9 @@ var transition_locked := false:
 			velocity = Vector2.ZERO
 		else:
 			_await_world_release = Input.is_action_pressed("primary_action")
+
+func latch_primary_release() -> void:
+	_await_world_release = Input.is_action_pressed("primary_action")
 
 var hp: int = MAX_HP
 var selected_slot: int = 0
@@ -94,6 +100,9 @@ var skill_cd_max: float = 0.0
 var skill_buff_timer: float = 0.0
 var _skill_speed_mult: float = 1.0
 var guaranteed_crit_timer: float = 0.0
+var _move_target: Vector2 = Vector2.ZERO
+var _has_move_target: bool = false
+var _locked_target: WeakRef = null
 
 func _ready() -> void:
 	add_to_group("player")
@@ -302,36 +311,124 @@ func _vec_to_dir8(v: Vector2) -> String:
 	var oct: int = int(round(v.angle() / (PI * 0.25))) & 7
 	return DIRS8[oct]
 
-func _unhandled_input(event: InputEvent) -> void:
+func clear_mouse_move_target() -> void:
+	_has_move_target = false
+	_locked_target = null
+
+func command_move_to(world_pos: Vector2) -> void:
 	if _is_dead or ui_modal_open or transition_locked:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var click_world: Vector2 = get_canvas_transform().affine_inverse() * event.position
-		if _try_click_npc(click_world):
+	_move_target = world_pos
+	_has_move_target = true
+	_locked_target = null
+
+func command_attack_target(enemy: Node2D) -> void:
+	if _is_dead or ui_modal_open or transition_locked:
+		return
+	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not enemy.is_inside_tree():
+		return
+	_locked_target = weakref(enemy)
+	_has_move_target = false
+
+func get_primary_attack_range() -> float:
+	var item_id := get_selected_item_id()
+	var info := ItemDB.get_item(item_id)
+	var spec: Dictionary = ItemDB.get_class_spec(job_id)
+	var using_default_wpn := _is_using_default_weapon()
+	if using_default_wpn and bool(spec.get("ranged", false)):
+		return float(spec.get("projectile_range", 235.0))
+	if using_default_wpn:
+		return float(spec.get("reach", 62.0))
+	return float(info.get("attack_range", 66.0))
+
+func find_clickable_enemy_at(world_pos: Vector2, pick_radius: float = 28.0) -> Node2D:
+	var best: Node2D = null
+	var best_dist := pick_radius
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not (node is Node2D) or not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		var enemy := node as Node2D
+		var dist := enemy.global_position.distance_to(world_pos)
+		if dist <= best_dist:
+			best_dist = dist
+			best = enemy
+	return best
+
+func try_use_skill_slot(slot_id: String) -> bool:
+	if _is_dead or ui_modal_open or transition_locked or InputCfg.is_text_input_focused(get_viewport()):
+		return false
+	var normalized := slot_id.to_lower()
+	if normalized == "q":
+		if try_use_active_skill():
+			skill_slot_triggered.emit("q")
+			return true
+		return false
+	if normalized in ["w", "e", "r"]:
+		skill_slot_triggered.emit(normalized)
+		status_message.emit("【%s】技能需完成對應轉職解鎖" % normalized.to_upper())
+		return true
+	return false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _is_dead or ui_modal_open or transition_locked or InputCfg.is_text_input_focused(get_viewport()):
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var click_world: Vector2 = get_canvas_transform().affine_inverse() * event.position
+			if _try_click_npc(click_world):
+				clear_mouse_move_target()
+				get_viewport().set_input_as_handled()
+				return
+			var clicked_enemy := find_clickable_enemy_at(click_world)
+			if clicked_enemy != null:
+				command_attack_target(clicked_enemy)
+				if global_position.distance_to(clicked_enemy.global_position) <= get_primary_attack_range() and _action_cd <= 0.0:
+					_do_primary_action(clicked_enemy.global_position)
+			else:
+				command_move_to(click_world)
 			get_viewport().set_input_as_handled()
+			return
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_do_secondary_action()
+			get_viewport().set_input_as_handled()
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			select_slot((selected_slot - 1 + HOTBAR_SLOTS) % HOTBAR_SLOTS)
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			select_slot((selected_slot + 1) % HOTBAR_SLOTS)
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: int = event.keycode
 		if kc >= KEY_1 and kc <= KEY_8:
 			select_slot(kc - KEY_1)
-		elif kc == KEY_F:
-			toggle_gender()
-		elif kc == KEY_SPACE:
-			trigger_jump()
-		elif kc == KEY_Q:
-			try_use_active_skill()
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			select_slot((selected_slot - 1 + HOTBAR_SLOTS) % HOTBAR_SLOTS)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			select_slot((selected_slot + 1) % HOTBAR_SLOTS)
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			get_viewport().set_input_as_handled()
+			return
+	if not (event is InputEventMouseButton) and not event.is_echo():
+		if event.is_action_pressed("secondary_action"):
 			_do_secondary_action()
-
-	if event.is_action_pressed("secondary_action") and not (event is InputEventMouseButton):
-		_do_secondary_action()
-	elif event.is_action_pressed("use_active_skill") and not (event is InputEventKey and event.keycode == KEY_Q):
-		try_use_active_skill()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("jump"):
+			trigger_jump()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("skill_q") or event.is_action_pressed("use_active_skill"):
+			try_use_skill_slot("q")
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("skill_w"):
+			try_use_skill_slot("w")
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("skill_e"):
+			try_use_skill_slot("e")
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("skill_r"):
+			try_use_skill_slot("r")
+			get_viewport().set_input_as_handled()
+			return
 
 func _try_click_npc(click_world: Vector2) -> bool:
 	if world_ref == null or not world_ref.has_method("find_clickable_npc_at"):
@@ -704,6 +801,7 @@ func _physics_process(delta: float) -> void:
 		_sprite.modulate = Color.WHITE
 
 	if ui_modal_open or transition_locked:
+		clear_mouse_move_target()
 		velocity = Vector2.ZERO
 		_knock_vel = Vector2.ZERO
 		_attack_timer = 0.0
@@ -718,7 +816,35 @@ func _physics_process(delta: float) -> void:
 		_update_offhand_pose(false)
 		return
 
-	var move_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var key_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var move_dir := Vector2.ZERO
+	if key_dir.length() > 0.01:
+		clear_mouse_move_target()
+		move_dir = key_dir
+	else:
+		if _locked_target != null:
+			var ref_obj: Variant = _locked_target.get_ref()
+			if ref_obj is Node2D and is_instance_valid(ref_obj) and not (ref_obj as Node2D).is_queued_for_deletion() and (ref_obj as Node2D).is_inside_tree():
+				var tgt := ref_obj as Node2D
+				var to_tgt := tgt.global_position - global_position
+				if to_tgt.length() > get_primary_attack_range() * 0.88:
+					move_dir = to_tgt.normalized()
+				else:
+					move_dir = Vector2.ZERO
+					if _action_cd <= 0.0:
+						_do_primary_action(tgt.global_position)
+			else:
+				_locked_target = null
+		if _locked_target == null:
+			if not _await_world_release and Input.is_action_pressed("primary_action") and _has_move_target:
+				_move_target = get_global_mouse_position()
+			if _has_move_target:
+				var to_goal := _move_target - global_position
+				if to_goal.length() <= MOVE_ARRIVAL_TOLERANCE:
+					_has_move_target = false
+				else:
+					move_dir = to_goal.normalized()
+
 	var is_sprinting := Input.is_action_pressed("sprint")
 	var cur_speed := (SPRINT_SPEED if is_sprinting else SPEED) * float(ItemDB.CLASS_SPECS[job_id]["speed_mult"]) * (_skill_speed_mult if skill_buff_timer > 0.0 else 1.0)
 	if _jump_timer > 0.0:
@@ -736,6 +862,8 @@ func _physics_process(delta: float) -> void:
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 620.0 * delta)
 	move_and_slide()
 	_report_movement_actions(move_dir, get_position_delta())
+	if _has_move_target and not Input.is_action_pressed("primary_action") and get_position_delta().length() < 0.25:
+		_has_move_target = false
 
 	if world_ref:
 		var cur_cell: Vector2i = world_ref.world_to_tile(global_position)
@@ -786,8 +914,6 @@ func _physics_process(delta: float) -> void:
 
 	if not Input.is_action_pressed("primary_action"):
 		_await_world_release = false
-	if not ui_modal_open and not _await_world_release and Input.is_action_pressed("primary_action") and _action_cd <= 0.0:
-		_do_primary_action(mouse_pos)
 
 func _report_movement_actions(requested: Vector2, traveled: Vector2) -> void:
 	if requested.x < 0.0 and traveled.x < -0.01:
@@ -801,6 +927,7 @@ func _report_movement_actions(requested: Vector2, traveled: Vector2) -> void:
 
 func _respawn_at_core() -> void:
 	_is_dead = false
+	clear_mouse_move_target()
 	hp = max_hp
 	_knock_vel = Vector2.ZERO
 	_invuln_timer = 1.0
@@ -1076,6 +1203,7 @@ func record_combat_hit(enemy: Node) -> void:
 	last_combat_time = Time.get_ticks_msec() / 1000.0
 
 func clear_combat_targets() -> void:
+	clear_mouse_move_target()
 	last_combat_target = null
 	last_attacker_enemy = null
 	last_combat_time = 0.0
@@ -1099,6 +1227,7 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> 
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
+		clear_mouse_move_target()
 		_death_timer = DEATH_DURATION
 		_jump_timer = 0.0
 		_swing_timer = 0.0
@@ -1142,6 +1271,7 @@ func consume_item(item_id: String, amount: int) -> bool:
 	return true
 
 func reset_new_character() -> void:
+	clear_mouse_move_target()
 	var empty_slots: Array[Dictionary] = []
 	empty_slots.resize(TOTAL_SLOTS)
 	for i in range(TOTAL_SLOTS):
@@ -1171,6 +1301,7 @@ func restore_progress(data: Dictionary) -> void:
 			slots[i] = {}
 	selected_slot = clampi(int(data.get("selected_slot", 0)), 0, HOTBAR_SLOTS - 1)
 	_is_dead = false
+	clear_mouse_move_target()
 	_invuln_timer = 0.0
 	_hurt_flash_timer = 0.0
 	_jump_timer = 0.0

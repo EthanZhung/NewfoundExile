@@ -7,6 +7,8 @@ const BotRosterScript = preload("res://scripts/bot_roster.gd")
 const BotAdventurerScript = preload("res://scripts/bot_adventurer.gd")
 
 const Registry = preload("res://scripts/world_registry.gd")
+const InputCfg = preload("res://scripts/core/input_config.gd")
+const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 
 @onready var world: Node2D = $World
 @onready var player: CharacterBody2D = $Player
@@ -30,6 +32,15 @@ var active_bots: Array[CharacterBody2D] = []
 
 func _ready() -> void:
 	randomize()
+	InputCfg.ensure_actions_registered()
+	if Saves.has_account_save():
+		var acc := Saves.load_account()
+		if not acc.is_empty():
+			var settings: Variant = acc.get("settings", {})
+			if settings is Dictionary:
+				var saved_keybinds: Variant = (settings as Dictionary).get("keybinds", {})
+				if saved_keybinds is Dictionary and not (saved_keybinds as Dictionary).is_empty():
+					InputCfg.import_keybinds(saved_keybinds as Dictionary)
 	_adjust_window_to_screen()
 	_ensure_backdrop()
 
@@ -48,6 +59,8 @@ func _ready() -> void:
 	hud.restart_requested.connect(restart_adventure)
 	if hud.has_signal("scene_switch_requested"):
 		hud.scene_switch_requested.connect(toggle_scene)
+	hud.keybinds_changed.connect(_on_keybinds_changed)
+	hud.refresh_keybind_labels()
 
 	_bot_save_timer = Timer.new()
 	_bot_save_timer.one_shot = true
@@ -135,11 +148,20 @@ func _notification(what: int) -> void:
 			_save_pending = true
 			_flush_save()
 
+func _on_keybinds_changed(keybinds: Dictionary) -> void:
+	var account := Saves.load_account()
+	if account.is_empty():
+		account = AccountSaveScript.create_empty_account()
+	if not (account.get("settings", null) is Dictionary):
+		account["settings"] = {"keybinds": {}, "reduced_ancient_vfx": false}
+	account["settings"]["keybinds"] = keybinds.duplicate(true)
+	Saves.save_account(account)
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _is_transitioning or get_tree().paused or player.ui_modal_open:
+	if _is_transitioning or get_tree().paused or player.ui_modal_open or InputCfg.is_text_input_focused(get_viewport()):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_M:
+		if event.is_action_pressed("toggle_world_map"):
 			toggle_scene()
 			get_viewport().set_input_as_handled()
 

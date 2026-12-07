@@ -40,7 +40,8 @@ $unitScripts = @(
     'tools/verify_base_regression.gd',
     'tools/verify_core_config.gd',
     'tools/verify_save_v3.gd',
-    'tools/verify_combat_math.gd'
+    'tools/verify_combat_math.gd',
+    'tools/verify_input_bindings.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

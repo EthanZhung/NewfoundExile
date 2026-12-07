@@ -170,15 +170,15 @@ PR-01 (Baseline & Bench)
 
 ### PR-05｜Phase 1 滑鼠移動、方向鍵輔助與全系統熱鍵重綁定（`CORE-003`、`DEC-302`）
 
-- [ ] **Depends on**：`PR-02`、`PR-04`。
-- [ ] **Files**：`project.godot`、`scripts/core/input_config.gd`、`scripts/player.gd`、`scripts/main.gd`、`scripts/hud.gd`、`tools/verify_input_bindings.gd`。
-- [ ] **Change**：移除 `WASD` 移動綁定，保留方向鍵輔助移動並強化滑鼠左鍵移動／鎖定目標／自動進射程普攻。新增 `InputConfig` 管理 `Q/W/E/R`（四轉技能）、`S`（能力值）、`O`（強化）、`M`（大地圖）、`I/B`（背包）、`F`/右鍵（互動，移除原本 `F` 切換性別）、`P`（組隊）、`Space`（跳躍），支援衝突偵測、設定頁改鍵保存至 Account Save v3，並在模態視窗或文字輸入開啟時封鎖技能觸發。
-- [ ] **Observable result**：左鍵點地平滑移動、點怪自動走近普攻、方向鍵可微調移動；按 `W/S/E` 不再誤移動角色；改鍵後重開遊戲維持自訂鍵位。
-- [ ] **Unit**：`tools/verify_input_bindings.gd` 驗證所有預設動作鍵碼、衝突偵測拒絕重疊綁定、模態開啟時阻擋 `Q/W/E/R/S/O/M/I`、重載存檔後自訂鍵位一致。
-- [ ] **Live**：Forward+ 實機視窗測試滑鼠左鍵點擊移動、按住拖移、點擊怪物追擊普攻、右鍵與 `F` 互動 NPC、開啟設定視窗重綁 `O` 鍵並驗證生效。
-- [ ] **Perf**：指標 `input_dispatch_frame_ms` 與 `tools/verify_onboarding.gd` 耗時，探針 `tools/bench_baseline.gd`。對照 `PR-01` 基線，失敗門檻為 `avg_step_ms` 增加超過 5% 或輸入延遲超過 1 幀。
-- [ ] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md` 與當日 `../開發日誌/<民國年-月-日>_開發日誌.md`。
-- [ ] **Review gate**：改變核心移動與全熱鍵手感，合併前等待負責人實機確認。
+- [x] **Depends on**：`PR-02`、`PR-04`。
+- [x] **Files**：`project.godot`、`scripts/core/input_config.gd`、`scripts/player.gd`、`scripts/main.gd`、`scripts/hud.gd`、`tools/verify_input_bindings.gd`、`tools/run_all_checks.ps1`。
+- [x] **Change**：移除 `WASD` 移動綁定，保留方向鍵輔助移動並實作滑鼠左鍵點地移動／拖移／鎖定怪物自動追擊普攻。新增 `InputConfig` 管理 `Q/W/E/R`（四轉技能）、`S`（能力值）、`O`（強化）、`M`（大地圖）、`I/B`（背包）、`F`/右鍵（互動，移除原本 `F` 切換性別）、`P`（組隊）、`Space`（跳躍）、`Shift`（衝刺），支援保留鍵與衝突偵測、系統選單按鍵設定頁改鍵保存至 Account Save v3，並在模態視窗或文字輸入聚焦時封鎖技能與面板觸發。
+- [x] **Observable result**：左鍵點地平滑移動、點怪自動走近普攻、方向鍵即時覆寫移動；按 `W/A/S/D` 不再誤移動角色；改鍵後重開遊戲維持自訂鍵位。
+- [x] **Unit**：`tools/verify_input_bindings.gd` 49/49 PASS（預設動作鍵碼、滑鼠移動與鎖怪追擊、衝突偵測與保留鍵拒絕、模態與 `LineEdit` 聚焦阻擋 `Q/W/E/R/S/O/M/I`、重載 Account Save v3 鍵位一致），全套 10 支腳本 856/856 PASS（Exit 0）。
+- [x] **Live**：Forward+ 實機視窗（Vulkan 1.4.357 / RTX 4060）實測左鍵點地移動、點擊地下城史萊姆追擊普攻、按 `F` 互動星環引導者不切換性別、開啟按鍵設定視窗驗證衝突拒絕（`O→Q`）與重綁（`O→K`）重載保留（`PR05_LIVE_SMOKE PASS` 11/11，按鍵面板截圖目視全 12 列無裁切）。
+- [x] **Perf**：同主機狀態 A/B 配對實測（`tools/bench_baseline.gd`，5 輪取樣）：`65f58ca` 基線 `step_p50=11.566 ms`、`village_p50=187.794 ms`；`PR-05` `step_p50=10.543 ms`（複測 `11.327 ms`，優於基線 2.1%～8.8%）、`village_p50=182.919 ms`（-2.6%），無物理幀退化。
+- [x] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md`（`LOG-010`）與 `../開發日誌/115-12-07_開發日誌.md`。
+- [x] **Review gate**：依負責人 2026-12-07 授權直通 Phase 1 完成，本 PR 驗收通過並提交 Git。
 
 ### PR-06｜Phase 1 登入選角（3 角色欄）、創角與 Lv.0 新手武器（`LOGIN-001`）
 

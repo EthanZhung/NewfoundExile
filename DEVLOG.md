@@ -18,15 +18,34 @@
 | **PR-01 — Phase 0 基線鎖定與效能探針** | `SYSTEM_PRODUCTION_PLAN.md`、`verify_base_regression.gd`（`BASE-01`～`11`）、`bench_baseline.gd`、`run_all_checks.ps1`，579 項無頭回歸與 Forward+ 實機驗收 | ✅ 已完成 |
 | **PR-02 — Phase 1 減法清理（移除採礦／合成／放置）** | 移除挖牆、鎬子、`RECIPES` 與 `C` 合成介面、建築與火把放置，加入舊檔 `LEGACY_REMOVED_ITEMS` 清洗，602 項無頭回歸與 Forward+ 實機驗收 | ✅ 已完成 |
 | **PR-03 — Phase 1 集中化 JSON 設定與安全數值模組** | 6 份 `data/config/*.json`、`SafeMath` 大數保護、`GameConfig` 邊界校驗與安全回退 Autoload，`verify_core_config.gd` 66 項與全套 668 項回歸通過 | ✅ 已完成 |
-| **PR-04 — Phase 1 實例 ID 與 Account Save v3 遷移** | `IdGenerator`、`AccountSave`（3 角色＋共用倉庫＋冪等存倉交易）、`SaveManager` 原子讀寫與 `.v1v2.bak` 保護遷移，`verify_save_v3.gd` 52 項通過 | 🔍 待審查（REVIEW） |
+| **PR-04 — Phase 1 實例 ID 與 Account Save v3 遷移** | `IdGenerator`、`AccountSave`（3 角色＋共用倉庫＋冪等存倉交易）、`SaveManager` 原子讀寫與 `DEC-310` 無備份直接轉換（`65f58ca`），`verify_save_v3.gd` 52 項通過 | ✅ 已完成 |
+| **PR-05 — Phase 1 滑鼠移動、方向鍵輔助與全系統熱鍵重綁定** | `InputConfig`、移除 WASD 移動改由滑鼠左鍵移動／鎖怪追擊普攻＋方向鍵輔助、`Q/W/E/R/S/O/M/I/F/P` 衝突偵測與按鍵設定 UI 存檔至 v3，49 項與實機通過 | ✅ 已完成 |
 | **PR-07 — Phase 2 純函式統一屬性與 PoE 攻防結算器** | `StatCalculator`（12 屬性與上限）與 `CombatResolver`（強型別 `CombatParams`、物理減傷、純比值命中迴避、暴抗溢出、四元素 90% 上限、等差 ±10%），87 項通過 | ✅ 已完成 |
-| **Phase 1～6 後續（PR-05～06、PR-08～21）** | 滑鼠改鍵、登入選角、Lv.150 六職四轉、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+| **Phase 1～6 後續（PR-06、PR-08～21）** | 登入選角與共用倉庫、Lv.150 六職四轉、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
 
-### 2026-12-07（民國 115-12-07）— PR-04 實例 ID 與 Account Save v3（待審查）＋ PR-07 純函式統一屬性與 PoE 攻防結算器（已完成）
+### 2026-12-07（民國 115-12-07）— PR-05 滑鼠移動、方向鍵輔助與全系統熱鍵重綁定（`CORE-003`、`DEC-302`）＋ PR-04 `DEC-310` 結案與 Git 建庫
+- **目標**：完成負責人拍板之 `DEC-310`（舊存檔直接轉換至 Account Save v3 不留 `.v1v2.bak`，寫入並讀回驗證後清理舊檔）與本地 Git 基線初始化（`65f58ca`），並實作 `PR-05` 滑鼠移動、鎖怪自動追擊普攻、方向鍵輔助與 `Q/W/E/R/S/O/M/I/F/P` 可重綁定輸入系統。
+- **主要異動檔案**：
+  - 新增：`scripts/core/input_config.gd`、`tools/verify_input_bindings.gd`、`.gitignore`。
+  - 修改：`project.godot`、`scripts/player.gd`、`scripts/main.gd`、`scripts/hud.gd`、`scripts/save_manager.gd`（`DEC-310`）、`tools/verify_save_v3.gd`、`tools/run_all_checks.ps1`（納入 `verify_input_bindings.gd`，全套達 10 支）。
+  - 文件：`docs/DECISIONS.md`（`DEC-310`）、`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`（`LOG-010`）、`docs/SYSTEM_PRODUCTION_PLAN.md`、`DEVLOG.md`、`../開發日誌/115-12-07_開發日誌.md`。
+- **實作重點**：
+  - `InputConfig` 集中定義 18 個動作規格與 12 個可重綁定動作，移除 `WASD` 移動綁定（僅留方向鍵 `↑↓←→`），將 `secondary_action` 改為 `F`＋滑鼠右鍵（移除舊 `KEY_F` 切換性別），註冊 `Q/W/E/R`、`S`、`O`、`M`、`I/B`、`P`、`Space`、`Shift`，提供保留鍵檢查、跨動作衝突偵測、兩階段無假衝突匯入與 `is_text_input_focused()` 保護。
+  - `player.gd` 實作左鍵點地平滑移動（支援按住拖移與碰壁停步）、左鍵點擊怪物鎖定目標自動追擊進射程普攻、方向鍵即時覆寫滑鼠目標，同時維持遠距／近距點擊星環引導者與模態阻擋相容性。
+  - `hud.gd` 於系統選單新增「按鍵設定」視窗（全 12 組熱鍵單頁完整顯示無裁切），支援即時改鍵、衝突警告、一鍵恢復預設並即時同步頂部操作列與各按鈕標籤；`main.gd` 啟動載入與變更時自動持久化至 Account Save v3 `settings.keybinds`。
+  - 依 `comment-sicko` 審查刪除 `hud.gd` 4 處陳舊註解並於 `player.gd` 抽出明確方法 `latch_primary_release()` 取代原本 `ui_modal_open` 切換副作用。
+- **驗證結果（Godot 4.7.2-stable 無頭＋Forward+ 實機）**：
+  - `tools/run_all_checks.ps1 -Suite all`（10 支腳本全數 Exit 0）：合計 **856 checks, 0 failures**（其中 `verify_input_bindings.gd` 49/49 PASS）。
+  - Forward+ 實機視窗驗收（RTX 4060）：實測左鍵點地移動、點擊地下城怪物追擊普攻、按 `F` 與星環引導者互動不切性別、於按鍵設定視窗測試衝突拒絕（`O→Q`）與有效重綁（`O→K`）並於重開主場景後維持 `K`（`PR05_LIVE_SMOKE PASS` 11/11，按鍵面板實機截圖目視無裁切）。
+  - 同主機配對 A/B 效能基準（`bench_baseline.gd`，5 輪取樣）：`65f58ca` 基線 `step_p50=11.566 ms`／`switch_p50=558.238 ms`／`village_p50=187.794 ms`；`PR-05` 測得 `step_p50=10.543 ms`（複測 `11.327 ms`，優於配對基線 2.1%～8.8%）、`village_p50=182.919 ms`（-2.6%），證實零輸入效能退化。
+
+---
+
+### 2026-12-07（民國 115-12-07）— PR-04 實例 ID 與 Account Save v3（已完成）＋ PR-07 純函式統一屬性與 PoE 攻防結算器（已完成）
 - **目標**：平行完成 `PR-04`（`CORE-002`：唯一實例 ID、3 角色＋共用倉庫 Account Save v3、`.v1v2.bak` 舊檔保護遷移與冪等存倉交易）與 `PR-07`（`STAT-001`、`DEC-306`：純函式統一屬性計算器與 PoE 式攻防結算器），同時維持既有全部回歸綠燈。
 - **目錄同步**：專案根目錄已調整為 `D:\Gemini\遊戲製作\NewfoundExile\main_project`（外部開發日誌位於 `../開發日誌/`）。
 - **主要異動檔案**：

@@ -189,3 +189,22 @@ Git commit 或差異位置（如有）：
   - `PR-07` 效能（5 輪各 10,000 次 `resolve_hit`）：`resolve_10k_p50_ms=46.8380 ms`（區間 `45.970`～`52.559 ms` `<= 50.0 ms`，單次約 `4.68 us`）。
   - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證 v2 舊檔遷移產生 `.v1v2.bak`、職業與金幣補償正確、共用倉庫存取跨重載保存，以及即時 `GameConfig` 驅動 1,000 次實戰命中 813 次（`PR04_PR07_LIVE_SMOKE PASS`, Exit 0）。
 - 下一個建議任務：待負責人確認 `PR-04` 審查後，推進 `PR-05`（滑鼠移動與 `Q/W/E/R/S/O/M/I/F/P` 可重綁定輸入）。
+
+## 紀錄 LOG-010｜2026-12-07｜PR-04 `DEC-310` 結案、Git 基線建庫與 PR-05 滑鼠移動及全系統熱鍵重綁定（`CORE-003`）
+
+- 任務 ID：`PR-04` / `CORE-002`（`REVIEW → DONE`，`DEC-310`）、`PR-05` / `CORE-003`（`READY → DONE`）。
+- 決策與版控落地：
+  - 依負責人拍板落地 `DEC-310`：舊 v1／v2 存檔直接轉換至 Account Save v3，經 `.tmp` 寫入與讀回驗證後清理舊 `savegame.json`/`.bak`/`.tmp`（不產生 `.v1v2.bak`，損毀舊檔仍保留不覆寫）；`verify_save_v3.gd` 52/52 PASS。
+  - 初始化本地 Git 倉庫並建立 `.gitignore` 與基線提交 `65f58ca`（`chore(core): baseline PR-01 through PR-04 (DEC-310) and PR-07`）。
+- `PR-05`（`CORE-003`、`DEC-302`）實作摘要：
+  - 新增 `scripts/core/input_config.gd`（`InputConfig`）：集中定義 18 組動作規格、12 組可重綁定動作與系統保留鍵清單，實作 `apply_defaults`、跨動作衝突偵測、`rebind_action`（保留滑鼠右鍵並同步 `use_active_skill`）、雙階段無假衝突 `import_keybinds`／`export_keybinds` 與 `is_text_input_focused`。
+  - 更新 `project.godot`：移除 `move_*` 之 `W/A/S/D` 綁定僅留方向鍵，`secondary_action` 改為 `F`＋右鍵，新增 `skill_q/w/e/r`、`toggle_stats`（`S`）、`toggle_forge`（`O`）、`toggle_world_map`（`M`）、`jump`（`Space`），調整 `toggle_backpack` 為 `I` 優先兼容 `B`。
+  - 更新 `scripts/player.gd`：移除 `KEY_F` 切換性別與按住左鍵空揮；實作左鍵點地移動／拖移、左鍵點擊怪物鎖定目標自動追擊普攻、方向鍵即時覆寫滑鼠移動、動作導向 `_unhandled_input`、`skill_slot_triggered` 訊號與 `latch_primary_release()` 明確介面。
+  - 更新 `scripts/hud.gd` 與 `scripts/main.gd`：新增系統選單「按鍵設定」面板（全 12 列單頁無裁切、衝突／保留鍵提示與恢復預設）、即時刷新操作列與按鈕快捷鍵文字、嚴格模態與 `LineEdit` 聚焦封鎖，並於 Account Save v3 `settings.keybinds` 持久化重載。
+  - 新增 `tools/verify_input_bindings.gd`（49 項檢查）並接入 `tools/run_all_checks.ps1`（全套達 10 支腳本）。
+- `no-comments`（`comment-sicko`）審查：新增檔案 0 註解；依審查刪除 `hud.gd` 4 處陳舊註解並抽出 `player.latch_primary_release()` 取代原本 `ui_modal_open` 切換副作用。
+- 驗證結果（Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 10 支腳本全數 Exit 0，合計 **856 checks, 0 failures**（`verify_input_bindings.gd` 49/49 PASS）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證點地移動、點擊史萊姆自動追擊造成傷害、按 `F` 互動星環引導者不切換性別、按鍵面板衝突拒絕（`O→Q`）與有效重綁（`O→K`）於重開主場景後仍維持 `K`（`PR05_LIVE_SMOKE PASS` 11/11，截圖目視全 12 列無裁切）。
+  - 同主機 A/B 配對效能基準（`bench_baseline.gd`，5 輪取樣）：`65f58ca` 基線 `step_p50=11.566 ms`／`village_p50=187.794 ms`；`PR-05` `step_p50=10.543 ms`（複測 `11.327 ms`，優於配對基線 2.1%～8.8%）、`village_p50=182.919 ms`（-2.6%），零退化。
+- 下一個建議任務：直接續推 Phase 1 壓軸 `PR-06`（3 角色欄登入選角、創角頁與 Lv.0 新手武器、共用倉庫 `StashPanel`）。
