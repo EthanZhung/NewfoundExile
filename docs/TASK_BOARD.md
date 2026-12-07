@@ -27,8 +27,9 @@
 | CORE-001 | P0 | 資料配置及數值安全 | AUD-002 | DONE |
 | CORE-002 | P0 | 實例 ID、存檔版本與遷移策略 | CORE-001 | DONE |
 | CORE-003 | P0 | 輸入映射、視窗控制與可重綁定 | AUD-002 | DONE |
+| LOGIN-001 | P0 | 登入選角（3 角色欄）、創角、Lv.0 武器與共用倉庫 | CORE-002, CORE-003 | DONE |
 | STAT-001 | P0 | 統一角色屬性計算與上限 | CORE-001, CORE-002 | DONE |
-| STAT-002 | P0 | 升級給點、分配點數及存檔 | STAT-001 | TODO |
+| STAT-002 | P0 | 升級給點、分配點數及存檔 | STAT-001 | READY |
 | STAT-003 | P1 | 角色能力值 UI 與熱鍵 | STAT-002, CORE-003 | TODO |
 | EQ-001 | P0 | 六職業武器模板、分類基礎值及品質配置 | CORE-001, AUD-002 | READY |
 | EQ-002 | P0 | 裝備等級/品質生成與保存快照 | EQ-001, CORE-002 | TODO |
@@ -74,6 +75,7 @@
 - [x] **CORE-001** 建立或擴充配置存取、範圍/權重驗證與安全數值運算；非法設定拒絕或安全回退，有日誌；測試極大等級、成本、無效機率。（`GameConfig` + `SafeMath` + 6 份 `data/config/*.json`，`verify_core_config.gd` 66/66 PASS，平均重載 2.3002 ms，見 LOG-008）
 - [x] **CORE-002** 裝備/掉落/地城實例 ID 不重複；新欄位可序列化、舊存檔可遷移且不複製/重擲物品，遷移失敗保留原檔；測試資源交易重試。（`IdGenerator` + `AccountSave` v3 + `SaveManager` 依 `DEC-310` 直接轉換，`verify_save_v3.gd` 52/52 PASS）
 - [x] **CORE-003** 盤點熱鍵衝突；M/O/S（若衝突採可重綁定替代）的輸入動作與分派機制可運作；新介面尚未完成時以測試回呼驗證，實際開關於對應 UI 任務驗收。文字輸入、既有移動與小地圖不受干擾；設定可保存。（`InputConfig`＋滑鼠移動／鎖怪＋方向鍵輔助＋`Q/W/E/R/S/O/M/I/F/P` 按鍵設定 UI 存檔至 Account Save v3，`verify_input_bindings.gd` 49/49 PASS，見 LOG-010）
+- [x] **LOGIN-001** 登入與 3 角色欄狀態機（0/3、1～2/3、3/3）、二次確認刪除、V2 男女創角與 6 種 Lv.0 新手武器、帳號共用倉庫跨角色存取與滿包原子拒絕，啟動進場景耗時 `<= 600 ms`。（`scenes/login_screen.tscn`＋`LoginScreen`＋`StashPanel`，`verify_login_flow.gd` 62/62 PASS，無頭 244.14 ms／Forward+ 417.23 ms，見 LOG-011）
 
 ### STAT｜屬性與升級
 - [x] **STAT-001** 七項顯示屬性與吸血使用統一計算；暴擊率、抵抗、吸血上限各 100%，暴傷無玩法上限但安全；測試固定值、百分比、暴擊抵抗與有效傷害吸血。（`StatCalculator` + `CombatResolver`，`verify_combat_math.gd` 87/87 PASS，10,000 次結算 p50 46.838 ms，見 LOG-009）

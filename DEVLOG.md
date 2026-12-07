@@ -19,13 +19,31 @@
 | **PR-02 — Phase 1 減法清理（移除採礦／合成／放置）** | 移除挖牆、鎬子、`RECIPES` 與 `C` 合成介面、建築與火把放置，加入舊檔 `LEGACY_REMOVED_ITEMS` 清洗，602 項無頭回歸與 Forward+ 實機驗收 | ✅ 已完成 |
 | **PR-03 — Phase 1 集中化 JSON 設定與安全數值模組** | 6 份 `data/config/*.json`、`SafeMath` 大數保護、`GameConfig` 邊界校驗與安全回退 Autoload，`verify_core_config.gd` 66 項與全套 668 項回歸通過 | ✅ 已完成 |
 | **PR-04 — Phase 1 實例 ID 與 Account Save v3 遷移** | `IdGenerator`、`AccountSave`（3 角色＋共用倉庫＋冪等存倉交易）、`SaveManager` 原子讀寫與 `DEC-310` 無備份直接轉換（`65f58ca`），`verify_save_v3.gd` 52 項通過 | ✅ 已完成 |
-| **PR-05 — Phase 1 滑鼠移動、方向鍵輔助與全系統熱鍵重綁定** | `InputConfig`、移除 WASD 移動改由滑鼠左鍵移動／鎖怪追擊普攻＋方向鍵輔助、`Q/W/E/R/S/O/M/I/F/P` 衝突偵測與按鍵設定 UI 存檔至 v3，49 項與實機通過 | ✅ 已完成 |
+| **PR-05 — Phase 1 滑鼠移動、方向鍵輔助與全系統熱鍵重綁定** | `InputConfig`、移除 WASD 移動改由滑鼠左鍵移動／鎖怪追擊普攻＋方向鍵輔助、`Q/W/E/R/S/O/M/I/F/P` 衝突偵測與按鍵設定 UI 存檔至 v3（`c54864e`），49 項與實機通過 | ✅ 已完成 |
+| **PR-06 — Phase 1 登入選角（3 角色欄）、創角、Lv.0 武器與共用倉庫** | `scenes/login_screen.tscn`、`LoginScreen`（0/3～3/3 三鍵狀態機、V2 初心者男女預覽、6 職 Lv.0 新手武器）、`StashPanel` 跨角色共用倉庫與 `World` 共用 `TileSet` 快取，62 項與 Forward+ 4 階段實機通過（**Phase 1 全部完成**） | ✅ 已完成 |
 | **PR-07 — Phase 2 純函式統一屬性與 PoE 攻防結算器** | `StatCalculator`（12 屬性與上限）與 `CombatResolver`（強型別 `CombatParams`、物理減傷、純比值命中迴避、暴抗溢出、四元素 90% 上限、等差 ±10%），87 項通過 | ✅ 已完成 |
-| **Phase 1～6 後續（PR-06、PR-08～21）** | 登入選角與共用倉庫、Lv.150 六職四轉、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+| **Phase 2～6 後續（PR-08～21）** | Lv.150 與 `S` 能力值表、六職四轉、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-07（民國 115-12-07）— PR-06 登入選角（3 角色欄）、創角、Lv.0 新手武器與共用倉庫（`LOGIN-001`｜Phase 1 完成）
+- **目標**：建立遊戲正式啟動入口 `scenes/login_screen.tscn`，完整實作 3 角色欄位狀態機、V2 初心者男女創角頁、6 職 Lv.0 新手武器、跨角色共用倉庫 `StashPanel` 與 Account Save v3 實機讀寫整合，同時維持既有全部 10 支回歸腳本綠燈並達標 `login_to_world_ms <= 600 ms`。
+- **主要異動檔案**：
+  - 新增：`scenes/login_screen.tscn`、`scripts/ui/login_screen.gd`、`scripts/ui/stash_panel.gd`、`tools/verify_login_flow.gd`。
+  - 修改：`project.godot`（`run/main_scene` 改為 `res://scenes/login_screen.tscn`）、`scripts/item_db.gd`（新增 6 把 Lv.0 新手武器 `starter_warrior`～`starter_mage`）、`scripts/player.gd`（角色名／裝備槽／新手武器一轉後禁穿「與目前職業不相符」／`apply_account_character`／`export_account_character`／`apply_inventory_slots`）、`scripts/main.gd`（統一主導初始場景載入、Account Save v3 角色槽讀寫、共用倉庫存取與返回選角）、`scripts/hud.gd`（接入 `StashPanel`、系統選單與商店倉庫入口及角色名顯示）、`scripts/world.gd`（共用靜態 `TileSet` 快取與 `prewarm_tileset`，移除雙重載圖與死碼）、`tools/run_all_checks.ps1`（全套達 11 支腳本）。
+  - 文件：`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`（`LOG-011`）、`docs/SYSTEM_PRODUCTION_PLAN.md`、`DEVLOG.md`、`../開發日誌/115-12-07_開發日誌.md`。
+- **實作重點**：
+  - `LoginScreen` 嚴格實作企劃書第 2.1 節三鍵狀態機：0/3（進入灰／刪除灰／建立綠）、1～2/3（三鍵皆綠）、3/3（進入綠／刪除綠／建立灰）；刪除須二次確認視窗且保留共用倉庫；啟動時依 `DEC-310` 自動轉換舊版 v1／v2 存檔。
+  - 創角頁提供角色命名、男／女切換即時預覽 V2 初心者動畫與立繪，以及 3×2 六職 Lv.0 新手武器選單（數值對齊 `jobs_config.json`），確認後直接進入星環原野。
+  - `StashPanel` 以左右兩欄列出共用倉庫與目前角色背包（第 1 欄職業武器受保護），以 `IdGenerator.next_tx_id()` 驅動 `AccountSave` 冪等存倉／取倉交易並即時落盤，滿包原子拒絕不遺失物品。
+  - 依 `comment-sicko` 審查清理 `world.gd` 死碼與 `defer_initial_load` 旗標（改由 `Main` 統一主導首次載圖，連帶加速 `verify_base_regression.gd` 由 19.6s 降至 16.1s）、抽出 `Player.apply_inventory_slots()`、去重 `main.gd` 存檔同步、拆分 `hud._stash_provider` 並移除 `stash_panel.gd` 魔術數字。
+- **驗證結果（Godot 4.7.2-stable 無頭＋Forward+ 實機）**：
+  - `tools/run_all_checks.ps1 -Suite all`（11 支腳本全數 Exit 0）：合計 **918 checks, 0 failures**（其中 `verify_login_flow.gd` 62/62 PASS，`login_to_world_ms=244.14 ms <= 600 ms`）。
+  - Forward+ 實機視窗驗收（RTX 4060）：驗證 0/3→創角 1（女／新手魔法書）進星環原野→存銅劍入共用倉庫→創角 2、3 達 3/3 創建變灰→角色 3 領出銅劍→確認刪除角色 2 後重開維持 2/3（`PR06_LIVE_SMOKE PASS` 16/16，`login_to_world_ms=417.23 ms <= 600 ms`；4 張實機圖目視驗收通過）。
+
+---
 
 ### 2026-12-07（民國 115-12-07）— PR-05 滑鼠移動、方向鍵輔助與全系統熱鍵重綁定（`CORE-003`、`DEC-302`）＋ PR-04 `DEC-310` 結案與 Git 建庫
 - **目標**：完成負責人拍板之 `DEC-310`（舊存檔直接轉換至 Account Save v3 不留 `.v1v2.bak`，寫入並讀回驗證後清理舊檔）與本地 Git 基線初始化（`65f58ca`），並實作 `PR-05` 滑鼠移動、鎖怪自動追擊普攻、方向鍵輔助與 `Q/W/E/R/S/O/M/I/F/P` 可重綁定輸入系統。

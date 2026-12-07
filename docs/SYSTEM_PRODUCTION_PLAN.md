@@ -182,15 +182,15 @@ PR-01 (Baseline & Bench)
 
 ### PR-06｜Phase 1 登入選角（3 角色欄）、創角與 Lv.0 新手武器（`LOGIN-001`）
 
-- [ ] **Depends on**：`PR-04`、`PR-05`。
-- [ ] **Files**：`scenes/login_screen.tscn`、`scripts/ui/login_screen.gd`、`scripts/ui/stash_panel.gd`、`scripts/main.gd`、`scripts/player.gd`、`tools/verify_login_flow.gd`。
-- [ ] **Change**：建立啟動時進入的登入與選角介面，完整實作 0/3（進入灰、刪除灰、創建綠）、1～2/3（三鍵皆綠）、3/3（進入綠、刪除綠、創建灰）狀態機。創角頁選擇男／女 V2 初心者外觀與 6 職 Lv.0 新手武器之一後進入星環原野；另建共用倉庫介面 `StashPanel`，允許 3 角色存取共用裝備與道具。
-- [ ] **Observable result**：無角色時只能點創建；建滿 3 角後創建按鈕變灰；刪除 1 角確認後恢復可創建；角色 A 放進共用倉庫的物品，角色 B 登入可領出。
-- [ ] **Unit**：`tools/verify_login_flow.gd` 驗證 0/3、1/3、2/3、3/3 按鈕禁用狀態、刪除二次確認、6 種 Lv.0 新手武器建立與帳號共用倉庫跨角色讀寫。
-- [ ] **Live**：Forward+ 實機完整操作建第 1 角（女／魔杖進星環原野）→ 退回選角建第 2、3 角確認創建變灰 → 刪 1 角後重開遊戲檢查殘留狀態。
-- [ ] **Perf**：指標 `login_to_world_ms`（點擊進入遊戲到主場景首幀就緒耗時），探針 `tools/verify_login_flow.gd`。基線於本 PR 實測，失敗門檻 > 600 ms。
-- [ ] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md` 與當日 `../開發日誌/<民國年-月-日>_開發日誌.md`。
-- [ ] **Review gate**：全新入口畫面與創角流程，合併前等待負責人檢視畫面與互動。
+- [x] **Depends on**：`PR-04`、`PR-05`。
+- [x] **Files**：`scenes/login_screen.tscn`、`scripts/ui/login_screen.gd`、`scripts/ui/stash_panel.gd`、`scripts/item_db.gd`、`scripts/main.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/world.gd`、`project.godot`、`tools/verify_login_flow.gd`、`tools/run_all_checks.ps1`。
+- [x] **Change**：建立啟動入口 `scenes/login_screen.tscn`（`project.godot` `run/main_scene`），完整實作 0/3（進入灰、刪除灰、建立綠）、1～2/3（三鍵皆綠）、3/3（進入綠、刪除綠、建立灰）狀態機與二次確認刪除。創角頁支援命名、男／女 V2 初心者即時動畫與立繪預覽、6 職 Lv.0 新手武器（`starter_warrior`～`starter_mage`，轉職後禁穿並提示「與目前職業不相符」）；另建共用倉庫介面 `StashPanel` 支援 3 角色跨槽存取並由 `Main` 統一主導首場景載入與共用 `TileSet` 快取。
+- [x] **Observable result**：無角色時只能點建立；建滿 3 角後建立按鈕變灰禁用；確認刪除 1 角後恢復可建立；角色 1 存入共用倉庫之銅劍可由角色 3 登入領出，滿包原子拒取。
+- [x] **Unit**：`tools/verify_login_flow.gd` 62/62 PASS（0/3～3/3 按鈕禁用與色系、確認刪除重載保留、6 把 Lv.0 新手武器數值與轉職禁穿、跨角色共用倉庫轉移、滿包原子拒取、舊版 v2 自動遷移），全套 11 支腳本 918/918 PASS（Exit 0）。
+- [x] **Live**：Forward+ 實機視窗（Vulkan 1.4.357 / RTX 4060）走完 0/3 空大廳→創角 1（女／新手魔法書進星環原野）→存銅劍入共用倉庫→建第 2、3 角確認 3/3 建立變灰→角色 3 領出銅劍→刪除角色 2 後重開檢核無殘留（`PR06_LIVE_SMOKE PASS` 16/16，4 張實機圖目視通過）。
+- [x] **Perf**：指標 `login_to_world_ms`（點擊進入遊戲到主場景首幀就緒）：無頭 `verify_login_flow.gd` 實測 **244.14 ms**、Forward+ 實機視窗實測 **417.23 ms**（均低於 `600 ms` 門檻；並因共用 `TileSet` 快取與消除雙重載圖使 `verify_base_regression.gd` 總耗時由 19.6s 縮短至 16.1s）。
+- [x] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md`（`LOG-011`）與 `../開發日誌/115-12-07_開發日誌.md`。
+- [x] **Review gate**：依負責人 2026-12-07 授權直通 Phase 1 完成，本 PR 驗收通過並提交 Git，Phase 1 全數結案。
 
 ### PR-07｜Phase 2 純函式統一屬性計算器與 PoE 式攻防結算器（`STAT-001`、`DEC-306`）
 

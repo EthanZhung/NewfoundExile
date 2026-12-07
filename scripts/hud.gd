@@ -7,10 +7,14 @@ signal village_teleport_requested(scene_id: String, village_name: String)
 signal stats_panel_requested
 signal forge_panel_requested
 signal keybinds_changed(keybinds: Dictionary)
+signal stash_deposit_requested(inv_index: int)
+signal stash_withdraw_requested(stash_index: int)
+signal return_to_login_requested
 
 const SlotButton = preload("res://scripts/inventory_slot_button.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
+const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
 const TUTORIAL_KEYS := {
 	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
@@ -94,6 +98,7 @@ var _minimap_tex: ImageTexture
 var _minimap_dirty: bool = true
 var _pause_panel: PanelContainer
 var _party_manager: Node
+var _stash_provider: Node
 var _party_panel: PanelContainer
 var _party_strip: PanelContainer
 var _party_button: Button
@@ -138,11 +143,13 @@ var _keybind_panel: PanelContainer
 var _keybind_status_lbl: Label
 var _keybind_buttons: Dictionary = {}
 var _rebinding_action: String = ""
+var _stash_panel: PanelContainer
 
-func setup(p_player: Node, p_world: Node, party_manager: Node = null) -> void:
+func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_provider: Node = null) -> void:
 	player_ref = p_player
 	world_ref = p_world
 	_party_manager = party_manager
+	_stash_provider = stash_provider if is_instance_valid(stash_provider) else party_manager
 	_party_button.visible = is_instance_valid(_party_manager)
 	player_ref.inventory_changed.connect(_refresh_all)
 	player_ref.progression_changed.connect(_on_progression_changed)
@@ -262,6 +269,19 @@ func open_job_panel() -> void:
 func open_shop_panel() -> void:
 	_set_panel(_shop_panel)
 
+func open_stash_panel() -> void:
+	_set_panel(_stash_panel)
+
+func refresh_stash_panel() -> void:
+	if _stash_panel == null or not is_instance_valid(player_ref):
+		return
+	var stash_items: Array = _stash_provider.get_shared_stash() if (is_instance_valid(_stash_provider) and _stash_provider.has_method("get_shared_stash")) else []
+	_stash_panel.refresh_view(stash_items, player_ref.slots)
+
+func set_stash_status(msg: String, is_error: bool = false) -> void:
+	if _stash_panel != null and _stash_panel.has_method("set_status"):
+		_stash_panel.set_status(msg, is_error)
+
 func close_panels() -> void:
 	_set_panel(null)
 
@@ -370,7 +390,7 @@ func _set_panel(panel: PanelContainer) -> void:
 	var leaving_dialogue := _dialogue_panel.visible and panel != _dialogue_panel
 	if panel != _keybind_panel:
 		_rebinding_action = ""
-	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _pause_panel, _keybind_panel, _dialogue_panel]:
+	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _pause_panel, _keybind_panel, _dialogue_panel]:
 		entry.visible = entry == panel
 	_shade.visible = panel != null
 	player_ref.ui_modal_open = panel != null
@@ -382,6 +402,8 @@ func _set_panel(panel: PanelContainer) -> void:
 		_refresh_party()
 	elif panel == _shop_panel:
 		_refresh_shop()
+	elif panel == _stash_panel:
+		refresh_stash_panel()
 	elif panel == _keybind_panel:
 		refresh_keybind_labels()
 	if leaving_dialogue and not _fade_overlay.visible:
@@ -445,7 +467,10 @@ func _refresh_character_info() -> void:
 	var gen: String = str(player_ref.gender) if "gender" in player_ref else "male"
 	var dname: String = player_ref.get_character_display_name() if player_ref.has_method("get_character_display_name") else PixelArt.get_character_display_name(jid, gen)
 	if _char_lbl:
-		_char_lbl.text = "Lv.%d %s" % [player_ref.level, dname]
+		if player_ref.has_method("get_display_title"):
+			_char_lbl.text = player_ref.get_display_title()
+		else:
+			_char_lbl.text = "Lv.%d %s" % [player_ref.level, dname]
 	if _portrait_rect:
 		_portrait_rect.texture = PixelArt.get_character_portrait(jid, gen)
 	if player_ref.has_method("get_active_skill_spec"):
@@ -885,13 +910,14 @@ func _build_ui() -> void:
 	_build_job_panel(root)
 	_build_shop_panel(root)
 	_build_party_panel(root)
+	_build_stash_panel(root)
 
 	_pause_panel = PanelContainer.new()
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_pause_panel.offset_left = -200
-	_pause_panel.offset_right = 200
-	_pause_panel.offset_top = -175
-	_pause_panel.offset_bottom = 175
+	_pause_panel.offset_left = -210
+	_pause_panel.offset_right = 210
+	_pause_panel.offset_top = -230
+	_pause_panel.offset_bottom = 230
 	_pause_panel.visible = false
 	_style_panel(_pause_panel, Color(0.06, 0.08, 0.13, 0.96), Color("#38d9a9"), 2, 10, 20, 18)
 	root.add_child(_pause_panel)
@@ -927,6 +953,25 @@ func _build_ui() -> void:
 	btn_keybind.add_theme_font_size_override("font_size", 18)
 	btn_keybind.pressed.connect(open_keybind_panel)
 	p_vb.add_child(btn_keybind)
+
+	var btn_stash := Button.new()
+	btn_stash.name = "PauseStashBtn"
+	btn_stash.text = "共用倉庫"
+	btn_stash.focus_mode = Control.FOCUS_NONE
+	btn_stash.add_theme_font_size_override("font_size", 18)
+	btn_stash.pressed.connect(open_stash_panel)
+	p_vb.add_child(btn_stash)
+
+	var btn_login := Button.new()
+	btn_login.name = "PauseReturnLoginBtn"
+	btn_login.text = "返回選角畫面"
+	btn_login.focus_mode = Control.FOCUS_NONE
+	btn_login.add_theme_font_size_override("font_size", 18)
+	btn_login.pressed.connect(func():
+		close_panels()
+		return_to_login_requested.emit()
+	)
+	p_vb.add_child(btn_login)
 
 	_action_button(p_vb, "儲存進度", func(): save_requested.emit())
 	_action_button(p_vb, "重新開始新冒險", func(): _reset_confirm.popup_centered())
@@ -1448,6 +1493,8 @@ func _refresh_all() -> void:
 
 	if _shop_panel and _shop_panel.visible:
 		_refresh_shop()
+	if _stash_panel and _stash_panel.visible:
+		refresh_stash_panel()
 
 func _update_slot_visual(slot: Dictionary, icon: TextureRect, cnt: Label) -> void:
 	if slot.is_empty():
@@ -1734,6 +1781,19 @@ func _build_party_strip(root: Control) -> void:
 		action.add_theme_font_size_override("font_size", 14)
 		_style_button(action, Color("#232b38"), Color("#3a2532"), Color("#64748b"), 3)
 		_party_strip_rows.append({"container": row, "icon": icon, "name": name_label, "hp": hp_bar, "action": action})
+
+func _build_stash_panel(root: Control) -> void:
+	_stash_panel = StashPanelScript.new()
+	root.add_child(_stash_panel)
+	_stash_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_stash_panel.offset_left = -495
+	_stash_panel.offset_right = 495
+	_stash_panel.offset_top = -290
+	_stash_panel.offset_bottom = 290
+	_stash_panel.hide()
+	_stash_panel.deposit_requested.connect(func(inv_index: int): stash_deposit_requested.emit(inv_index))
+	_stash_panel.withdraw_requested.connect(func(stash_index: int): stash_withdraw_requested.emit(stash_index))
+	_stash_panel.close_requested.connect(close_panels)
 
 func _build_party_panel(root: Control) -> void:
 	_party_panel = _new_panel(root, Vector2(435, 265))
@@ -2197,6 +2257,8 @@ func _refresh_progress() -> void:
 		btn.text = "確認轉職為%s" % ItemDB.CLASS_SPECS[id].name if available else ("需達 Lv.10" if beginner else ("目前職業" if player_ref.job_id == id else "已鎖定"))
 	if _shop_panel and _shop_panel.visible:
 		_refresh_shop()
+	if _stash_panel and _stash_panel.visible:
+		refresh_stash_panel()
 
 func _build_shop_panel(root: Control) -> void:
 	_shop_panel = _new_panel(root, Vector2(495, 290))
@@ -2219,6 +2281,9 @@ func _build_shop_panel(root: Control) -> void:
 	_shop_gold_lbl.add_theme_font_size_override("font_size", 18)
 	_shop_gold_lbl.add_theme_color_override("font_color", Color("#facc15"))
 	head.add_child(_shop_gold_lbl)
+	var btn_stash := _action_button(head, "共用倉庫", open_stash_panel)
+	btn_stash.name = "ShopStashBtn"
+	_style_button(btn_stash, Color("#0f2b46"), Color("#164066"), Color("#38bdf8"))
 	var btn_bag := _action_button(head, "背包 (B)", func(): _set_panel(_backpack_panel))
 	_style_button(btn_bag, Color("#172a3a"), Color("#1f3b52"), Color("#38d9a9"))
 	var btn_close := _action_button(head, "關閉 (X)", close_panels)

@@ -208,3 +208,18 @@ Git commit 或差異位置（如有）：
   - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證點地移動、點擊史萊姆自動追擊造成傷害、按 `F` 互動星環引導者不切換性別、按鍵面板衝突拒絕（`O→Q`）與有效重綁（`O→K`）於重開主場景後仍維持 `K`（`PR05_LIVE_SMOKE PASS` 11/11，截圖目視全 12 列無裁切）。
   - 同主機 A/B 配對效能基準（`bench_baseline.gd`，5 輪取樣）：`65f58ca` 基線 `step_p50=11.566 ms`／`village_p50=187.794 ms`；`PR-05` `step_p50=10.543 ms`（複測 `11.327 ms`，優於配對基線 2.1%～8.8%）、`village_p50=182.919 ms`（-2.6%），零退化。
 - 下一個建議任務：直接續推 Phase 1 壓軸 `PR-06`（3 角色欄登入選角、創角頁與 Lv.0 新手武器、共用倉庫 `StashPanel`）。
+
+## 紀錄 LOG-011｜2026-12-07｜PR-06 登入選角（3 角色欄）、創角、Lv.0 武器與共用倉庫（`LOGIN-001`｜Phase 1 完成）
+
+- 任務 ID：`PR-06` / `LOGIN-001`（`READY → DONE`）；Phase 1（`PR-02`～`PR-06`）全數結案。
+- 實作摘要：
+  - 新增 `scenes/login_screen.tscn` 與 `scripts/ui/login_screen.gd`（`LoginScreen`）：設定為 `project.godot` `run/main_scene`；完整實作 0/3（進入灰／刪除灰／建立綠）、1～2/3（三鍵皆綠）、3/3（進入綠／刪除綠／建立灰）三鍵狀態機、V2 角色立繪槽位卡片、二次確認刪除、創角頁（命名、男／女切換即時預覽 V2 初心者動畫與立繪、6 職 Lv.0 新手武器選擇）與啟動自動遷移舊版 v1／v2 存檔（`DEC-310`）。
+  - 新增 `scripts/ui/stash_panel.gd`（`StashPanel`）：左右雙欄帳號共用倉庫介面，列出共用倉庫與角色背包第 1～31 格（保護第 1 欄職業武器），提供單鍵存入／取出與即時狀態訊息。
+  - 更新 `scripts/item_db.gd`：新增 6 把 Lv.0 初心者專用新手武器（`starter_warrior`、`starter_ninja`、`starter_lancer`、`starter_mechanist`、`starter_druid`、`starter_mage`），數值完全對齊 `data/config/jobs_config.json`。
+  - 更新 `scripts/player.gd`、`scripts/main.gd`、`scripts/hud.gd`、`scripts/world.gd`：整合 Account Save v3 角色槽讀寫與共用倉庫冪等交易（`IdGenerator.next_tx_id()`）、轉職後自動卸除並鎖定 Lv.0 新手武器（提示「與目前職業不相符」）、由 `Main` 統一主導首場景載入並加入靜態共用 `TileSet` 快取與 `prewarm_tileset`（保留既有直接實例化 `main.tscn` 之所有舊測試相容性）。
+  - 新增 `tools/verify_login_flow.gd`（62 項檢查＋`login_to_world_ms` 效能探針）並接入 `tools/run_all_checks.ps1`（全套達 11 支腳本）。
+- `no-comments`（`comment-sicko`）審查：PR-06 範圍內 0 註解；依審查清理 `world.gd` 死碼與 `defer_initial_load` 旗標、於 `player.gd` 抽出公開 `apply_inventory_slots()`、去重 `main.gd` 存檔同步方法、於 `hud.gd` 獨立 `_stash_provider` 參考並修正 `stash_panel.gd` 魔術數字與迴圈捕獲。
+- 驗證結果（審查修正後最終實測，Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 **11 支腳本全數 Exit 0**，合計 **918 checks, 0 failures**（`verify_login_flow.gd` 62/62 PASS，`VERIFY_LOGIN_FLOW_PERF login_to_world_ms=244.14`、`bench_baseline.gd` `errors=0`）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證 0/3→創角 1（女／新手魔法書進星環原野）→存銅劍入共用倉庫→創角 2、3 達 3/3 建立禁用→角色 3 領出銅劍→確認刪除角色 2 後重開保留 2/3（`PR06_LIVE_SMOKE PASS` 16/16，`PR06_LIVE_PERF login_to_world_ms=417.23 <= 600 ms`；4 張實機畫面目視無異常）。
+- 解鎖相依：`STAT-002` 狀態轉為 `READY`；Phase 1 全部完成，下一階段為 Phase 2 `PR-08`（Lv.150 上限、每級 5 點配點與 `S` 能力值表）。

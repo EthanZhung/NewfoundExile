@@ -9,6 +9,9 @@ const BotAdventurerScript = preload("res://scripts/bot_adventurer.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const AccountSaveScript = preload("res://scripts/core/account_save.gd")
+const IdGen = preload("res://scripts/core/id_generator.gd")
+
+static var pending_account_slot: int = -1
 
 @onready var world: Node2D = $World
 @onready var player: CharacterBody2D = $Player
@@ -29,6 +32,8 @@ var _hunt_timer: Timer
 var _hunt_cursor := 0
 var bot_roster := BotRosterScript.new()
 var active_bots: Array[CharacterBody2D] = []
+var active_account_slot: int = -1
+var _account_data: Dictionary = {}
 
 func _ready() -> void:
 	randomize()
@@ -47,7 +52,7 @@ func _ready() -> void:
 	player.world_ref = world
 	world.scene_change_requested.connect(_on_scene_change_requested)
 
-	hud.setup(player, world, self)
+	hud.setup(player, world, self, self)
 	world.job_shrine_interacted.connect(hud.open_job_panel)
 	world.shop_npc_interacted.connect(hud.open_shop_panel)
 	world.star_guide_interacted.connect(hud.open_star_guide)
@@ -60,6 +65,9 @@ func _ready() -> void:
 	if hud.has_signal("scene_switch_requested"):
 		hud.scene_switch_requested.connect(toggle_scene)
 	hud.keybinds_changed.connect(_on_keybinds_changed)
+	hud.stash_deposit_requested.connect(deposit_item_to_stash)
+	hud.stash_withdraw_requested.connect(withdraw_item_from_stash)
+	hud.return_to_login_requested.connect(return_to_login_screen)
 	hud.refresh_keybind_labels()
 
 	_bot_save_timer = Timer.new()
@@ -72,11 +80,23 @@ func _ready() -> void:
 	_hunt_timer.timeout.connect(_rotate_hunters)
 	add_child(_hunt_timer)
 
-	var has_save := Saves.has_save()
-	var invalid_save := has_save and not Saves.load_game(player, world, bot_roster)
-	if not has_save:
-		world.load_scene(Registry.SCENE_TUTORIAL)
-	_autosave_enabled = not invalid_save
+	var requested_slot := pending_account_slot
+	pending_account_slot = -1
+	var invalid_save := false
+	if requested_slot >= 0:
+		var loaded_account := load_account_slot(requested_slot)
+		if not loaded_account:
+			world.load_scene(Registry.SCENE_TUTORIAL)
+			invalid_save = true
+		_autosave_enabled = loaded_account
+	else:
+		var has_save := Saves.has_save()
+		invalid_save = has_save and not Saves.load_game(player, world, bot_roster)
+		if not has_save:
+			world.load_scene(Registry.SCENE_TUTORIAL)
+		elif invalid_save:
+			world.load_scene(Registry.SCENE_DUNGEON)
+		_autosave_enabled = not invalid_save
 	_apply_scene_environment(world.current_scene, true)
 	player.leveled_up.connect(func(_lv: int, _unlocked: bool): _schedule_save())
 	player.job_advanced.connect(func(_job: String, _title: String): _schedule_save())
@@ -101,18 +121,152 @@ func _schedule_save() -> void:
 		_save_pending = true
 		_flush_save.call_deferred()
 
+func load_account_slot(slot_index: int) -> bool:
+	var acc := Saves.load_account()
+	if acc.is_empty():
+		return false
+	if slot_index < 0 or slot_index >= AccountSaveScript.MAX_CHARACTER_SLOTS:
+		return false
+	var chars: Variant = acc.get("characters", null)
+	if not (chars is Array) or slot_index >= (chars as Array).size():
+		return false
+	var ch_raw: Variant = (chars as Array)[slot_index]
+	if not (ch_raw is Dictionary):
+		return false
+	var ch := ch_raw as Dictionary
+	_account_data = acc
+	active_account_slot = slot_index
+	_account_data["active_slot"] = slot_index
+
+	var ws_raw: Variant = ch.get("world_state", {})
+	var ws: Dictionary = ws_raw as Dictionary if ws_raw is Dictionary else {}
+	var opened_raw: Variant = ws.get("opened_landmark_chests", {})
+	var pending_raw: Variant = ws.get("pending_chest_loot", {})
+	world.opened_landmark_chests = (opened_raw as Dictionary).duplicate(true) if opened_raw is Dictionary else {}
+	world.pending_chest_loot = (pending_raw as Dictionary).duplicate(true) if pending_raw is Dictionary else {}
+	world.core_shards_inserted = clampi(int(ws.get("core_shards_inserted", 0)), 0, world.CORE_SHARDS_REQUIRED)
+	world.core_is_active = bool(ws.get("core_is_active", false))
+	world.tutorial_completed = bool(ch.get("tutorial_completed", false))
+
+	var bots_raw: Variant = ch.get("bots", {})
+	var bots_restored := bots_raw is Dictionary and not (bots_raw as Dictionary).is_empty() and bot_roster.deserialize(bots_raw as Dictionary)
+	if not bots_restored:
+		bot_roster.reset_defaults()
+
+	var target_scene := str(ch.get("current_scene", Registry.SCENE_TUTORIAL))
+	if not Registry.is_valid_scene(target_scene):
+		target_scene = Registry.SCENE_TUTORIAL
+	if not world.load_scene(target_scene):
+		return false
+
+	player.apply_account_character(ch)
+	return true
+
+func _sync_active_character_into_account() -> bool:
+	if active_account_slot < 0 or active_account_slot >= AccountSaveScript.MAX_CHARACTER_SLOTS:
+		return false
+	if _account_data.is_empty():
+		_account_data = Saves.load_account()
+	if _account_data.is_empty():
+		return false
+	var chars: Array = _account_data.get("characters", [])
+	if active_account_slot >= chars.size() or not (chars[active_account_slot] is Dictionary):
+		return false
+	var updated_ch: Dictionary = player.export_account_character(chars[active_account_slot] as Dictionary)
+	updated_ch["tutorial_completed"] = bool(world.tutorial_completed)
+	updated_ch["current_scene"] = str(world.current_scene)
+	updated_ch["world_state"] = {
+		"core_is_active": bool(world.core_is_active),
+		"core_shards_inserted": int(world.core_shards_inserted),
+		"opened_landmark_chests": world.opened_landmark_chests.duplicate(true),
+		"pending_chest_loot": world.pending_chest_loot.duplicate(true),
+	}
+	updated_ch["bots"] = bot_roster.serialize()
+	chars[active_account_slot] = updated_ch
+	_account_data["active_slot"] = active_account_slot
+	return true
+
+func save_active_account_slot() -> bool:
+	if not _sync_active_character_into_account():
+		return false
+	return Saves.save_account(_account_data)
+
+func get_shared_stash() -> Array:
+	if active_account_slot >= 0 and not _account_data.is_empty():
+		var stash: Variant = _account_data.get("shared_stash", [])
+		return stash as Array if stash is Array else []
+	var acc := Saves.load_account()
+	if not acc.is_empty() and acc.get("shared_stash", null) is Array:
+		return acc["shared_stash"] as Array
+	return []
+
+func _apply_account_inventory_to_player() -> void:
+	var ch: Dictionary = _account_data["characters"][active_account_slot] as Dictionary
+	var inv: Array = ch["inventory"] as Array
+	player.apply_inventory_slots(inv)
+
+func deposit_item_to_stash(inv_index: int) -> Dictionary:
+	if not _sync_active_character_into_account():
+		if is_instance_valid(hud):
+			hud.set_stash_status("請從選角畫面進入角色以使用共用倉庫", true)
+		return {"ok": false, "reason": "no_active_account_slot"}
+	var res := AccountSaveScript.deposit_to_stash(_account_data, active_account_slot, inv_index, IdGen.next_tx_id())
+	if not bool(res.get("ok", false)):
+		if is_instance_valid(hud):
+			hud.set_stash_status("無法存入該格物品", true)
+			hud.refresh_stash_panel()
+		return res
+	Saves.save_account(_account_data)
+	_apply_account_inventory_to_player()
+	if is_instance_valid(hud):
+		hud.refresh_stash_panel()
+		hud.set_stash_status("已存入共用倉庫", false)
+	return res
+
+func withdraw_item_from_stash(stash_index: int) -> Dictionary:
+	if not _sync_active_character_into_account():
+		if is_instance_valid(hud):
+			hud.set_stash_status("請從選角畫面進入角色以使用共用倉庫", true)
+		return {"ok": false, "reason": "no_active_account_slot"}
+	var res := AccountSaveScript.withdraw_from_stash(_account_data, active_account_slot, stash_index, IdGen.next_tx_id())
+	if not bool(res.get("ok", false)):
+		var reason := str(res.get("reason", ""))
+		var err_msg := "背包已滿，無法取出" if reason == "inventory_full" else "無法取出該物品"
+		if is_instance_valid(hud):
+			hud.set_stash_status(err_msg, true)
+			hud.refresh_stash_panel()
+		return res
+	Saves.save_account(_account_data)
+	_apply_account_inventory_to_player()
+	if is_instance_valid(hud):
+		hud.refresh_stash_panel()
+		hud.set_stash_status("已取出至背包", false)
+	return res
+
+func return_to_login_screen() -> void:
+	if active_account_slot >= 0:
+		save_active_account_slot()
+	elif _autosave_enabled:
+		Saves.save_game(player, world, bot_roster)
+	get_tree().paused = false
+	if is_instance_valid(hud):
+		hud.close_panels()
+	get_tree().change_scene_to_file("res://scenes/login_screen.tscn")
+
 func _flush_save() -> void:
 	if not _save_pending:
 		return
 	_save_pending = false
-	if Saves.save_game(player, world, bot_roster):
+	var ok := save_active_account_slot() if active_account_slot >= 0 else Saves.save_game(player, world, bot_roster)
+	if ok:
 		_bot_save_timer.stop()
 	else:
 		hud.show_toast("無法儲存進度，請於暫停選單重試。")
 
 func _manual_save() -> void:
 	_save_pending = false
-	if Saves.save_game(player, world, bot_roster):
+	var ok := save_active_account_slot() if active_account_slot >= 0 else Saves.save_game(player, world, bot_roster)
+	if ok:
 		_bot_save_timer.stop()
 		_autosave_enabled = true
 		hud.show_toast("進度已儲存。")
@@ -125,6 +279,9 @@ func restart_adventure() -> void:
 	_autosave_enabled = false
 	_save_pending = false
 	_bot_save_timer.stop()
+	var saved_name: String = player.character_name
+	var saved_gender: String = player.gender
+	var saved_starter: String = player.starter_weapon_id
 	_clear_adventurers()
 	bot_roster.reset_defaults()
 	hud.close_panels()
@@ -136,9 +293,15 @@ func restart_adventure() -> void:
 	hud.reset_tutorial_progress()
 	world.load_scene(Registry.SCENE_TUTORIAL)
 	player.reset_new_character()
+	if active_account_slot >= 0:
+		player.character_name = saved_name
+		player.set_character("novice", saved_gender)
+		if saved_starter != "":
+			player.try_equip_starter_weapon(saved_starter)
 	_apply_scene_environment(world.current_scene, true)
 	_respawn_timer.start()
-	if Saves.save_game(player, world, bot_roster):
+	var saved_ok := save_active_account_slot() if active_account_slot >= 0 else Saves.save_game(player, world, bot_roster)
+	if saved_ok:
 		_autosave_enabled = true
 	hud.show_toast("已重新開始新冒險！回到星環原野、Lv.1 初心者與空背包。")
 
@@ -149,6 +312,12 @@ func _notification(what: int) -> void:
 			_flush_save()
 
 func _on_keybinds_changed(keybinds: Dictionary) -> void:
+	if active_account_slot >= 0 and not _account_data.is_empty():
+		if not (_account_data.get("settings", null) is Dictionary):
+			_account_data["settings"] = {"keybinds": {}, "reduced_ancient_vfx": false}
+		_account_data["settings"]["keybinds"] = keybinds.duplicate(true)
+		Saves.save_account(_account_data)
+		return
 	var account := Saves.load_account()
 	if account.is_empty():
 		account = AccountSaveScript.create_empty_account()

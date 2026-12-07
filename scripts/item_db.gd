@@ -2,6 +2,7 @@ extends Node
 
 const JOB_ADVANCE_LEVEL := 10
 const ADVANCED_JOBS: Array[String] = ["swordsman", "scout", "wind_mage"]
+const STARTER_WEAPON_IDS: Array[String] = ["starter_warrior", "starter_ninja", "starter_lancer", "starter_mechanist", "starter_druid", "starter_mage"]
 
 const ACTIVE_SKILLS: Dictionary = {
 	"novice": {
@@ -150,6 +151,105 @@ const ITEMS: Dictionary = {
 		"attack": 12,
 		"max_stack": 1,
 		"desc": "初心者的赤手空拳，左鍵施展近身拳擊。"
+	},
+	"starter_warrior": {
+		"name": "新手大劍",
+		"category": "weapon",
+		"slot": "weapon",
+		"weapon_category": "雙手武器",
+		"class_limit": "novice",
+		"level_req": 0,
+		"starter_job_hint": "warrior",
+		"attack": 10,
+		"damage": 10,
+		"crit_bonus": 0.10,
+		"hit_bonus": 80,
+		"icon": "class_sword",
+		"max_stack": 1,
+		"desc": "初心者專用 Lv.0 雙手武器（基礎攻 10／暴率 10%／命中 80）。完成一轉後不可裝備。"
+	},
+	"starter_ninja": {
+		"name": "新手匕首",
+		"category": "weapon",
+		"slot": "weapon",
+		"weapon_category": "短武器",
+		"class_limit": "novice",
+		"level_req": 0,
+		"starter_job_hint": "ninja",
+		"attack": 7,
+		"damage": 7,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"icon": "novice_dagger",
+		"max_stack": 1,
+		"desc": "初心者專用 Lv.0 短武器（基礎攻 7／暴率 20%／命中 100）。完成一轉後不可裝備。"
+	},
+	"starter_lancer": {
+		"name": "新手長槍",
+		"category": "weapon",
+		"slot": "weapon",
+		"weapon_category": "長型武器",
+		"class_limit": "novice",
+		"level_req": 0,
+		"starter_job_hint": "lancer",
+		"attack": 5,
+		"damage": 5,
+		"crit_bonus": 0.25,
+		"hit_bonus": 80,
+		"icon": "iron_sword",
+		"max_stack": 1,
+		"desc": "初心者專用 Lv.0 長型武器（基礎攻 5／暴率 25%／命中 80）。完成一轉後不可裝備。"
+	},
+	"starter_mechanist": {
+		"name": "新手手槍",
+		"category": "weapon",
+		"slot": "weapon",
+		"weapon_category": "現代射擊武器",
+		"class_limit": "novice",
+		"level_req": 0,
+		"starter_job_hint": "mechanist",
+		"attack": 6,
+		"damage": 6,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"ranged": true,
+		"icon": "scimitar",
+		"max_stack": 1,
+		"desc": "初心者專用 Lv.0 現代射擊武器（基礎攻 6／暴率 20%／命中 100）。完成一轉後不可裝備。"
+	},
+	"starter_druid": {
+		"name": "新手短杖",
+		"category": "weapon",
+		"slot": "weapon",
+		"weapon_category": "魔法杖",
+		"class_limit": "novice",
+		"level_req": 0,
+		"starter_job_hint": "druid",
+		"attack": 3,
+		"damage": 3,
+		"crit_bonus": 0.30,
+		"hit_bonus": 130,
+		"ranged": true,
+		"icon": "class_staff",
+		"max_stack": 1,
+		"desc": "初心者專用 Lv.0 魔法杖（基礎攻 3／暴率 30%／命中 130）。完成一轉後不可裝備。"
+	},
+	"starter_mage": {
+		"name": "新手魔法書",
+		"category": "weapon",
+		"slot": "weapon",
+		"weapon_category": "巫師道具",
+		"class_limit": "novice",
+		"level_req": 0,
+		"starter_job_hint": "mage",
+		"attack": 3,
+		"damage": 3,
+		"crit_bonus": 0.30,
+		"hit_bonus": 130,
+		"ranged": true,
+		"icon": "item_dungeon_atlas",
+		"max_stack": 1,
+		"desc": "初心者專用 Lv.0 巫師道具（基礎攻 3／暴率 30%／命中 130）。完成一轉後不可裝備。"
 	},
 	"novice_club": {
 		"name": "橡木短棒",
@@ -319,6 +419,17 @@ func get_active_skill(job_id: String) -> Dictionary:
 
 func is_advanced_job(job_id: String) -> bool:
 	return job_id in ADVANCED_JOBS
+
+func is_starter_weapon(item_id: String) -> bool:
+	return item_id in STARTER_WEAPON_IDS
+
+func get_starter_weapons() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for wid: String in STARTER_WEAPON_IDS:
+		var entry: Dictionary = ITEMS[wid].duplicate(true)
+		entry["id"] = wid
+		result.append(entry)
+	return result
 
 func get_category_label(category: String) -> String:
 	match category:

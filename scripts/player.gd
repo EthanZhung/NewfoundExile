@@ -2,6 +2,8 @@ extends CharacterBody2D
 
 const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
+const IdGen = preload("res://scripts/core/id_generator.gd")
+const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 
 signal inventory_changed
 signal hotbar_selected(idx: int)
@@ -66,6 +68,10 @@ var selected_slot: int = 0
 var slots: Array[Dictionary] = []
 var job_id: String = "novice"
 var gender: String = "male"
+var character_name: String = ""
+var account_job_id: String = "novice"
+var equipment_slots: Dictionary = {}
+var starter_weapon_id: String = ""
 
 var world_ref: Node2D
 var _sprite: AnimatedSprite2D
@@ -244,6 +250,124 @@ func get_available_jobs() -> Array[String]:
 
 func get_character_display_name() -> String:
 	return PixelArt.get_character_display_name(job_id, gender)
+
+func get_display_title() -> String:
+	var base := "Lv.%d %s" % [level, get_character_display_name()]
+	if character_name != "":
+		return "%s｜%s" % [character_name, base]
+	return base
+
+func _account_job_to_runtime(acc_job: String) -> String:
+	match acc_job:
+		"warrior":
+			return "swordsman"
+		"ninja":
+			return "scout"
+		"mage":
+			return "wind_mage"
+		_:
+			return acc_job if ItemDB.CLASS_SPECS.has(acc_job) else "novice"
+
+func _runtime_job_to_account(rt_job: String) -> String:
+	match rt_job:
+		"swordsman":
+			return "warrior"
+		"scout":
+			return "ninja"
+		"wind_mage":
+			return "mage"
+		_:
+			return "novice"
+
+func can_equip_item(item_id: String) -> Dictionary:
+	var info := ItemDB.get_item(item_id)
+	if info.is_empty():
+		return {"ok": false, "message": "未知物品"}
+	if str(info.get("class_limit", "")) == "novice" and job_id != "novice":
+		return {"ok": false, "message": "與目前職業不相符"}
+	return {"ok": true, "message": ""}
+
+func try_equip_starter_weapon(weapon_id: String) -> bool:
+	var check := can_equip_item(weapon_id)
+	if not bool(check.get("ok", false)):
+		status_message.emit(str(check.get("message", "與目前職業不相符")))
+		return false
+	if not ItemDB.is_starter_weapon(weapon_id):
+		return false
+	starter_weapon_id = weapon_id
+	equipment_slots["weapon"] = {
+		"instance_id": IdGen.next_equipment_id(),
+		"id": weapon_id,
+		"slot": "weapon",
+		"rarity": "common",
+		"level": 1,
+		"enhance_level": 0,
+		"affixes": [],
+	}
+	inventory_changed.emit()
+	return true
+
+func apply_account_character(ch: Dictionary) -> void:
+	character_name = str(ch.get("name", "冒險者"))
+	account_job_id = str(ch.get("job_id", "novice"))
+	var runtime_job := _account_job_to_runtime(account_job_id)
+	var raw_eq: Variant = ch.get("equipment", {})
+	equipment_slots = (raw_eq as Dictionary).duplicate(true) if raw_eq is Dictionary else {}
+	starter_weapon_id = ""
+	var wpn_entry: Variant = equipment_slots.get("weapon", null)
+	if runtime_job == "novice" and wpn_entry is Dictionary:
+		var wid := str((wpn_entry as Dictionary).get("id", ""))
+		if ItemDB.is_starter_weapon(wid):
+			starter_weapon_id = wid
+	var inv_raw: Variant = ch.get("inventory", [])
+	var inv_slots: Array = (inv_raw as Array).duplicate(true) if inv_raw is Array else []
+	restore_progress({
+		"level": int(ch.get("level", 1)),
+		"exp": int(ch.get("exp", 0)),
+		"hp": int(ch.get("hp", MAX_HP)),
+		"gold": int(ch.get("gold", 0)),
+		"job_id": runtime_job,
+		"gender": str(ch.get("gender", "male")),
+		"slots": inv_slots,
+		"selected_slot": 0,
+	})
+
+func export_account_character(base_ch: Dictionary) -> Dictionary:
+	var out: Dictionary = base_ch.duplicate(true)
+	if character_name != "":
+		out["name"] = character_name
+	out["gender"] = "female" if gender == "female" else "male"
+	out["level"] = level
+	out["exp"] = exp
+	out["hp"] = maxi(1, hp)
+	out["gold"] = maxi(0, gold)
+	var cloned := _clone_slots()
+	var inv_out: Array = []
+	for i in range(TOTAL_SLOTS):
+		inv_out.append({} if i == 0 else cloned[i])
+	out["inventory"] = inv_out
+	var eq_out: Dictionary = {}
+	var base_eq: Variant = base_ch.get("equipment", {})
+	for slot_key: String in AccountSaveScript.EQUIPMENT_SLOTS:
+		if equipment_slots.has(slot_key):
+			var eq_val: Variant = equipment_slots[slot_key]
+			eq_out[slot_key] = (eq_val as Dictionary).duplicate(true) if eq_val is Dictionary else null
+		elif base_eq is Dictionary and (base_eq as Dictionary).has(slot_key):
+			var base_val: Variant = (base_eq as Dictionary)[slot_key]
+			eq_out[slot_key] = (base_val as Dictionary).duplicate(true) if base_val is Dictionary else null
+		else:
+			eq_out[slot_key] = null
+	out["equipment"] = eq_out
+	if _account_job_to_runtime(account_job_id) == job_id and account_job_id in AccountSaveScript.VALID_JOBS:
+		out["job_id"] = account_job_id
+	else:
+		out["job_id"] = _runtime_job_to_account(job_id)
+		account_job_id = str(out["job_id"])
+	if str(out["job_id"]) == "novice":
+		out["job_tier"] = 0
+	else:
+		out["job_tier"] = maxi(1, int(out.get("job_tier", 1)))
+	return out
 
 func set_character(new_job_id: String, new_gender: String = "") -> void:
 	var jobs := PixelArt.get_character_jobs()
@@ -1272,11 +1396,24 @@ func consume_item(item_id: String, amount: int) -> bool:
 
 func reset_new_character() -> void:
 	clear_mouse_move_target()
+	character_name = ""
+	account_job_id = "novice"
+	equipment_slots = {}
+	starter_weapon_id = ""
 	var empty_slots: Array[Dictionary] = []
 	empty_slots.resize(TOTAL_SLOTS)
 	for i in range(TOTAL_SLOTS):
 		empty_slots[i] = {}
 	restore_progress({"level": 1, "exp": 0, "hp": MAX_HP, "gold": 0, "job_id": "novice", "gender": "male", "slots": empty_slots, "selected_slot": 0})
+
+func apply_inventory_slots(inv_slots: Array) -> void:
+	slots.resize(TOTAL_SLOTS)
+	for i in range(1, TOTAL_SLOTS):
+		if i < inv_slots.size() and inv_slots[i] is Dictionary:
+			slots[i] = (inv_slots[i] as Dictionary).duplicate(true)
+		else:
+			slots[i] = {}
+	_inventory_updated()
 
 func _clone_slots() -> Array[Dictionary]:
 	var copy: Array[Dictionary] = []
@@ -1433,6 +1570,12 @@ func advance_job(target_job: String) -> bool:
 		return false
 	if target_job not in ["swordsman", "scout", "wind_mage"]:
 		return false
+	if starter_weapon_id != "":
+		starter_weapon_id = ""
+	var wpn_entry: Variant = equipment_slots.get("weapon", null)
+	if wpn_entry is Dictionary and ItemDB.is_starter_weapon(str((wpn_entry as Dictionary).get("id", ""))):
+		equipment_slots["weapon"] = null
+	account_job_id = _runtime_job_to_account(target_job)
 	selected_slot = 0
 	set_character(target_job)
 	select_slot(0)

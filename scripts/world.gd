@@ -119,13 +119,133 @@ const CORE_SHARDS_REQUIRED := 3
 
 var _tileset_built: bool = false
 var _onboarding_tile_ids: Dictionary = {}
-var _collision_only_tile_ids: Dictionary = {}
 var _bridge_tile_ids: Dictionary = {}
 var _nav_grid := AStarGrid2D.new()
 
+static var _shared_tileset: TileSet = null
+static var _shared_onboarding_tile_ids: Dictionary = {}
+static var _shared_bridge_tile_ids: Dictionary = {}
+
+static func prewarm_tileset(pixel_art: Node) -> void:
+	if _shared_tileset != null or not is_instance_valid(pixel_art):
+		return
+	_build_shared_tileset(pixel_art)
+
+static func _is_dungeon_wall_idx_static(idx: int) -> bool:
+	return (idx >= TileIdx.WALL_DIRT and idx <= TileIdx.WALL_CORE_RUIN) \
+		or idx == TileIdx.WALL_STONE_1 \
+		or idx == TileIdx.WALL_STONE_2 \
+		or idx == TileIdx.WALL_STONE_3
+
+static func _build_shared_tileset(pixel_art: Node) -> TileSet:
+	var onboarding_ids: Dictionary = {}
+	var collision_only_ids: Dictionary = {}
+	var bridge_ids: Dictionary = {}
+	var keys: Array[String] = [
+		"floor_dirt", "floor_stone", "floor_grass", "floor_wood",
+		"wall_dirt", "wall_clay", "wall_stone", "wall_copper",
+		"wall_iron", "wall_wood", "wall_core_ruin",
+		"floor_stone_1", "floor_stone_2", "floor_stone_3", "floor_stone_rune",
+		"floor_dirt_1", "floor_dirt_2", "floor_grass_1",
+		"wall_stone_1", "wall_stone_2", "wall_stone_3",
+		"floor_water", "water_shore_n", "water_shore_ne", "water_shore_se", "water_waterfall",
+		"sky_floor_white", "sky_floor_wind", "sky_floor_flower", "sky_floor_gold",
+		"sky_wall_rail", "sky_wall_stone", "sky_void",
+		"origin_floor", "origin_wall",
+	]
+	collision_only_ids[TileIdx.SKY_WALL_RAIL] = true
+	collision_only_ids[TileIdx.SKY_WALL_STONE] = true
+	collision_only_ids[TileIdx.SKY_BARRIER] = true
+	collision_only_ids[TileIdx.ORIGIN_WALL] = true
+	onboarding_ids["origin_floor"] = TileIdx.ORIGIN_FLOOR
+	onboarding_ids["origin_wall"] = TileIdx.ORIGIN_WALL
+
+	for meta: Dictionary in Registry.VILLAGES:
+		onboarding_ids[meta.floor_key] = keys.size()
+		keys.append(meta.floor_key)
+		var wall_id := keys.size()
+		onboarding_ids[meta.wall_key] = wall_id
+		collision_only_ids[wall_id] = true
+		keys.append(meta.wall_key)
+
+	var layout_themes: Array[Dictionary] = [Registry.ORIGIN_THEME]
+	layout_themes.append_array(Registry.VILLAGES)
+	for theme: Dictionary in layout_themes:
+		var edge_prefix: String = str(theme.get("edge_prefix", ""))
+		if edge_prefix != "":
+			for dir: String in pixel_art.DIRS8:
+				var edge_key := "%s_edge_%s" % [edge_prefix, dir]
+				var edge_id := keys.size()
+				onboarding_ids[edge_key] = edge_id
+				collision_only_ids[edge_id] = true
+				keys.append(edge_key)
+		var bridge_prefix: String = str(theme.get("bridge_prefix", ""))
+		if bridge_prefix != "":
+			for part: String in ["bridge_start", "bridge_middle", "bridge_end"]:
+				var bridge_key := "%s_%s" % [bridge_prefix, part]
+				var bridge_id := keys.size()
+				onboarding_ids[bridge_key] = bridge_id
+				bridge_ids[bridge_id] = true
+				keys.append(bridge_key)
+
+	var atlas_img := Image.create_empty(keys.size() * TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
+	atlas_img.fill(Color(0, 0, 0, 0))
+	for i in range(keys.size()):
+		var tex: Texture2D = pixel_art.call("get_tex", keys[i])
+		var sub: Image = tex.get_image()
+		if sub == null:
+			continue
+		if sub.is_compressed():
+			sub = sub.duplicate()
+			sub.decompress()
+		if sub.get_format() != Image.FORMAT_RGBA8:
+			sub = sub.duplicate()
+			sub.convert(Image.FORMAT_RGBA8)
+		if sub.get_width() != TILE_SIZE or sub.get_height() != TILE_SIZE:
+			sub = sub.duplicate()
+			sub.resize(TILE_SIZE, TILE_SIZE, Image.INTERPOLATE_LANCZOS)
+		atlas_img.blit_rect(sub, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), Vector2i(i * TILE_SIZE, 0))
+
+	var atlas_tex := ImageTexture.create_from_image(atlas_img)
+	var ts := TileSet.new()
+	ts.tile_size = Vector2i(TILE_SIZE, TILE_SIZE)
+	ts.add_physics_layer()
+	ts.set_physics_layer_collision_layer(0, 1)
+	ts.set_physics_layer_collision_mask(0, 0)
+	ts.add_occlusion_layer()
+
+	var source := TileSetAtlasSource.new()
+	source.texture = atlas_tex
+	source.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
+	ts.add_source(source, 0)
+
+	var half := float(TILE_SIZE) * 0.5
+	var sq := PackedVector2Array([
+		Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)
+	])
+	for i in range(keys.size()):
+		var coord := Vector2i(i, 0)
+		source.create_tile(coord)
+		if _is_dungeon_wall_idx_static(i):
+			var td := source.get_tile_data(coord, 0)
+			td.add_collision_polygon(0)
+			td.set_collision_polygon_points(0, 0, sq)
+			var occ := OccluderPolygon2D.new()
+			occ.polygon = sq
+			td.add_occluder_polygon(0)
+			td.set_occluder_polygon(0, 0, occ)
+		elif collision_only_ids.has(i):
+			var td := source.get_tile_data(coord, 0)
+			td.add_collision_polygon(0)
+			td.set_collision_polygon_points(0, 0, sq)
+
+	_shared_onboarding_tile_ids = onboarding_ids
+	_shared_bridge_tile_ids = bridge_ids
+	_shared_tileset = ts
+	return ts
+
 func _ready() -> void:
 	_build_layers()
-	load_scene(current_scene)
 
 func _process(delta: float) -> void:
 	_anim_time += delta
@@ -210,115 +330,12 @@ func _build_layers() -> void:
 	projectile_container = _ensure_node("Projectiles", Node2D, 6) as Node2D
 	_tileset_built = true
 
-func _is_dungeon_wall_idx(idx: int) -> bool:
-	return (idx >= TileIdx.WALL_DIRT and idx <= TileIdx.WALL_CORE_RUIN) \
-		or idx == TileIdx.WALL_STONE_1 \
-		or idx == TileIdx.WALL_STONE_2 \
-		or idx == TileIdx.WALL_STONE_3
-
 func _create_tileset() -> TileSet:
-	_onboarding_tile_ids.clear()
-	_collision_only_tile_ids.clear()
-	_bridge_tile_ids.clear()
-	var keys: Array[String] = [
-		"floor_dirt", "floor_stone", "floor_grass", "floor_wood",
-		"wall_dirt", "wall_clay", "wall_stone", "wall_copper",
-		"wall_iron", "wall_wood", "wall_core_ruin",
-		"floor_stone_1", "floor_stone_2", "floor_stone_3", "floor_stone_rune",
-		"floor_dirt_1", "floor_dirt_2", "floor_grass_1",
-		"wall_stone_1", "wall_stone_2", "wall_stone_3",
-		"floor_water", "water_shore_n", "water_shore_ne", "water_shore_se", "water_waterfall",
-		"sky_floor_white", "sky_floor_wind", "sky_floor_flower", "sky_floor_gold",
-		"sky_wall_rail", "sky_wall_stone", "sky_void",
-		"origin_floor", "origin_wall",
-	]
-	_collision_only_tile_ids[TileIdx.SKY_WALL_RAIL] = true
-	_collision_only_tile_ids[TileIdx.SKY_WALL_STONE] = true
-	_collision_only_tile_ids[TileIdx.SKY_BARRIER] = true
-	_collision_only_tile_ids[TileIdx.ORIGIN_WALL] = true
-	_onboarding_tile_ids["origin_floor"] = TileIdx.ORIGIN_FLOOR
-	_onboarding_tile_ids["origin_wall"] = TileIdx.ORIGIN_WALL
-
-	for meta: Dictionary in Registry.VILLAGES:
-		_onboarding_tile_ids[meta.floor_key] = keys.size()
-		keys.append(meta.floor_key)
-		var wall_id := keys.size()
-		_onboarding_tile_ids[meta.wall_key] = wall_id
-		_collision_only_tile_ids[wall_id] = true
-		keys.append(meta.wall_key)
-
-	var layout_themes: Array[Dictionary] = [Registry.ORIGIN_THEME]
-	layout_themes.append_array(Registry.VILLAGES)
-	for theme: Dictionary in layout_themes:
-		var edge_prefix: String = str(theme.get("edge_prefix", ""))
-		if edge_prefix != "":
-			for dir: String in PixelArt.DIRS8:
-				var edge_key := "%s_edge_%s" % [edge_prefix, dir]
-				var edge_id := keys.size()
-				_onboarding_tile_ids[edge_key] = edge_id
-				_collision_only_tile_ids[edge_id] = true
-				keys.append(edge_key)
-		var bridge_prefix: String = str(theme.get("bridge_prefix", ""))
-		if bridge_prefix != "":
-			for part: String in ["bridge_start", "bridge_middle", "bridge_end"]:
-				var bridge_key := "%s_%s" % [bridge_prefix, part]
-				var bridge_id := keys.size()
-				_onboarding_tile_ids[bridge_key] = bridge_id
-				_bridge_tile_ids[bridge_id] = true
-				keys.append(bridge_key)
-
-	var atlas_img := Image.create_empty(keys.size() * TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	atlas_img.fill(Color(0, 0, 0, 0))
-	for i in range(keys.size()):
-		var tex: Texture2D = PixelArt.get_tex(keys[i])
-		var sub: Image = tex.get_image()
-		if sub == null:
-			continue
-		if sub.is_compressed():
-			sub = sub.duplicate()
-			sub.decompress()
-		if sub.get_format() != Image.FORMAT_RGBA8:
-			sub = sub.duplicate()
-			sub.convert(Image.FORMAT_RGBA8)
-		if sub.get_width() != TILE_SIZE or sub.get_height() != TILE_SIZE:
-			sub = sub.duplicate()
-			sub.resize(TILE_SIZE, TILE_SIZE, Image.INTERPOLATE_LANCZOS)
-		atlas_img.blit_rect(sub, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), Vector2i(i * TILE_SIZE, 0))
-
-	var atlas_tex := ImageTexture.create_from_image(atlas_img)
-	var ts := TileSet.new()
-	ts.tile_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	ts.add_physics_layer()
-	ts.set_physics_layer_collision_layer(0, 1)
-	ts.set_physics_layer_collision_mask(0, 0)
-	ts.add_occlusion_layer()
-
-	var source := TileSetAtlasSource.new()
-	source.texture = atlas_tex
-	source.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	ts.add_source(source, 0)
-
-	var half := float(TILE_SIZE) * 0.5
-	var sq := PackedVector2Array([
-		Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)
-	])
-	for i in range(keys.size()):
-		var coord := Vector2i(i, 0)
-		source.create_tile(coord)
-		if _is_dungeon_wall_idx(i):
-			var td := source.get_tile_data(coord, 0)
-			td.add_collision_polygon(0)
-			td.set_collision_polygon_points(0, 0, sq)
-			var occ := OccluderPolygon2D.new()
-			occ.polygon = sq
-			td.add_occluder_polygon(0)
-			td.set_occluder_polygon(0, 0, occ)
-		elif _collision_only_tile_ids.has(i):
-			var td := source.get_tile_data(coord, 0)
-			td.add_collision_polygon(0)
-			td.set_collision_polygon_points(0, 0, sq)
-
-	return ts
+	if _shared_tileset == null:
+		_build_shared_tileset(PixelArt)
+	_onboarding_tile_ids = _shared_onboarding_tile_ids.duplicate()
+	_bridge_tile_ids = _shared_bridge_tile_ids.duplicate()
+	return _shared_tileset
 
 func _clear_container(container: Node) -> void:
 	if not is_instance_valid(container):
