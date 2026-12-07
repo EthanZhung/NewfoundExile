@@ -31,12 +31,12 @@
 | 素材 ID | 名稱/內容 | 對應任務 | 交付要求 | 狀態 |
 |---|---|---|---|---|
 | A-001 | 風格基準：遊戲場景＋道具＋UI 參考 | ART-001 | 一致視角、色盤、比例與線條 | TODO |
-| A-010 | 戰士大劍 | ART-002 | 獨立圖示、清楚剪影、透明背景（若適用） | TODO |
-| A-011 | 忍者匕首 | ART-002 | 同一視角與尺度 | TODO |
-| A-012 | 槍騎兵長槍 | ART-002 | 同一視角與尺度 | TODO |
-| A-013 | 機械師現代射擊武器（原候選為火槍，模板待盤點） | ART-002 | 同一視角與尺度 | TODO |
-| A-014 | 德魯伊長杖 | ART-002 | 同一視角與尺度 | TODO |
-| A-015 | 魔法師魔法球 | ART-002 | 同一視角與尺度 | TODO |
+| A-010 | 戰士大劍（含大斧、大錘） | ART-002 | 獨立圖示、清楚剪影、透明背景 | INTEGRATED（`res://assets/weapons/v2/warrior_{greatsword,greataxe,warhammer}.png`＋`weapon_grips.json`） |
+| A-011 | 忍者匕首（含飛鏢） | ART-002 | 同一視角與尺度 | INTEGRATED（`res://assets/weapons/v2/ninja_{dagger,shuriken}.png`＋`weapon_grips.json`） |
+| A-012 | 槍騎兵長槍（含長矛） | ART-002 | 同一視角與尺度 | INTEGRATED（`res://assets/weapons/v2/lancer_{lance,spear}.png`＋`weapon_grips.json`） |
+| A-013 | 機械師現代射擊武器（手槍、火炮、衝鋒槍） | ART-002 | 同一視角與尺度 | INTEGRATED（`res://assets/weapons/v2/mechanist_{pistol,cannon,smg}.png`＋`weapon_grips.json`） |
+| A-014 | 德魯伊短杖與長杖 | ART-002 | 同一視角與尺度 | INTEGRATED（`res://assets/weapons/v2/druid_{wand,staff}.png`＋`weapon_grips.json`） |
+| A-015 | 魔法師魔法書與魔法球 | ART-002 | 同一視角與尺度 | INTEGRATED（`res://assets/weapons/v2/mage_{grimoire,orb}.png`＋`weapon_grips.json`） |
 | A-016 | 強化石 | ART-002 | 道具圖示，易與其他礦石區分 | INTEGRATED（`PixelArt` 鍵值 `item_enhancement_stone` 已註冊，待 V2 強化系統接入） |
 | A-017 | 放大鏡 | ART-002 | 道具圖示，辨識度高 | INTEGRATED（`PixelArt` 鍵值 `item_appraisal_magnifier` 已註冊，待 V2 鑑定系統接入） |
 | A-018 | 輿圖 | ART-002 | 原創卷軸/地圖道具圖示 | INTEGRATED（`PixelArt` 鍵值 `item_dungeon_atlas` 已註冊，待 V2 隨機地城接入） |
@@ -72,15 +72,15 @@
 
 | 美術批次 ID | 工作內容 | 建議優先級 | 狀態 |
 |---|---|---|---|
-| A-SK-01 | 戰士四招圖示；迴旋斬、半圓斬、落地敲擊、震波 | 先行 | TODO |
-| A-SK-02 | 忍者四招圖示；影分身、手里劍、瞬身特效 | 後續 | TODO |
-| A-SK-03 | 槍騎兵四招圖示；突刺、集氣、龍捲風、連刺 | 後續 | TODO |
-| A-SK-04 | 機械師四招圖示；雙射、手榴彈、機器人、轟炸 | 後續 | TODO |
-| A-SK-05 | 德魯伊五招圖示；魔法彈、治療、守護、天使長、聖光 | 後續；第五招仍保留 | TODO |
-| A-SK-06 | 魔法師五招圖示；冰霜、閃電、蔓藤、三重攻擊、火隕石 | 後續；第五招仍保留 | TODO |
+| A-SK-01 | 戰士四招圖示；旋風斬、橫掃、躍擊、震地 | 先行 | INTEGRATED（`res://assets/icons/skills/sk_war_01..04.png`，`PixelArt.get_skill_icon()`） |
+| A-SK-02 | 忍者四招圖示；雙重打擊、分身斬、連鎖手里劍、閃現打擊 | 後續 | INTEGRATED（`res://assets/icons/skills/sk_nin_01..04.png`，`PixelArt.get_skill_icon()`） |
+| A-SK-03 | 槍騎兵四招圖示；突刺、霸王槍、龍捲風、槍連擊 | 後續 | INTEGRATED（`res://assets/icons/skills/sk_lan_01..04.png`，`PixelArt.get_skill_icon()`） |
+| A-SK-04 | 機械師四招圖示；雙重射擊、手榴彈、小型機器人、呼叫支援轟炸 | 後續 | INTEGRATED（`res://assets/icons/skills/sk_mec_01..04.png`，`PixelArt.get_skill_icon()`） |
+| A-SK-05 | 德魯伊五招圖示；魔法彈、治療術、神聖守護、天使長、神聖之光 | 後續 | INTEGRATED（`res://assets/icons/skills/sk_dru_01..05.png`，`PixelArt.get_skill_icon()`） |
+| A-SK-06 | 魔法師五招圖示；冰霜彈、連鎖閃電、蔓藤地獄、三重攻擊、火隕石 | 後續 | INTEGRATED（`res://assets/icons/skills/sk_mag_01..05.png`，`PixelArt.get_skill_icon()`） |
 | A-SK-07 | 共用狀態/VFX：冰凍、束縛、燒傷、中毒、無敵、治療、暴擊 | 依實作需求 | TODO |
-| A-SK-08 | 小型機器人、大天使及分身；角色朝向、動作、握點 | 先核對遊戲實際動畫規格及召喚物造型 | TODO |
-| A-SK-09 | 新武器分類缺口：大劍／大斧／大錘及其他職業武器 | 先盤點既有資產與核准遷移，不整批重製 | TODO |
+| A-SK-08 | 小型機器人、天使長四向站姿與攻擊精靈（影分身採程式著色） | 已完成匯入 | INTEGRATED（`res://assets/characters/summons/{mechanist_bot,druid_archangel}/`，`PixelArt.get_summon_sprite_frames()`） |
+| A-SK-09 | 六職業 14 件 V2 武器＋6 防具飾品欄＋4 基礎道具圖示 | 已完成匯入 | INTEGRATED（`assets/weapons/v2/`、`assets/icons/equipment/`、`assets/icons/v2/`，6 把新手武器與 4 道具已實裝） |
 
 本批只新增美術工作清單，不宣稱任何新技能圖或動畫已生成。方向、影格數、畫布與 pivot 應參考既有角色素材，尤其原角色八方向動畫與裝備握點資料；若需新增動畫，先由 Antigravity 交付實際規格與動畫事件，再由 ChatGPT 生圖。禁止直接以 VFX 覆蓋現有角色、地圖或武器素材。
 

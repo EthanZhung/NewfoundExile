@@ -615,11 +615,11 @@ func _refresh_held_tool() -> void:
 		_tool_sprite.centered = true
 		_tool_sprite.offset = Vector2.ZERO
 		if cat == "weapon":
-			var s := clampf(18.0 / float(maxi(1, sz)), 0.5, 1.1)
+			var s := clampf(18.0 / float(maxi(1, sz)), 0.05, 1.1)
 			_tool_sprite.scale = Vector2(s, s)
 			_tool_sprite.position = Vector2(5.0, -5.0)
 		else:
-			var s := clampf(13.0 / float(maxi(1, sz)), 0.38, 0.85)
+			var s := clampf(13.0 / float(maxi(1, sz)), 0.05, 0.85)
 			_tool_sprite.scale = Vector2(s, s)
 			_tool_sprite.position = Vector2(2.0, -2.0)
 

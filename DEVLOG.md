@@ -22,11 +22,26 @@
 | **PR-05 — Phase 1 滑鼠移動、方向鍵輔助與全系統熱鍵重綁定** | `InputConfig`、移除 WASD 移動改由滑鼠左鍵移動／鎖怪追擊普攻＋方向鍵輔助、`Q/W/E/R/S/O/M/I/F/P` 衝突偵測與按鍵設定 UI 存檔至 v3（`c54864e`），49 項與實機通過 | ✅ 已完成 |
 | **PR-06 — Phase 1 登入選角（3 角色欄）、創角、Lv.0 武器與共用倉庫** | `scenes/login_screen.tscn`、`LoginScreen`（0/3～3/3 三鍵狀態機、V2 初心者男女預覽、6 職 Lv.0 新手武器）、`StashPanel` 跨角色共用倉庫與 `World` 共用 `TileSet` 快取，62 項與 Forward+ 4 階段實機通過（**Phase 1 全部完成**） | ✅ 已完成 |
 | **PR-07 — Phase 2 純函式統一屬性與 PoE 攻防結算器** | `StatCalculator`（12 屬性與上限）與 `CombatResolver`（強型別 `CombatParams`、物理減傷、純比值命中迴避、暴抗溢出、四元素 90% 上限、等差 ±10%），87 項通過 | ✅ 已完成 |
+| **ART-B1B2 — V2 批次 1（裝備／基礎道具）與批次 2（26 招技能／2 召喚物）整合** | 驗收並匯入 66 張 RGBA8 像素圖與 V2 `weapon_grips.json`，接上 `PixelArt`（含 `get_skill_icon`、`get_summon_sprite_frames`）、6 把 Lv.0 新手武器正式圖與手持 256px 縮放修正，全套 1,017 項與 Forward+ 實機通過 | ✅ 已完成 |
 | **Phase 2～6 後續（PR-08～21）** | Lv.150 與 `S` 能力值表、六職四轉、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-07（民國 115-12-07）— 美術批次 1 與批次 2 驗收整合（66 張 V2 裝備、基礎道具、26 招技能與 2 隻召喚物）
+- **目標**：盤點並驗收 Codex 生成之批次 1（14 件六職業武器、6 件防具／飾品欄圖示、4 件基礎道具圖示＋`裝備握點.json`）與批次 2（26 招職業技能圖示、2 隻四向召喚物精靈共 16 格），正式匯入 `main_project/assets/` 並接入遊戲與回歸測試。
+- **主要異動檔案**：
+  - 新增資產：`assets/weapons/v2/`（14 張 256×256 PNG＋`weapon_grips.json`）、`assets/icons/equipment/`（6 張 256×256 PNG）、`assets/icons/v2/{gold_coin,hp_potion,high_potion,berry}.png`（4 張 256×256 PNG）、`assets/icons/skills/sk_*.png`（26 張 256×256 PNG）、`assets/characters/summons/{mechanist_bot,druid_archangel}/`（16 張 64×64 PNG）。
+  - 修改腳本：`scripts/pixel_art.gd`（註冊 50 筆 `PROP_ASSET_MAP`、合併載入 `v2/weapon_grips.json`、新增 `get_skill_icon()` 與 `get_summon_sprite_frames()` 並移除 `SpriteFrames` 預設空 `default` 動畫、清理 7 處陳舊註解）、`scripts/item_db.gd`（6 把 Lv.0 新手武器全面替換為專屬批次 1 武器圖）、`scripts/player.gd`（修正非握點 256×256 道具手持縮放下限由 `0.38/0.5` 調整至 `0.05`）、`tools/verify_asset_integration.gd`（由 192 項擴充至 291 項，全面鎖定 182 件靜態圖、20 件握點、26 技能與 2 召喚物）。
+  - 文件：`docs/ART_PIPELINE.md`（更新 `A-010`～`A-015`、`A-SK-01`～`A-SK-06`、`A-SK-08`、`A-SK-09` 為 `INTEGRATED`）、`docs/PROGRESS_LOG.md`（`LOG-012`）、`DEVLOG.md`、`../開發日誌/115-12-07_開發日誌.md`。
+- **驗證結果（Godot 4.7.2-stable 無頭＋Forward+ 實機）**：
+  - 來源 66 張 PNG 全面自動化尺寸／透明四角／非空像素檢查（0 異常）與 3 張接觸表目視檢查通過。
+  - `tools/run_all_checks.ps1 -Suite all`（11 支腳本全數 Exit 0）：合計 **1,017 checks, 0 failures**（其中 `verify_asset_integration.gd` 291/291 PASS、`bench_baseline.gd` `errors=0`）。
+  - Forward+ 實機視窗驗收（RTX 4060）：創角頁 6 把新手武器與進場星環原野皆以正式像素圖清晰呈現，0 腳本錯誤。
+  - `no-comments`（`comment-sicko`）審查：協助檢出並修正 `SpriteFrames.new()` 內建 `default` 動畫與 8 處相鄰陳舊註解。
+
+---
 
 ### 2026-12-07（民國 115-12-07）— PR-06 登入選角（3 角色欄）、創角、Lv.0 新手武器與共用倉庫（`LOGIN-001`｜Phase 1 完成）
 - **目標**：建立遊戲正式啟動入口 `scenes/login_screen.tscn`，完整實作 3 角色欄位狀態機、V2 初心者男女創角頁、6 職 Lv.0 新手武器、跨角色共用倉庫 `StashPanel` 與 Account Save v3 實機讀寫整合，同時維持既有全部 10 支回歸腳本綠燈並達標 `login_to_world_ms <= 600 ms`。

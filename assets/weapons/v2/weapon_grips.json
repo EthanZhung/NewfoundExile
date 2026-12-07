@@ -1,0 +1,148 @@
+{
+    "canvas_px":  [
+                      256,
+                      256
+                  ],
+    "weapons":  {
+                    "weapon_warrior_greatsword":  {
+                                                      "file":  "res://assets/weapons/v2/warrior_greatsword.png",
+                                                      "slot":  "main_hand",
+                                                      "grip_px":  [
+                                                                      128,
+                                                                      208
+                                                                  ],
+                                                      "orientation":  "up",
+                                                      "world_size_px":  46
+                                                  },
+                    "weapon_warrior_greataxe":  {
+                                                    "file":  "res://assets/weapons/v2/warrior_greataxe.png",
+                                                    "slot":  "main_hand",
+                                                    "grip_px":  [
+                                                                    128,
+                                                                    208
+                                                                ],
+                                                    "orientation":  "up",
+                                                    "world_size_px":  44
+                                                },
+                    "weapon_warrior_warhammer":  {
+                                                     "file":  "res://assets/weapons/v2/warrior_warhammer.png",
+                                                     "slot":  "main_hand",
+                                                     "grip_px":  [
+                                                                     128,
+                                                                     208
+                                                                 ],
+                                                     "orientation":  "up",
+                                                     "world_size_px":  44
+                                                 },
+                    "weapon_ninja_dagger":  {
+                                                "file":  "res://assets/weapons/v2/ninja_dagger.png",
+                                                "slot":  "main_hand",
+                                                "grip_px":  [
+                                                                128,
+                                                                208
+                                                            ],
+                                                "orientation":  "up",
+                                                "world_size_px":  30
+                                            },
+                    "weapon_ninja_shuriken":  {
+                                                  "file":  "res://assets/weapons/v2/ninja_shuriken.png",
+                                                  "slot":  "main_hand",
+                                                  "grip_px":  [
+                                                                  128,
+                                                                  128
+                                                              ],
+                                                  "orientation":  "center",
+                                                  "world_size_px":  22
+                                              },
+                    "weapon_lancer_lance":  {
+                                                "file":  "res://assets/weapons/v2/lancer_lance.png",
+                                                "slot":  "main_hand",
+                                                "grip_px":  [
+                                                                128,
+                                                                208
+                                                            ],
+                                                "orientation":  "up",
+                                                "world_size_px":  52
+                                            },
+                    "weapon_lancer_spear":  {
+                                                "file":  "res://assets/weapons/v2/lancer_spear.png",
+                                                "slot":  "main_hand",
+                                                "grip_px":  [
+                                                                128,
+                                                                208
+                                                            ],
+                                                "orientation":  "up",
+                                                "world_size_px":  50
+                                            },
+                    "weapon_mechanist_pistol":  {
+                                                    "file":  "res://assets/weapons/v2/mechanist_pistol.png",
+                                                    "slot":  "main_hand",
+                                                    "grip_px":  [
+                                                                    44,
+                                                                    153
+                                                                ],
+                                                    "orientation":  "right",
+                                                    "world_size_px":  26
+                                                },
+                    "weapon_mechanist_cannon":  {
+                                                    "file":  "res://assets/weapons/v2/mechanist_cannon.png",
+                                                    "slot":  "main_hand",
+                                                    "grip_px":  [
+                                                                    47,
+                                                                    180
+                                                                ],
+                                                    "orientation":  "right",
+                                                    "world_size_px":  34
+                                                },
+                    "weapon_mechanist_smg":  {
+                                                 "file":  "res://assets/weapons/v2/mechanist_smg.png",
+                                                 "slot":  "main_hand",
+                                                 "grip_px":  [
+                                                                 37,
+                                                                 151
+                                                             ],
+                                                 "orientation":  "right",
+                                                 "world_size_px":  32
+                                             },
+                    "weapon_druid_wand":  {
+                                              "file":  "res://assets/weapons/v2/druid_wand.png",
+                                              "slot":  "main_hand",
+                                              "grip_px":  [
+                                                              128,
+                                                              208
+                                                          ],
+                                              "orientation":  "up",
+                                              "world_size_px":  34
+                                          },
+                    "weapon_druid_staff":  {
+                                               "file":  "res://assets/weapons/v2/druid_staff.png",
+                                               "slot":  "main_hand",
+                                               "grip_px":  [
+                                                               128,
+                                                               208
+                                                           ],
+                                               "orientation":  "up",
+                                               "world_size_px":  48
+                                           },
+                    "weapon_mage_grimoire":  {
+                                                 "file":  "res://assets/weapons/v2/mage_grimoire.png",
+                                                 "slot":  "main_hand",
+                                                 "grip_px":  [
+                                                                 128,
+                                                                 128
+                                                             ],
+                                                 "orientation":  "center",
+                                                 "world_size_px":  24
+                                             },
+                    "weapon_mage_orb":  {
+                                            "file":  "res://assets/weapons/v2/mage_orb.png",
+                                            "slot":  "main_hand",
+                                            "grip_px":  [
+                                                            128,
+                                                            128
+                                                        ],
+                                            "orientation":  "center",
+                                            "world_size_px":  22
+                                        }
+                }
+}

@@ -4,6 +4,7 @@ var _cache: Dictionary = {}
 var _light_tex: Texture2D = null
 var _shadow_tex: Texture2D = null
 var _char_frames_cache: Dictionary = {}
+var _summon_frames_cache: Dictionary = {}
 var _torch_frames: SpriteFrames = null
 var _swing_poses: Dictionary = {}
 var _swing_poses_loaded: bool = false
@@ -11,6 +12,12 @@ var _weapon_grips: Dictionary = {}
 var _weapon_grips_loaded: bool = false
 
 const DIRS8: Array[String] = ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
+const DIRS4: Array[String] = ["s", "e", "n", "w"]
+
+const SUMMON_ASSET_DIRS: Dictionary = {
+	"mechanist_bot": "res://assets/characters/summons/mechanist_bot",
+	"druid_archangel": "res://assets/characters/summons/druid_archangel",
+}
 
 const V2_PORTRAIT_DIR_MAP: Dictionary = {
 	"swordsman": "warrior",
@@ -314,7 +321,6 @@ const PROP_ASSET_MAP: Dictionary = {
 	"sky_cloud": "res://assets/sky_city/props/sky_cloud.png",
 	"sky_banner": "res://assets/sky_city/props/sky_banner.png",
 	"sky_lantern": "res://assets/sky_city/props/sky_lantern.png",
-	# Slot 1 Class Default Weapons & Swordsman First-Batch Weapons (256x256)
 	"class_sword": "res://assets/weapons/swordsman/long_sword.png",
 	"copper_sword": "res://assets/weapons/swordsman/copper_sword.png",
 	"iron_sword": "res://assets/weapons/swordsman/iron_sword.png",
@@ -324,11 +330,59 @@ const PROP_ASSET_MAP: Dictionary = {
 	"class_daggers": "res://assets/icons/class_daggers.png",
 	"class_staff": "res://assets/icons/class_staff.png",
 	"class_unarmed": "res://assets/icons/class_unarmed.png",
-	# V2 UI / Item Icons (256x256)
 	"item_enhancement_stone": "res://assets/icons/v2/enhancement_stone.png",
 	"item_appraisal_magnifier": "res://assets/icons/v2/appraisal_magnifier.png",
 	"item_dungeon_atlas": "res://assets/icons/v2/dungeon_atlas.png",
-	# Character portraits
+	"item_gold_coin": "res://assets/icons/v2/gold_coin.png",
+	"item_hp_potion": "res://assets/icons/v2/hp_potion.png",
+	"item_high_potion": "res://assets/icons/v2/high_potion.png",
+	"item_berry": "res://assets/icons/v2/berry.png",
+	"weapon_warrior_greatsword": "res://assets/weapons/v2/warrior_greatsword.png",
+	"weapon_warrior_greataxe": "res://assets/weapons/v2/warrior_greataxe.png",
+	"weapon_warrior_warhammer": "res://assets/weapons/v2/warrior_warhammer.png",
+	"weapon_ninja_dagger": "res://assets/weapons/v2/ninja_dagger.png",
+	"weapon_ninja_shuriken": "res://assets/weapons/v2/ninja_shuriken.png",
+	"weapon_lancer_lance": "res://assets/weapons/v2/lancer_lance.png",
+	"weapon_lancer_spear": "res://assets/weapons/v2/lancer_spear.png",
+	"weapon_mechanist_pistol": "res://assets/weapons/v2/mechanist_pistol.png",
+	"weapon_mechanist_cannon": "res://assets/weapons/v2/mechanist_cannon.png",
+	"weapon_mechanist_smg": "res://assets/weapons/v2/mechanist_smg.png",
+	"weapon_druid_wand": "res://assets/weapons/v2/druid_wand.png",
+	"weapon_druid_staff": "res://assets/weapons/v2/druid_staff.png",
+	"weapon_mage_grimoire": "res://assets/weapons/v2/mage_grimoire.png",
+	"weapon_mage_orb": "res://assets/weapons/v2/mage_orb.png",
+	"equip_slot_armor": "res://assets/icons/equipment/slot_armor.png",
+	"equip_slot_pants": "res://assets/icons/equipment/slot_pants.png",
+	"equip_slot_boots": "res://assets/icons/equipment/slot_boots.png",
+	"equip_slot_gloves": "res://assets/icons/equipment/slot_gloves.png",
+	"equip_slot_earring": "res://assets/icons/equipment/slot_earring.png",
+	"equip_slot_ring": "res://assets/icons/equipment/slot_ring.png",
+	"skill_sk_war_01": "res://assets/icons/skills/sk_war_01.png",
+	"skill_sk_war_02": "res://assets/icons/skills/sk_war_02.png",
+	"skill_sk_war_03": "res://assets/icons/skills/sk_war_03.png",
+	"skill_sk_war_04": "res://assets/icons/skills/sk_war_04.png",
+	"skill_sk_nin_01": "res://assets/icons/skills/sk_nin_01.png",
+	"skill_sk_nin_02": "res://assets/icons/skills/sk_nin_02.png",
+	"skill_sk_nin_03": "res://assets/icons/skills/sk_nin_03.png",
+	"skill_sk_nin_04": "res://assets/icons/skills/sk_nin_04.png",
+	"skill_sk_lan_01": "res://assets/icons/skills/sk_lan_01.png",
+	"skill_sk_lan_02": "res://assets/icons/skills/sk_lan_02.png",
+	"skill_sk_lan_03": "res://assets/icons/skills/sk_lan_03.png",
+	"skill_sk_lan_04": "res://assets/icons/skills/sk_lan_04.png",
+	"skill_sk_mec_01": "res://assets/icons/skills/sk_mec_01.png",
+	"skill_sk_mec_02": "res://assets/icons/skills/sk_mec_02.png",
+	"skill_sk_mec_03": "res://assets/icons/skills/sk_mec_03.png",
+	"skill_sk_mec_04": "res://assets/icons/skills/sk_mec_04.png",
+	"skill_sk_dru_01": "res://assets/icons/skills/sk_dru_01.png",
+	"skill_sk_dru_02": "res://assets/icons/skills/sk_dru_02.png",
+	"skill_sk_dru_03": "res://assets/icons/skills/sk_dru_03.png",
+	"skill_sk_dru_04": "res://assets/icons/skills/sk_dru_04.png",
+	"skill_sk_dru_05": "res://assets/icons/skills/sk_dru_05.png",
+	"skill_sk_mag_01": "res://assets/icons/skills/sk_mag_01.png",
+	"skill_sk_mag_02": "res://assets/icons/skills/sk_mag_02.png",
+	"skill_sk_mag_03": "res://assets/icons/skills/sk_mag_03.png",
+	"skill_sk_mag_04": "res://assets/icons/skills/sk_mag_04.png",
+	"skill_sk_mag_05": "res://assets/icons/skills/sk_mag_05.png",
 	"portrait_swordsman": "res://assets/characters/swordsman/portrait.png",
 	"portrait_scout": "res://assets/characters/scout/portrait.png",
 	"portrait_wind_mage": "res://assets/characters/wind_mage/portrait.png",
@@ -346,6 +400,31 @@ func get_tex(key: String) -> Texture2D:
 
 func has_asset_key(key: String) -> bool:
 	return TILE_ASSET_MAP.has(key) or PROP_ASSET_MAP.has(key)
+
+func get_skill_icon(skill_id: String) -> Texture2D:
+	var key := "skill_" + skill_id.to_lower().replace("-", "_")
+	return get_tex(key)
+
+func get_summon_sprite_frames(summon_id: String) -> SpriteFrames:
+	if _summon_frames_cache.has(summon_id):
+		return _summon_frames_cache[summon_id]
+	var base_dir: String = str(SUMMON_ASSET_DIRS.get(summon_id, ""))
+	if base_dir == "":
+		return null
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	var fallback_tex := get_tex("player")
+	for action: String in ["idle", "attack"]:
+		for dir: String in DIRS4:
+			var anim := "%s_%s" % [action, dir]
+			sf.add_animation(anim)
+			sf.set_animation_speed(anim, 6.0 if action == "attack" else 4.0)
+			sf.set_animation_loop(anim, action == "idle")
+			var tex := _load_sprite_tex("%s/%s_%s.png" % [base_dir, action, dir])
+			sf.add_frame(anim, tex if tex != null else fallback_tex)
+	_summon_frames_cache[summon_id] = sf
+	return sf
 
 func get_character_jobs() -> Array[String]:
 	return CHARACTER_JOB_ORDER.duplicate()
@@ -425,6 +504,8 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 	var attack_fps: float = float(meta.get("attack_fps", 13.0))
 
 	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
 	var fallback_tex := get_tex("player")
 
 	for dir: String in DIRS8:
@@ -440,7 +521,6 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 			idle_tex = _load_sprite_tex("%s/walk_%s_0.png" % [base_dir, dir])
 		sf.add_frame(idle_name, idle_tex if idle_tex != null else fallback_tex)
 
-		# Walk (6 frames, looping)
 		var walk_name := "walk_" + dir
 		sf.add_animation(walk_name)
 		sf.set_animation_speed(walk_name, 10.0)
@@ -454,7 +534,6 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 		if wc == 0:
 			sf.add_frame(walk_name, fallback_tex)
 
-		# Jump (6 frames, non-looping)
 		var jump_name := "jump_" + dir
 		sf.add_animation(jump_name)
 		sf.set_animation_speed(jump_name, jump_fps)
@@ -468,7 +547,6 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 		if jc == 0:
 			sf.add_frame(jump_name, fallback_tex)
 
-		# Die (6 frames, non-looping)
 		var die_name := "die_" + dir
 		sf.add_animation(die_name)
 		sf.set_animation_speed(die_name, 8.0)
@@ -482,7 +560,6 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 		if dc == 0:
 			sf.add_frame(die_name, fallback_tex)
 
-		# Attack (6 frames, non-looping — all 4 armed/default classes including bare-fist novice)
 		if has_attack:
 			var atk_name := "attack_" + dir
 			sf.add_animation(atk_name)
@@ -529,18 +606,23 @@ func _ensure_weapon_grips_loaded() -> void:
 	if _weapon_grips_loaded:
 		return
 	_weapon_grips_loaded = true
-	var res_path := "res://assets/weapons/swordsman/weapon_grips.json"
-	var abs_path := ProjectSettings.globalize_path(res_path)
-	var txt := ""
-	if FileAccess.file_exists(res_path):
-		txt = FileAccess.get_file_as_string(res_path)
-	elif FileAccess.file_exists(abs_path):
-		txt = FileAccess.get_file_as_string(abs_path)
-	if txt == "":
-		return
-	var parsed: Variant = JSON.parse_string(txt)
-	if parsed is Dictionary and parsed.get("weapons") is Dictionary:
-		_weapon_grips = parsed["weapons"]
+	for res_path: String in [
+		"res://assets/weapons/swordsman/weapon_grips.json",
+		"res://assets/weapons/v2/weapon_grips.json",
+	]:
+		var abs_path := ProjectSettings.globalize_path(res_path)
+		var txt := ""
+		if FileAccess.file_exists(res_path):
+			txt = FileAccess.get_file_as_string(res_path)
+		elif FileAccess.file_exists(abs_path):
+			txt = FileAccess.get_file_as_string(abs_path)
+		if txt == "":
+			continue
+		var parsed: Variant = JSON.parse_string(txt)
+		if parsed is Dictionary and parsed.get("weapons") is Dictionary:
+			var weapons_dict: Dictionary = parsed["weapons"]
+			for key: String in weapons_dict.keys():
+				_weapon_grips[key] = weapons_dict[key]
 
 func get_weapon_grip(icon_key: String) -> Dictionary:
 	_ensure_weapon_grips_loaded()

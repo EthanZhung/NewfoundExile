@@ -223,3 +223,16 @@ Git commit 或差異位置（如有）：
   - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 **11 支腳本全數 Exit 0**，合計 **918 checks, 0 failures**（`verify_login_flow.gd` 62/62 PASS，`VERIFY_LOGIN_FLOW_PERF login_to_world_ms=244.14`、`bench_baseline.gd` `errors=0`）。
   - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證 0/3→創角 1（女／新手魔法書進星環原野）→存銅劍入共用倉庫→創角 2、3 達 3/3 建立禁用→角色 3 領出銅劍→確認刪除角色 2 後重開保留 2/3（`PR06_LIVE_SMOKE PASS` 16/16，`PR06_LIVE_PERF login_to_world_ms=417.23 <= 600 ms`；4 張實機畫面目視無異常）。
 - 解鎖相依：`STAT-002` 狀態轉為 `READY`；Phase 1 全部完成，下一階段為 Phase 2 `PR-08`（Lv.150 上限、每級 5 點配點與 `S` 能力值表）。
+
+## 紀錄 LOG-012｜2026-12-07｜美術批次 1 與批次 2 驗收匯入（66 張 V2 武器、裝備、道具、技能與召喚物）
+
+- 任務 ID：`ART-002`（`A-010`～`A-015`、`A-SK-01`～`A-SK-06`、`A-SK-08`、`A-SK-09` → `INTEGRATED`）。
+- 實作摘要：
+  - 驗收 Codex 生成之 66 張透明 RGBA8 像素圖（尺寸／透明四角／非空像素檢查 0 異常，3 張接觸表全數目視通過），匯入 `assets/weapons/v2/`（14 張＋`weapon_grips.json`）、`assets/icons/equipment/`（6 張）、`assets/icons/v2/`（4 張基礎道具）、`assets/icons/skills/`（26 張技能圖示）、`assets/characters/summons/{mechanist_bot,druid_archangel}/`（16 張 64×64 四向精靈）。
+  - 更新 `scripts/pixel_art.gd`（註冊 50 筆 `PROP_ASSET_MAP`、合併載入 `v2/weapon_grips.json`、新增 `get_skill_icon()` 與 `get_summon_sprite_frames()` 並移除內建空 `default` 動畫）、`scripts/item_db.gd`（6 把 Lv.0 新手武器改用批次 1 專屬武器圖）、`scripts/player.gd`（修正無握點 256×256 道具手持縮放下限至 `0.05`）、`tools/verify_asset_integration.gd`（擴充至 291 項）。
+  - 更新 `docs/ART_PIPELINE.md`、`DEVLOG.md`、`../開發日誌/115-12-07_開發日誌.md`。
+- `no-comments`（`comment-sicko`）審查：協助攔截 `SpriteFrames.new()` 內建空 `default` 動畫問題，並清理 8 處相鄰陳舊註解。
+- 驗證結果（Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 **11 支腳本全數 Exit 0**，合計 **1,017 checks, 0 failures**（`verify_asset_integration.gd` 291/291 PASS、`bench_baseline.gd` `errors=0`）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：創角頁 6 把新手武器圖示與進場星環原野畫面目視驗收通過，0 腳本錯誤。
+- 下一個建議任務：進入 Phase 2 `PR-08`（Lv.150 上限、每級 5 點配點、`S` 鍵能力值表與即時戰鬥接線 `StatCalculator`／`CombatResolver`），同時美術端可續跑批次 3～5。

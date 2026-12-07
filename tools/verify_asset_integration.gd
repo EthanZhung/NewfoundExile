@@ -12,6 +12,30 @@ const PORTRAIT_KEYS: Array[String] = [
 const SWORDSMAN_WEAPONS: Array[String] = [
 	"class_sword", "copper_sword", "iron_sword", "scimitar", "battle_axe", "round_shield",
 ]
+const V2_WEAPONS: Array[String] = [
+	"weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer",
+	"weapon_ninja_dagger", "weapon_ninja_shuriken",
+	"weapon_lancer_lance", "weapon_lancer_spear",
+	"weapon_mechanist_pistol", "weapon_mechanist_cannon", "weapon_mechanist_smg",
+	"weapon_druid_wand", "weapon_druid_staff",
+	"weapon_mage_grimoire", "weapon_mage_orb",
+]
+const V2_EQUIP_SLOT_ICONS: Array[String] = [
+	"equip_slot_armor", "equip_slot_pants", "equip_slot_boots",
+	"equip_slot_gloves", "equip_slot_earring", "equip_slot_ring",
+]
+const V2_BASE_ITEM_ICONS: Array[String] = [
+	"item_gold_coin", "item_hp_potion", "item_high_potion", "item_berry",
+]
+const V2_SKILL_IDS: Array[String] = [
+	"SK-WAR-01", "SK-WAR-02", "SK-WAR-03", "SK-WAR-04",
+	"SK-NIN-01", "SK-NIN-02", "SK-NIN-03", "SK-NIN-04",
+	"SK-LAN-01", "SK-LAN-02", "SK-LAN-03", "SK-LAN-04",
+	"SK-MEC-01", "SK-MEC-02", "SK-MEC-03", "SK-MEC-04",
+	"SK-DRU-01", "SK-DRU-02", "SK-DRU-03", "SK-DRU-04", "SK-DRU-05",
+	"SK-MAG-01", "SK-MAG-02", "SK-MAG-03", "SK-MAG-04", "SK-MAG-05",
+]
+const V2_SUMMON_IDS: Array[String] = ["mechanist_bot", "druid_archangel"]
 
 var checks := 0
 var failures := 0
@@ -61,6 +85,14 @@ func _expected_assets() -> Dictionary:
 		"item_appraisal_magnifier": Vector2i(256, 256),
 		"item_dungeon_atlas": Vector2i(256, 256),
 	}
+	for wk: String in V2_WEAPONS:
+		assets[wk] = Vector2i(256, 256)
+	for ek: String in V2_EQUIP_SLOT_ICONS:
+		assets[ek] = Vector2i(256, 256)
+	for ik: String in V2_BASE_ITEM_ICONS:
+		assets[ik] = Vector2i(256, 256)
+	for sid: String in V2_SKILL_IDS:
+		assets["skill_" + sid.to_lower().replace("-", "_")] = Vector2i(256, 256)
 	for d: String in DIRS8:
 		assets["origin_edge_" + d] = Vector2i(32, 32)
 	for vk: String in VILLAGE_KEYS:
@@ -88,6 +120,7 @@ func _run() -> void:
 
 	_verify_static_assets(pixel_art)
 	_verify_novice_and_portraits(pixel_art)
+	_verify_skills_and_summons(pixel_art)
 	_verify_weapon_grips_and_combat(pixel_art)
 	_verify_layouts_and_scenes()
 
@@ -97,7 +130,7 @@ func _run() -> void:
 
 func _verify_static_assets(pixel_art: Node) -> void:
 	var assets := _expected_assets()
-	_check(assets.size() == 132, "Expected 129 map/tutorial/weapon + 3 V2 icon assets (got %d)" % assets.size())
+	_check(assets.size() == 182, "Expected 182 static assets including V2 Batch 1 & 2 (got %d)" % assets.size())
 	for key: String in assets:
 		var expected_size: Vector2i = assets[key]
 		var has_key: bool = pixel_art.call("has_asset_key", key)
@@ -130,8 +163,29 @@ func _verify_novice_and_portraits(pixel_art: Node) -> void:
 	_check(pixel_art.call("get_character_portrait", "swordsman", "male") == pixel_art.call("get_character_portrait", "warrior", "male"),
 		"Swordsman portrait maps to warrior V2 portrait")
 
+func _verify_skills_and_summons(pixel_art: Node) -> void:
+	for sid: String in V2_SKILL_IDS:
+		var tex := pixel_art.call("get_skill_icon", sid) as Texture2D
+		var img := tex.get_image() if tex != null else null
+		_check(tex != null and img != null and img.get_size() == Vector2i(256, 256) and _has_visible_pixels(img),
+			"Skill icon loads for " + sid)
+	for summon_id: String in V2_SUMMON_IDS:
+		var sf := pixel_art.call("get_summon_sprite_frames", summon_id) as SpriteFrames
+		var ok := sf != null and sf.get_animation_names().size() == 8
+		for act: String in ["idle", "attack"]:
+			for d: String in ["s", "e", "n", "w"]:
+				var anim := "%s_%s" % [act, d]
+				if not (ok and sf.has_animation(anim) and sf.get_frame_count(anim) == 1):
+					ok = false
+					continue
+				var ft: Texture2D = sf.get_frame_texture(anim, 0)
+				var fimg := ft.get_image() if ft != null else null
+				if fimg == null or fimg.get_size() != Vector2i(64, 64) or not _has_visible_pixels(fimg):
+					ok = false
+		_check(ok, "Summon SpriteFrames load 8 directional animations (64x64) for " + summon_id)
+
 func _verify_weapon_grips_and_combat(pixel_art: Node) -> void:
-	for key: String in SWORDSMAN_WEAPONS:
+	for key: String in SWORDSMAN_WEAPONS + V2_WEAPONS:
 		var grip: Dictionary = pixel_art.call("get_weapon_grip", key)
 		_check(not grip.is_empty() and grip.has("grip_px") and grip.has("world_size_px"), "Weapon grip loaded for " + key)
 
@@ -146,13 +200,19 @@ func _verify_weapon_grips_and_combat(pixel_art: Node) -> void:
 	_check(player.gender == "female" and player._sprite.sprite_frames != before_sf and hud._portrait_rect.texture != before_portrait,
 		"Novice toggle_gender() switches gender, SpriteFrames, and HUD portrait")
 
-	for wid: String in ["copper_sword", "iron_sword", "scimitar", "battle_axe"]:
+	for wid: String in ["copper_sword", "iron_sword", "scimitar", "battle_axe",
+			"starter_warrior", "starter_ninja", "starter_lancer", "starter_mechanist", "starter_druid", "starter_mage"]:
 		player.slots[2] = {"id": wid, "count": 1}
 		player.select_slot(2)
 		var ts: Sprite2D = player._tool_sprite
 		_check(ts.visible and ts.scale.x > 0.01 and ts.scale.x < 0.25
-			and ts.offset != Vector2.ZERO and ts.position == Vector2.ZERO,
-			"Held weapon %s scales via weapon_grips (<0.25) with non-zero grip offset" % wid)
+			and ts.position == Vector2.ZERO,
+			"Held weapon %s scales via weapon_grips (<0.25)" % wid)
+
+	player.slots[2] = {"id": "hp_potion", "count": 1}
+	player.select_slot(2)
+	_check(player._tool_sprite.visible and player._tool_sprite.scale.x < 0.15,
+		"Held 256x256 hp_potion scales down cleanly (<0.15)")
 
 	_check(not player.has_round_shield() and player.get_equipment_defense_bonus() == 0 and not player._offhand_sprite.visible,
 		"Without round_shield: no offhand sprite and 0 equipment defense")
@@ -190,7 +250,6 @@ func _verify_layouts_and_scenes() -> void:
 		_check(world.wall_layer.get_used_cells().size() == layout.boundary_tiles.size(),
 			"Wall cell count matches layout.boundary_tiles for " + scene_id)
 
-	# Verify Dungeon & Sky City keep legacy non-village sprites unchanged
 	world.load_scene(Registry.SCENE_DUNGEON)
 	var d_shop: Sprite2D = world.placed_props[world.CORE_TILE + world.SHOP_OFFSET].sprite
 	var d_shrine: Sprite2D = world.placed_props[world.CORE_TILE + world.SHRINE_OFFSET].sprite

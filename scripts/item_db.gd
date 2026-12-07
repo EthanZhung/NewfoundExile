@@ -164,7 +164,7 @@ const ITEMS: Dictionary = {
 		"damage": 10,
 		"crit_bonus": 0.10,
 		"hit_bonus": 80,
-		"icon": "class_sword",
+		"icon": "weapon_warrior_greatsword",
 		"max_stack": 1,
 		"desc": "初心者專用 Lv.0 雙手武器（基礎攻 10／暴率 10%／命中 80）。完成一轉後不可裝備。"
 	},
@@ -180,7 +180,7 @@ const ITEMS: Dictionary = {
 		"damage": 7,
 		"crit_bonus": 0.20,
 		"hit_bonus": 100,
-		"icon": "novice_dagger",
+		"icon": "weapon_ninja_dagger",
 		"max_stack": 1,
 		"desc": "初心者專用 Lv.0 短武器（基礎攻 7／暴率 20%／命中 100）。完成一轉後不可裝備。"
 	},
@@ -196,7 +196,7 @@ const ITEMS: Dictionary = {
 		"damage": 5,
 		"crit_bonus": 0.25,
 		"hit_bonus": 80,
-		"icon": "iron_sword",
+		"icon": "weapon_lancer_lance",
 		"max_stack": 1,
 		"desc": "初心者專用 Lv.0 長型武器（基礎攻 5／暴率 25%／命中 80）。完成一轉後不可裝備。"
 	},
@@ -213,7 +213,7 @@ const ITEMS: Dictionary = {
 		"crit_bonus": 0.20,
 		"hit_bonus": 100,
 		"ranged": true,
-		"icon": "scimitar",
+		"icon": "weapon_mechanist_pistol",
 		"max_stack": 1,
 		"desc": "初心者專用 Lv.0 現代射擊武器（基礎攻 6／暴率 20%／命中 100）。完成一轉後不可裝備。"
 	},
@@ -230,7 +230,7 @@ const ITEMS: Dictionary = {
 		"crit_bonus": 0.30,
 		"hit_bonus": 130,
 		"ranged": true,
-		"icon": "class_staff",
+		"icon": "weapon_druid_wand",
 		"max_stack": 1,
 		"desc": "初心者專用 Lv.0 魔法杖（基礎攻 3／暴率 30%／命中 130）。完成一轉後不可裝備。"
 	},
@@ -247,7 +247,7 @@ const ITEMS: Dictionary = {
 		"crit_bonus": 0.30,
 		"hit_bonus": 130,
 		"ranged": true,
-		"icon": "item_dungeon_atlas",
+		"icon": "weapon_mage_grimoire",
 		"max_stack": 1,
 		"desc": "初心者專用 Lv.0 巫師道具（基礎攻 3／暴率 30%／命中 130）。完成一轉後不可裝備。"
 	},
