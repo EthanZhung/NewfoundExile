@@ -17,7 +17,7 @@
 - 實作最小可驗收功能，先功能正確再美化。缺圖時建立可辨識暫代素材，並登錄素材需求；不得阻塞可獨立測試的程式工作。
 - 執行專案可用測試與指定手動驗收；記錄命令、測試結果、失敗項、截圖或測試紀錄位置。不能執行的測試列為未驗證，不得報成功。
 - 檢查存檔相容性、UI、原本已通過項目與跨系統影響。保證交易/消耗/掉落等操作不會因連點或重試重複執行。
-- 更新 `docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`、`DEVLOG.md` 與外部每日開發日誌 `../開發日誌/<民國年-月-日>_開發日誌.md`（每個 PR 完成或進入 REVIEW 後必更新）；新決策更新 `docs/DECISIONS.md`，新增美術需求更新 `docs/ART_PIPELINE.md`。如使用 Git，回報差異與實際 commit hash（僅在有授權時提交，不擅自推送）。
+- 每次有更新皆須更新 `docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`、`DEVLOG.md`、`docs/開發日誌/<民國年-月-日>_開發日誌.md` 與外部鏡像 `../開發日誌/<民國年-月-日>_開發日誌.md`；新決策更新 `docs/DECISIONS.md`，新增美術需求更新 `docs/ART_PIPELINE.md`。同時於獨立功能分支提交變更（不直接推上 `master`），推送至 `origin` 並透過 `gh pr create` 建立指向 `master` 的 GitHub PR，並回報差異、commit hash 與 PR 連結。
 
 ## 3. 狀態與完成定義
 - `REPORTED_DONE`：專案負責人回報已完成，尚無本輪證據。

@@ -1,7 +1,8 @@
 extends Node
 
 const JOB_ADVANCE_LEVEL := 10
-const ADVANCED_JOBS: Array[String] = ["warrior", "ninja", "lancer", "mechanist", "druid", "mage"]
+const JobSystemScript = preload("res://scripts/core/job_system.gd")
+const ADVANCED_JOBS: Array[String] = JobSystemScript.ADVANCED_JOBS
 const LEGACY_TO_V2_JOB: Dictionary = {
 	"swordsman": "warrior",
 	"scout": "ninja",
@@ -655,8 +656,30 @@ func get_item_name(id: String) -> String:
 
 func get_class_spec(job_id: String) -> Dictionary:
 	if CLASS_SPECS.has(job_id):
-		return CLASS_SPECS[job_id]
-	return CLASS_SPECS["novice"]
+		var out: Dictionary = (CLASS_SPECS[job_id] as Dictionary).duplicate(true)
+		if job_id == "novice" or job_id in ADVANCED_JOBS:
+			var info := JobSystemScript.get_weapon_category_info(job_id)
+			if not str(info.get("weapon_category", "")).is_empty():
+				out["name"] = str(info.get("name", out.get("name", job_id)))
+				out["weapon_category"] = str(info.get("weapon_category", out.get("weapon_category", "")))
+				out["weapon_examples"] = info.get("weapon_examples", [])
+				out["base_weapon_attack"] = int(info.get("base_weapon_attack", 0))
+				out["base_weapon_hit"] = int(info.get("base_weapon_hit", 0))
+				out["crit_chance"] = float(info.get("base_weapon_crit_rate", out.get("crit_chance", 0.05)))
+				out["village_scene_id"] = str(info.get("village_scene_id", ""))
+				out["region_id"] = str(info.get("region_id", ""))
+				out["basic_skill_id"] = str(info.get("basic_skill_id", ""))
+				out["tier_skills"] = info.get("tier_skills", {})
+		return out
+	return get_class_spec("novice")
+
+func get_job_weapon_category(job_id: String) -> Dictionary:
+	return JobSystemScript.get_weapon_category_info(job_id)
+
+func get_starter_weapon_for_job(job_id: String) -> String:
+	var norm := normalize_v2_job(job_id)
+	var wid := "starter_" + norm
+	return wid if wid in STARTER_WEAPON_IDS else ""
 
 func get_active_skill(job_id: String) -> Dictionary:
 	if ACTIVE_SKILLS.has(job_id):
@@ -664,12 +687,10 @@ func get_active_skill(job_id: String) -> Dictionary:
 	return ACTIVE_SKILLS["novice"]
 
 func is_advanced_job(job_id: String) -> bool:
-	return job_id in ADVANCED_JOBS
+	return JobSystemScript.is_advanced_job(job_id)
 
 func normalize_v2_job(job_id: String) -> String:
-	if LEGACY_TO_V2_JOB.has(job_id):
-		return str(LEGACY_TO_V2_JOB[job_id])
-	return job_id
+	return JobSystemScript.normalize_job_id(job_id)
 
 func is_starter_weapon(item_id: String) -> bool:
 	return item_id in STARTER_WEAPON_IDS

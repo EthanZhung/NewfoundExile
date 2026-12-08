@@ -4,6 +4,7 @@ extends RefCounted
 const _IdGen = preload("res://scripts/core/id_generator.gd")
 const _Registry = preload("res://scripts/world_registry.gd")
 const _ItemDB = preload("res://scripts/item_db.gd")
+const _JobSystem = preload("res://scripts/core/job_system.gd")
 
 const ACCOUNT_VERSION := 3
 const MAX_CHARACTER_SLOTS := 3
@@ -11,15 +12,10 @@ const MAX_LEVEL := 150
 const INVENTORY_SIZE := 32
 const MAX_PROCESSED_TX_IDS := 128
 
-const VALID_JOBS := ["novice", "warrior", "ninja", "lancer", "mechanist", "druid", "mage"]
+const VALID_JOBS := _JobSystem.VALID_JOBS
 const EQUIPMENT_SLOTS := ["weapon", "armor", "pants", "boots", "gloves", "earring", "ring"]
 const ALLOCATED_STAT_KEYS := ["attack", "defense", "max_hp", "hit", "evasion"]
-const LEGACY_JOB_MAP := {
-	"novice": "novice",
-	"swordsman": "warrior",
-	"scout": "ninja",
-	"wind_mage": "mage",
-}
+const LEGACY_JOB_MAP := _JobSystem.LEGACY_JOB_MAP
 const LEGACY_ITEM_COMPENSATION_GOLD := {
 	"wood_pickaxe": 10,
 	"copper_pickaxe": 30,
@@ -261,8 +257,13 @@ static func _validate_character(ch: Dictionary, expected_slot: int, errors: Arra
 		errors.append("%s.job_id is invalid" % prefix)
 
 	var job_tier: Variant = ch.get("job_tier", null)
-	if not _is_whole_int(job_tier) or int(job_tier) < 0 or int(job_tier) > 4:
-		errors.append("%s.job_tier must be in 0..4" % prefix)
+	if not _is_whole_int(job_tier) or int(job_tier) < 0 or int(job_tier) > _JobSystem.MAX_TIER:
+		errors.append("%s.job_tier must be in 0..%d" % [prefix, _JobSystem.MAX_TIER])
+	elif job_id is String and str(job_id) in VALID_JOBS:
+		if str(job_id) == "novice" and int(job_tier) != 0:
+			errors.append("%s.job_tier must be 0 for novice" % prefix)
+		elif str(job_id) != "novice" and int(job_tier) < 1:
+			errors.append("%s.job_tier must be >= 1 for advanced job" % prefix)
 
 	var skills: Variant = ch.get("unlocked_skill_ids", null)
 	if not (skills is Array):
@@ -375,7 +376,8 @@ static func is_valid_legacy_v1_v2(legacy: Variant) -> bool:
 	if not _is_whole_int(ver) or (int(ver) != 1 and int(ver) != 2):
 		return false
 	var job_id: Variant = d.get("job_id", null)
-	if not (job_id is String) or not LEGACY_JOB_MAP.has(str(job_id)):
+	var jid := str(job_id)
+	if not (job_id is String) or (not LEGACY_JOB_MAP.has(jid) and not (jid in VALID_JOBS)):
 		return false
 	var level: Variant = d.get("level", null)
 	if not _is_whole_int(level) or int(level) < 1 or int(level) > MAX_LEVEL:
@@ -424,9 +426,10 @@ static func migrate_legacy_v1_v2(legacy: Dictionary) -> Dictionary:
 	var ch := create_character(0, str(legacy.get("name", "Adventurer")), gender)
 
 	var legacy_job := str(legacy.get("job_id", "novice"))
-	var mapped_job: String = str(LEGACY_JOB_MAP.get(legacy_job, "novice"))
+	var mapped_job: String = _JobSystem.normalize_job_id(legacy_job)
 	ch["job_id"] = mapped_job
 	ch["job_tier"] = 1 if mapped_job != "novice" else 0
+	ch["unlocked_skill_ids"] = _JobSystem.expected_unlocked_skills(mapped_job, int(ch["job_tier"]))
 	ch["level"] = clampi(int(legacy.get("level", 1)), 1, MAX_LEVEL)
 	ch["exp"] = maxi(0, int(legacy.get("exp", 0)))
 	ch["hp"] = maxi(1, int(legacy.get("hp", 100)))

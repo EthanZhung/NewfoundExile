@@ -264,3 +264,20 @@ Git commit 或差異位置（如有）：
   - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite unit -GodotExe "C:\Users\user\Desktop\Downloads\Godot_v4.7.2-stable_win64_console.exe"`：
     - 11 支功能／資產／UX 測試全數 Exit 0，合計 **1,031 checks, 0 failures**（`verify_asset_integration.gd` 309/309 PASS，完整驗證六職男女共 12 組 40 動畫獨立 `SpriteFrames`；`verify_ux_and_six_jobs.gd` 17/17 PASS；`verify_onboarding.gd` 163/163 PASS；`verify_bots.gd` 93/93 PASS；`verify_base_regression.gd` 142/142 PASS；`verify_input_bindings.gd` 52/52 PASS）。
     - `tools/verify_combat_math.gd` 86/87 邏輯項通過，僅 1 項既有主機降頻效能門檻未達標（`resolve_10k_p50_ms=120.1730 ms <= 50.0 ms`，本輪未改動 `combat_resolver.gd`）。
+
+## 紀錄 LOG-015｜2026-12-08｜PR-09 六職業資料收斂、四階轉職（10/30/60/100）與六村教官整合（`WP-001`、`JOB-001`、`JOB-002`、`DEC-304`）
+
+- 任務 ID：`PR-09` / `WP-001`、`JOB-001`、`JOB-002`（`READY/TODO → DONE`）。
+- 實作摘要：
+  - 新增純函式領域模組 `scripts/core/job_system.gd`（`JobSystem`）：以 `data/config/jobs_config.json` 與 `skills_config.json` 為單一來源，管理 0 轉至 4 轉（Lv.10/30/60/100）順序狀態機、`DEC-304` 0 轉普攻技（`SK-DRU-01`、`SK-MAG-01`）與各階 `Q/W/E/R` 技能累積（嚴格禁止跳轉、重複解鎖、跨職教官轉職與轉職刪舊技能），並提供統一武器裝備相容檢查 `validate_weapon_equip()`。
+  - 更新 `scripts/item_db.gd`：收斂 `ADVANCED_JOBS`、`get_class_spec()`、`is_advanced_job()`、`normalize_v2_job()` 至 `JobSystem`，新增 `get_job_weapon_category()` 與 `get_starter_weapon_for_job()`，同時保留 `bot_roster.gd` 舊三職相容至 `PR-16`。
+  - 更新 `scripts/player.gd`：新增 `job_tier`、`unlocked_skill_ids` 與 `job_tier_changed` 訊號，接入 `JobSystem` 執行四階轉職與武器裝備檢查，修正 `restore_progress()` 舊職業 ID 同步問題，並於 `Account Save v3` 完整持久化 `job_tier` 與 `unlocked_skill_ids`。
+  - 更新 `scripts/core/account_save.gd`：新增 `job_id` 與 `job_tier` 跨欄位驗證，並於舊版 v1／v2 遷移時依 `JobSystem` 自動補齊對應技能。
+  - 更新 `scripts/hud.gd`：擴充六村教官對話卡顯示武器分類、範例武器、基礎武器數值、目前轉職階級與下一階解鎖技能預覽，動態控制按鈕啟用狀態與提示文案。
+  - 新增 `tools/verify_jobs_four_tiers.gd`（137 項檢查）並納入 `tools/run_all_checks.ps1`（全套達 13 支單元腳本＋`bench_baseline.gd`）。
+- `comment-sicko` 審查：PR-09 新增程式碼 0 註解；依審查修正 `JobSystem` 設定載入與狀態清洗去重、`req_lv <= 0` 與 `job_limit`/`weapon_category` 邊界保護、`AccountSave` 跨欄位一致性檢查與舊檔 v2 職業相容、`player.gd` 舊職業同步問題與 `hud.gd` 教官卡重複查詢，並擴充邊界測試至 137 項。
+- 驗證結果（審查修正後最終實測，Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 **14 支腳本全數 Exit 0**，13 支單元與回歸腳本合計 **1,155 checks, 0 failures**（`verify_jobs_four_tiers.gd` 137/137 PASS、`verify_combat_math.gd` 87/87 PASS、`resolve_10k_p50_ms=47.9960 ms`、`verify_ux_and_six_jobs.gd` 17/17 PASS、`verify_base_regression.gd` 142/142 PASS）。
+  - 效能基準（`bench_baseline.gd`，5 輪取樣，`errors=0`、`moved_entities=209`～`210`）：受本輪主機省電／降頻影響（同輪 `verify_onboarding.gd` 耗時 43,836 ms、約為 `PR-01` 基線 2.57 倍），全套內測得 `step_p50=13.912 ms`、`switch_p50=369.593 ms`、`village_p50=122.231 ms`；單跑 `-Suite bench` 測得 `step_p50=8.804 ms`、`switch_p50=397.889 ms`（切天空 `82.5 ms`／切地下城 `305.845 ms`）、`village_p50=130.442 ms`（鐵誓營地 `65.309 ms`／星塔村 `69.715 ms`）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證鐵誓營地女初心者 Lv.10 一轉戰士（卸除並鎖定 `starter_warrior`）→ 星塔村魔法師教官跨職拒轉 → 鐵誓營地依序完成二至四轉（Lv.30/60/100）並達最高階禁用按鈕 → `Account Save v3` 讀檔保留四轉與 4 招技能（`PR09_LIVE_SMOKE PASS` 11/11，3 張實機截圖目視檢查無裁切、0 腳本錯誤）。
+- 解鎖相依：`PR-10`（`EQ-001`～`EQ-004`）與 `PR-18`（`WORLD-001`～`WORLD-003`）已解除 `PR-09` 硬相依，待負責人完成 `PR-09` 人工審查。

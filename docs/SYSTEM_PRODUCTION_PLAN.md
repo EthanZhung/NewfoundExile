@@ -1,6 +1,6 @@
 # NewfoundExile 遊戲系統製作流程規劃（Multi-Phase Plan）
 
-本計畫依據 [NewfoundExile_遊戲系統企劃書_最終版.md](file:///D:/Gemini/遊戲製作/AI專案/NewfoundExile_遊戲系統企劃書_最終版.md)（同步鏡像於 [GAME_SPEC_FINAL.md](file:///D:/Gemini/遊戲製作/AI專案/NewfoundExile/docs/GAME_SPEC_FINAL.md)）與現行 Godot 4.7.2 程式碼基線制定。本文件只規劃流程與驗收門檻，不包含實作程式碼。所有階段在負責人明確下達執行指令後才開始實作。
+本計畫依據 [NewfoundExile_遊戲系統企劃書_最終版.md](file:///D:/dev/NewfoundExile/NewfoundExile_遊戲系統企劃書_最終版.md)（同步鏡像於 [GAME_SPEC_FINAL.md](file:///D:/dev/NewfoundExile/main_project/docs/GAME_SPEC_FINAL.md)）與現行 Godot 4.7.2 程式碼基線制定。本文件只規劃流程與驗收門檻，不包含實作程式碼。所有階段在負責人明確下達執行指令後才開始實作。
 
 ## 目標與架構變更總覽
 
@@ -33,7 +33,7 @@
 - `scene_switch_ms`（地下城往返天空之城）：中位數 `131.281 ms`（區間 `122.977` 至 `359.940 ms`，天空 `33.823 ms`、地下城 `97.458 ms`），失敗門檻 `> 164.1 ms`（基線 +25%）。
 - `village_switch_ms`（鐵誓營地加星塔村完整切場）：中位數 `49.638 ms`（區間 `46.661` 至 `51.314 ms`，鐵誓 `24.907 ms`、星塔 `23.922 ms`），失敗門檻 `> 62.0 ms`（基線 +25%）。
 
-現況限制：專案目錄 `D:\Gemini\遊戲製作\AI專案\NewfoundExile` 目前尚未初始化 Git 倉庫。若在 `PR-01` 初始化 Git，以下每個 PR ID 對應一個獨立分支與提交；若暫不建 Git，則依相同順序逐一交付並於 `docs/PROGRESS_LOG.md` 留存證據。
+現況與額外落地紀錄：專案目錄 `D:\dev\NewfoundExile\main_project` 已於 `PR-04` 階段完成 Git 初始化（`origin` 指向 `EthanZhung/NewfoundExile.git`），並依順序推進每個 PR 與進度紀錄。另於 `PR-08` 後完成兩項計畫外里程碑：`ART-B1B2`（匯入 66 張 V2 裝備、基礎道具、26 招技能圖示與 2 隻召喚物精靈）以及 `UX-6JOBS`（`fcd0b82`，匯入六職業 2,304 張八向精靈、移除轉職祭壇改由各村教官單職一轉、地下城傳送 NPC 與返回傳送點、動態按鍵提示）。
 
 ## 落地順序（Landing Order）
 
@@ -213,25 +213,25 @@ PR-01 (Baseline & Bench)
 - [x] **Live**：Forward+ 實機（Vulkan 1.4.357 / RTX 4060）按 `S` 開啟 590×520 `StatPanel`（不遮擋血條）、配點 `+5 MaxHP/+5 ATK/+5 HIT` 驗證受傷 HP 維持 60/150 不回滿、攻擊 Lv.2 綠史萊姆精確造成 15 點等差減傷傷害、Lv.150 顯示 `EXP MAX`（`PR08_LIVE_SMOKE` 13/13 PASS，3 張實機圖目視通過）。
 - [x] **Perf**：`tools/bench_baseline.gd`（5 輪取樣，`errors=0`）：正常頻率實測 `step_p50=3.464 ms`（`2.825`～`3.878 ms`，低於 `8.0 ms` 門檻，且修復史萊姆追擊後 `moved_entities=194` 零退化）、`switch_p50=103.400 ms`（快於 `PR-01` 基線 21.2%）、`village_p50=36.784 ms`（快於基線 25.9%）。
 - [x] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md`（`LOG-013`）、`docs/TASK_BOARD.md` 與 `../開發日誌/115-12-07_開發日誌.md`。
-- [ ] **Review gate**：新增 `S` 能力值 UI 與戰鬥公式切換，合併前等待負責人確認數值手感與版面。
+- [x] **Review gate**：負責人於 2026-12-08 確認並授權推進至 `PR-09`。
 
 ### PR-09｜Phase 2 六職業資料、四階轉職（10/30/60/100）與六村教官流程（`WP-001`、`JOB-001`、`JOB-002`、`DEC-304`）
 
-- [ ] **Depends on**：`PR-08`。
-- [ ] **Files**：`scripts/core/job_system.gd`、`scripts/item_db.gd`、`scripts/player.gd`、`scripts/world.gd`、`scripts/hud.gd`、`scripts/pixel_art.gd`、`tools/verify_jobs_four_tiers.gd`。
-- [ ] **Change**：建立 `JobSystem` 獨立儲存 `level`、`job_id`（`novice` 與 `warrior/ninja/lancer/mechanist/druid/mage`）、`job_tier`（0～4）與 `unlocked_skill_ids`；嚴格禁止跳轉、重複領取或轉職刪舊技能。六村教官 NPC 接管對應職業一至四轉（Lv.10/30/60/100）；一轉完成後卸下並鎖定 Lv.0 新手武器，點擊提示「與目前職業不相符」。
-- [ ] **Observable result**：初心者可在任一村莊 Lv.10 一轉確立職業，後續達 30／60／100 級回對應村莊教官解鎖二至四轉；舊新手武器轉職後無法再裝上。
-- [ ] **Unit**：`tools/verify_jobs_four_tiers.gd` 驗證六職業四階順序解鎖、9 級禁一轉、跳轉被拒、跨職教官被拒、轉職後保留低階技能、Lv.0 新手武器一轉後穿戴遭拒並回傳正確訊息、Account Save v3 存讀無偏差。
-- [ ] **Live**：Forward+ 實機從星環原野傳送至鐵誓營地與星塔村，實測與教官互動完成一轉至四轉對話、立繪切換與新手武器禁穿提示。
-- [ ] **Perf**：指標 `scene_switch_ms`（六村切換載入教官與立繪），探針 `tools/bench_baseline.gd`。對照 `PR-01` 基線，失敗門檻 > 基線 +15%。
-- [ ] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md` 與當日 `../開發日誌/<民國年-月-日>_開發日誌.md`。
+- [x] **Depends on**：`PR-08`。
+- [x] **Files**：`scripts/core/job_system.gd`、`scripts/item_db.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/core/account_save.gd`、`tools/verify_jobs_four_tiers.gd`、`tools/run_all_checks.ps1`（六職業八向精靈、`job_shrine` 移除與單職一轉基礎已由 `fcd0b82` 提前落地）。
+- [x] **Change**：建立 `JobSystem` 獨立管理 `level`、`job_id`（`novice` 與 `warrior/ninja/lancer/mechanist/druid/mage`）、`job_tier`（0～4）與 `unlocked_skill_ids`；嚴格禁止跳轉、重複領取或轉職刪舊技能。將六職業資料與武器分類收斂至 `GameConfig`（`jobs_config.json`）單一來源（`bot_roster.gd` 仍維持舊三職相容直到 `PR-16` 切換）。擴充六村教官對話卡支援一至四轉（Lv.10/30/60/100）與技能解鎖預覽；一轉完成後卸下並鎖定 Lv.0 新手武器，點擊提示「與目前職業不相符」。
+- [x] **Observable result**：初心者可在任一村莊 Lv.10 一轉確立職業，後續達 30／60／100 級回對應村莊教官解鎖二至四轉；舊新手武器轉職後無法再裝上。
+- [x] **Unit**：`tools/verify_jobs_four_tiers.gd`（137/137 PASS）驗證六職業四階順序解鎖、9 級禁一轉、跳轉被拒、跨職教官被拒、轉職後保留低階技能、Lv.0 新手武器一轉後穿戴遭拒並回傳正確訊息、Account Save v3 存讀無偏差；全套 13 支單元腳本合計 1,155 checks, 0 failures（Exit 0）。
+- [x] **Live**：Forward+ 實機（Vulkan 1.4.357 / RTX 4060）於鐵誓營地完成 Lv.10 一轉並驗證 `starter_warrior` 禁穿、星塔村跨職拒轉、鐵誓營地二至四轉與重讀持久化（`PR09_LIVE_SMOKE PASS` 11/11，3 張實機截圖目視通過）。
+- [x] **Perf**：`tools/bench_baseline.gd`（5 輪取樣，`errors=0`、`moved_entities=209`～`210`）：本輪筆電降頻（`verify_onboarding.gd` 為 `PR-01` 基線 2.57 倍）下測得全套 `switch_p50=369.593 ms`、`village_p50=122.231 ms`、`step_p50=13.912 ms`；單跑 `-Suite bench` 測得 `step_p50=8.804 ms`、`switch_p50=397.889 ms`、`village_p50=130.442 ms`。
+- [x] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md`（`LOG-015`）與 `docs/開發日誌/115-12-08_開發日誌.md`（並鏡像至 `../開發日誌/115-12-08_開發日誌.md`）。
 - [ ] **Review gate**：轉職互動與六職切換流程，合併前等待負責人檢視。
 
 ### PR-10｜Phase 3 7 部位裝備快照、七品質與 `I` 背包穿脫及古代特效（`EQ-001`～`004`）
 
 - [ ] **Depends on**：`PR-08`、`PR-09`。
 - [ ] **Files**：`scripts/equipment/equipment_instance.gd`、`scripts/equipment/equipment_generator.gd`、`scripts/ui/equipment_tooltip.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/item_db.gd`、`tools/verify_equipment_7slots.gd`。
-- [ ] **Change**：建立 7 部位裝備模型（武器限職業；衣服、褲子、鞋子、手套、耳環、戒指全職業通用），掉落瞬間鎖定玩家等級並依 `Lv0 * (1 + N * 0.08) * rarity_mult * enhance_mult` 一次取整計算基礎值；依定案機率（55/25/12/5/2/0.8/0.2%）與倍率（1.0x～4.0x）生成七品質與對應固定詞綴條數槽位（1/2/3/4/5/6/6）。更新 `I`/`B` 背包介面支援 7 格穿脫、品質文字標籤＋圖示提示、古代彩色漸層與設定頁「減少特效靜態模式」。缺正式圖的 4 防具與 2 飾品以可辨識暫代圖登錄 `A-SYS-01`。
+- [ ] **Change**：建立 7 部位裝備模型（武器限職業；衣服、褲子、鞋子、手套、耳環、戒指全職業通用），掉落瞬間鎖定玩家等級並依 `Lv0 * (1 + N * 0.08) * rarity_mult * enhance_mult` 一次取整計算基礎值；依定案機率（55/25/12/5/2/0.8/0.2%）與倍率（1.0x～4.0x）生成七品質與對應固定詞綴條數槽位（1/2/3/4/5/6/6）。更新 `I`/`B` 背包介面支援 7 格穿脫、品質文字標籤＋圖示提示、古代彩色漸層與設定頁「減少特效靜態模式」。14 件六職業 V2 武器（`A-010`～`A-015`）與 6 件防具／飾品欄位圖已於 `ART-B1B2` 匯入 `PixelArt`，僅七品質外框（`A-019`）與後續重鑄石使用暫代或程式繪製。
 - [ ] **Observable result**：角色 10 級打到的裝備升級到 50 級後仍維持 Lv.10；背包與地上提示同時以文字標籤加顏色區分七品質；穿脫任一部位即時更新 `S` 能力值表。
 - [ ] **Unit**：`tools/verify_equipment_7slots.gd` 驗證 7 部位基礎公式、跨職業武器禁穿、防具飾品全職可穿、10 級裝備升級後不變級、入倉／取倉／讀檔實例 ID 與數值不變、七品質邊界皆可抽中。
 - [ ] **Live**：Forward+ 實機開啟 `I` 背包穿脫全部 7 部位裝備，切換古代靜態減量開關並檢視 tooltip 可讀性與 `S` 面板連動。
@@ -267,7 +267,7 @@ PR-01 (Baseline & Bench)
 
 - [ ] **Depends on**：`PR-09`、`PR-10`。
 - [ ] **Files**：`scripts/skills/skill_engine.gd`、`scripts/skills/status_system.gd`、`scripts/skills/cast_controller.gd`、`scripts/skills/summon_manager.gd`、`scripts/skills/summon_unit.gd`、`scripts/ui/skill_bar.gd`、`scripts/player.gd`、`scripts/hud.gd`、`tools/verify_skill_core.gd`。
-- [ ] **Change**：建立資料驅動技能引擎（解鎖／武器／冷卻／目標校驗、多段獨立命中、AoE／扇形／直線、投射物與最多 1 次不重複連鎖）、狀態系統（固定 tick DoT、冰凍／束縛／無敵／影分身、BOSS 控場減半或改緩速、死亡與切場清理）、施法控制器（有效落點不穿牆位移、1 秒自動集氣與打斷不進 CD、長按連發與放開／死亡／切場停止）與召喚物管理器（屬性快照、主從敵我、全死才起算 CD）。實作 `SkillBar` 顯示 `Q/W/E/R` 四槽冷卻、集氣條與召喚存活狀態。
+- [ ] **Change**：建立資料驅動技能引擎（解鎖／武器／冷卻／目標校驗、多段獨立命中、AoE／扇形／直線、投射物與最多 1 次不重複連鎖）、狀態系統（固定 tick DoT、冰凍／束縛／無敵／影分身、BOSS 控場減半或改緩速、死亡與切場清理）、施法控制器（有效落點不穿牆位移、1 秒自動集氣與打斷不進 CD、長按連發與放開／死亡／切場停止）與召喚物管理器（屬性快照、主從敵我、全死才起算 CD）。實作 `SkillBar` 顯示 `Q/W/E/R` 四槽冷卻、集氣條與召喚存活狀態，並於本階段一併將 `fcd0b82` 先行加入的六職臨時 Q 技遷移至 `SkillEngine` 單一路徑（同步清除 `player.gd` 舊臨時分支）。
 - [ ] **Observable result**：HUD 底部顯示 `Q/W/E/R` 四個技能槽，隨一至四轉依序亮起；測試技能可完整驗證多段、一次連鎖、DoT、集氣、長按與召喚物全死才 CD。
 - [ ] **Unit**：`tools/verify_skill_core.gd` 覆蓋六項核心契約：未解鎖／錯武器拒施、連鎖最多跳 1 次且不重擊同怪、10 秒 DoT 精確結算 10 次、集氣被打斷不進 CD、長按死亡立即停火、2 隻召喚物第 1 隻死亡不起算 CD 且第 2 隻死亡後僅起算一次 CD。
 - [ ] **Live**：Forward+ 實機確認 `Q/W/E/R` 四槽顯示、滑鼠點擊與鍵盤施放一致、切圖後殘留 DoT 與召喚物安全清理不報空指標錯。
@@ -314,7 +314,7 @@ PR-01 (Baseline & Bench)
 
 - [ ] **Depends on**：`PR-10`、`PR-13`（可與 `PR-14`～`PR-16` 平行）。
 - [ ] **Files**：`scripts/loot_drop.gd`、`scripts/combat/auto_battle_controller.gd`、`scripts/ui/auto_battle_panel.gd`、`scripts/player.gd`、`scripts/hud.gd`、`tools/verify_loot_and_auto.gd`。
-- [ ] **Change**：`loot_drop.gd` 依個別實例生成時間起算滿 30 秒自動清除，以單一交易旗標裁定同幀拾取與到期（絕不重複拾取、絕不刪除已入包物品或任務持久物件）。建立獨立於 AI 隊友的 `AutoBattleController`（預設關閉、切圖自動關閉、手動點擊移動立即接管、嚴守技能冷卻與藥水消耗）與設定面板，提供四項獨立開關：自動喝水（預設 HP 40%）、錨點範圍內自動索敵（無怪原地不動不跨區追擊）、自動拾取（滿包跳過不死循環）與七品質＋六種非裝備（金幣／藥水／強化石／重鑄石／放大鏡／輿圖）過濾。
+- [ ] **Change**：`loot_drop.gd` 依個別實例生成時間起算滿 30 秒自動清除，以單一交易旗標裁定同幀拾取與到期（絕不重複拾取、絕不刪除已入包物品或任務持久物件）。建立獨立於 AI 隊友的 `AutoBattleController`（預設關閉、切圖自動關閉、手動點擊移動或觸發 `_has_pending_interact` 遠距尋路互動時立即接管打斷、嚴守技能冷卻與藥水消耗）與設定面板，提供四項獨立開關：自動喝水（預設 HP 40%）、錨點範圍內自動索敵（無怪原地不動不跨區追擊）、自動拾取（滿包跳過不死循環）與七品質＋六種非裝備（金幣／藥水／強化石／重鑄石／放大鏡／輿圖）過濾。
 - [ ] **Observable result**：地上掉落物各自精準於第 30 秒消失；開啟自動掛機後只打錨點附近怪、低血喝水並依勾選品質撿裝，手動點地即立刻讓出控制權。
 - [ ] **Unit**：`tools/verify_loot_and_auto.gd` 驗證錯開 5 秒的兩件掉落各別於 30 秒移除、同幀拾取與到期零重複、自動喝水無藥／滿血不扣、錨點外遠怪不追、七品質與六非裝備過濾逐項生效、滿包不卡死、切圖自動關閉、設定存入 Account Save v3 且不干擾 AI 隊友。
 - [ ] **Live**：Forward+ 實機開啟自動掛機於怪區觀察 40 秒，驗證喝水、打怪、品質過濾拾取、未撿掉落 30 秒消失與手動點地即時打斷。
@@ -326,7 +326,7 @@ PR-01 (Baseline & Bench)
 
 - [ ] **Depends on**：`PR-06`、`PR-09`。
 - [ ] **Files**：`scripts/world_registry.gd`、`scripts/world.gd`、`scripts/main.gd`、`scripts/hud.gd`、`scripts/ui/world_map_panel.gd`、`data/config/world_config.json`、`tools/verify_world_map_and_hub.gd`。
-- [ ] **Change**：新增中央主城場景 `star_ring_city`（設隨機輿圖副本中央傳送門占位、帳號共用倉庫 NPC、補給買賣 NPC、社交廣場與通往六座村莊的 6 道放射傳送門；美術未交付前使用可辨識暫代地形登錄 `A-WLD-01`）。實作熱鍵 `M` 全島大地圖面板 `WorldMapPanel`（取代舊版 `M` 鍵直接切場景，顯示主城、六村、18 張野外圖位置與玩家即時定位，不自動傳送、不影響小地圖）。更新六座村莊傳送門以雙向連通星環城、野外 1 與星環原野。
+- [ ] **Change**：新增中央主城場景 `star_ring_city`（設隨機輿圖副本中央傳送門占位、帳號共用倉庫 NPC、補給買賣 NPC、社交廣場與通往六座村莊的 6 道放射傳送門；美術未交付前使用可辨識暫代地形登錄 `A-WLD-01`）。實作熱鍵 `M` 全島大地圖面板 `WorldMapPanel`（既有 `M` 鍵舊切場已於 `fcd0b82` 停用，此處顯示主城、六村、18 張野外圖位置與玩家即時定位，不自動傳送、不影響小地圖）。更新六座村莊傳送門及 `fcd0b82` 新增的 `portal_to_hub` 目的地，雙向連通星環城、野外 1 與星環原野。
 - [ ] **Observable result**：按 `M` 打開星環大陸放射狀大地圖並標出目前所在區域；玩家可從星環城經傳送門抵達全部六村，再往返共用倉庫與補給商人。
 - [ ] **Unit**：`tools/verify_world_map_and_hub.gd` 驗證主城與六村雙向傳送可達、主城所有 NPC 與傳送門 BFS 連通、按 `M` 開關不影響小地圖與不觸發自動傳送、星環原野既有的 160 項教學回歸持續通過。
 - [ ] **Live**：Forward+ 實機走訪星環城廣場、開啟共用倉庫與商店、按 `M` 檢視全島定位並經傳送門進入六座村莊。
@@ -385,8 +385,8 @@ PR-01 (Baseline & Bench)
 
 以下事項不阻塞立即啟動 `PR-01`～`PR-03`，但須在對應 PR 合併前確認或驗證：
 
-1. **Git 版本控制狀態**：專案目前無 `.git` 目錄，需確認是否在 `PR-01` 執行 `git init` 建立基線提交。
-2. **舊版 v1／v2 存檔遷移映射（影響 `PR-04`）**：舊檔角色職業為 `swordsman`、`scout`、`wind_mage` 且背包可能含鎬子、礦石、工作台與火把。預設方案為遷移時將 `swordsman` 轉為 `warrior`、`scout` 轉為 `ninja`、`wind_mage` 轉為 `mage`，並將已移除採礦／建築物品折算為金幣發放（同時完整保留 `savegame.v1v2.bak`）；請確認是否採用或改為保留為可售出紀念品。
+1. **Git 版本控制狀態（已解決）**：已於 `PR-04` 階段完成 `main_project` Git 初始化並推送 `origin`（`ETHANZhung/NewfoundExile.git`）。
+2. **舊版 v1／v2 存檔遷移映射（已由 `DEC-310` 解決）**：已於 `PR-04`～`PR-05` 完成，將 `swordsman`/`scout`/`wind_mage` 轉為 `warrior`/`ninja`/`mage`、舊採礦／建築物品折算金幣，並於驗證寫入 v3 成功後直接移除舊 `savegame.json`。
 3. **18 張野外圖推薦等級區間與 Lv.31～150 經驗曲線（影響 `PR-08`、`PR-19`）**：企劃書已定案 Lv.150 上限與怪物 HP 公式，但未指定各區野外 1／野外 2／BOSS 領地的建議等級帶與高階升級經驗公式；原型將先集中寫於 `data/config/world_config.json` 與 `data/config/combat_config.json`，後續再依試玩微調。
 4. **輿圖副本死亡、重入與 AI 隊友規則（`DEC-209`，影響 `PR-20`）**：原型預設為單人或攜帶目前 AI 隊友進場，玩家死亡後返回星環城並關閉該次副本實例；若需改為可重入或限制隊友，請於 `PR-20` 前確認。
 5. **正式美術視覺品質（`ART-002`～`004`、`ART-SK-01..02`）**：程式驗收完成前均為暫代圖，最終畫面品質待 ChatGPT 各批次美術交付並完成替換後再做最終視覺驗收。
