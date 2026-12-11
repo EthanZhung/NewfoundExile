@@ -1,0 +1,179 @@
+{
+	"_doc": "In side views (e/w), while a swing tilts the weapon back past behind_rot it is drawn behind the body. Weapon hold styles (PR-10b). Angles in radians: 0 = weapon texture as drawn ('up' textures point up, 'right' textures point forward), positive = tip tilts towards the facing direction. Mirrored automatically for west-facing. keys: t = 0..1 of the swing; rot = extra rotation (for aim styles: relative to the aim line), fwd = px along the aim, lift = px upwards, scale = size multiplier, glow = extra brightness, aim = 0..1 blend from rest angle to the aim line (aim styles only). keys_front (s/se/sw) and keys_back (n/ne/nw) override keys for those facings.",
+	"follow": {
+		"behind_rot": -0.8,
+		"idle_breath_px": 0.4,
+		"aim_min_side": 0.45,
+		"legacy_walk_bob_px": 1.3
+	},
+	"styles": {
+		"one_hand": {
+			"rest_rot": 0.2,
+			"rest_rot_back": -0.18,
+			"walk_sway": 0.11,
+			"duration": 0.36,
+			"anim_speed": 1.25,
+			"swing_arc": true,
+			"arc_t": 0.6,
+			"keys": [
+				{"t": 0.0, "rot": -1.05},
+				{"t": 0.38, "rot": -1.3, "lift": 2.0},
+				{"t": 0.68, "rot": 1.35, "fwd": 4.0},
+				{"t": 1.0, "rot": 0.3}
+			],
+			"keys_front": [
+				{"t": 0.0, "rot": -0.65},
+				{"t": 0.38, "rot": -0.9, "lift": 2.0},
+				{"t": 0.68, "rot": 1.5, "fwd": 4.0},
+				{"t": 1.0, "rot": 0.3}
+			],
+			"keys_back": [
+				{"t": 0.0, "rot": -1.25},
+				{"t": 0.38, "rot": -1.45, "lift": 2.0},
+				{"t": 0.68, "rot": 0.55, "fwd": 3.0},
+				{"t": 1.0, "rot": -0.18}
+			]
+		},
+		"heavy": {
+			"rest_rot": 0.5,
+			"rest_rot_back": 0.3,
+			"walk_sway": 0.06,
+			"duration": 0.46,
+			"anim_speed": 1.0,
+			"swing_arc": true,
+			"arc_t": 0.64,
+			"arc_scale": 1.35,
+			"keys": [
+				{"t": 0.0, "rot": 0.5},
+				{"t": 0.42, "rot": -1.15, "lift": 4.0},
+				{"t": 0.64, "rot": 1.95, "fwd": 7.0, "lift": -2.0},
+				{"t": 0.82, "rot": 1.8, "fwd": 6.0, "lift": -2.0},
+				{"t": 1.0, "rot": 0.5}
+			],
+			"keys_front": [
+				{"t": 0.0, "rot": 0.5},
+				{"t": 0.42, "rot": -0.3, "lift": 8.0},
+				{"t": 0.64, "rot": 2.0, "fwd": 6.0, "lift": -2.0},
+				{"t": 0.82, "rot": 1.85, "fwd": 5.0, "lift": -2.0},
+				{"t": 1.0, "rot": 0.5}
+			],
+			"keys_back": [
+				{"t": 0.0, "rot": 0.3},
+				{"t": 0.42, "rot": -1.1, "lift": 4.0},
+				{"t": 0.64, "rot": 0.9, "fwd": 5.0},
+				{"t": 0.82, "rot": 0.8, "fwd": 4.0},
+				{"t": 1.0, "rot": 0.3}
+			]
+		},
+		"thrust": {
+			"rest_rot": 0.32,
+			"rest_rot_back": -0.1,
+			"walk_sway": 0.08,
+			"duration": 0.4,
+			"anim_speed": 1.25,
+			"aim": true,
+			"swing_arc": false,
+			"keys": [
+				{"t": 0.0, "aim": 0.0},
+				{"t": 0.2, "aim": 1.0, "fwd": 0.0},
+				{"t": 0.45, "aim": 1.0, "fwd": -6.0},
+				{"t": 0.66, "aim": 1.0, "fwd": 15.0},
+				{"t": 0.84, "aim": 1.0, "fwd": 11.0},
+				{"t": 1.0, "aim": 0.0, "fwd": 0.0}
+			]
+		},
+		"caster": {
+			"rest_rot": 0.08,
+			"rest_rot_back": -0.08,
+			"walk_sway": 0.07,
+			"duration": 0.4,
+			"anim_speed": 1.25,
+			"swing_arc": false,
+			"keys": [
+				{"t": 0.0, "rot": 0.0},
+				{"t": 0.4, "rot": -0.35, "lift": 6.0, "glow": 0.3},
+				{"t": 0.66, "rot": 0.75, "fwd": 6.0, "lift": 3.0, "glow": 0.9},
+				{"t": 1.0, "rot": 0.0}
+			]
+		},
+		"tome": {
+			"rest_rot": 0.0,
+			"rest_rot_back": 0.0,
+			"rest_fwd": 3.0,
+			"walk_sway": 0.05,
+			"duration": 0.4,
+			"anim_speed": 1.25,
+			"swing_arc": false,
+			"keys": [
+				{"t": 0.0},
+				{"t": 0.4, "lift": 9.0, "fwd": 4.0, "scale": 1.12, "glow": 0.5},
+				{"t": 0.66, "lift": 7.0, "fwd": 9.0, "scale": 1.18, "glow": 1.0},
+				{"t": 1.0}
+			]
+		},
+		"gun": {
+			"rest_rot": 0.6,
+			"rest_rot_back": 0.6,
+			"rest_aim": true,
+			"walk_sway": 0.06,
+			"duration": 0.3,
+			"anim_speed": 1.25,
+			"aim": true,
+			"swing_arc": false,
+			"keys": [
+				{"t": 0.0, "aim": 1.0, "fwd": 3.0},
+				{"t": 0.3, "aim": 1.0, "fwd": 4.0},
+				{"t": 0.42, "aim": 1.0, "fwd": 0.0, "rot": -0.38, "glow": 0.8},
+				{"t": 0.7, "aim": 1.0, "fwd": 3.0},
+				{"t": 1.0, "aim": 0.0}
+			]
+		},
+		"throw": {
+			"rest_rot": 0.0,
+			"rest_rot_back": 0.0,
+			"walk_sway": 0.0,
+			"duration": 0.34,
+			"anim_speed": 1.35,
+			"aim": true,
+			"swing_arc": false,
+			"keys": [
+				{"t": 0.0, "aim": 1.0},
+				{"t": 0.35, "aim": 1.0, "fwd": -4.0, "lift": 3.0},
+				{"t": 0.62, "aim": 1.0, "fwd": 13.0, "rot": 6.283},
+				{"t": 0.8, "aim": 1.0, "fwd": 13.0, "rot": 6.283, "scale": 0.0},
+				{"t": 0.81, "aim": 1.0, "scale": 0.0},
+				{"t": 1.0, "aim": 1.0, "scale": 1.0}
+			]
+		}
+	},
+	"icon_styles": {
+		"novice_club": "one_hand",
+		"novice_dagger": "one_hand",
+		"copper_sword": "one_hand",
+		"iron_sword": "one_hand",
+		"scimitar": "one_hand",
+		"class_sword": "one_hand",
+		"class_daggers": "one_hand",
+		"battle_axe": "heavy",
+		"class_staff": "caster",
+		"weapon_warrior_greatsword": "heavy",
+		"weapon_warrior_greataxe": "heavy",
+		"weapon_warrior_warhammer": "heavy",
+		"weapon_ninja_dagger": "one_hand",
+		"weapon_ninja_shuriken": "throw",
+		"weapon_lancer_lance": "thrust",
+		"weapon_lancer_spear": "thrust",
+		"weapon_mechanist_pistol": "gun",
+		"weapon_mechanist_smg": "gun",
+		"weapon_mechanist_cannon": "gun",
+		"weapon_druid_wand": "caster",
+		"weapon_druid_staff": "caster",
+		"weapon_mage_grimoire": "tome",
+		"weapon_mage_orb": "tome"
+	},
+	"orientation_defaults": {
+		"up": "one_hand",
+		"right": "gun",
+		"center": "tome"
+	}
+}

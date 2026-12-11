@@ -97,6 +97,7 @@
 | DEC-308 | 2026-12-06 | APPROVED | 單帳號 3 角色欄位採「帳號共用倉庫」（存檔架構升級 v3）；AI 玩家隊友保留並升級支援 150 級上限與新六職業；每級 5 點自由屬性可分配攻擊 +1、防禦 +1、HP +10、命中 +5、迴避 +5。 | SAVE / STAT / BOT |
 | DEC-309 | 2026-12-06 | APPROVED | 未指定之 26 招傷害倍率、範圍與冷卻先依 `GAME_SPEC_FINAL.md` 第 4.2 節原型數值表集中設定於外部資料檔，開發階段可隨時微調平衡。 | SK-CORE / SK-* |
 | DEC-310 | 2026-12-07 | APPROVED | 舊版 v1／v2 存檔遷移至 Account Save v3 採直接轉換（`swordsman`/`scout`/`wind_mage` 對應 `warrior`/`ninja`/`mage`、舊採礦物品折算金幣），驗證寫入 v3 成功後直接移除舊 `savegame.json`，不額外保留 `.v1v2.bak` 備份檔；損毀舊檔仍拒絕遷移且不誤刪。同時授權初始化專案 Git 倉庫並連續推進至 Phase 1 完成。 | CORE-002 / PR-04～PR-06 |
+| DEC-311 | 2026-12-11 | PROPOSED | 手持武器改為「逐格手部錨點＋握法樣式」：錨點由 `tools/gen_hand_anchors.gd` 從角色圖自動產生、手調值放 `hand_anchor_overrides.json`；武器動作依 `data/config/weapon_hold_styles.json` 七種握法，取代寫死的每向單點與單一揮法。舊三職保留原量測姿勢。待負責人實機確認。 | WP-002 / player.gd |
 
 ## 7. 新決策／核准紀錄模板
 
