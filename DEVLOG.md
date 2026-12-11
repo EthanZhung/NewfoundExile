@@ -339,3 +339,9 @@
 - **主要異動檔案**：新增 `scripts/equipment/fist_overlay.gd`、`tools/verify_fist_overlay.gd`；修改 `scripts/player.gd`、`scripts/equipment/weapon_hold_styles.gd`、`data/config/weapon_hold_styles.json`、`tools/verify_weapon_hold.gd`、`tools/run_all_checks.ps1`。
 - **實作重點**：武器在身前時把角色當前格的拳頭再疊到武器上方，握柄藏進拳頭；握點對齊實際拳心；支援 Codex 原生解析度手持武器圖 `assets/weapons/v2/held/<icon>_held.png`（美術需求 A-041）。
 - **驗證結果**：`verify_fist_overlay.gd` 46/46、`verify_weapon_hold.gd` 128/128；兩支效能門檻腳本在 master 同樣失敗（雲端主機效能）。詳見 PROGRESS_LOG LOG-019。
+
+### 2026-12-11 — WP-004：持武器動作組（忍者短劍）
+- **目標**：空手揮拳動畫配武器有違和感，改用「武器畫在身上」的整組動畫。
+- **主要異動檔案**：新增 `tools/import_armed_sets.py`、`tools/verify_armed_sets.gd`、`assets/characters/v2/ninja/{male,female}_dagger/`（各 192 張＋`sprite_frames.tres`）；修改 `scripts/player.gd`、`scripts/bot_adventurer.gd`、`scripts/pixel_art.gd`、`scripts/equipment/weapon_hold_styles.gd`、`data/config/weapon_hold_styles.json`、`tools/verify_fist_overlay.gd`、`tools/run_all_checks.ps1`。
+- **實作重點**：`armed_sets` 設定（職業 → 武器圖示 → 動作組）；忍者拿短劍時身體換成持劍動畫、隱藏浮動武器，揮砍特效依品質上色；選到藥水等非武器時切回原本動作。
+- **驗證**：`verify_armed_sets.gd` 48/48；其餘 17 支中 15 支 Exit 0，2 支為雲端效能門檻（既有問題）。

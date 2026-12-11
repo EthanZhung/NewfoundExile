@@ -115,6 +115,8 @@ var _light: PointLight2D
 # 8-direction facing: "s", "sw", "w", "nw", "n", "ne", "e", "se"
 var _facing: String = "s"
 var _using_unarmed_frames: bool = false
+var _armed_set: Dictionary = {} # WP-004 armed animation set in use ({} = none)
+var _armed_set_name: String = ""
 var _action_cd: float = 0.0
 var _swing_timer: float = 0.0
 var _swing_uses_body_attack: bool = false
@@ -248,7 +250,9 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 	if _sprite == null:
 		return
 	var want_unarmed := not _is_using_default_weapon()
-	if not force_reload and _sprite.sprite_frames != null and want_unarmed == _using_unarmed_frames:
+	var want_armed: Dictionary = {} if want_unarmed else _armed_set_for_displayed_weapon()
+	var want_armed_name := str(want_armed.get("name", ""))
+	if not force_reload and _sprite.sprite_frames != null and want_unarmed == _using_unarmed_frames and want_armed_name == _armed_set_name:
 		return
 
 	var prev_anim: StringName = _sprite.animation if _sprite.sprite_frames != null else &""
@@ -258,7 +262,14 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 
 	_using_unarmed_frames = want_unarmed
 	var meta: Dictionary = PixelArt.get_character_meta(job_id)
-	var new_frames := PixelArt.get_character_sprite_frames(job_id, gender, want_unarmed)
+	var new_frames: SpriteFrames = null
+	if not want_armed.is_empty():
+		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender)
+	if new_frames == null:
+		want_armed = {}
+		new_frames = PixelArt.get_character_sprite_frames(job_id, gender, want_unarmed)
+	_armed_set = want_armed
+	_armed_set_name = str(want_armed.get("name", ""))
 	_sprite.sprite_frames = new_frames
 
 	var offset_val: Variant = meta.get("sprite_offset", Vector2(0, -25))
@@ -813,9 +824,29 @@ func _get_displayed_weapon_id() -> String:
 		return get_default_weapon_id(job_id)
 	return get_selected_item_id()
 
+## WP-004: armed set config for the weapon currently shown (body art holds it).
+func _armed_set_for_displayed_weapon() -> Dictionary:
+	var info := ItemDB.get_item(_get_displayed_weapon_id())
+	return WeaponHoldStyles.armed_set_for(job_id, str(info.get("icon", "")))
+
+## WP-004: with the weapon baked into the body art, item quality shows on the
+## slash VFX instead: rarity colour of the equipped weapon (none = default tint).
+func _armed_swing_tint() -> Color:
+	var eq := get_equipped_item("weapon")
+	if eq.is_empty() or not eq.has("rarity"):
+		return Color(0, 0, 0, 0)
+	var c := EquipmentInstance.get_display_color(str(eq["rarity"]), Time.get_ticks_msec() / 1000.0, EquipmentInstance.reduced_ancient_vfx)
+	c.a = 0.92
+	return c
+
+func is_using_armed_set() -> bool:
+	return not _armed_set.is_empty()
+
 func _should_show_held_tool() -> bool:
 	if _is_dead:
 		return false
+	if not _armed_set.is_empty() and _is_using_default_weapon():
+		return false # weapon is drawn into the armed body frames
 	var meta: Dictionary = PixelArt.get_character_meta(job_id)
 	var in_sprite := bool(meta.get("in_sprite_weapon", false))
 	if _is_using_default_weapon():
@@ -1239,7 +1270,7 @@ func _start_weapon_swing() -> float:
 func get_weapon_hold_style() -> String:
 	return _hold_style_name
 
-func _spawn_swing_arc(item_id: String, scale_mult: float = 1.0) -> void:
+func _spawn_swing_arc(item_id: String, scale_mult: float = 1.0, tint_override: Color = Color(0, 0, 0, 0)) -> void:
 	if not is_inside_tree():
 		return
 	var arc := Sprite2D.new()
@@ -1276,6 +1307,8 @@ func _spawn_swing_arc(item_id: String, scale_mult: float = 1.0) -> void:
 	elif item_id == "copper_sword":
 		tint = Color(1.0, 0.74, 0.40, 0.90)
 	arc.scale *= scale_mult
+	if tint_override.a > 0.0:
+		tint = tint_override
 	arc.modulate = tint
 	arc.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(arc)
@@ -1602,6 +1635,8 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 		_play_anim("attack_" + _facing, 1.35 if job_id in ["scout", "ninja"] else 1.0, true)
 		if job_id in ["swordsman", "warrior"]:
 			_spawn_swing_arc("class_sword")
+		elif bool(_armed_set.get("swing_arc", false)):
+			_spawn_swing_arc(item_id, float(_armed_set.get("swing_arc_scale", 1.0)), _armed_swing_tint())
 	else:
 		_attack_timer = 0.0
 		_swing_timer = 0.22

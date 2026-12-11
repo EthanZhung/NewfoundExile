@@ -90,6 +90,20 @@ static func get_held_sprite(icon_key: String, orientation: String = "up") -> Dic
 	var sc := float(over.get("scale", cfg.get("scale", 0.84)))
 	return {"tex": tex, "grip_px": grip, "scale": sc}
 
+## WP-004: armed animation set for this job + weapon icon, or {} when the job
+## should keep its normal frames plus the floating weapon overlay.
+static func armed_set_for(job_id: String, icon_key: String) -> Dictionary:
+	_ensure_loaded()
+	if icon_key == "":
+		return {}
+	var sets: Variant = (_cfg.get("armed_sets", {}) as Dictionary).get(job_id, [])
+	if not (sets is Array):
+		return {}
+	for entry: Variant in sets:
+		if entry is Dictionary and icon_key in (entry.get("icons", []) as Array):
+			return entry
+	return {}
+
 static func get_style(style_name: String) -> Dictionary:
 	_ensure_loaded()
 	var styles: Dictionary = _cfg.get("styles", {})
