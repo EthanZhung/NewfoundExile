@@ -10,6 +10,8 @@ const SafeMath = preload("res://scripts/core/safe_math.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const HandAnchors = preload("res://scripts/equipment/hand_anchors.gd")
+const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 
 signal inventory_changed
 signal equipment_changed(equipment_slots: Dictionary)
@@ -106,6 +108,10 @@ var _swing_timer: float = 0.0
 var _swing_uses_body_attack: bool = false
 var _swing_arc_spawned: bool = false
 var _swing_aim_dir: Vector2 = Vector2.DOWN
+var _swing_duration: float = TOOL_SWING_DURATION
+var _hold_style_name: String = "one_hand"
+var _hold_style: Dictionary = {}
+var _weapon_orientation: String = "up"
 var _attack_timer: float = 0.0
 var _jump_timer: float = 0.0
 var _hurt_flash_timer: float = 0.0
@@ -256,7 +262,7 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 	elif _attack_timer > 0.0 and not want_unarmed and new_frames.has_animation("attack_" + _facing):
 		_play_anim("attack_" + _facing)
 	elif _swing_timer > 0.0 and _swing_uses_body_attack and want_unarmed and new_frames.has_animation("attack_" + _facing):
-		_play_anim("attack_" + _facing, 1.25)
+		_play_anim("attack_" + _facing, float(_hold_style.get("anim_speed", 1.25)))
 	else:
 		_attack_timer = 0.0
 		_play_anim("idle_" + _facing)
@@ -787,6 +793,9 @@ func _refresh_held_tool() -> void:
 			_tool_sprite.scale = Vector2(s, s)
 			_tool_sprite.position = Vector2(2.0, -2.0)
 
+	_weapon_orientation = str(grip.get("orientation", "up")) if not grip.is_empty() else "up"
+	_hold_style_name = WeaponHoldStyles.style_name_for(icon_key, info, grip)
+	_hold_style = WeaponHoldStyles.get_style(_hold_style_name)
 	_tool_sprite.visible = true
 	_update_held_tool_pose(false)
 
@@ -838,15 +847,11 @@ func _update_offhand_pose(is_moving: bool) -> void:
 	if not _offhand_sprite.visible or _offhand_sprite.texture == null:
 		_refresh_offhand_sprite()
 		return
-	var pose: Dictionary = _get_hand_pose(_facing, true)
-	var hand_pos: Vector2 = pose["pos"]
-	var jump_lift := 0.0
-	if _jump_timer > 0.0:
-		var jt := 1.0 - (_jump_timer / JUMP_DURATION)
-		jump_lift = -sin(jt * PI) * 11.5
-	var bob_y := sin(_hand_bob_time + PI) * 1.1 if is_moving else sin(_hand_bob_time * 0.35 + PI) * 0.35
-	_offhand_sprite.position = Vector2(-hand_pos.x * 0.92, hand_pos.y + 1.5 + bob_y + jump_lift)
-	_offhand_sprite.z_index = 3 if _facing in ["n", "ne", "nw"] else 5
+	var hand := _get_weapon_hand(is_moving)
+	var hand_pos: Vector2 = hand["pos"]
+	# Shield sits on the opposite arm: mirror the weapon fist around the body centre line.
+	_offhand_sprite.position = Vector2(-hand_pos.x * 0.92, hand_pos.y + 1.5)
+	_offhand_sprite.z_index = 3 if HandAnchors.is_back_facing(_facing) else 5
 
 func _get_hand_pose(dir: String, is_tool_or_wpn: bool) -> Dictionary:
 	# Pixel-verified 8-direction fist anchors for unified 110x99 (offset (0,-25), scale 0.84) sprites
@@ -939,65 +944,153 @@ func _update_held_tool_pose(is_moving: bool) -> void:
 	var cat: String = str(info.get("category", ""))
 	var is_tool_or_wpn := (cat == "weapon" or cat == "class_weapon")
 
-	if _swing_timer > 0.0 and _swing_uses_body_attack and _sprite != null and String(_sprite.animation).begins_with("attack_"):
-		var f0: int = clampi(_sprite.frame, 0, 5)
-		var f1: int = mini(5, f0 + 1)
-		var prog: float = clampf(_sprite.frame_progress, 0.0, 1.0)
-		var p0: Dictionary = PixelArt.get_tool_swing_pose(job_id, _facing, f0)
-		var p1: Dictionary = PixelArt.get_tool_swing_pose(job_id, _facing, f1)
-		if not p0.is_empty():
-			var pos0: Vector2 = p0["pos"]
-			var rot0: float = float(p0["rot"])
-			var flip0: bool = bool(p0["flip_x"])
-			var z0: int = int(p0["z"])
-			var final_pos := pos0
-			var final_rot := rot0
-			if not p1.is_empty() and f1 != f0:
-				var pos1: Vector2 = p1["pos"]
-				var rot1: float = float(p1["rot"])
-				var flip1: bool = bool(p1["flip_x"])
-				final_pos = pos0.lerp(pos1, prog)
-				if flip0 == flip1:
-					final_rot = lerp_angle(rot0, rot1, prog)
-			_tool_pivot.position = final_pos
-			_tool_pivot.scale.x = -1.0 if flip0 else 1.0
-			_tool_pivot.rotation = final_rot
-			_tool_pivot.z_index = z0
-			if f0 >= 3 and not _swing_arc_spawned:
-				_swing_arc_spawned = true
-				_spawn_swing_arc(item_id)
+	# Legacy jobs (in-sprite weapons, measured swing poses, no per-frame anchors) keep the
+	# hand-measured one-handed swing they were tuned with.
+	if is_tool_or_wpn and not HandAnchors.has_job(job_id) and _hold_style_name == "one_hand" \
+			and _swing_timer > 0.0 and _swing_uses_body_attack and _sprite != null \
+			and String(_sprite.animation).begins_with("attack_"):
+		if _apply_legacy_swing_pose(item_id):
 			return
 
-	var pose: Dictionary = _get_hand_pose(_facing, is_tool_or_wpn)
-	var hand_pos: Vector2 = pose["pos"]
-	var flip_x: bool = bool(pose["flip_x"])
-	var rest_rot: float = float(pose["rot"])
-	var z_val: int = int(pose["z"])
+	var hand := _get_weapon_hand(is_moving)
+	var hand_pos: Vector2 = hand["pos"]
+	var flip_x: bool = bool(hand["flip_x"])
+	_tool_pivot.z_index = int(hand["z"])
+	_tool_pivot.position = hand_pos
 
+	if not is_tool_or_wpn:
+		_tool_sprite.self_modulate = Color.WHITE
+		_tool_pivot.scale = Vector2(-1.0 if flip_x else 1.0, 1.0)
+		var local_rot := 0.0
+		if _swing_timer > 0.0:
+			var t := 1.0 - (_swing_timer / 0.22)
+			local_rot = lerpf(-1.05, 1.35, ease(t, 0.55))
+		elif is_moving:
+			local_rot = sin(_hand_bob_time) * 0.11
+		_tool_pivot.rotation = -local_rot if flip_x else local_rot
+		return
+
+	if _hold_style.is_empty():
+		_hold_style = WeaponHoldStyles.get_style(_hold_style_name)
+	var style := _hold_style
+	var rest_rot := WeaponHoldStyles.rest_rot(style, _facing)
+	var facing_vec := _facing_vector()
+	var rest_local := rest_rot
+	if bool(style.get("rest_aim", false)):
+		rest_local = _aim_local_angle(facing_vec) + rest_rot
+	var fwd_dir := facing_vec
+	var local_rot := rest_local
+	var fwd := float(style.get("rest_fwd", 0.0))
+	var lift := 0.0
+	var scale_mult := 1.0
+	var glow := 0.0
+
+	if _swing_timer > 0.0 and _swing_duration > 0.0:
+		var t := clampf(1.0 - (_swing_timer / _swing_duration), 0.0, 1.0)
+		var k := WeaponHoldStyles.sample(WeaponHoldStyles.keys_for(style, _facing), t)
+		var aim_vec := _swing_aim_dir if _swing_aim_dir.length() > 0.01 else facing_vec
+		fwd_dir = aim_vec.normalized()
+		if bool(style.get("aim", false)):
+			var aim_rot := _aim_local_angle(aim_vec) + float(k["rot"])
+			var w := float(k["aim"])
+			local_rot = aim_rot if w >= 0.999 else lerp_angle(rest_local, aim_rot, w)
+		else:
+			local_rot = float(k["rot"])
+			# Wind-ups that tip the weapon back over the shoulder go behind the body.
+			if _facing in ["e", "w"] and local_rot < WeaponHoldStyles.follow_value("behind_rot", -0.8):
+				_tool_pivot.z_index = 3
+		fwd += float(k["fwd"])
+		lift += float(k["lift"])
+		scale_mult = float(k["scale"])
+		glow = float(k["glow"])
+		if bool(style.get("swing_arc", false)) and not _swing_arc_spawned and t >= float(style.get("arc_t", 0.6)):
+			_swing_arc_spawned = true
+			_spawn_swing_arc(item_id, float(style.get("arc_scale", 1.0)))
+	elif is_moving:
+		local_rot += sin(_hand_bob_time) * float(style.get("walk_sway", 0.1))
+
+	_tool_pivot.position = hand_pos + fwd_dir * fwd + Vector2(0.0, -lift)
+	_tool_pivot.scale = Vector2((-1.0 if flip_x else 1.0) * scale_mult, scale_mult)
+	_tool_pivot.rotation = -local_rot if flip_x else local_rot
+	var g := 1.0 + maxf(0.0, glow)
+	_tool_sprite.self_modulate = Color(g, g, g, 1.0)
+
+## Where the weapon fist is right now. Uses the per-frame anchors of the playing animation
+## (blended towards the next frame) when the job has them, otherwise the legacy
+## per-direction anchors with a synthetic walk bob / jump lift.
+func _get_weapon_hand(is_moving: bool) -> Dictionary:
+	var side := HandAnchors.weapon_side(_facing)
+	var z := 3 if HandAnchors.is_back_facing(_facing) else 5
+	if HandAnchors.has_job(job_id) and _sprite != null:
+		var anim := String(_sprite.animation)
+		var p: Variant = HandAnchors.get_anchor(job_id, gender, anim, _sprite.frame, _sprite.frame_progress, anim.begins_with("walk_"))
+		if p == null:
+			p = HandAnchors.get_rest_anchor(job_id, gender, _facing)
+		if p != null:
+			var pos: Vector2 = p
+			if anim.begins_with("idle_"):
+				pos.y += sin(_hand_bob_time * 0.35) * WeaponHoldStyles.follow_value("idle_breath_px", 0.4)
+			return {"pos": pos, "flip_x": side < 0, "z": z}
+	var pose: Dictionary = _get_hand_pose(_facing, true)
 	var jump_lift := 0.0
 	if _jump_timer > 0.0:
 		var jt := 1.0 - (_jump_timer / JUMP_DURATION)
 		jump_lift = -sin(jt * PI) * 11.5
+	var bob_amp := WeaponHoldStyles.follow_value("legacy_walk_bob_px", 1.3)
+	var bob_y := sin(_hand_bob_time) * bob_amp if is_moving else sin(_hand_bob_time * 0.35) * 0.4
+	return {"pos": (pose["pos"] as Vector2) + Vector2(0.0, bob_y + jump_lift), "flip_x": bool(pose["flip_x"]), "z": int(pose["z"])}
 
-	var bob_y := sin(_hand_bob_time) * 1.3 if is_moving else sin(_hand_bob_time * 0.35) * 0.4
-	_tool_pivot.position = hand_pos + Vector2(0.0, bob_y + jump_lift)
-	_tool_pivot.z_index = z_val
-	_tool_pivot.scale.x = -1.0 if flip_x else 1.0
+## Weapon angle (pivot-local, before mirroring) that points the weapon along `dir`.
+## Straight up/down aims are pushed outwards so guns and lances never point into the body.
+func _aim_local_angle(dir: Vector2) -> float:
+	var side := float(HandAnchors.weapon_side(_facing))
+	var v := dir.normalized() if dir.length() > 0.001 else Vector2(1.0, 0.0)
+	v = Vector2(v.x * side, v.y)
+	var min_side := WeaponHoldStyles.follow_value("aim_min_side", 0.45)
+	if v.x < min_side:
+		v.x = min_side
+	v = v.normalized()
+	var a := v.angle()
+	if _weapon_orientation == "up":
+		a += PI * 0.5
+	return a
 
-	if _swing_timer > 0.0:
-		var t := 1.0 - (_swing_timer / 0.22)
-		var swing_local := lerpf(-1.05, 1.35, ease(t, 0.55))
-		if _facing in ["n", "ne", "nw"]:
-			swing_local = lerpf(-1.25, 0.55, ease(t, 0.55))
-		elif _facing in ["s", "se", "sw"]:
-			swing_local = lerpf(-0.65, 1.50, ease(t, 0.55))
-		_tool_pivot.rotation = -swing_local if flip_x else swing_local
-	else:
-		var walk_sway := sin(_hand_bob_time) * 0.11 if is_moving else 0.0
-		var local_rot := rest_rot + walk_sway
-		_tool_pivot.rotation = -local_rot if flip_x else local_rot
+func _apply_legacy_swing_pose(item_id: String) -> bool:
+	var f0: int = clampi(_sprite.frame, 0, 5)
+	var f1: int = mini(5, f0 + 1)
+	var prog: float = clampf(_sprite.frame_progress, 0.0, 1.0)
+	var p0: Dictionary = PixelArt.get_tool_swing_pose(job_id, _facing, f0)
+	var p1: Dictionary = PixelArt.get_tool_swing_pose(job_id, _facing, f1)
+	if p0.is_empty():
+		return false
+	var final_pos: Vector2 = p0["pos"]
+	var final_rot := float(p0["rot"])
+	var flip0 := bool(p0["flip_x"])
+	if not p1.is_empty() and f1 != f0:
+		final_pos = final_pos.lerp(p1["pos"], prog)
+		if flip0 == bool(p1["flip_x"]):
+			final_rot = lerp_angle(final_rot, float(p1["rot"]), prog)
+	_tool_pivot.position = final_pos
+	_tool_pivot.scale = Vector2(-1.0 if flip0 else 1.0, 1.0)
+	_tool_pivot.rotation = final_rot
+	_tool_pivot.z_index = int(p0["z"])
+	_tool_sprite.self_modulate = Color.WHITE
+	if f0 >= 3 and not _swing_arc_spawned:
+		_swing_arc_spawned = true
+		_spawn_swing_arc(item_id)
+	return true
 
-func _spawn_swing_arc(item_id: String) -> void:
+## Starts the visual weapon swing for the current hold style and returns the body attack
+## animation speed to use.
+func _start_weapon_swing() -> float:
+	_swing_duration = float(_hold_style.get("duration", TOOL_SWING_DURATION))
+	_swing_timer = _swing_duration
+	return float(_hold_style.get("anim_speed", 1.25))
+
+func get_weapon_hold_style() -> String:
+	return _hold_style_name
+
+func _spawn_swing_arc(item_id: String, scale_mult: float = 1.0) -> void:
 	if not is_inside_tree():
 		return
 	var arc := Sprite2D.new()
@@ -1033,6 +1126,7 @@ func _spawn_swing_arc(item_id: String) -> void:
 		tint = Color(0.75, 0.95, 1.0, 0.90)
 	elif item_id == "copper_sword":
 		tint = Color(1.0, 0.74, 0.40, 0.90)
+	arc.scale *= scale_mult
 	arc.modulate = tint
 	add_child(arc)
 
@@ -1194,7 +1288,7 @@ func _physics_process(delta: float) -> void:
 	elif _attack_timer > 0.0 and not _using_unarmed_frames:
 		_play_anim("attack_" + _facing, 1.0)
 	elif _swing_timer > 0.0 and _swing_uses_body_attack:
-		_play_anim("attack_" + _facing, 1.25)
+		_play_anim("attack_" + _facing, float(_hold_style.get("anim_speed", 1.25)))
 	elif _swing_timer > 0.0:
 		if aim_vec.length() > 4.0:
 			_facing = _vec_to_dir8(aim_vec)
@@ -1307,11 +1401,11 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 	if overlay_weapon_swing:
 		_apply_character_frames(false)
 		_attack_timer = 0.0
-		_swing_timer = TOOL_SWING_DURATION
+		var swing_anim_speed := _start_weapon_swing()
 		_swing_uses_body_attack = true
 		_swing_arc_spawned = false
 		_swing_aim_dir = aim_dir
-		_play_anim("attack_" + _facing, 1.25, true)
+		_play_anim("attack_" + _facing, swing_anim_speed, true)
 		_update_held_tool_pose(false)
 	elif using_default_wpn:
 		_apply_character_frames(false)
@@ -1425,8 +1519,10 @@ func try_use_active_skill() -> bool:
 						if bool(res.get("hit", false)):
 							hit_count += 1
 			_celebrate(accent)
-			_swing_timer = TOOL_SWING_DURATION
+			_start_weapon_swing()
 			_swing_uses_body_attack = true
+			_swing_arc_spawned = false
+			_swing_aim_dir = _facing_vector()
 			_play_anim("attack_" + _facing, 1.4, true)
 			_float_message("%s!" % skill_name, accent, 18)
 			status_message.emit("施放【%s】造成 %d 段命中！" % [skill_name, hit_count])
@@ -1446,8 +1542,10 @@ func try_use_active_skill() -> bool:
 					if bool(res.get("hit", false)):
 						hit_count += 1
 			_celebrate(accent)
-			_swing_timer = TOOL_SWING_DURATION
+			_start_weapon_swing()
 			_swing_uses_body_attack = true
+			_swing_arc_spawned = false
+			_swing_aim_dir = _facing_vector()
 			_play_anim("attack_" + _facing, 1.3, true)
 			_float_message("%s!" % skill_name, accent, 18)
 			status_message.emit("施放【%s】貫通 %d 個敵人！" % [skill_name, hit_count])
@@ -1462,8 +1560,10 @@ func try_use_active_skill() -> bool:
 				var spread := -0.06 if i == 0 else 0.06
 				_spawn_wind_projectile(aim_dir.rotated(spread), dmg, false, class_spec, dmg_mult)
 			_celebrate(accent)
-			_swing_timer = TOOL_SWING_DURATION
+			_start_weapon_swing()
 			_swing_uses_body_attack = true
+			_swing_arc_spawned = false
+			_swing_aim_dir = _facing_vector()
 			_play_anim("attack_" + _facing, 1.25, true)
 			_float_message("%s!" % skill_name, accent, 18)
 			status_message.emit("施放【%s】連續射擊 2 發！" % skill_name)
@@ -1513,8 +1613,10 @@ func try_use_active_skill() -> bool:
 					if bool(res2.get("hit", false)):
 						hit_count += 1
 			_celebrate(accent)
-			_swing_timer = TOOL_SWING_DURATION
+			_start_weapon_swing()
 			_swing_uses_body_attack = true
+			_swing_arc_spawned = false
+			_swing_aim_dir = _facing_vector()
 			_play_anim("attack_" + _facing, 1.2, true)
 			_float_message("%s!" % skill_name, accent, 18)
 			status_message.emit("施放【%s】命中 %d 個目標！" % [skill_name, hit_count])

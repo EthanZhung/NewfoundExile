@@ -136,6 +136,7 @@
 | V2-001 | P0 | 盤點本次變更及原任務影響 | AUD-001, AUD-002 | DONE | 核對等級/職業/輸入/技能/裝備實作及進度；寫回規格、決策與 `SYSTEM_PRODUCTION_PLAN.md`，不覆蓋使用者檔案（見 LOG-006） |
 | LV-150 | P0 | 角色等級 150 上限與存檔 | V2-001, CORE-002, STAT-002 | DONE | 149→150、連升累計 745 點、滿級 `EXP MAX` 與百萬經驗鎖定、Account Save v3 與舊檔遷移保留配點（`verify_stats_and_lv150.gd` 52/52 PASS，見 LOG-013） |
 | WP-001 | P0 | 六職業武器分類與資料驗證 | V2-001, EQ-001 | DONE | `JobSystem` + `ItemDB` 收斂至 `jobs_config.json` 單一來源；保留 `bot_roster.gd` 舊三職相容至 `PR-16`（`verify_jobs_four_tiers.gd` 137/137 PASS，見 LOG-015） |
+| WP-002 | P1 | 武器手持優化：逐格手部錨點＋七種握法 | WP-001, EQ-001 | REVIEW | V2 七職男女 × 8 向 × idle/walk/attack/jump 逐格錨點（`hand_anchors.json`，`tools/gen_hand_anchors.gd` 自動產生、`hand_anchor_overrides.json` 手調）；武器依 `data/config/weapon_hold_styles.json` 分單手/重武器/突刺/法杖/法書/槍械/投擲；`verify_weapon_hold.gd` 128/128；待負責人實機目視驗收 |
 | JOB-001 | P0 | 四轉門檻及解鎖狀態 | LV-150, WP-001, CORE-002 | DONE | 10/30/60/100 四階順序推進、禁跳轉與禁重複解鎖、保留低階技能與 Account Save v3 持久化（`verify_jobs_four_tiers.gd` 137/137 PASS，見 LOG-015） |
 | JOB-002 | P1 | 轉職 NPC 及四轉流程整合 | JOB-001, WORLD-001 | DONE | 六村教官單職一至四轉對話卡、技能解鎖預覽、跨職教官拒轉與 Lv.0 新手武器禁穿提示（`verify_jobs_four_tiers.gd` + Forward+ `PR09_LIVE_SMOKE` 11/11 PASS，見 LOG-015） |
 | SK-CORE-01 | P0 | 技能資料、共用施放與冷卻 | JOB-001, STAT-001 | READY | 解鎖/武器/目標檢查、資料合法、冷卻、基礎傷害及時間管理 |

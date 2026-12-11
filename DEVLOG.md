@@ -27,11 +27,20 @@
 | **UX-6JOBS — 動態互動提示、教官限定轉職、地下城傳送與 V2 六職業八向動畫整合** | 移除 `[E]` 寫死提示與遠端切圖／轉職／倉庫按鈕、移除全地圖轉職祭壇改由各村教官單職轉職、新增地下城／天空之城傳送 NPC 與返回傳送點、匯入 V2 六職業男女共 2,304 張八向動畫並原生接線六職業存檔與手持武器，11 支功能／資產／UX 測試 1,031/1,031 PASS | ✅ 已完成 |
 | **PR-09 — Phase 2 六職業資料收斂、四階轉職（10/30/60/100）與六村教官整合** | `JobSystem` 四階順序狀態機與武器分類收斂至 `jobs_config.json`、`Player`／`AccountSave` v3 持久化 `job_tier` 與 `unlocked_skill_ids`、六村教官對話卡一至四轉與技能預覽，全套 1,155 checks（`verify_jobs_four_tiers.gd` 137/137）與 Forward+ `PR09_LIVE_SMOKE` 11/11 PASS | 🔎 待審查（實作與驗證完成） |
 | **PR-10 — Phase 3 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式** | `EquipmentInstance`／`EquipmentGenerator`／`EquipmentTooltip`、14 把 V2 武器＋6 件全職防具飾品、7 部位裝備欄與非色彩品質徽章、古代漸層與 `reduced_ancient_vfx` 存檔開關，全套 1,265 checks（`verify_equipment_7slots.gd` 90/90，`gen_10k_equips_ms=55.65 ms`）與 Forward+ `PR10_LIVE_SMOKE` 21/21 PASS | 🔎 待審查（實作與驗證完成） |
+| **WP-002 — 武器手持優化：逐格手部錨點與七種握法** | V2 七職男女 2,128 格自動手部錨點（可手調覆寫）、武器跟隨每格動畫的手、單手／重武器／突刺／法杖／法書／槍械／投擲七種握法與攻擊動作、`verify_weapon_hold.gd` 128/128 | 🔎 待審查（待實機目視驗收） |
 | **Phase 3～6 後續（PR-11～21）** | 鍛造強化／分解／鑑定重鑄、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-11（民國 115-12-11）— WP-002 武器手持優化：逐格手部錨點與七種握法
+- **目標**：讓 V2 六職業＋初心者手上的武器在 8 個方向、走路／待機／攻擊／跳躍的每一格都貼著拳頭，並依武器種類有不同的握法與攻擊動作。
+- **主要異動檔案**：
+  - 新增：`tools/gen_hand_anchors.gd`、`assets/characters/hand_anchors.json`、`assets/characters/hand_anchor_overrides.json`、`scripts/equipment/hand_anchors.gd`、`data/config/weapon_hold_styles.json`、`scripts/equipment/weapon_hold_styles.gd`、`tools/capture_weapon_poses.gd`、`tools/verify_weapon_hold.gd`。
+  - 修改：`scripts/player.gd`（手持姿勢、揮動時長、盾牌位置）、`tools/run_all_checks.ps1`。
+- **調整方式**：位置不準時，在 `hand_anchor_overrides.json` 依 `jobs/<職業>/<male|female>/<動畫>_<方向>` 填入每格 `[x, y]`；握法角度與攻擊節奏改 `weapon_hold_styles.json`；換新角色圖後重跑 `godot --headless --path . --script res://tools/gen_hand_anchors.gd`。
+- **驗證**：全部 15 支單元腳本通過（`verify_weapon_hold.gd` 128/128）；對照圖以 `tools/capture_weapon_poses.gd` 產生並目視檢查。
 
 ### 2026-12-11（民國 115-12-11）— PR-10 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式（`EQ-001`～`EQ-004`）
 - **目標**：建立 7 部位裝備快照模型（武器限職業；衣服、褲子、鞋子、手套、耳環、戒指全職業通用）與七品質權重生成器，接入 `I` 背包 7 格穿脫與非色彩辨識提示卡，並實作古代裝備彩色漸層與可持久化之「減少特效靜態模式」，同時維持既有全部 13 支回歸腳本與圓盾／快捷欄武器相容性。

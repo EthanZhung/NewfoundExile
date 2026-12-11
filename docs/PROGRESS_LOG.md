@@ -302,3 +302,16 @@ Git commit 或差異位置（如有）：
     - `bench_baseline.gd`（5 輪取樣，`errors=0`、`moved_entities=206`）：`step_p50=11.776 ms`、`switch_p50=584.861 ms`、`village_p50=221.127 ms`（同機電池／背景負載狀態下 `verify_onboarding.gd` 為 28,710 ms，約為 `PR-01` 基線 1.68 倍）。
   - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060，1541×866）：實測 Lv.25 戰士穿齊七部位七品質裝備、檢視古代雙手大劍提示卡與卸下按鈕、檢視傳奇忍者匕首跨職紅色警訊、切換系統選單「減少特效靜態模式：開」、驗證 `S` 能力值表同步更新（HP 100/307 不自動回滿、ATK 153、DEF 142、HIT 994、EVA 161）與地面古代裝備標籤（`PR10_LIVE_SMOKE` 21/21 PASS，4 張實機截圖目視無裁切、0 腳本錯誤）。
 - 解鎖相依：`PR-11`（`ENH-001`～`003`）、`PR-13`（`SK-CORE-01`～`06`）與 `AFX-001`／`DUN-001`／`LOOT-001`／`AUTO-001` 均已解除硬相依；下一個建議任務為 `PR-11`（強化石掉落與 `O` 鍛造 `[強化]`／`[分解]` 分頁）。
+
+## 紀錄 LOG-017｜2026-12-11｜WP-002 武器手持優化：逐格手部錨點與七種握法（`DEC-311` 提議中）
+
+- 任務 ID：`WP-002`（`TODO → REVIEW`，分支 `claude/project-thread-5x6b4n` 堆疊於 `PR-10` `372f3f9` 之上，待負責人實機目視驗收）。
+- 問題：V2 六職業＋初心者角色圖皆為空手繪製，武器為疊加圖層；但手部位置只替舊 4 職業（初心者舊圖、劍士、斥候、風術師）量測，V2 職業全部借用初心者數值且每個方向只有一個固定點，走路／攻擊時武器浮在手外；攻擊揮法也全部共用初心者單手揮砍。
+- 實作摘要：
+  - 新增 `tools/gen_hand_anchors.gd`：從角色臉部取膚色調色盤，於手臂帶找出武器側拳頭（手套／包手角色自動改用輪廓邊緣），再以方向靜止拳位剔除誤判、走路循環做循環中值＋平滑，輸出 `assets/characters/hand_anchors.json`（7 職 × 男女 × 8 向 × idle/walk/attack/jump，共 2,128 格）；`--sheets=` 參數輸出偵測對照圖。
+  - 新增 `scripts/equipment/hand_anchors.gd`：讀取錨點並合併 `hand_anchor_overrides.json`（手調覆寫，產生器不會覆蓋），提供逐格＋幀間插值查詢。
+  - 新增 `data/config/weapon_hold_styles.json` 與 `scripts/equipment/weapon_hold_styles.gd`：7 種握法（`one_hand`、`heavy`、`thrust`、`caster`、`tome`、`gun`、`throw`），各自定義靜止角度、走路擺動、攻擊時長、身體攻擊動畫速度、關鍵影格（旋轉／前推／抬升／縮放／發光／對準瞄準線），並依武器圖示或握點方向自動選用。
+  - 更新 `scripts/player.gd`：`_update_held_tool_pose()` 改為「目前動畫影格的拳頭位置＋握法關鍵影格」；背向時武器畫在身後、西向自動鏡像、側面重武器後拉時藏到身後；`_start_weapon_swing()` 統一普攻與技能的揮動時長；舊職業保留原量測姿勢；盾牌同樣跟隨逐格拳位。
+  - 新增 `tools/capture_weapon_poses.gd`（需非 headless 渲染）輸出各職業 8 向 × 走路／待機／攻擊的對照圖；新增 `tools/verify_weapon_hold.gd`（128 項）並接入 `tools/run_all_checks.ps1`。
+- 驗證結果（Linux Godot 4.7.2-stable headless，雲端環境）：全部 15 支單元腳本 Exit 0（`verify_weapon_hold.gd` 128/128、`verify_equipment_7slots.gd` 90/90、`verify_ux_and_six_jobs.gd` 17/17、`verify_base_regression.gd` 142/142 等）；`verify_combat_math.gd` 效能門檻受雲端主機負載影響曾出現 1 次 `51.2 ms > 50 ms`（未改動戰鬥程式），重跑通過。llvmpipe OpenGL 渲染對照圖目視檢查 11 組職業／武器。
+- 尚未驗證／風險：未於 Windows Forward+ 實機遊玩驗收；`DEC-310` 後舊三職實際不再使用，但相容路徑保留；部分背向（n/ne/nw）與長袍角色的錨點為估計值，可於 `hand_anchor_overrides.json` 微調。外部鏡像 `../開發日誌/` 位於負責人本機，本輪未同步。
