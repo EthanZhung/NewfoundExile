@@ -16,6 +16,7 @@ func setup(p_item_id: String, p_amount: int, pos: Vector2, delay: float = 0.25) 
 	item_id = p_item_id
 	amount = p_amount
 	global_position = pos
+	reset_physics_interpolation()
 	var ang := randf() * TAU
 	_vel = Vector2(cos(ang), sin(ang)) * randf_range(48.0, 100.0)
 

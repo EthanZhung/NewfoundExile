@@ -306,6 +306,14 @@
       }
     }
   ],
+  "player_movement": {
+    "acceleration_px_s2": 1800.0,
+    "deceleration_px_s2": 2400.0,
+    "facing_hysteresis_deg": 10.0,
+    "mouse_follow_deadzone_px": 14.0,
+    "walk_anim_scale_min": 0.6,
+    "walk_anim_scale_max": 1.6
+  },
   "atlas_dungeon": {
     "drop_rate": 0.02,
     "max_gen_retries": 20,

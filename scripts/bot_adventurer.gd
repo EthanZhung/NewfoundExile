@@ -466,6 +466,7 @@ func _try_rejoin() -> void:
 	if cell == _world.INVALID_BOT_CELL:
 		return
 	global_position = _world.tile_to_world(cell)
+	reset_physics_interpolation()
 	_knockback = Vector2.ZERO
 	velocity = Vector2.ZERO
 	_stuck_time = 0.0
@@ -537,6 +538,7 @@ func _respawn() -> void:
 			return
 		cell = choices[0]
 	global_position = _world.tile_to_world(cell)
+	reset_physics_interpolation()
 	_progress_position = global_position
 	hp = max_hp
 	_state = State.FOLLOW if in_party else State.PATROL

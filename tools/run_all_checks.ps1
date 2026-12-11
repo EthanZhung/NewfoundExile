@@ -44,7 +44,8 @@ $unitScripts = @(
     'tools/verify_input_bindings.gd',
     'tools/verify_login_flow.gd',
     'tools/verify_stats_and_lv150.gd',
-    'tools/verify_ux_and_six_jobs.gd'
+    'tools/verify_ux_and_six_jobs.gd',
+    'tools/verify_movement_smoothness.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

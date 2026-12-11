@@ -25,11 +25,20 @@
 | **ART-B1B2 — V2 批次 1（裝備／基礎道具）與批次 2（26 招技能／2 召喚物）整合** | 驗收並匯入 66 張 RGBA8 像素圖與 V2 `weapon_grips.json`，接上 `PixelArt`（含 `get_skill_icon`、`get_summon_sprite_frames`）、6 把 Lv.0 新手武器正式圖與手持 256px 縮放修正，全套 1,017 項與 Forward+ 實機通過 | ✅ 已完成 |
 | **PR-08 — Phase 2 Lv.150 上限、每級 5 點自由配點與 `S` 能力值表** | Lv.150 等級封頂（顯示 `MAX`）、每級 5 點自由配點（滿級累計 745 點，加 MaxHP 不回滿 HP）、實戰接線 `StatCalculator` 與 `CombatResolver`（含等差 ±10%）、`StatPanel` 顯示全 12 項屬性與 Account Save v3 持久化，全套 1,070 項與 Forward+ 實機通過 | ✅ 已完成 |
 | **UX-6JOBS — 動態互動提示、教官限定轉職、地下城傳送與 V2 六職業八向動畫整合** | 移除 `[E]` 寫死提示與遠端切圖／轉職／倉庫按鈕、移除全地圖轉職祭壇改由各村教官單職轉職、新增地下城／天空之城傳送 NPC 與返回傳送點、匯入 V2 六職業男女共 2,304 張八向動畫並原生接線六職業存檔與手持武器，11 支功能／資產／UX 測試 1,031/1,031 PASS | ✅ 已完成 |
+| **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **Phase 2～6 後續（PR-09～21）** | 六職四轉與教官、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-11（民國 115-12-11）— SMOOTH-001 角色移動與動畫流暢度
+- **目標**：消除角色移動與動畫卡頓：高刷新率螢幕抖動、瞬間起停、八向換向時步伐重播與方向閃爍、按住滑鼠時角色亂轉。
+- **主要異動檔案**：
+  - 新增：`tools/verify_movement_smoothness.gd`（19 項檢查）。
+  - 修改：`project.godot`、`scenes/player.tscn`、`data/config/world_config.json`、`scripts/player.gd`、`scripts/main.gd`、`scripts/bot_adventurer.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/loot_drop.gd`、`scripts/wind_projectile.gd`、`scripts/floating_text.gd`、`scripts/world.gd`、`tools/run_all_checks.ps1`。
+  - 文件：`docs/PROGRESS_LOG.md`（`LOG-017`）、`docs/TASK_BOARD.md`、`docs/DECISIONS.md`（`DEC-311`）。
+- **驗證結果（Godot 4.7.2-stable 無頭）**：`verify_movement_smoothness.gd` 19/19 PASS，其餘 12 支既有腳本全數 Exit 0；Windows 實機手感尚未驗證。
 
 ### 2026-12-07（民國 115-12-07）— UX 互動改造、教官限定轉職、地下城傳送與 V2 六職業八向動畫匯入
 - **目標**：修正實機遊玩回饋的按鍵誤導與遠端按鈕問題，徹底落實各村教官單職轉職與場內傳送 NPC／返回傳送點體驗，並完成 V2 六大職業（戰士、忍者、槍騎兵、機械師、德魯伊、魔法師）男女八方向動作動畫全面匯入與原生接線。

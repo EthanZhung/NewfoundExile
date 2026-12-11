@@ -31,6 +31,13 @@ const ATTACK_DURATION := 0.44
 const TOOL_SWING_DURATION := 0.36
 const DEATH_DURATION := 1.05
 const MOVE_ARRIVAL_TOLERANCE := 6.0
+# Movement feel defaults; overridable via data/config/world_config.json -> player_movement
+const DEFAULT_MOVE_ACCEL := 1800.0
+const DEFAULT_MOVE_DECEL := 2400.0
+const DEFAULT_FACING_HYSTERESIS_DEG := 10.0
+const DEFAULT_MOUSE_FOLLOW_DEADZONE := 14.0
+const DEFAULT_WALK_ANIM_SCALE_MIN := 0.6
+const DEFAULT_WALK_ANIM_SCALE_MAX := 1.6
 
 signal progression_changed(level: int, exp: int, exp_to_next: int, gold: int)
 signal leveled_up(new_level: int, unlocked_job_advance: bool)
@@ -62,11 +69,13 @@ var ui_modal_open := false:
 		ui_modal_open = value
 		if value:
 			velocity = Vector2.ZERO
+			_move_vel = Vector2.ZERO
 var transition_locked := false:
 	set(value):
 		transition_locked = value
 		if value:
 			velocity = Vector2.ZERO
+			_move_vel = Vector2.ZERO
 		else:
 			_await_world_release = Input.is_action_pressed("primary_action")
 
@@ -110,6 +119,8 @@ var last_combat_time: float = 0.0
 var last_attacker_enemy: WeakRef = null
 var _hand_bob_time: float = 0.0
 var _knock_vel: Vector2 = Vector2.ZERO
+var _move_vel: Vector2 = Vector2.ZERO
+var _move_tuning: Dictionary = {}
 var _last_cell: Vector2i = Vector2i(-999, -999)
 var skill_cd: float = 0.0
 var skill_cd_max: float = 0.0
@@ -184,6 +195,7 @@ func _ready() -> void:
 		cam.zoom = Vector2(2.4, 2.4)
 		cam.position_smoothing_enabled = true
 		cam.position_smoothing_speed = 9.0
+		cam.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS # required by physics interpolation
 		add_child(cam)
 
 	reset_new_character()
@@ -432,12 +444,58 @@ func _play_anim(anim_name: String, speed_scale: float = 1.0, force_restart: bool
 		return
 	_sprite.speed_scale = speed_scale
 	if force_restart or _sprite.animation != anim_name or not _sprite.is_playing():
+		# Walk -> walk direction change: keep the stride phase instead of restarting at frame 0
+		var keep_phase := not force_restart and _sprite.is_playing() \
+			and String(_sprite.animation).begins_with("walk_") and anim_name.begins_with("walk_")
+		var prev_frame: int = _sprite.frame
+		var prev_progress: float = _sprite.frame_progress
 		_sprite.play(anim_name)
+		if keep_phase:
+			var fc := _sprite.sprite_frames.get_frame_count(anim_name)
+			if fc > 0:
+				_sprite.set_frame_and_progress(prev_frame % fc, prev_progress)
+
+const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 
 func _vec_to_dir8(v: Vector2) -> String:
-	const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 	var oct: int = int(round(v.angle() / (PI * 0.25))) & 7
 	return DIRS8[oct]
+
+## 8-direction facing with a hysteresis band: keeps `current` while `v` stays within
+## 22.5 deg + hysteresis of its center, so diagonal movement near a sector border does not flicker.
+func _vec_to_dir8_sticky(v: Vector2, current: String) -> String:
+	if v.length_squared() < 0.0001:
+		return current
+	var idx := DIRS8.find(current)
+	if idx >= 0:
+		var center := float(idx) * PI * 0.25
+		var hyst := deg_to_rad(_get_move_tuning("facing_hysteresis_deg", DEFAULT_FACING_HYSTERESIS_DEG))
+		if absf(angle_difference(center, v.angle())) <= PI * 0.125 + hyst:
+			return current
+	return _vec_to_dir8(v)
+
+func _get_move_tuning(key: String, default_val: float) -> float:
+	if _move_tuning.is_empty():
+		var raw: Variant = GameConfig.get_value("world", "player_movement", {}) if GameConfig != null else {}
+		_move_tuning = (raw as Dictionary).duplicate() if raw is Dictionary else {}
+		_move_tuning["_loaded"] = true
+	var val: Variant = _move_tuning.get(key, default_val)
+	if typeof(val) == TYPE_INT or typeof(val) == TYPE_FLOAT:
+		var f := float(val)
+		if not is_nan(f) and not is_inf(f) and f >= 0.0:
+			return f
+	return default_val
+
+## Teleport without the physics-interpolation smear and with the camera snapped to the new spot.
+func teleport_to(world_pos: Vector2) -> void:
+	global_position = world_pos
+	velocity = Vector2.ZERO
+	_move_vel = Vector2.ZERO
+	_knock_vel = Vector2.ZERO
+	reset_physics_interpolation()
+	var cam := get_node_or_null("Camera2D")
+	if cam is Camera2D:
+		(cam as Camera2D).reset_smoothing()
 
 func clear_mouse_move_target() -> void:
 	_has_move_target = false
@@ -894,6 +952,7 @@ func _spawn_swing_arc(item_id: String) -> void:
 	elif item_id == "copper_sword":
 		tint = Color(1.0, 0.74, 0.40, 0.90)
 	arc.modulate = tint
+	arc.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(arc)
 
 	var tw := arc.create_tween()
@@ -913,6 +972,7 @@ func get_selected_item_id() -> String:
 func _physics_process(delta: float) -> void:
 	if _is_dead:
 		_death_timer -= delta
+		_move_vel = Vector2.ZERO
 		velocity = _knock_vel
 		_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 500.0 * delta)
 		move_and_slide()
@@ -952,6 +1012,7 @@ func _physics_process(delta: float) -> void:
 	if ui_modal_open or transition_locked:
 		clear_mouse_move_target()
 		velocity = Vector2.ZERO
+		_move_vel = Vector2.ZERO
 		_knock_vel = Vector2.ZERO
 		_attack_timer = 0.0
 		_swing_timer = 0.0
@@ -967,6 +1028,7 @@ func _physics_process(delta: float) -> void:
 
 	var key_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var move_dir := Vector2.ZERO
+	var arrive_dist := INF
 	if key_dir.length() > 0.01:
 		clear_mouse_move_target()
 		move_dir = key_dir
@@ -985,14 +1047,21 @@ func _physics_process(delta: float) -> void:
 			else:
 				_locked_target = null
 		if _locked_target == null:
+			var hold_in_deadzone := false
 			if not _await_world_release and Input.is_action_pressed("primary_action") and _has_move_target:
-				_move_target = get_global_mouse_position()
-			if _has_move_target:
+				var hold_mouse := get_global_mouse_position()
+				# Cursor right on top of the character: pause instead of spinning around it
+				if hold_mouse.distance_to(global_position) <= _get_move_tuning("mouse_follow_deadzone_px", DEFAULT_MOUSE_FOLLOW_DEADZONE):
+					hold_in_deadzone = true
+				else:
+					_move_target = hold_mouse
+			if _has_move_target and not hold_in_deadzone:
 				var to_goal := _move_target - global_position
 				if to_goal.length() <= MOVE_ARRIVAL_TOLERANCE:
 					_has_move_target = false
 				else:
 					move_dir = to_goal.normalized()
+					arrive_dist = to_goal.length()
 
 	if computed_stats.is_empty():
 		recalculate_stats()
@@ -1009,14 +1078,34 @@ func _physics_process(delta: float) -> void:
 		_shadow.scale = Vector2.ONE
 		_shadow.modulate.a = 1.0
 
-	velocity = move_dir * cur_speed + _knock_vel
+	# Accelerate toward the desired velocity, brake when there is no input, and ease into
+	# click-to-move destinations (v = sqrt(2 * decel * d)) so arrival never overshoots.
+	var accel := _get_move_tuning("acceleration_px_s2", DEFAULT_MOVE_ACCEL)
+	var decel := _get_move_tuning("deceleration_px_s2", DEFAULT_MOVE_DECEL)
+	var desired_vel := move_dir * cur_speed
+	if arrive_dist < INF and decel > 0.0:
+		desired_vel = desired_vel.limit_length(sqrt(2.0 * decel * maxf(0.0, arrive_dist - MOVE_ARRIVAL_TOLERANCE * 0.5)))
+	if accel <= 0.0:
+		_move_vel = desired_vel
+	elif desired_vel.length_squared() > 0.0001:
+		_move_vel = _move_vel.move_toward(desired_vel, accel * delta)
+	else:
+		_move_vel = _move_vel.move_toward(Vector2.ZERO, decel * delta) if decel > 0.0 else Vector2.ZERO
+	velocity = _move_vel + _knock_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 620.0 * delta)
 	move_and_slide()
+	# Drop the velocity component pushing into walls so releasing input doesn't "unstick" with a lurch
+	if get_slide_collision_count() > 0:
+		for ci in range(get_slide_collision_count()):
+			var n := get_slide_collision(ci).get_normal()
+			if _move_vel.dot(n) < 0.0:
+				_move_vel = _move_vel.slide(n)
 	_report_movement_actions(move_dir, get_position_delta())
 	if _has_pending_interact and world_ref != null and global_position.distance_to(_pending_interact_pos) <= NPC_CLICK_REACH - 8.0:
 		var interact_cell := _pending_interact_cell
 		clear_mouse_move_target()
 		velocity = Vector2.ZERO
+		_move_vel = Vector2.ZERO
 		world_ref.try_interact_prop(interact_cell, self)
 		return
 
@@ -1033,7 +1122,11 @@ func _physics_process(delta: float) -> void:
 
 	var mouse_pos := get_global_mouse_position()
 	var aim_vec := mouse_pos - global_position
-	var is_moving := move_dir.length() > 0.1
+	var is_moving := move_dir.length() > 0.1 or _move_vel.length() > 25.0
+	var facing_vec := move_dir if move_dir.length() > 0.1 else _move_vel
+	var walk_scale := clampf(_move_vel.length() / maxf(1.0, SPEED), \
+		_get_move_tuning("walk_anim_scale_min", DEFAULT_WALK_ANIM_SCALE_MIN), \
+		_get_move_tuning("walk_anim_scale_max", DEFAULT_WALK_ANIM_SCALE_MAX))
 	_hand_bob_time += delta * (13.0 if is_sprinting else (9.5 if is_moving else 4.0))
 
 	if _swing_timer > 0.0:
@@ -1049,7 +1142,7 @@ func _physics_process(delta: float) -> void:
 	# Update 8-direction facing & play matching character animation
 	if _jump_timer > 0.0:
 		if is_moving:
-			_facing = _vec_to_dir8(move_dir)
+			_facing = _vec_to_dir8_sticky(facing_vec, _facing)
 		_play_anim("jump_" + _facing, 1.0)
 	elif _attack_timer > 0.0 and not _using_unarmed_frames:
 		_play_anim("attack_" + _facing, 1.0)
@@ -1063,8 +1156,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			_play_anim("idle_" + _facing, 1.0)
 	elif is_moving:
-		_facing = _vec_to_dir8(move_dir)
-		_play_anim("walk_" + _facing, 1.35 if is_sprinting else 1.0)
+		_facing = _vec_to_dir8_sticky(facing_vec, _facing)
+		_play_anim("walk_" + _facing, walk_scale)
 	else:
 		_play_anim("idle_" + _facing, 1.0)
 
@@ -1103,9 +1196,10 @@ func _respawn_at_core() -> void:
 		computed_stats["hp"] = hp
 	if world_ref:
 		if world_ref.has_method("get_spawn_world_pos"):
-			global_position = world_ref.get_spawn_world_pos()
+			teleport_to(world_ref.get_spawn_world_pos())
 		else:
-			global_position = world_ref.tile_to_world(world_ref.CORE_TILE + Vector2i(0, 2))
+			teleport_to(world_ref.tile_to_world(world_ref.CORE_TILE + Vector2i(0, 2)))
+	_move_vel = Vector2.ZERO
 	hp_changed.emit(hp, max_hp)
 	_apply_character_frames(true)
 	_play_anim("idle_" + _facing)
@@ -1437,6 +1531,7 @@ func _spawn_whirlwind_vfx() -> void:
 		arc.rotation = ang
 		arc.scale = Vector2(1.45, 1.45)
 		arc.modulate = Color(1.0, 0.72, 0.25, 0.95)
+		arc.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(arc)
 		var tw := arc.create_tween()
 		tw.set_parallel(true)
@@ -1703,6 +1798,7 @@ func restore_progress(data: Dictionary) -> void:
 	_jump_timer = 0.0
 	_action_cd = 0.0
 	_knock_vel = Vector2.ZERO
+	_move_vel = Vector2.ZERO
 	velocity = Vector2.ZERO
 	_facing = "s"
 	set_character(str(data.get("job_id", "novice")), str(data.get("gender", "male")))

@@ -454,7 +454,10 @@ func _apply_scene_environment(scene_id: String, is_initial: bool) -> void:
 		_sky_gradient_rect.texture = _scene_backgrounds[scene_id]
 
 	if is_instance_valid(player):
-		player.global_position = world.get_spawn_world_pos()
+		if player.has_method("teleport_to"):
+			player.teleport_to(world.get_spawn_world_pos())
+		else:
+			player.global_position = world.get_spawn_world_pos()
 		player.velocity = Vector2.ZERO
 		if player.has_method("reset_cell_tracking"):
 			player.reset_cell_tracking()
