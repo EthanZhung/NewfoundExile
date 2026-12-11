@@ -90,6 +90,7 @@ var _base_combat_stats: Dictionary = {}
 func setup(p_boss_id: String, pos: Vector2, p_world: Node2D) -> void:
 	boss_id = p_boss_id if BOSS_CONFIGS.has(p_boss_id) else "dungeon_king"
 	global_position = pos
+	reset_physics_interpolation()
 	world_ref = p_world
 	var cfg: Dictionary = BOSS_CONFIGS[boss_id]
 	boss_name = str(cfg["name"])

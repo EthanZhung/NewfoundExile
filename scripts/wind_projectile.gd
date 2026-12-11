@@ -19,6 +19,7 @@ var _enable_light := true
 
 func setup(start_pos: Vector2, p_dir: Vector2, p_damage: int, p_is_crit: bool, p_world: Node2D, p_speed: float = 430.0, p_range: float = 235.0, p_kb: float = 265.0, p_attacker: Node = null, p_enable_light: bool = true, p_skill_mult: float = 1.0) -> void:
 	global_position = start_pos
+	reset_physics_interpolation()
 	direction = p_dir.normalized() if p_dir.length() > 0.01 else Vector2.DOWN
 	damage = p_damage
 	is_crit = p_is_crit

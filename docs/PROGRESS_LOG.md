@@ -315,3 +315,26 @@ Git commit 或差異位置（如有）：
   - 新增 `tools/capture_weapon_poses.gd`（需非 headless 渲染）輸出各職業 8 向 × 走路／待機／攻擊的對照圖；新增 `tools/verify_weapon_hold.gd`（128 項）並接入 `tools/run_all_checks.ps1`。
 - 驗證結果（Linux Godot 4.7.2-stable headless，雲端環境）：全部 15 支單元腳本 Exit 0（`verify_weapon_hold.gd` 128/128、`verify_equipment_7slots.gd` 90/90、`verify_ux_and_six_jobs.gd` 17/17、`verify_base_regression.gd` 142/142 等）；`verify_combat_math.gd` 效能門檻受雲端主機負載影響曾出現 1 次 `51.2 ms > 50 ms`（未改動戰鬥程式），重跑通過。llvmpipe OpenGL 渲染對照圖目視檢查 11 組職業／武器。
 - 尚未驗證／風險：未於 Windows Forward+ 實機遊玩驗收；`DEC-310` 後舊三職實際不再使用，但相容路徑保留；部分背向（n/ne/nw）與長袍角色的錨點為估計值，可於 `hand_anchor_overrides.json` 微調。外部鏡像 `../開發日誌/` 位於負責人本機，本輪未同步。
+
+## 紀錄 LOG-018｜2026-12-11｜角色移動與動畫流暢度（`SMOOTH-001`、`DEC-312`）
+
+- 任務 ID：`SMOOTH-001`（新增 → `REVIEW`）。負責人於專案對話中提出「優化角色的流暢度」，核准第一版方案並授權開 PR。
+- 卡頓原因盤點（master `fcd0b82`）：
+  1. 未開物理插值：角色只在 60Hz 物理幀移動，Camera2D 卻在每個畫面平滑跟隨，高刷新率螢幕會一頓一頓。
+  2. `velocity = move_dir * speed` 瞬間起步／瞬間停下，無加減速。
+  3. `_play_anim()` 只要動畫名稱不同就 `play()`，八向切換時 `walk_*` 從第 0 格重播，步伐跳動。
+  4. 八向以角度四捨五入計算、無緩衝區，在 22.5° 邊界附近每幀來回切換。
+  5. 按住左鍵移動時目標每幀等於游標，游標貼近角色時方向劇烈翻轉。
+- 實作摘要：
+  - `project.godot`：新增 `[physics] common/physics_interpolation=true`、`common/physics_jitter_fix=0.0`；`scenes/player.tscn` 與 `player.gd` 後備攝影機改為 `process_callback = PHYSICS`（物理插值的必要設定，否則 Godot 會自動覆寫並輸出警告）。
+  - `scripts/player.gd`：新增 `_move_vel`，以 `move_toward` 加速／減速；點擊移動目的地以 `v = sqrt(2·decel·d)` 收速，不超衝；撞牆時移除朝牆分量；`_vec_to_dir8_sticky()` 八向緩衝；`_play_anim()` 在 `walk_*` 之間切換時保留格數與進度；走路動畫播放速度依實際速度縮放（0.6～1.6 倍）；按住滑鼠時游標在 14px 內暫停；新增 `teleport_to()` 統一重設位置、動量、插值與攝影機平滑；死亡、重生、開啟 UI、轉場、讀檔皆清空動量。
+  - 傳送與生成點補 `reset_physics_interpolation()`：`main.gd`（切場）、`bot_adventurer.gd`（歸隊／復活）、`slime.gd`、`slime_king.gd`、`loot_drop.gd`、`wind_projectile.gd`。
+  - 關閉插值：`world.gd` 以 `_process` 驅動的動態裝飾、`floating_text.gd` 飄字、`player.gd` 揮擊／旋風弧光（皆非物理驅動，開插值會變成 60Hz 階梯）。
+  - `data/config/world_config.json` 新增 `player_movement`（加速度 1800、減速度 2400 px/s²、方向緩衝 10°、游標死區 14px、走路動畫倍率 0.6～1.6）。
+  - 新增 `tools/verify_movement_smoothness.gd`（19 項）並接入 `tools/run_all_checks.ps1`。
+- 驗證結果（Godot 4.7.2-stable Linux 無頭版，雲端環境，獨立 `HOME`）：
+  - 修改前 master 基線：12 支單元腳本全數 Exit 0。
+  - 修改後：`verify_movement_smoothness.gd` 19/19 PASS（首幀 30 px/s 漸進起步、160px 點擊移動抵達誤差 3.75px 且零超衝、停止後速度歸零、八向緩衝 30°/40° 邊界、`walk_s→walk_se` 保留第 3 格）；其餘 12 支既有腳本全數 Exit 0。
+  - 未驗證：Windows Forward+ 實機手感、144Hz 以上螢幕觀感、`bench_baseline.gd` 效能數據。
+- 風險：衝刺時走路動畫倍率由固定 1.35 改為依速度約 1.53；加減速參數為建議預設值，需實機微調。PR #1、#2 未改動 `_physics_process` 段落，程式衝突風險低；文件檔（`TASK_BOARD`、`PROGRESS_LOG`、`DEVLOG`）合併時可能需手動解衝突。
+
