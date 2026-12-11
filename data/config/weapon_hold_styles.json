@@ -4,7 +4,18 @@
 		"behind_rot": -0.8,
 		"idle_breath_px": 0.4,
 		"aim_min_side": 0.45,
-		"legacy_walk_bob_px": 1.3
+		"legacy_walk_bob_px": 1.3,
+		"fist_front_layer": 1.0,
+		"fist_center_snap": 1.0,
+		"fist_center_max_px": 3.0
+	},
+	"held_sprites": {
+		"_doc": "WP-003: optional in-hand weapon art drawn at the character's native pixel density (96x96 canvas). File <dir>/<icon_key><suffix>; when present it replaces the inventory icon on the character. grip_px by grip orientation of the weapon (weapon_grips.json): up = blade/tip up, handle middle at the point; right = guns pointing right, hand on the grip; center = held objects (book, orb, shuriken). overrides: <icon_key> -> {grip_px, scale}.",
+		"dir": "res://assets/weapons/v2/held",
+		"suffix": "_held.png",
+		"scale": 0.84,
+		"grip_px": {"up": [48, 72], "right": [40, 52], "center": [48, 64]},
+		"overrides": {}
 	},
 	"styles": {
 		"one_hand": {

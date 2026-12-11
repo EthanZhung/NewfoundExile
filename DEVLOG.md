@@ -331,3 +331,11 @@
 - **驗證結果**：
   - Godot 4.7.2 無頭自動化測試（`verify_game.gd`、`verify_extra.gd`、`--quit-after 10`）全部通過（0 Error / 0 Warning / 0 Leak）。
   - 實機錄製 1280×720 @ 30 FPS 演示影片保存至 `D:\Gemini\遊戲製作\CoreKeeperGodot_新機制測試錄影.mp4`（41.5 秒）並完成全段畫面抽檢。
+
+---
+
+### 2026-12-11 — WP-003：武器浮空修正（拳頭前景層＋手持武器圖）
+- **目標**：空手角色拿武器時，武器不再浮在拳頭旁邊。
+- **主要異動檔案**：新增 `scripts/equipment/fist_overlay.gd`、`tools/verify_fist_overlay.gd`；修改 `scripts/player.gd`、`scripts/equipment/weapon_hold_styles.gd`、`data/config/weapon_hold_styles.json`、`tools/verify_weapon_hold.gd`、`tools/run_all_checks.ps1`。
+- **實作重點**：武器在身前時把角色當前格的拳頭再疊到武器上方，握柄藏進拳頭；握點對齊實際拳心；支援 Codex 原生解析度手持武器圖 `assets/weapons/v2/held/<icon>_held.png`（美術需求 A-041）。
+- **驗證結果**：`verify_fist_overlay.gd` 46/46、`verify_weapon_hold.gd` 128/128；兩支效能門檻腳本在 master 同樣失敗（雲端主機效能）。詳見 PROGRESS_LOG LOG-019。

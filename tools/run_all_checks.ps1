@@ -48,7 +48,8 @@ $unitScripts = @(
     'tools/verify_jobs_four_tiers.gd',
     'tools/verify_equipment_7slots.gd',
     'tools/verify_weapon_hold.gd',
-    'tools/verify_movement_smoothness.gd'
+    'tools/verify_movement_smoothness.gd',
+    'tools/verify_fist_overlay.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

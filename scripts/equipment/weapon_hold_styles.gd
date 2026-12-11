@@ -68,6 +68,28 @@ static func style_name_for(icon_key: String, info: Dictionary = {}, grip: Dictio
 		return str(by_orient[orient])
 	return "one_hand" if styles.has("one_hand") else ""
 
+## In-hand weapon sprite for an icon key (WP-003), or {} when no `_held` art exists.
+## Returns {"tex": Texture2D, "grip_px": Vector2, "scale": float}.
+static func get_held_sprite(icon_key: String, orientation: String = "up") -> Dictionary:
+	_ensure_loaded()
+	var cfg: Dictionary = _cfg.get("held_sprites", {})
+	if cfg.is_empty() or icon_key == "":
+		return {}
+	var path := "%s/%s%s" % [str(cfg.get("dir", "res://assets/weapons/v2/held")), icon_key, str(cfg.get("suffix", "_held.png"))]
+	if not ResourceLoader.exists(path):
+		return {}
+	var tex: Texture2D = load(path)
+	if tex == null:
+		return {}
+	var grips: Dictionary = cfg.get("grip_px", {})
+	var g: Variant = grips.get(orientation, grips.get("up", [48, 72]))
+	var over: Dictionary = (cfg.get("overrides", {}) as Dictionary).get(icon_key, {})
+	if over.has("grip_px"):
+		g = over["grip_px"]
+	var grip := Vector2(float(g[0]), float(g[1])) if g is Array and (g as Array).size() >= 2 else Vector2(48, 72)
+	var sc := float(over.get("scale", cfg.get("scale", 0.84)))
+	return {"tex": tex, "grip_px": grip, "scale": sc}
+
 static func get_style(style_name: String) -> Dictionary:
 	_ensure_loaded()
 	var styles: Dictionary = _cfg.get("styles", {})

@@ -162,7 +162,8 @@ func _check_runtime() -> void:
 		spr.pause()
 		spr.set_frame_and_progress(f, 0.0)
 		w.call("_update_held_tool_pose", true)
-		var want: Vector2 = HandAnchors.get_anchor("warrior", "male", "walk_e", f)
+		# WP-003: the pivot snaps (at most fist_center_max_px) to the centre of the drawn fist.
+		var want: Vector2 = HandAnchors.get_anchor("warrior", "male", "walk_e", f) + (w.call("_fist_center_correction", "walk_e") as Vector2)
 		max_err = maxf(max_err, (w.get("_tool_pivot") as Node2D).position.distance_to(want))
 	_check(max_err < 0.01, "walk: weapon pivot follows the per-frame fist (max err %.3f)" % max_err)
 	var pivot: Node2D = w.get("_tool_pivot")

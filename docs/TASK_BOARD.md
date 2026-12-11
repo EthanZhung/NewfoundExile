@@ -188,6 +188,7 @@ SK-QA-01 所需的 26 項職業技能：
 
 SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前版本的完整測試證據。
 | SMOOTH-001 | P2 | 角色移動與動畫流暢度（物理插值、加減速、八向防抖、走路步伐連續、按住滑鼠死區） | — | REVIEW | `verify_movement_smoothness.gd` 19/19 PASS、全套 13 支腳本 Exit 0（見 LOG-018）；待負責人高刷新率螢幕實機手感驗收 |
+| WP-003 | P1 | 武器浮空修正：拳頭前景層＋原生解析度手持武器圖（`_held`） | WP-002 | REVIEW | 武器在身前時，從當前角色格切出握拳那一小塊再疊到武器上方，握柄藏進拳頭；武器錨點對齊實際拳心（最多 3px）；支援 `assets/weapons/v2/held/<icon>_held.png`（96×96、與角色同像素密度）取代背包圖示；`verify_fist_overlay.gd` 46/46、`verify_weapon_hold.gd` 128/128；待負責人實機目視與 Codex 手持圖（A-041） |
 
 ## 4. 星環新手教學
 
