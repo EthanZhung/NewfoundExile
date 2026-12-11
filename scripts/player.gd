@@ -12,6 +12,7 @@ const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const HandAnchors = preload("res://scripts/equipment/hand_anchors.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
+const FistOverlay = preload("res://scripts/equipment/fist_overlay.gd")
 
 signal inventory_changed
 signal equipment_changed(equipment_slots: Dictionary)
@@ -107,6 +108,8 @@ var _shadow: Sprite2D
 var _tool_pivot: Node2D
 var _tool_sprite: Sprite2D
 var _offhand_sprite: Sprite2D
+## Copy of the weapon fist drawn above the held weapon so the handle sits inside the hand (WP-003).
+var _fist_sprite: Sprite2D
 var _light: PointLight2D
 
 # 8-direction facing: "s", "sw", "w", "nw", "n", "ne", "e", "se"
@@ -189,6 +192,14 @@ func _ready() -> void:
 	_offhand_sprite.visible = false
 	_offhand_sprite.z_index = 5
 	add_child(_offhand_sprite)
+
+	_fist_sprite = Sprite2D.new()
+	_fist_sprite.name = "FistFront"
+	_fist_sprite.centered = false
+	_fist_sprite.visible = false
+	# Relative to the body sprite (z 4): 4 + 2 = 6, above a front-held weapon (z 5).
+	_fist_sprite.z_index = 2
+	_sprite.add_child(_fist_sprite)
 
 	if has_node("LanternLight"):
 		_light = $LanternLight
@@ -829,7 +840,18 @@ func _refresh_held_tool() -> void:
 	var sz: int = maxi(tex.get_width(), tex.get_height())
 	var grip: Dictionary = PixelArt.get_weapon_grip(icon_key)
 
-	if not grip.is_empty():
+	var held := WeaponHoldStyles.get_held_sprite(icon_key, str(grip.get("orientation", "up")) if not grip.is_empty() else "up")
+	if not held.is_empty():
+		# Native-resolution in-hand art (WP-003): same pixel density as the body sprite.
+		tex = held["tex"]
+		_tool_sprite.texture = tex
+		var hs: float = float(held["scale"])
+		_tool_sprite.scale = Vector2(hs, hs)
+		_tool_sprite.centered = true
+		var hg: Vector2 = held["grip_px"]
+		_tool_sprite.offset = Vector2(float(tex.get_width()) * 0.5 - hg.x, float(tex.get_height()) * 0.5 - hg.y)
+		_tool_sprite.position = Vector2.ZERO
+	elif not grip.is_empty():
 		var world_size_px: float = float(grip.get("world_size_px", 26.0))
 		var s: float = world_size_px / float(maxi(1, sz))
 		_tool_sprite.scale = Vector2(s, s)
@@ -990,6 +1012,74 @@ func _get_hand_pose(dir: String, is_tool_or_wpn: bool) -> Dictionary:
 	return {"pos": Vector2(9.5, -17.0), "flip_x": false, "rot": 0.2, "z": 5}
 
 func _update_held_tool_pose(is_moving: bool) -> void:
+	_update_held_tool_pose_inner(is_moving)
+	_update_fist_front()
+
+## Redraws the weapon fist above the held weapon while the weapon is in front of the body,
+## so the handle disappears into the hand instead of floating beside it (WP-003).
+func _update_fist_front() -> void:
+	if _fist_sprite == null:
+		return
+	if not _fist_sprite_wanted():
+		_fist_sprite.visible = false
+		return
+	var anim := String(_sprite.animation)
+	var p: Variant = HandAnchors.get_anchor(job_id, gender, anim, _sprite.frame, 0.0)
+	if p == null:
+		p = HandAnchors.get_rest_anchor(job_id, gender, _facing)
+	var frame_tex: Texture2D = _sprite.sprite_frames.get_frame_texture(anim, _sprite.frame) if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(anim) else null
+	if p == null or frame_tex == null:
+		_fist_sprite.visible = false
+		return
+	var canvas := FistOverlay.local_to_canvas(p, HandAnchors.SPRITE_OFFSET, HandAnchors.SPRITE_SCALE, HandAnchors.CANVAS_CENTER)
+	var patch := FistOverlay.get_patch(frame_tex, canvas)
+	if patch.is_empty():
+		_fist_sprite.visible = false
+		return
+	var rect: Rect2i = patch["rect"]
+	var tex_size := Vector2(frame_tex.get_width(), frame_tex.get_height())
+	_fist_sprite.texture = patch["tex"]
+	# Body sprite is centred on its canvas, so canvas px -> sprite-local = px - size/2 (+ its offset).
+	_fist_sprite.position = Vector2(rect.position) - tex_size * 0.5 + _sprite.offset
+	_fist_sprite.flip_h = false
+	_fist_sprite.visible = true
+
+## Offset (player-local px) from the stored hand anchor to the centre of the fist actually drawn
+## in the current frame, so the handle sits in the middle of the hand (WP-003).
+func _fist_center_correction(anim: String) -> Vector2:
+	if WeaponHoldStyles.follow_value("fist_center_snap", 1.0) < 0.5 or _sprite == null or _sprite.sprite_frames == null:
+		return Vector2.ZERO
+	if not _sprite.sprite_frames.has_animation(anim):
+		return Vector2.ZERO
+	var a: Variant = HandAnchors.get_anchor(job_id, gender, anim, _sprite.frame, 0.0)
+	if a == null:
+		return Vector2.ZERO
+	var frame_tex := _sprite.sprite_frames.get_frame_texture(anim, _sprite.frame)
+	var canvas := FistOverlay.local_to_canvas(a, HandAnchors.SPRITE_OFFSET, HandAnchors.SPRITE_SCALE, HandAnchors.CANVAS_CENTER)
+	var patch := FistOverlay.get_patch(frame_tex, canvas)
+	if patch.is_empty():
+		return Vector2.ZERO
+	var d: Vector2 = (patch["centroid"] as Vector2 - canvas) * HandAnchors.SPRITE_SCALE
+	var max_px := WeaponHoldStyles.follow_value("fist_center_max_px", 3.0)
+	return d.limit_length(max_px)
+
+func _fist_sprite_wanted() -> bool:
+	if WeaponHoldStyles.follow_value("fist_front_layer", 1.0) < 0.5:
+		return false
+	if _tool_sprite == null or not _tool_sprite.visible or _sprite == null or not _sprite.visible:
+		return false
+	if _sprite.flip_h or not HandAnchors.has_job(job_id):
+		return false
+	var info := ItemDB.get_item(_get_displayed_weapon_id())
+	var cat: String = str(info.get("category", ""))
+	if not (cat == "weapon" or cat == "class_weapon"):
+		return false
+	if bool(_hold_style.get("no_fist_front", false)):
+		return false
+	# Only when the weapon is drawn over the body; behind it the body already covers the handle.
+	return _tool_pivot.z_index > _sprite.z_index
+
+func _update_held_tool_pose_inner(is_moving: bool) -> void:
 	if _tool_pivot == null or _tool_sprite == null:
 		return
 	if not _should_show_held_tool():
@@ -1086,6 +1176,7 @@ func _get_weapon_hand(is_moving: bool) -> Dictionary:
 			p = HandAnchors.get_rest_anchor(job_id, gender, _facing)
 		if p != null:
 			var pos: Vector2 = p
+			pos += _fist_center_correction(anim)
 			if anim.begins_with("idle_"):
 				pos.y += sin(_hand_bob_time * 0.35) * WeaponHoldStyles.follow_value("idle_breath_px", 0.4)
 			return {"pos": pos, "flip_x": side < 0, "z": z}
