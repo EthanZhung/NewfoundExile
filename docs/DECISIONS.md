@@ -100,6 +100,7 @@
 | DEC-311 | 2026-12-11 | PROPOSED | 手持武器改為「逐格手部錨點＋握法樣式」：錨點由 `tools/gen_hand_anchors.gd` 從角色圖自動產生、手調值放 `hand_anchor_overrides.json`；武器動作依 `data/config/weapon_hold_styles.json` 七種握法，取代寫死的每向單點與單一揮法。舊三職保留原量測姿勢。待負責人實機確認。 | WP-002 / player.gd |
 | DEC-312 | 2026-12-11 | PROPOSED | 開啟 Godot 物理插值（`physics/common/physics_interpolation=true`、`physics_jitter_fix=0`），Camera2D 改為物理處理模式；玩家移動改為加速／減速（參數集中於 `world_config.json` 的 `player_movement`）。以 `_process` 或 Tween 驅動的節點（場景裝飾、飄字、揮擊弧光）一律關閉插值；傳送一律走 `Player.teleport_to()` 或呼叫 `reset_physics_interpolation()`。待負責人在 144Hz 以上螢幕實機確認手感後改 APPROVED。 | SMOOTH-001 / CORE / Player |
 | DEC-313 | 2026-12-11 | PROPOSED | 角色與武器維持分圖疊加（負責人要求每件裝備外觀不同，無法把武器畫進角色圖）。武器在身前時加一層「拳頭前景層」：執行時從當前角色格以膚色區塊＋1px 外框切出握拳，疊在武器上方；武器錨點對齊實際拳心（`fist_center_max_px` 上限）。新增可選 `_held` 手持武器圖，規格集中於 `weapon_hold_styles.json` 的 `held_sprites`。若效果仍不足，第二階段再請 Codex 重畫空心握拳。 | WP-003 / player.gd |
+| DEC-314 | 2026-12-11 | APPROVED | 部分修正 DEC-313：空手角色的空手揮拳動畫配武器仍有違和感，改為「持武器動作組」——武器直接畫進角色的待機／走路／跳躍／攻擊格（依職業＋武器類型），裝上對應武器時整組切換、隱藏浮動武器。同類武器外觀不再區分，品質差異改由揮砍特效顏色表現（負責人 2026-12-11 選定）。未列入 `armed_sets` 的武器（如忍者飛鏢）維持 DEC-313 的分圖疊加。 | WP-004 / player.gd / weapon_hold_styles.json |
 
 ## 7. 新決策／核准紀錄模板
 

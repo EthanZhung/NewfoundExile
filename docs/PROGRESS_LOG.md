@@ -354,3 +354,17 @@ Git commit 或差異位置（如有）：
   - `verify_weapon_hold.gd` 128/128；其餘 15 支既有腳本中 13 支 Exit 0。`verify_combat_math.gd`（p50 75.8ms > 50ms）與 `verify_login_flow.gd`（640ms > 600ms）為效能門檻，於未修改的 master 上同樣失敗（81.8ms、691.8ms），屬雲端主機效能，與本次修改無關。
   - `tools/capture_weapon_poses.gd` 以 llvmpipe 渲染忍者、初心者（新手匕首／新手大劍）、戰士、魔法師修改前後對照圖目視確認：握柄藏進拳頭，匕首不再貼在拳頭旁邊。另以暫時產生的 96×96 `_held` 測試圖驗證載入路徑，測試圖未提交。
 - 尚未驗證／風險：未於 Windows 實機遊玩；機械師戴手套，拳頭偵測率較低（男 29/35），偵測不到的格維持原本畫法；攻擊揮砍格未逐格調整；法書／法球也會被拳頭層覆蓋一角，視覺上像手指扣住書本，需負責人確認。外部鏡像 `../開發日誌/` 位於負責人本機，本輪未同步。
+
+## 紀錄 LOG-020｜2026-12-11｜持武器動作組：忍者短劍（`WP-004`、`DEC-314`）
+
+- 任務 ID：`WP-004`（新增 → `REVIEW`）。負責人指出空手角色的動畫是空手揮拳，拿武器時本來就會違和，應另做持武器攻擊動作；並以 Codex 產生忍者短劍待機／走路／跳躍／揮砍四組（男女 × 8 方向 × 6 格，共 384 格）。負責人選定「全用圖內短劍，品質靠特效」。
+- 實作摘要：
+  - 新增 `tools/import_armed_sets.py`：沿用 `import_v2_jobs.py` 的縮圖（110×99、premultiplied LANCZOS、alpha 收斂），輸出 `assets/characters/v2/<職業>/<性別>_<組名>/` 與 `sprite_frames.tres`；待機為 6 格循環，死亡引用空手版。
+  - `data/config/weapon_hold_styles.json` 新增 `armed_sets`；`weapon_hold_styles.gd` 新增 `armed_set_for()`；`pixel_art.gd` 新增 `get_armed_sprite_frames()`。
+  - `scripts/player.gd`：`_apply_character_frames()` 依顯示中武器選擇動作組；`_should_show_held_tool()` 在動作組啟用時隱藏浮動武器；基本攻擊播放持劍揮砍並生成揮砍特效，顏色取裝備品質色（`_armed_swing_tint()`）。
+  - `tools/verify_fist_overlay.gd` 的執行期案例由忍者改為槍騎兵（忍者短劍已不顯示浮動武器）。
+- 驗證結果（Godot 4.7.2-stable Linux，雲端環境）：
+  - `verify_armed_sets.gd` 48/48：男女動作組皆含 5 動作 × 8 方向 × 6 格、110×99；忍者預設武器與影刃匕首切換動作組並隱藏浮動武器，飛鏢與戰士維持原樣；選到藥水時切回原動作、切回武器再切回動作組；忍者機器人隊友同樣使用短劍動作組（`bot_adventurer.gd`）。
+  - 其餘 17 支腳本 15 支 Exit 0；`verify_combat_math.gd`（p50 76.0ms）與 `verify_login_flow.gd`（650ms）為既有雲端效能門檻失敗。
+  - `capture_weapon_poses.gd --only=ninja:` 以 llvmpipe 渲染男女 8 方向走路／待機／揮砍，目視確認短劍握在手中、無浮動武器。
+- 尚未驗證／風險：未於 Windows 實機遊玩；外部鏡像 `../開發日誌/` 位於負責人本機，本輪未同步。

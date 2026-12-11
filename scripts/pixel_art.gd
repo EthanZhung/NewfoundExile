@@ -694,6 +694,22 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 	_char_frames_cache[cache_key] = sf
 	return sf
 
+## WP-004: armed animation set (weapon drawn into the body art). path_fmt takes
+## the gender via %s. Returns null when the resource is missing.
+func get_armed_sprite_frames(path_fmt: String, gender: String = "male") -> SpriteFrames:
+	var norm_gender := "female" if gender == "female" else "male"
+	var path := path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt
+	var key := "armed|" + path
+	if _char_frames_cache.has(key):
+		return _char_frames_cache[key]
+	if not ResourceLoader.exists(path):
+		return null
+	var loaded := load(path)
+	if not (loaded is SpriteFrames):
+		return null
+	_char_frames_cache[key] = loaded
+	return loaded
+
 func get_novice_sprite_frames(gender: String = "male") -> SpriteFrames:
 	return get_character_sprite_frames("novice", gender, false)
 
