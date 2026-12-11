@@ -31,25 +31,25 @@
 | STAT-001 | P0 | 統一角色屬性計算與上限 | CORE-001, CORE-002 | DONE |
 | STAT-002 | P0 | 升級給點、分配點數及存檔 | STAT-001 | DONE |
 | STAT-003 | P1 | 角色能力值 UI 與熱鍵 | STAT-002, CORE-003 | DONE |
-| EQ-001 | P0 | 六職業武器模板、分類基礎值及品質配置 | CORE-001, AUD-002 | READY |
-| EQ-002 | P0 | 裝備等級/品質生成與保存快照 | EQ-001, CORE-002 | TODO |
-| EQ-003 | P0 | 裝卸裝備與角色數值整合 | EQ-002, STAT-001 | TODO |
-| EQ-004 | P1 | 裝備提示、七品質與古代特效 | EQ-002, CORE-003 | TODO |
-| ENH-001 | P1 | 強化石掉落及物品配置 | EQ-002, CORE-002 | TODO |
+| EQ-001 | P0 | 六職業武器模板、分類基礎值及品質配置 | CORE-001, AUD-002 | DONE |
+| EQ-002 | P0 | 裝備等級/品質生成與保存快照 | EQ-001, CORE-002 | DONE |
+| EQ-003 | P0 | 裝卸裝備與角色數值整合 | EQ-002, STAT-001 | DONE |
+| EQ-004 | P1 | 裝備提示、七品質與古代特效 | EQ-002, CORE-003 | DONE |
+| ENH-001 | P1 | 強化石掉落及物品配置 | EQ-002, CORE-002 | READY |
 | ENH-002 | P1 | 強化成本、交易與數值計算 | ENH-001, EQ-003 | TODO |
 | ENH-003 | P1 | 強化 UI、O 熱鍵與回饋 | ENH-002, CORE-003 | TODO |
-| AFX-001 | P1 | 未鑑定生成、潛能池與鎖定結果 | EQ-002, STAT-001 | TODO |
+| AFX-001 | P1 | 未鑑定生成、潛能池與鎖定結果 | EQ-002, STAT-001 | READY |
 | AFX-002 | P1 | 放大鏡取得及鑑定交易 | AFX-001, CORE-002 | TODO |
 | AFX-003 | P1 | 鑑定/潛能 UI 與實戰效果 | AFX-002, EQ-003 | TODO |
-| LOOT-001 | P1 | 個別掉落 30 秒到期與競態處理 | CORE-002, AUD-002 | TODO |
-| AUTO-001 | P1 | 自動喝水及設定保存 | STAT-001, CORE-002 | TODO |
+| LOOT-001 | P1 | 個別掉落 30 秒到期與競態處理 | CORE-002, AUD-002 | READY |
+| AUTO-001 | P1 | 自動喝水及設定保存 | STAT-001, CORE-002 | READY |
 | AUTO-002 | P1 | 自動索敵、攻擊、範圍與停止 | AUTO-001, AUD-002 | TODO |
 | AUTO-003 | P1 | 自動拾取與七品質/非裝備篩選 | EQ-002, LOOT-001, AUTO-002 | TODO |
 | AUTO-004 | P1 | 自動戰鬥設定 UI 及整合 | AUTO-003, CORE-003 | TODO |
 | WORLD-001 | P1 | 大地圖資料、主城及六區連接 | CORE-001, AUD-002 | READY |
 | WORLD-002 | P1 | 地圖 UI、定位及熱鍵（暫建議 M） | WORLD-001, CORE-003 | TODO |
 | WORLD-003 | P1 | 避難所、轉職 NPC 及既有職業流程基礎 | WORLD-001, EQ-001 | TODO |
-| DUN-001 | P1 | 輿圖掉落、使用與實例快照 | EQ-002, CORE-002 | TODO |
+| DUN-001 | P1 | 輿圖掉落、使用與實例快照 | EQ-002, CORE-002 | READY |
 | DUN-002 | P1 | 程序化地形、連通性及出生點 | DUN-001 | TODO |
 | DUN-003 | P1 | 地城怪物/BOSS 等級鎖定 | DUN-002, AUD-002 | TODO |
 | DUN-004 | P1 | 副本進出、失敗回復與消耗一致性 | DUN-003 | TODO |
@@ -83,10 +83,10 @@
 - [x] **STAT-003** 熱鍵及面板正確顯示基礎/最終數值、剩餘點數與合法分配操作；即時刷新並通過存檔重開測試。（`StatPanel` + `hud.gd` `S` 熱鍵，`verify_stats_and_lv150.gd` 52/52 + Forward+ `PR08_LIVE_SMOKE` 13/13 PASS，見 LOG-013）
 
 ### EQ｜裝備
-- [ ] **EQ-001** 六職業武器模板攻擊與暴擊率完全符合規格；七品質順序、機率、倍率配置通過驗證；保留既有職業規則。 分類細節及舊武器／職業相容由 WP-001 整合驗收，兩者工作不得重複。
-- [ ] **EQ-002** 10 級掉落裝備等級為 10、升 11 級後舊裝仍為 10；所有品質可抽中，權重邊界正確；背包、倉庫、交易、讀檔後實例不變。
-- [ ] **EQ-003** 裝備/卸下/替換後角色及戰鬥數值一致，沒有重複加成或非法裝備；原有舊裝備相容。
-- [ ] **EQ-004** 七品質在背包、掉落提示及裝備資訊一致；古代彩色效果清楚且有靜態模式；不依賴色彩辨識。
+- [x] **EQ-001** 六職業武器模板攻擊與暴擊率完全符合規格；七品質順序、機率、倍率配置通過驗證；保留既有職業規則。（14 把 V2 武器＋6 件全職通用防具／飾品模板集中於 `ItemDB`、`EquipmentInstance` 與 `equipment_config.json`／`jobs_config.json`，`verify_equipment_7slots.gd` 90/90 PASS，見 LOG-016）
+- [x] **EQ-002** 10 級掉落裝備等級為 10、升 11 級後舊裝仍為 10；所有品質可抽中，權重邊界正確；背包、倉庫、交易、讀檔後實例不變。（`EquipmentInstance` + `EquipmentGenerator` 單次取整快照，50,000 次固定 seed 抽樣覆蓋七品質、10,000 件生成 `55.65 ms <= 120 ms`，跨 Lv.50／整理／丟棄拾取／共用倉庫／Account Save v3 零失真，見 LOG-016）
+- [x] **EQ-003** 裝備/卸下/替換後角色及戰鬥數值一致，沒有重複加成或非法裝備；原有舊裝備相容。（`Player` 7 部位原子穿脫與替換、`StatCalculator`／`CombatResolver` 零重複加成整合、跨職與新手武器鎖定拒穿、滿包原子拒卸、舊圓盾＋快捷欄武器相容，`verify_equipment_7slots.gd` 90/90 PASS，見 LOG-016）
+- [x] **EQ-004** 七品質在背包、掉落提示及裝備資訊一致；古代彩色效果清楚且有靜態模式；不依賴色彩辨識。（`EquipmentTooltip`＋`HUD` 7 格裝備欄與背包／地面掉落非色彩符號＋文字徽章、暫停選單「減少特效靜態模式」存檔持久化、Forward+ `PR10_LIVE_SMOKE` 21/21 與 4 張實機圖通過，古代漸層每幀開銷差 `0.8462 ms <= 1.0 ms`，見 LOG-016）
 
 ### ENH｜武器強化
 - [ ] **ENH-001** 合格掉落依設定機率產生強化石，數量僅 1–3；可拾取/堆疊/保存（沿用既有規則）。
@@ -138,7 +138,7 @@
 | WP-001 | P0 | 六職業武器分類與資料驗證 | V2-001, EQ-001 | DONE | `JobSystem` + `ItemDB` 收斂至 `jobs_config.json` 單一來源；保留 `bot_roster.gd` 舊三職相容至 `PR-16`（`verify_jobs_four_tiers.gd` 137/137 PASS，見 LOG-015） |
 | JOB-001 | P0 | 四轉門檻及解鎖狀態 | LV-150, WP-001, CORE-002 | DONE | 10/30/60/100 四階順序推進、禁跳轉與禁重複解鎖、保留低階技能與 Account Save v3 持久化（`verify_jobs_four_tiers.gd` 137/137 PASS，見 LOG-015） |
 | JOB-002 | P1 | 轉職 NPC 及四轉流程整合 | JOB-001, WORLD-001 | DONE | 六村教官單職一至四轉對話卡、技能解鎖預覽、跨職教官拒轉與 Lv.0 新手武器禁穿提示（`verify_jobs_four_tiers.gd` + Forward+ `PR09_LIVE_SMOKE` 11/11 PASS，見 LOG-015） |
-| SK-CORE-01 | P0 | 技能資料、共用施放與冷卻 | JOB-001, STAT-001 | TODO | 解鎖/武器/目標檢查、資料合法、冷卻、基礎傷害及時間管理 |
+| SK-CORE-01 | P0 | 技能資料、共用施放與冷卻 | JOB-001, STAT-001 | READY | 解鎖/武器/目標檢查、資料合法、冷卻、基礎傷害及時間管理 |
 | SK-CORE-02 | P0 | 技能輸入與四槽 UI | SK-CORE-01, CORE-003 | TODO | Q/W/E/R 解鎖與冷卻提示；現有移動、UI 焦點與 M 地圖不衝突（E 互動及既有 Q 也須回歸；正式鍵位待 DEC-212） |
 | SK-CORE-03 | P0 | 多段、範圍、投射與連鎖 | SK-CORE-01 | TODO | 各次命中唯一、範圍/敵我、一次連鎖與無次要目標 |
 | SK-CORE-04 | P0 | Buff、減益、治療及週期結算 | SK-CORE-01 | TODO | 狀態生命週期、固定 tick、治療上限、無敵、清理 |

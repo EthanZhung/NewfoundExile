@@ -1,6 +1,8 @@
 class_name StashPanel
 extends PanelContainer
 
+const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+
 signal deposit_requested(inv_index: int)
 signal withdraw_requested(stash_index: int)
 signal close_requested
@@ -127,7 +129,7 @@ func refresh_view(stash_items: Array, player_slots: Array) -> void:
 			var item_id := str(item_dict.get("id", ""))
 			var cnt := int(item_dict.get("count", 1))
 			var captured_stash_idx := idx
-			var row := _make_item_row(item_id, cnt, "", "取出", "StashWithdrawBtn_%d" % idx, Color("#14532d"), Color("#166534"), Color("#4ade80"), func(): withdraw_requested.emit(captured_stash_idx))
+			var row := _make_item_row(item_dict, item_id, cnt, "", "取出", "StashWithdrawBtn_%d" % idx, Color("#14532d"), Color("#166534"), Color("#4ade80"), func(): withdraw_requested.emit(captured_stash_idx))
 			_stash_list.add_child(row)
 
 	var bag_count := 0
@@ -141,7 +143,7 @@ func refresh_view(stash_items: Array, player_slots: Array) -> void:
 		var cnt := int(item_dict.get("count", 1))
 		var loc := "快捷%d" % (slot_idx + 1) if slot_idx < 8 else "背包"
 		var captured_idx := slot_idx
-		var row := _make_item_row(item_id, cnt, loc, "存入", "StashDepositBtn_%d" % slot_idx, Color("#0f2b46"), Color("#164066"), Color("#38bdf8"), func(): deposit_requested.emit(captured_idx))
+		var row := _make_item_row(item_dict, item_id, cnt, loc, "存入", "StashDepositBtn_%d" % slot_idx, Color("#0f2b46"), Color("#164066"), Color("#38bdf8"), func(): deposit_requested.emit(captured_idx))
 		_bag_list.add_child(row)
 
 	if bag_count == 0:
@@ -151,10 +153,12 @@ func refresh_view(stash_items: Array, player_slots: Array) -> void:
 		empty_bag.add_theme_color_override("font_color", Color("#94a3b8"))
 		_bag_list.add_child(empty_bag)
 
-func _make_item_row(item_id: String, count: int, location_tag: String, btn_text: String, btn_name: String, bg_col: Color, hover_col: Color, border_col: Color, callback: Callable) -> PanelContainer:
+func _make_item_row(item_dict: Dictionary, item_id: String, count: int, location_tag: String, btn_text: String, btn_name: String, bg_col: Color, hover_col: Color, border_col: Color, callback: Callable) -> PanelContainer:
 	var info := ItemDB.get_item(item_id)
+	var is_eq := EquipmentInstance.is_equipment_entry(item_dict)
+	var rarity_col := EquipmentInstance.get_display_color(str(item_dict.get("rarity", "common")), 0.0, EquipmentInstance.reduced_ancient_vfx) if is_eq else Color("#f8fafc")
 	var row := PanelContainer.new()
-	_style_panel(row, Color(0.10, 0.14, 0.22, 0.94), Color("#334155"), 1, 6, 8, 6)
+	_style_panel(row, Color(0.10, 0.14, 0.22, 0.94), rarity_col if is_eq else Color("#334155"), 1, 6, 8, 6)
 
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
@@ -170,12 +174,12 @@ func _make_item_row(item_id: String, count: int, location_tag: String, btn_text:
 
 	var lbl := Label.new()
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var display_name := str(info.get("name", item_id))
+	var display_name := EquipmentInstance.format_display_name(item_dict) if is_eq else str(info.get("name", item_id))
 	var qty_str := " ×%d" % count if count > 1 else ""
 	var loc_str := "（%s）" % location_tag if location_tag != "" else ""
 	lbl.text = "%s%s%s" % [display_name, qty_str, loc_str]
 	lbl.add_theme_font_size_override("font_size", 15)
-	lbl.add_theme_color_override("font_color", Color("#f8fafc"))
+	lbl.add_theme_color_override("font_color", rarity_col)
 	hb.add_child(lbl)
 
 	var btn := Button.new()

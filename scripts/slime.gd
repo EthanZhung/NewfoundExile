@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
+const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 
 const TIERS := {
 	"green": {"level": 2, "hp": 38, "damage": 10, "speed": 66.0, "exp": 55, "gold": [4, 8],
@@ -246,6 +247,17 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 	if hp <= 0:
 		_die(attacker)
 
+func _get_equipment_drop_chance() -> float:
+	var fallback := 0.35 if kind == "purple" else 0.18
+	var tree := get_tree()
+	if tree != null and tree.root != null:
+		var gc := tree.root.get_node_or_null("GameConfig")
+		if gc != null and gc.has_method("get_section"):
+			var sec: Variant = gc.call("get_section", "loot")
+			if sec is Dictionary and (sec as Dictionary).has("equipment_drop_chance"):
+				return clampf(float((sec as Dictionary)["equipment_drop_chance"]), 0.0, 1.0)
+	return fallback
+
 func _die(killer: Node) -> void:
 	_is_dead = true
 	var tier: Dictionary = TIERS[kind]
@@ -255,6 +267,11 @@ func _die(killer: Node) -> void:
 		for item_id: String in tier.drops:
 			if randf() < float(tier.drops[item_id]) or tier.drops[item_id] == 1.0:
 				world_ref.spawn_loot(item_id, 1, global_position)
+		if randf() < _get_equipment_drop_chance():
+			var drop_lv := maxi(1, int(_player_ref.get("level"))) if (is_instance_valid(_player_ref) and "level" in _player_ref) else int(tier.level)
+			var rolled_eq := EquipmentGenerator.generate_random_equipment(drop_lv)
+			if not rolled_eq.is_empty():
+				world_ref.spawn_equipment_loot(rolled_eq, global_position)
 	_award_exp(tier.exp, killer)
 	queue_free()
 

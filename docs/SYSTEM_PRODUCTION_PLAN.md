@@ -229,14 +229,14 @@ PR-01 (Baseline & Bench)
 
 ### PR-10｜Phase 3 7 部位裝備快照、七品質與 `I` 背包穿脫及古代特效（`EQ-001`～`004`）
 
-- [ ] **Depends on**：`PR-08`、`PR-09`。
-- [ ] **Files**：`scripts/equipment/equipment_instance.gd`、`scripts/equipment/equipment_generator.gd`、`scripts/ui/equipment_tooltip.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/item_db.gd`、`tools/verify_equipment_7slots.gd`。
-- [ ] **Change**：建立 7 部位裝備模型（武器限職業；衣服、褲子、鞋子、手套、耳環、戒指全職業通用），掉落瞬間鎖定玩家等級並依 `Lv0 * (1 + N * 0.08) * rarity_mult * enhance_mult` 一次取整計算基礎值；依定案機率（55/25/12/5/2/0.8/0.2%）與倍率（1.0x～4.0x）生成七品質與對應固定詞綴條數槽位（1/2/3/4/5/6/6）。更新 `I`/`B` 背包介面支援 7 格穿脫、品質文字標籤＋圖示提示、古代彩色漸層與設定頁「減少特效靜態模式」。14 件六職業 V2 武器（`A-010`～`A-015`）與 6 件防具／飾品欄位圖已於 `ART-B1B2` 匯入 `PixelArt`，僅七品質外框（`A-019`）與後續重鑄石使用暫代或程式繪製。
-- [ ] **Observable result**：角色 10 級打到的裝備升級到 50 級後仍維持 Lv.10；背包與地上提示同時以文字標籤加顏色區分七品質；穿脫任一部位即時更新 `S` 能力值表。
-- [ ] **Unit**：`tools/verify_equipment_7slots.gd` 驗證 7 部位基礎公式、跨職業武器禁穿、防具飾品全職可穿、10 級裝備升級後不變級、入倉／取倉／讀檔實例 ID 與數值不變、七品質邊界皆可抽中。
-- [ ] **Live**：Forward+ 實機開啟 `I` 背包穿脫全部 7 部位裝備，切換古代靜態減量開關並檢視 tooltip 可讀性與 `S` 面板連動。
-- [ ] **Perf**：指標 `gen_10k_equips_ms`（連續生成 10,000 件 7 部位裝備耗時）與開啟古代漸層特效時 `avg_step_ms`。探針 `tools/verify_equipment_7slots.gd` 與 `tools/bench_baseline.gd`，失敗門檻為生成 > 120 ms 或開啟古代特效幀耗時增加 > 1.0 ms。
-- [ ] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md` 與當日 `../開發日誌/<民國年-月-日>_開發日誌.md`。
+- [x] **Depends on**：`PR-08`、`PR-09`。
+- [x] **Files**：`scripts/equipment/equipment_instance.gd`、`scripts/equipment/equipment_generator.gd`、`scripts/ui/equipment_tooltip.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/item_db.gd`、`scripts/core/account_save.gd`、`scripts/loot_drop.gd`、`scripts/world.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/main.gd`、`scripts/ui/stash_panel.gd`、`tools/verify_equipment_7slots.gd`、`tools/run_all_checks.ps1`。
+- [x] **Change**：建立 7 部位裝備快照模型 `EquipmentInstance` 與預編譯權重生成器 `EquipmentGenerator`（武器限職業；衣服、褲子、鞋子、手套、耳環、戒指全職業通用），掉落瞬間鎖定玩家等級並依 `SafeMath.equipment_scaled_stat` 一次取整計算基礎值；依定案機率（55/25/12/5/2/0.8/0.2%）與倍率（1.0x～4.0x）生成七品質與對應詞綴槽位（1/2/3/4/5/6/6）。更新 `I`/`B` 背包加入 7 格裝備欄、結構化提示卡 `EquipmentTooltip`、非色彩品質符號徽章、古代彩色漸層與系統選單「減少特效靜態模式」（持久化至 `AccountSave.settings.reduced_ancient_vfx`），並接入 14 件六職業 V2 武器與 6 件防具／飾品實裝圖示。
+- [x] **Observable result**：角色 10 級打到的裝備升級到 50 級後仍維持 Lv.10 與原快照數值；背包、裝備欄、共用倉庫與地面掉落同步顯示非色彩品質徽章與色碼；穿脫任一部位即時更新 `S` 能力值表與實戰戰鬥結算。
+- [x] **Unit**：`tools/verify_equipment_7slots.gd`（90/90 PASS）驗證 14 把 V2 武器與 6 件通用防具／飾品基礎公式、跨職與新手武器禁穿、全職通用防具飾品穿戴、Lv.10 裝備升至 Lv.50 不變級、交換／整理／丟棄重拾／入倉取倉／Account Save v3 讀檔快照不變、滿包原子拒卸、舊圓盾相容與七品質邊界／50,000 次抽樣覆蓋；全套 14 支單元腳本合計 1,265 checks, 0 failures（Exit 0）。
+- [x] **Live**：Forward+ 實機（Vulkan 1.4.357 / RTX 4060，1541×866）驗證 Lv.25 戰士穿齊 7 部位 7 品質裝備、古代雙手大劍提示卡與卸下按鈕、傳奇忍者匕首跨職紅色警訊、暫停選單切換「減少特效靜態模式：開」、`S` 能力面板數值連動與地面古代裝備標籤（`PR10_LIVE_SMOKE` 21/21 PASS，4 張實機截圖目視通過）。
+- [x] **Perf**：`gen_10k_equips_ms` 實測 **55.65 ms**（10,000 件唯一 ID，低於 `120.0 ms` 門檻）；古代漸層特效開啟與靜態模式 5 輪交替每幀耗時差實測 **0.8462 ms**（低於 `1.0 ms` 門檻）；`tools/bench_baseline.gd` 5 輪 `errors=0`（`moved_entities=206`）。
+- [x] **Devlog**：同步更新 `DEVLOG.md`、`docs/PROGRESS_LOG.md`（`LOG-016`）、`docs/TASK_BOARD.md` 與 `docs/開發日誌/115-12-11_開發日誌.md`（並鏡像至 `../開發日誌/115-12-11_開發日誌.md`）。
 - [ ] **Review gate**：全新 7 格裝備欄、品質 tooltip 與古代靜態模式，合併前等待負責人審視。
 
 ### PR-11｜Phase 3 強化石掉落與 `O` 鍛造 `[強化]`／`[分解]` 分頁（`ENH-001`～`003`、`DEC-305`）

@@ -11,6 +11,7 @@ signal keybinds_changed(keybinds: Dictionary)
 signal stash_deposit_requested(inv_index: int)
 signal stash_withdraw_requested(stash_index: int)
 signal return_to_login_requested
+signal reduced_ancient_vfx_changed(enabled: bool)
 
 const SlotButton = preload("res://scripts/inventory_slot_button.gd")
 const Registry = preload("res://scripts/world_registry.gd")
@@ -18,6 +19,8 @@ const InputCfg = preload("res://scripts/core/input_config.gd")
 const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
 const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
+const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
 const TUTORIAL_KEYS := {
 	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
@@ -55,12 +58,24 @@ var _job_status: Label
 var _job_progress: ProgressBar
 var _job_actions: Dictionary = {}
 var _detail: Label
+var _equip_tooltip: PanelContainer
+var _equip_btn: Button
 var _use_btn: Button
 var _move_btn: Button
 var _drop_btn: Button
 var _selected_bag_slot := -1
 var _inspected_slot := -1
+var _selected_equip_slot := ""
+var _inspected_equip_slot := ""
+var _equip_slot_boxes: Dictionary = {}
+var _equip_slot_icons: Dictionary = {}
+var _equip_slot_names: Dictionary = {}
+var _equip_slot_badges: Dictionary = {}
 var _pickup_flash: Tween
+var reduced_ancient_vfx: bool = false
+var _pause_ancient_vfx_btn: Button
+var _ancient_anim_time: float = 0.0
+var _has_visible_ancient: bool = false
 
 var player_ref: Node
 var world_ref: Node
@@ -85,6 +100,7 @@ var _selected_lbl: Label
 var _hotbar_boxes: Array[PanelContainer] = []
 var _hotbar_icons: Array[TextureRect] = []
 var _hotbar_counts: Array[Label] = []
+var _hotbar_badges: Array[Label] = []
 var _skill_panel: PanelContainer
 var _skill_btn: Button
 var _skill_key_lbl: Label
@@ -96,6 +112,7 @@ var _bag_grid: GridContainer
 var _bag_boxes: Array[PanelContainer] = []
 var _bag_icons: Array[TextureRect] = []
 var _bag_counts: Array[Label] = []
+var _bag_badges: Array[Label] = []
 
 var _minimap_rect: TextureRect
 var _minimap_img: Image
@@ -182,6 +199,8 @@ func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_prov
 		player_ref.stats_changed.connect(_on_stats_changed)
 	if player_ref.has_signal("job_tier_changed"):
 		player_ref.job_tier_changed.connect(_on_job_tier_changed)
+	if player_ref.has_signal("equipment_changed"):
+		player_ref.equipment_changed.connect(_on_equipment_changed)
 	world_ref.status_message.connect(show_toast)
 	world_ref.core_activated.connect(_on_core_activated)
 	world_ref.map_revealed.connect(func(): _minimap_dirty = true)
@@ -309,6 +328,27 @@ func open_stash_panel() -> void:
 
 func open_stat_panel() -> void:
 	_set_panel(_stat_panel)
+
+func open_backpack_panel() -> void:
+	_set_panel(_backpack_panel)
+
+func set_reduced_ancient_vfx(enabled: bool) -> void:
+	reduced_ancient_vfx = enabled
+	EquipmentInstance.reduced_ancient_vfx = enabled
+	if _pause_ancient_vfx_btn != null:
+		_pause_ancient_vfx_btn.text = "減少特效靜態模式：開" if enabled else "減少特效靜態模式：關"
+	if _backpack_panel != null and _backpack_panel.visible:
+		_refresh_all()
+		_apply_ancient_colors()
+
+func toggle_reduced_ancient_vfx() -> void:
+	set_reduced_ancient_vfx(not reduced_ancient_vfx)
+	reduced_ancient_vfx_changed.emit(reduced_ancient_vfx)
+
+func _on_equipment_changed(_equipment_slots: Dictionary) -> void:
+	_refresh_all()
+	if _stat_panel != null and _stat_panel.visible:
+		refresh_stat_panel()
 
 func _update_stat_button() -> void:
 	if _stat_button == null:
@@ -475,6 +515,8 @@ func _set_panel(panel: PanelContainer) -> void:
 	get_tree().paused = (panel == _pause_panel or panel == _keybind_panel)
 	_selected_bag_slot = -1
 	_inspected_slot = -1
+	_selected_equip_slot = ""
+	_inspected_equip_slot = ""
 	_refresh_all()
 	if panel == _party_panel:
 		_refresh_party()
@@ -597,6 +639,46 @@ func _process(delta: float) -> void:
 		_update_minimap()
 		_minimap_dirty = false
 	_refresh_boss_bar()
+	if _backpack_panel != null and _backpack_panel.visible and _has_visible_ancient and not reduced_ancient_vfx:
+		tick_ancient_vfx(delta)
+
+func tick_ancient_vfx(delta: float) -> void:
+	_ancient_anim_time += delta
+	_apply_ancient_colors()
+
+func _set_panel_border_color(panel: PanelContainer, border_col: Color) -> void:
+	var existing := panel.get_theme_stylebox("panel")
+	if existing is StyleBoxFlat:
+		(existing as StyleBoxFlat).border_color = border_col
+
+func _apply_ancient_colors() -> void:
+	if not is_instance_valid(player_ref):
+		return
+	var col := EquipmentInstance.get_ancient_gradient_color(_ancient_anim_time, reduced_ancient_vfx)
+	for slot_key: String in EquipmentInstance.SLOT_ORDER:
+		var equipped: Dictionary = player_ref.get_equipped_item(slot_key) if player_ref.has_method("get_equipped_item") else {}
+		if not equipped.is_empty() and str(equipped.get("rarity", "")) == "ancient":
+			var box: PanelContainer = _equip_slot_boxes.get(slot_key, null)
+			var nm: Label = _equip_slot_names.get(slot_key, null)
+			var badge: Label = _equip_slot_badges.get(slot_key, null)
+			if box != null:
+				var border_col := Color("#facc15") if slot_key == _selected_equip_slot else col
+				_set_panel_border_color(box, border_col)
+			if nm != null:
+				nm.add_theme_color_override("font_color", col)
+			if badge != null:
+				badge.add_theme_color_override("font_color", col)
+	for idx in range(_bag_boxes.size()):
+		if idx == 0 or idx >= player_ref.slots.size():
+			continue
+		var slot: Dictionary = player_ref.slots[idx]
+		if not slot.is_empty() and str(slot.get("rarity", "")) == "ancient":
+			var border_col := Color("#facc15") if idx == _selected_bag_slot else col
+			_set_panel_border_color(_bag_boxes[idx], border_col)
+			if idx < _bag_badges.size():
+				_bag_badges[idx].add_theme_color_override("font_color", col)
+	if _equip_tooltip != null and _equip_tooltip.is_showing_ancient():
+		_equip_tooltip.update_ancient_tint(_ancient_anim_time, reduced_ancient_vfx)
 
 func _build_ui() -> void:
 	var root := Control.new()
@@ -907,6 +989,7 @@ func _build_ui() -> void:
 		_hotbar_boxes.append(slot_data["box"])
 		_hotbar_icons.append(slot_data["icon"])
 		_hotbar_counts.append(slot_data["count"])
+		_hotbar_badges.append(slot_data["badge"])
 
 	_skill_panel = PanelContainer.new()
 	_skill_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -989,8 +1072,8 @@ func _build_ui() -> void:
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_pause_panel.offset_left = -210
 	_pause_panel.offset_right = 210
-	_pause_panel.offset_top = -230
-	_pause_panel.offset_bottom = 230
+	_pause_panel.offset_top = -255
+	_pause_panel.offset_bottom = 255
 	_pause_panel.visible = false
 	_style_panel(_pause_panel, Color(0.06, 0.08, 0.13, 0.96), Color("#38d9a9"), 2, 10, 20, 18)
 	root.add_child(_pause_panel)
@@ -1019,6 +1102,14 @@ func _build_ui() -> void:
 	btn_keybind.add_theme_font_size_override("font_size", 18)
 	btn_keybind.pressed.connect(open_keybind_panel)
 	p_vb.add_child(btn_keybind)
+
+	_pause_ancient_vfx_btn = Button.new()
+	_pause_ancient_vfx_btn.name = "PauseReducedAncientVfxBtn"
+	_pause_ancient_vfx_btn.text = "減少特效靜態模式：開" if reduced_ancient_vfx else "減少特效靜態模式：關"
+	_pause_ancient_vfx_btn.focus_mode = Control.FOCUS_NONE
+	_pause_ancient_vfx_btn.add_theme_font_size_override("font_size", 18)
+	_pause_ancient_vfx_btn.pressed.connect(toggle_reduced_ancient_vfx)
+	p_vb.add_child(_pause_ancient_vfx_btn)
 
 	var btn_login := Button.new()
 	btn_login.name = "PauseReturnLoginBtn"
@@ -1661,6 +1752,16 @@ func _make_slot_box(slot_idx: int, is_hotbar: bool, inventory: bool = false) -> 
 	cnt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(cnt)
 
+	var badge := Label.new()
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	badge.add_theme_font_size_override("font_size", 11)
+	badge.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	badge.add_theme_constant_override("shadow_offset_x", 1)
+	badge.add_theme_constant_override("shadow_offset_y", 1)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(badge)
+
 	if is_hotbar:
 		var num := Label.new()
 		if slot_idx == 0:
@@ -1677,53 +1778,76 @@ func _make_slot_box(slot_idx: int, is_hotbar: bool, inventory: bool = false) -> 
 		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(num)
 
-	return {"box": box, "icon": icon, "count": cnt}
+	return {"box": box, "icon": icon, "count": cnt, "badge": badge}
+
+func _get_slot0_display_entry() -> Dictionary:
+	var eq_wpn: Dictionary = player_ref.get_equipped_item("weapon") if player_ref.has_method("get_equipped_item") else {}
+	if not eq_wpn.is_empty():
+		return eq_wpn
+	if str(player_ref.job_id) == "novice" and "starter_weapon_id" in player_ref and str(player_ref.starter_weapon_id) != "":
+		return {"id": str(player_ref.starter_weapon_id), "count": 1}
+	return player_ref.slots[0]
 
 func _refresh_all() -> void:
 	if not is_instance_valid(player_ref):
 		return
+	_has_visible_ancient = false
 	for i in range(8):
-		var display_slot: Dictionary = player_ref.slots[i]
-		if i == 0 and str(player_ref.job_id) == "novice" and "starter_weapon_id" in player_ref and str(player_ref.starter_weapon_id) != "":
-			display_slot = {"id": str(player_ref.starter_weapon_id), "count": 1}
-		_update_slot_visual(display_slot, _hotbar_icons[i], _hotbar_counts[i])
+		var display_slot: Dictionary = _get_slot0_display_entry() if i == 0 else player_ref.slots[i]
+		_update_slot_visual(display_slot, _hotbar_icons[i], _hotbar_counts[i], _hotbar_badges[i])
 		var is_locked: bool = (player_ref.has_method("is_locked_slot") and player_ref.is_locked_slot(i)) or (i == 0)
 		var is_sel: bool = (i == player_ref.selected_slot)
+		var is_eq := EquipmentInstance.is_equipment_entry(display_slot)
+		var eq_border := EquipmentInstance.get_display_color(str(display_slot.get("rarity", "common")), _ancient_anim_time, reduced_ancient_vfx) if is_eq else Color("#334155")
 		if is_locked:
 			var wpn_id: String = str(display_slot.get("id", ""))
 			var slot_btn := _hotbar_boxes[i].get_child(0)
 			if slot_btn is Button:
-				(slot_btn as Button).tooltip_text = "%s（職業預設武器）" % ItemDB.get_item_name(wpn_id) if wpn_id != "" else "職業預設武器"
+				if is_eq:
+					(slot_btn as Button).tooltip_text = EquipmentInstance.format_display_name(display_slot)
+				else:
+					(slot_btn as Button).tooltip_text = "%s（職業預設武器）" % ItemDB.get_item_name(wpn_id) if wpn_id != "" else "職業預設武器"
 			var bg_col := Color(0.11, 0.22, 0.30, 0.96) if is_sel else Color(0.08, 0.16, 0.24, 0.94)
-			var border_col := Color("#facc15") if is_sel else Color("#2dd4bf")
+			var border_col := Color("#facc15") if is_sel else (eq_border if is_eq else Color("#2dd4bf"))
 			_style_panel(_hotbar_boxes[i], bg_col, border_col, 2, 6, 4, 4)
 		else:
-			_style_panel(_hotbar_boxes[i], Color(0.14, 0.18, 0.28, 0.95), Color("#facc15") if is_sel else Color("#334155"), 2, 6, 4, 4)
+			var border_col := Color("#facc15") if is_sel else (eq_border if is_eq else Color("#334155"))
+			_style_panel(_hotbar_boxes[i], Color(0.14, 0.18, 0.28, 0.95), border_col, 2, 6, 4, 4)
 
 	for idx in range(_bag_boxes.size()):
-		var slot: Dictionary = player_ref.slots[idx]
-		if idx == 0 and str(player_ref.job_id) == "novice" and "starter_weapon_id" in player_ref and str(player_ref.starter_weapon_id) != "":
-			slot = {"id": str(player_ref.starter_weapon_id), "count": 1}
-		_update_slot_visual(slot, _bag_icons[idx], _bag_counts[idx])
+		var slot: Dictionary = _get_slot0_display_entry() if idx == 0 else player_ref.slots[idx]
+		var badge_lbl: Label = _bag_badges[idx] if idx < _bag_badges.size() else null
+		_update_slot_visual(slot, _bag_icons[idx], _bag_counts[idx], badge_lbl)
+		var is_eq := EquipmentInstance.is_equipment_entry(slot)
+		if is_eq and str(slot.get("rarity", "")) == "ancient":
+			_has_visible_ancient = true
+		var eq_border := EquipmentInstance.get_display_color(str(slot.get("rarity", "common")), _ancient_anim_time, reduced_ancient_vfx) if is_eq else Color("#334155")
 		if idx == 0:
-			_style_panel(_bag_boxes[idx], Color(0.08, 0.17, 0.25, 0.96), Color("#2dd4bf"), 2, 6, 4, 4)
+			_style_panel(_bag_boxes[idx], Color(0.08, 0.17, 0.25, 0.96), eq_border if is_eq else Color("#2dd4bf"), 2, 6, 4, 4)
 		elif idx == _selected_bag_slot:
 			_style_panel(_bag_boxes[idx], Color(0.20, 0.28, 0.42, 0.98), Color("#facc15"), 2, 6, 4, 4)
 		elif idx < 8:
-			_style_panel(_bag_boxes[idx], Color(0.12, 0.16, 0.26, 0.95), Color("#475569"), 2, 6, 4, 4)
+			_style_panel(_bag_boxes[idx], Color(0.12, 0.16, 0.26, 0.95), eq_border if is_eq else Color("#475569"), 2, 6, 4, 4)
 		else:
-			_style_panel(_bag_boxes[idx], Color(0.11, 0.16, 0.24, 0.94), Color("#334155"), 2, 6, 4, 4)
+			_style_panel(_bag_boxes[idx], Color(0.11, 0.16, 0.24, 0.94), eq_border if is_eq else Color("#334155"), 2, 6, 4, 4)
 		var slot_control := _bag_boxes[idx].get_child(0) as Button
 		slot_control.icon = null
-		if idx == 0 and not slot.is_empty():
+		if is_eq:
+			slot_control.tooltip_text = EquipmentInstance.format_display_name(slot)
+		elif idx == 0 and not slot.is_empty():
 			slot_control.tooltip_text = "%s（職業專屬武器・已鎖定）" % ItemDB.get_item_name(str(slot["id"]))
 		else:
 			slot_control.tooltip_text = str(ItemDB.get_item(str(slot["id"])).get("name", "")) if not slot.is_empty() else ""
 		slot_control.set_meta("preview_texture", _bag_icons[idx].texture)
+
+	_refresh_equipment_slots()
 	_refresh_progress()
 	_refresh_details()
 	var sel_id: String = player_ref.get_selected_item_id()
-	if player_ref.selected_slot == 0 and str(player_ref.job_id) == "novice" and "starter_weapon_id" in player_ref and str(player_ref.starter_weapon_id) != "":
+	var eq_weapon: Dictionary = player_ref.get_equipped_item("weapon") if player_ref.has_method("get_equipped_item") else {}
+	if player_ref.selected_slot == 0 and not eq_weapon.is_empty():
+		_selected_lbl.text = EquipmentInstance.format_display_name(eq_weapon)
+	elif player_ref.selected_slot == 0 and str(player_ref.job_id) == "novice" and "starter_weapon_id" in player_ref and str(player_ref.starter_weapon_id) != "":
 		_selected_lbl.text = "%s [新手武器]" % ItemDB.get_item_name(str(player_ref.starter_weapon_id))
 	elif sel_id == "":
 		if player_ref.has_method("get_default_weapon_id"):
@@ -1734,7 +1858,8 @@ func _refresh_all() -> void:
 	elif (player_ref.has_method("is_locked_slot") and player_ref.is_locked_slot(player_ref.selected_slot)) or player_ref.selected_slot == 0:
 		_selected_lbl.text = "%s [職業武器]" % ItemDB.get_item_name(sel_id)
 	else:
-		_selected_lbl.text = ItemDB.get_item_name(sel_id)
+		var sel_slot: Dictionary = player_ref.slots[player_ref.selected_slot]
+		_selected_lbl.text = EquipmentInstance.format_display_name(sel_slot) if EquipmentInstance.is_equipment_entry(sel_slot) else ItemDB.get_item_name(sel_id)
 
 	if is_instance_valid(world_ref):
 		var scene_id: String = world_ref.current_scene
@@ -1754,15 +1879,60 @@ func _refresh_all() -> void:
 	if _stash_panel and _stash_panel.visible:
 		refresh_stash_panel()
 
-func _update_slot_visual(slot: Dictionary, icon: TextureRect, cnt: Label) -> void:
+func _refresh_equipment_slots() -> void:
+	if not is_instance_valid(player_ref) or _equip_slot_boxes.is_empty():
+		return
+	for slot_key: String in EquipmentInstance.SLOT_ORDER:
+		var box: PanelContainer = _equip_slot_boxes.get(slot_key, null)
+		var ic: TextureRect = _equip_slot_icons.get(slot_key, null)
+		var nm: Label = _equip_slot_names.get(slot_key, null)
+		var badge: Label = _equip_slot_badges.get(slot_key, null)
+		if box == null or ic == null or nm == null or badge == null:
+			continue
+		var slot_label := EquipmentInstance.get_slot_label(slot_key)
+		var equipped: Dictionary = player_ref.get_equipped_item(slot_key) if player_ref.has_method("get_equipped_item") else {}
+		var is_selected := (slot_key == _selected_equip_slot)
+		if equipped.is_empty():
+			ic.texture = PixelArt.get_tex(EquipmentInstance.get_slot_placeholder_icon(slot_key))
+			ic.modulate = Color(0.55, 0.62, 0.72, 0.35)
+			nm.text = "%s：未穿戴" % slot_label
+			nm.add_theme_color_override("font_color", Color("#64748b"))
+			badge.text = ""
+			_style_panel(box, Color(0.08, 0.11, 0.18, 0.90), Color("#facc15") if is_selected else Color("#2b394d"), 2, 6, 6, 4)
+		else:
+			var tid := str(equipped.get("id", ""))
+			var info := ItemDB.get_item(tid)
+			var rarity_id := EquipmentInstance.normalize_rarity_id(str(equipped.get("rarity", "common")))
+			if rarity_id == "ancient":
+				_has_visible_ancient = true
+			var rarity_col := EquipmentInstance.get_display_color(rarity_id, _ancient_anim_time, reduced_ancient_vfx)
+			ic.texture = PixelArt.get_tex(str(info.get("icon", EquipmentInstance.get_slot_placeholder_icon(slot_key))))
+			ic.modulate = Color.WHITE
+			var lv := maxi(0, int(equipped.get("level", 1)))
+			nm.text = "%s｜Lv.%d %s" % [slot_label, lv, str(info.get("name", tid))]
+			nm.add_theme_color_override("font_color", rarity_col)
+			badge.text = EquipmentInstance.get_rarity_short_tag(rarity_id)
+			badge.add_theme_color_override("font_color", rarity_col)
+			_style_panel(box, Color(0.11, 0.15, 0.24, 0.96), Color("#facc15") if is_selected else rarity_col, 2, 6, 6, 4)
+
+func _update_slot_visual(slot: Dictionary, icon: TextureRect, cnt: Label, badge: Label = null) -> void:
 	if slot.is_empty():
 		icon.texture = null
 		cnt.text = ""
+		if badge != null:
+			badge.text = ""
 	else:
-		var info := ItemDB.get_item(slot["id"])
+		var info := ItemDB.get_item(str(slot["id"]))
 		icon.texture = PixelArt.get_tex(info.get("icon", "item_berry"))
 		var c: int = int(slot.get("count", 1))
 		cnt.text = str(c) if c > 1 else ""
+		if badge != null:
+			if EquipmentInstance.is_equipment_entry(slot):
+				var rarity_id := EquipmentInstance.normalize_rarity_id(str(slot.get("rarity", "common")))
+				badge.text = EquipmentInstance.get_rarity_short_tag(rarity_id)
+				badge.add_theme_color_override("font_color", EquipmentInstance.get_display_color(rarity_id, _ancient_anim_time, reduced_ancient_vfx))
+			else:
+				badge.text = ""
 
 func _on_hotbar_selected(_idx: int) -> void:
 	_refresh_all()
@@ -2353,7 +2523,8 @@ func _refresh_boss_bar() -> void:
 	_style_panel(_boss_panel, Color(0.11, 0.05, 0.08, 0.92), border_col, 2, 8, 14, 6)
 
 func _build_backpack(root: Control) -> void:
-	_backpack_panel = _new_panel(root, Vector2(490, 285))
+	_backpack_panel = _new_panel(root, Vector2(615, 315))
+	_backpack_panel.name = "BackpackPanel"
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
 	_backpack_panel.add_child(body)
@@ -2369,10 +2540,81 @@ func _build_backpack(root: Control) -> void:
 	_style_button(btn_sort, Color("#1e293b"), Color("#334155"), Color("#38d9a9"))
 	var btn_close := _action_button(head, "關閉 (Esc)", close_panels)
 	_style_button(btn_close, Color("#2a1b24"), Color("#452735"), Color("#fb7185"))
+
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 20)
+	columns.add_theme_constant_override("separation", 14)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(columns)
+
+	var equip_col := VBoxContainer.new()
+	equip_col.name = "EquipmentColumn"
+	equip_col.custom_minimum_size = Vector2(218, 0)
+	equip_col.add_theme_constant_override("separation", 5)
+	columns.add_child(equip_col)
+	var equip_hdr := Label.new()
+	equip_hdr.text = "已穿戴裝備（7 部位）"
+	equip_hdr.add_theme_font_size_override("font_size", 15)
+	equip_hdr.add_theme_color_override("font_color", Color("#fde047"))
+	equip_col.add_child(equip_hdr)
+
+	_equip_slot_boxes.clear()
+	_equip_slot_icons.clear()
+	_equip_slot_names.clear()
+	_equip_slot_badges.clear()
+	for slot_key: String in EquipmentInstance.SLOT_ORDER:
+		var eq_box := PanelContainer.new()
+		eq_box.name = "EquipSlotBox_" + slot_key
+		eq_box.custom_minimum_size = Vector2(214, 58)
+		_style_panel(eq_box, Color(0.08, 0.11, 0.18, 0.90), Color("#2b394d"), 2, 6, 6, 4)
+		equip_col.add_child(eq_box)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		eq_box.add_child(row)
+
+		var ic := TextureRect.new()
+		ic.custom_minimum_size = Vector2(36, 36)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(ic)
+
+		var nm := Label.new()
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nm.add_theme_font_size_override("font_size", 13)
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(nm)
+
+		var badge := Label.new()
+		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge.add_theme_font_size_override("font_size", 13)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(badge)
+
+		var hit_btn := Button.new()
+		hit_btn.name = "EquipSlotBtn_" + slot_key
+		hit_btn.flat = true
+		hit_btn.focus_mode = Control.FOCUS_NONE
+		hit_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var captured_key := slot_key
+		hit_btn.pressed.connect(func(): _on_equip_slot_clicked(captured_key))
+		hit_btn.mouse_entered.connect(func(): _inspect_equip_slot(captured_key))
+		hit_btn.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
+				_on_equip_slot_right_clicked(captured_key)
+				hit_btn.accept_event()
+		)
+		eq_box.add_child(hit_btn)
+
+		_equip_slot_boxes[slot_key] = eq_box
+		_equip_slot_icons[slot_key] = ic
+		_equip_slot_names[slot_key] = nm
+		_equip_slot_badges[slot_key] = badge
+
 	var items := VBoxContainer.new()
 	items.add_theme_constant_override("separation", 8)
 	columns.add_child(items)
@@ -2382,7 +2624,7 @@ func _build_backpack(root: Control) -> void:
 	_bag_grid.add_theme_constant_override("v_separation", 6)
 	items.add_child(_bag_grid)
 	var hot_label := Label.new()
-	hot_label.text = "快捷欄（第 1 欄為職業專屬武器・鎖定，第 2–8 欄可自由交換）"
+	hot_label.text = "快捷欄（第 1 欄為武器欄，第 2–8 欄可自由交換）"
 	hot_label.add_theme_font_size_override("font_size", 14)
 	hot_label.add_theme_color_override("font_color", Color("#cbd5e1"))
 	items.add_child(hot_label)
@@ -2396,28 +2638,36 @@ func _build_backpack(root: Control) -> void:
 		_bag_boxes.append(data.box)
 		_bag_icons.append(data.icon)
 		_bag_counts.append(data.count)
-	var detail_card := PanelContainer.new()
-	detail_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_panel(detail_card, Color(0.06, 0.09, 0.15, 0.94), Color("#334155"), 1, 8, 14, 12)
-	columns.add_child(detail_card)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 8)
-	detail_card.add_child(info)
+		_bag_badges.append(data.badge)
+
+	var detail_col := VBoxContainer.new()
+	detail_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_col.custom_minimum_size = Vector2(265, 0)
+	detail_col.add_theme_constant_override("separation", 8)
+	columns.add_child(detail_col)
+
+	_equip_tooltip = EquipmentTooltipScript.new()
+	_equip_tooltip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_equip_tooltip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_col.add_child(_equip_tooltip)
+
 	_detail = Label.new()
-	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail.custom_minimum_size = Vector2(240, 210)
-	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail.add_theme_font_size_override("font_size", 15)
-	info.add_child(_detail)
-	_use_btn = _action_button(info, "使用消耗品", func(): player_ref.use_slot_item(_selected_bag_slot))
+	_detail.visible = false
+	detail_col.add_child(_detail)
+
+	_equip_btn = _action_button(detail_col, "穿戴裝備", _on_equip_or_unequip_pressed)
+	_equip_btn.name = "BackpackEquipBtn"
+	_style_button(_equip_btn, Color("#1f2e4d"), Color("#2c4470"), Color("#facc15"))
+	_use_btn = _action_button(detail_col, "使用消耗品", func(): player_ref.use_slot_item(_selected_bag_slot))
 	_style_button(_use_btn, Color("#14532d"), Color("#166534"), Color("#4ade80"))
-	_move_btn = _action_button(info, "移至快捷欄", func(): player_ref.quick_move_slot(_selected_bag_slot))
+	_move_btn = _action_button(detail_col, "移至快捷欄", func(): player_ref.quick_move_slot(_selected_bag_slot))
 	_style_button(_move_btn, Color("#0f2b46"), Color("#164066"), Color("#38bdf8"))
-	_drop_btn = _action_button(info, "丟棄整疊", func(): player_ref.drop_slot_item(_selected_bag_slot))
+	_drop_btn = _action_button(detail_col, "丟棄整疊", func(): player_ref.drop_slot_item(_selected_bag_slot))
 	_style_button(_drop_btn, Color("#451a1a"), Color("#6b2121"), Color("#f87171"))
+
 	var hint := Label.new()
-	hint.text = "操作提示：左鍵點兩格或拖曳即可交換/合併堆疊；右鍵點擊消耗品直接使用，點擊其他物品快速移動。"
+	hint.text = "操作提示：左鍵選取或拖曳交換；右鍵點擊裝備可快速穿戴／卸下，點擊消耗品直接使用。"
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color("#94a3b8"))
 	body.add_child(hint)
@@ -2685,14 +2935,16 @@ func _refresh_shop() -> void:
 		if slot.is_empty():
 			continue
 		var item_id: String = str(slot.get("id", ""))
-		var unit_price: int = ItemDB.get_sell_price(item_id)
+		var unit_price: int = ItemDB.get_sell_price_for_entry(slot)
 		if unit_price <= 0:
 			continue
 		sellable_count += 1
 		var count: int = int(slot.get("count", 1))
 		var info := ItemDB.get_item(item_id)
+		var is_eq := EquipmentInstance.is_equipment_entry(slot)
+		var rarity_col := EquipmentInstance.get_display_color(str(slot.get("rarity", "common")), _ancient_anim_time, reduced_ancient_vfx) if is_eq else Color("#f8fafc")
 		var row := PanelContainer.new()
-		_style_panel(row, Color(0.10, 0.14, 0.22, 0.94), Color("#334155"), 1, 6, 8, 6)
+		_style_panel(row, Color(0.10, 0.14, 0.22, 0.94), rarity_col if is_eq else Color("#334155"), 1, 6, 8, 6)
 		_shop_sell_list.add_child(row)
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 8)
@@ -2707,8 +2959,10 @@ func _refresh_shop() -> void:
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var loc := "快捷%d" % (i + 1) if i < player_ref.HOTBAR_SLOTS else "背包"
-		lbl.text = "%s ×%d（%s・單價 %d G）" % [str(info.get("name", item_id)), count, loc, unit_price]
+		var dname := EquipmentInstance.format_display_name(slot) if is_eq else str(info.get("name", item_id))
+		lbl.text = "%s ×%d（%s・單價 %d G）" % [dname, count, loc, unit_price]
 		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_color_override("font_color", rarity_col)
 		hb.add_child(lbl)
 		var slot_idx := i
 		var sell1 := _action_button(hb, "賣1 (+%dG)" % unit_price, func():
@@ -2725,10 +2979,50 @@ func _refresh_shop() -> void:
 
 	_shop_sell_empty_lbl.visible = (sellable_count == 0)
 
+func _on_equip_slot_clicked(slot_key: String) -> void:
+	_selected_bag_slot = -1
+	_inspected_slot = -1
+	_selected_equip_slot = "" if _selected_equip_slot == slot_key else slot_key
+	_inspected_equip_slot = slot_key
+	_refresh_all()
+
+func _on_equip_slot_right_clicked(slot_key: String) -> void:
+	if not is_instance_valid(player_ref) or not player_ref.has_method("unequip_slot"):
+		return
+	var res: Dictionary = player_ref.unequip_slot(slot_key)
+	if bool(res.get("ok", false)):
+		_selected_equip_slot = ""
+		_inspected_equip_slot = ""
+		_refresh_all()
+
+func _inspect_equip_slot(slot_key: String) -> void:
+	_inspected_equip_slot = slot_key
+	_inspected_slot = -1
+	_refresh_details()
+
+func _on_equip_or_unequip_pressed() -> void:
+	if not is_instance_valid(player_ref):
+		return
+	if not _selected_equip_slot.is_empty():
+		var un_res: Dictionary = player_ref.unequip_slot(_selected_equip_slot)
+		if bool(un_res.get("ok", false)):
+			_selected_equip_slot = ""
+			_inspected_equip_slot = ""
+			_refresh_all()
+		return
+	if _selected_bag_slot > 0 and _selected_bag_slot < player_ref.slots.size():
+		var eq_res: Dictionary = player_ref.equip_from_inventory(_selected_bag_slot)
+		if bool(eq_res.get("ok", false)):
+			_selected_bag_slot = -1
+			_inspected_slot = -1
+			_refresh_all()
+
 func _on_slot_clicked(index: int) -> void:
+	_selected_equip_slot = ""
+	_inspected_equip_slot = ""
 	if index == 0:
 		if _selected_bag_slot > 0:
-			show_toast("第 1 欄為職業專屬武器欄，無法移動或替換！")
+			show_toast("第 1 欄為職業武器欄，無法移動或替換！")
 		_selected_bag_slot = -1
 		_inspected_slot = 0
 		_refresh_all()
@@ -2748,12 +3042,18 @@ func _on_slot_clicked(index: int) -> void:
 func _on_slot_dropped(source: int, target: int) -> void:
 	player_ref.swap_or_merge_slots(source, target)
 	_selected_bag_slot = -1
+	_selected_equip_slot = ""
 	_inspected_slot = target
 	_refresh_all()
 
 func _quick_action(index: int) -> void:
 	var slot: Dictionary = player_ref.slots[index]
 	if index == 0 or slot.is_empty():
+		return
+	if EquipmentInstance.is_equipment_entry(slot):
+		player_ref.equip_from_inventory(index)
+		_selected_bag_slot = -1
+		_refresh_all()
 		return
 	if index >= 8 and _is_consumable(slot):
 		player_ref.use_slot_item(index)
@@ -2766,22 +3066,48 @@ func _is_consumable(slot: Dictionary) -> bool:
 
 func _inspect_slot(index: int) -> void:
 	_inspected_slot = index
+	_inspected_equip_slot = ""
 	_refresh_details()
 
 func _refresh_details() -> void:
+	if not is_instance_valid(player_ref) or _equip_tooltip == null:
+		return
+	var jid: String = str(player_ref.job_id) if "job_id" in player_ref else "novice"
+	var jtier: int = int(player_ref.job_tier) if "job_tier" in player_ref else 0
+	var active_equip_key := _selected_equip_slot if not _selected_equip_slot.is_empty() else _inspected_equip_slot
+	if not active_equip_key.is_empty() and _selected_bag_slot < 0:
+		var equipped: Dictionary = player_ref.get_equipped_item(active_equip_key) if player_ref.has_method("get_equipped_item") else {}
+		var has_equipped := not equipped.is_empty()
+		_equip_btn.text = "卸下裝備"
+		_equip_btn.disabled = _selected_equip_slot.is_empty() or not has_equipped
+		_use_btn.disabled = true
+		_move_btn.disabled = true
+		_drop_btn.disabled = true
+		if has_equipped:
+			_equip_tooltip.show_entry(equipped, jid, jtier, reduced_ancient_vfx, _ancient_anim_time)
+			if _equip_tooltip.is_showing_ancient():
+				_has_visible_ancient = true
+		else:
+			_equip_tooltip.show_empty("%s槽位目前尚未穿戴裝備。" % EquipmentInstance.get_slot_label(active_equip_key))
+		_detail.text = _equip_tooltip.get_rendered_text()
+		return
+
 	var idx := _selected_bag_slot if _selected_bag_slot >= 0 else _inspected_slot
-	var slot: Dictionary = player_ref.slots[idx] if idx >= 0 else {}
+	var slot: Dictionary = (_get_slot0_display_entry() if idx == 0 else player_ref.slots[idx]) if idx >= 0 else {}
 	var can_act := _selected_bag_slot > 0 and not slot.is_empty()
+	var is_eq := can_act and EquipmentInstance.is_equipment_entry(slot)
+	_equip_btn.text = "穿戴裝備"
+	_equip_btn.disabled = not is_eq
 	_use_btn.disabled = not can_act or not _is_consumable(slot)
 	_move_btn.disabled = not can_act
 	_drop_btn.disabled = not can_act
 	_move_btn.text = "移回背包" if idx >= 0 and idx < 8 else "移至快捷欄"
 	if slot.is_empty():
-		_detail.text = "背包目前是空的！擊敗怪物或開啟寶箱來收集戰利品吧。" if player_ref.get_backpack_used_count() == 0 else "選取物品查看詳情。"
+		var msg := "背包目前是空的！擊敗怪物或開啟寶箱來收集戰利品吧。" if player_ref.get_backpack_used_count() == 0 else "選取物品或裝備槽位查看詳情。"
+		_equip_tooltip.show_empty(msg)
+		_detail.text = _equip_tooltip.get_rendered_text()
 		return
-	var item := ItemDB.get_item(str(slot.id))
-	var lines: PackedStringArray = [str(item.name), ItemDB.get_category_label(str(item.category)), str(item.get("desc", ""))]
-	for key: String in ["attack", "heal", "defense_bonus"]:
-		if item.has(key):
-			lines.append("%s　%d" % [{"attack":"攻擊", "heal":"回復", "defense_bonus":"防禦"}[key], item[key]])
-	_detail.text = "\n".join(lines)
+	_equip_tooltip.show_entry(slot, jid, jtier, reduced_ancient_vfx, _ancient_anim_time)
+	if _equip_tooltip.is_showing_ancient():
+		_has_visible_ancient = true
+	_detail.text = _equip_tooltip.get_rendered_text()

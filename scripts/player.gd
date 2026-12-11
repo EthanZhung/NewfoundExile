@@ -8,8 +8,11 @@ const StatCalculator = preload("res://scripts/combat/stat_calculator.gd")
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const SafeMath = preload("res://scripts/core/safe_math.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
+const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 
 signal inventory_changed
+signal equipment_changed(equipment_slots: Dictionary)
 signal hotbar_selected(idx: int)
 signal hp_changed(hp: int, max_hp: int)
 signal status_message(text: String)
@@ -304,8 +307,28 @@ func _runtime_job_to_account(rt_job: String) -> String:
 	var norm := ItemDB.normalize_v2_job(rt_job)
 	return norm if norm in AccountSaveScript.VALID_JOBS else "novice"
 
+func _ensure_equipment_slots() -> void:
+	for slot_key: String in EquipmentInstance.SLOT_ORDER:
+		if not equipment_slots.has(slot_key):
+			equipment_slots[slot_key] = null
+
+func get_equipped_item(slot_key: String) -> Dictionary:
+	var raw: Variant = equipment_slots.get(slot_key, null)
+	if raw is Dictionary and not (raw as Dictionary).is_empty():
+		return raw as Dictionary
+	return {}
+
+func can_equip_entry(entry: Dictionary) -> Dictionary:
+	return EquipmentInstance.can_equip(job_id, job_tier, entry)
+
 func can_equip_item(item_id: String) -> Dictionary:
-	return JobSystemScript.validate_weapon_equip(job_id, job_tier, ItemDB.get_item(item_id))
+	var info := ItemDB.get_item(item_id)
+	if info.is_empty():
+		return {"ok": false, "reason": "unknown_item", "message": "未知物品"}
+	var slot_id := str(info.get("slot", ""))
+	if slot_id in EquipmentInstance.SLOT_ORDER and slot_id != "weapon":
+		return {"ok": true, "reason": "", "message": ""}
+	return JobSystemScript.validate_weapon_equip(job_id, job_tier, info)
 
 func try_equip_starter_weapon(weapon_id: String) -> bool:
 	var check := can_equip_item(weapon_id)
@@ -314,26 +337,113 @@ func try_equip_starter_weapon(weapon_id: String) -> bool:
 		return false
 	if not ItemDB.is_starter_weapon(weapon_id):
 		return false
+	_ensure_equipment_slots()
 	starter_weapon_id = weapon_id
-	equipment_slots["weapon"] = {
+	var created := EquipmentGenerator.create_starter_weapon(weapon_id)
+	equipment_slots["weapon"] = created if not created.is_empty() else {
 		"instance_id": IdGen.next_equipment_id(),
 		"id": weapon_id,
 		"slot": "weapon",
 		"rarity": "common",
-		"level": 1,
+		"level": 0,
 		"enhance_level": 0,
+		"affix_slots": 1,
+		"appraised": true,
+		"locked": false,
+		"base_stats": {},
 		"affixes": [],
+		"count": 1,
 	}
 	recalculate_stats()
+	_refresh_held_tool()
 	inventory_changed.emit()
+	equipment_changed.emit(equipment_slots.duplicate(true))
 	return true
+
+func equip_from_inventory(inv_index: int) -> Dictionary:
+	if not _movable(inv_index) or slots[inv_index].is_empty():
+		return {"ok": false, "reason": "empty_slot", "message": "目標欄位沒有裝備"}
+	var raw_entry: Dictionary = slots[inv_index]
+	if not EquipmentInstance.is_equipment_entry(raw_entry):
+		return {"ok": false, "reason": "not_equipment", "message": "此物品無法穿戴至裝備欄"}
+	var inst := EquipmentInstance.sanitize_instance(raw_entry)
+	if inst.is_empty():
+		return {"ok": false, "reason": "invalid_equipment", "message": "無效的裝備資料"}
+	var check := EquipmentInstance.can_equip(job_id, job_tier, inst)
+	if not bool(check.get("ok", false)):
+		var msg := str(check.get("message", "與目前職業不相符"))
+		status_message.emit(msg)
+		return check
+	_ensure_equipment_slots()
+	var slot_key := str(inst["slot"])
+	var previous: Variant = equipment_slots.get(slot_key, null)
+	equipment_slots[slot_key] = inst.duplicate(true)
+	if previous is Dictionary and not (previous as Dictionary).is_empty():
+		slots[inv_index] = (previous as Dictionary).duplicate(true)
+	else:
+		slots[inv_index] = {}
+	if slot_key == "weapon":
+		var wid := str(inst["id"])
+		starter_weapon_id = wid if (job_id == "novice" and ItemDB.is_starter_weapon(wid)) else ""
+	var old_max_hp := max_hp
+	_inventory_updated()
+	if max_hp != old_max_hp:
+		hp_changed.emit(hp, max_hp)
+	equipment_changed.emit(equipment_slots.duplicate(true))
+	status_message.emit("已穿戴 %s" % EquipmentInstance.format_display_name(inst))
+	return {
+		"ok": true,
+		"reason": "",
+		"message": "",
+		"slot": slot_key,
+		"equipped": (equipment_slots[slot_key] as Dictionary).duplicate(true),
+		"swapped": (previous as Dictionary).duplicate(true) if previous is Dictionary else {},
+	}
+
+func unequip_slot(slot_key: String) -> Dictionary:
+	_ensure_equipment_slots()
+	if not (slot_key in EquipmentInstance.SLOT_ORDER):
+		return {"ok": false, "reason": "invalid_slot", "message": "無效的裝備部位"}
+	var current := get_equipped_item(slot_key)
+	if current.is_empty():
+		return {"ok": false, "reason": "slot_empty", "message": "該裝備槽位目前為空"}
+	var target_idx := _find_empty_movable_slot(true)
+	if target_idx < 0:
+		backpack_full.emit()
+		status_message.emit("背包已滿，無法卸下裝備！")
+		return {"ok": false, "reason": "inventory_full", "message": "背包已滿，無法卸下裝備！"}
+	slots[target_idx] = current.duplicate(true)
+	equipment_slots[slot_key] = null
+	if slot_key == "weapon":
+		starter_weapon_id = ""
+	var old_max_hp := max_hp
+	_inventory_updated()
+	if max_hp != old_max_hp:
+		hp_changed.emit(hp, max_hp)
+	equipment_changed.emit(equipment_slots.duplicate(true))
+	status_message.emit("已卸下 %s" % EquipmentInstance.format_display_name(current))
+	return {
+		"ok": true,
+		"reason": "",
+		"message": "",
+		"slot": slot_key,
+		"inventory_index": target_idx,
+		"unequipped": slots[target_idx].duplicate(true),
+	}
 
 func apply_account_character(ch: Dictionary) -> void:
 	character_name = str(ch.get("name", "冒險者"))
 	account_job_id = str(ch.get("job_id", "novice"))
 	var runtime_job := _account_job_to_runtime(account_job_id)
 	var raw_eq: Variant = ch.get("equipment", {})
-	equipment_slots = (raw_eq as Dictionary).duplicate(true) if raw_eq is Dictionary else {}
+	equipment_slots = {}
+	_ensure_equipment_slots()
+	if raw_eq is Dictionary:
+		for slot_key: String in EquipmentInstance.SLOT_ORDER:
+			var eq_entry: Variant = (raw_eq as Dictionary).get(slot_key, null)
+			if eq_entry is Dictionary and not (eq_entry as Dictionary).is_empty():
+				var sanitized := EquipmentInstance.sanitize_instance(eq_entry as Dictionary)
+				equipment_slots[slot_key] = sanitized if not sanitized.is_empty() else (eq_entry as Dictionary).duplicate(true)
 	starter_weapon_id = ""
 	var wpn_entry: Variant = equipment_slots.get("weapon", null)
 	if runtime_job == "novice" and wpn_entry is Dictionary:
@@ -356,6 +466,7 @@ func apply_account_character(ch: Dictionary) -> void:
 		"unspent_stat_points": int(ch.get("unspent_stat_points", 0)),
 		"allocated_stats": ch.get("allocated_stats", {}),
 	})
+	equipment_changed.emit(equipment_slots.duplicate(true))
 
 func export_account_character(base_ch: Dictionary) -> Dictionary:
 	var out: Dictionary = base_ch.duplicate(true)
@@ -619,6 +730,9 @@ func select_slot(idx: int) -> void:
 
 func _get_displayed_weapon_id() -> String:
 	if _is_using_default_weapon():
+		var eq_wpn := get_equipped_item("weapon")
+		if not eq_wpn.is_empty():
+			return str(eq_wpn.get("id", ""))
 		if job_id == "novice" and starter_weapon_id != "":
 			return starter_weapon_id
 		return get_default_weapon_id(job_id)
@@ -1639,6 +1753,7 @@ func reset_new_character() -> void:
 	character_name = ""
 	account_job_id = "novice"
 	equipment_slots = {}
+	_ensure_equipment_slots()
 	starter_weapon_id = ""
 	unspent_stat_points = 0
 	allocated_stats = {"attack": 0, "defense": 0, "max_hp": 0, "hit": 0, "evasion": 0}
@@ -1749,42 +1864,61 @@ func restore_progress(data: Dictionary) -> void:
 	progression_changed.emit(level, exp, get_exp_to_next(), gold)
 
 func recalculate_stats(emit_signal: bool = true) -> void:
+	_ensure_equipment_slots()
 	var cfg := _get_combat_config()
 	var spec: Dictionary = ItemDB.get_class_spec(job_id)
-	var weapon_atk := 0
-	var weapon_crit := 0.0
-	var weapon_hit := 0
+	var eq_agg := EquipmentInstance.aggregate_equipped_stats(equipment_slots)
+	var flat: Dictionary = (eq_agg["flat"] as Dictionary).duplicate()
+	var pct: Dictionary = (eq_agg["pct"] as Dictionary).duplicate()
+	var has_eq_weapon: bool = bool(eq_agg["has_weapon"])
 	var using_default := _is_using_default_weapon()
-	if using_default and job_id == "novice" and starter_weapon_id != "":
-		var winfo := ItemDB.get_item(starter_weapon_id)
-		weapon_atk = int(winfo.get("attack", winfo.get("damage", 0)))
-		weapon_crit = float(winfo.get("crit_bonus", 0.0))
-		weapon_hit = int(winfo.get("hit_bonus", 0))
+
+	if using_default:
+		if not has_eq_weapon:
+			var fallback_id := starter_weapon_id if (job_id == "novice" and starter_weapon_id != "") else get_default_weapon_id(job_id)
+			if fallback_id != "" and fallback_id != "class_unarmed":
+				var winfo := ItemDB.get_item(fallback_id)
+				var cat := str(winfo.get("category", ""))
+				if cat == "weapon" or cat == "class_weapon":
+					flat["attack"] = int(flat.get("attack", 0)) + int(winfo.get("attack", winfo.get("damage", 0)))
+					flat["hit"] = int(flat.get("hit", 0)) + int(winfo.get("hit_bonus", 0))
+					flat["weapon_crit_rate"] = float(flat.get("weapon_crit_rate", 0.0)) + float(winfo.get("crit_bonus", 0.0))
 	else:
-		var active_id := get_default_weapon_id(job_id) if using_default else get_selected_item_id()
+		var sel_slot: Dictionary = slots[selected_slot] if (selected_slot >= 0 and selected_slot < slots.size()) else {}
+		var active_id := str(sel_slot.get("id", ""))
 		if active_id != "" and active_id != "class_unarmed":
 			var winfo := ItemDB.get_item(active_id)
 			var cat := str(winfo.get("category", ""))
 			if cat == "weapon" or cat == "class_weapon":
-				weapon_atk = int(winfo.get("attack", winfo.get("damage", 0)))
-				weapon_crit = float(winfo.get("crit_bonus", 0.0))
-				weapon_hit = int(winfo.get("hit_bonus", 0))
+				if has_eq_weapon:
+					var eq_wpn := get_equipped_item("weapon")
+					var eq_wpn_stats := EquipmentInstance.get_effective_stats(eq_wpn)
+					flat["attack"] = int(flat.get("attack", 0)) - int(eq_wpn_stats.get("attack", 0))
+					flat["hit"] = int(flat.get("hit", 0)) - int(eq_wpn_stats.get("hit", 0))
+					flat["weapon_crit_rate"] = float(flat.get("weapon_crit_rate", 0.0)) - float(eq_wpn_stats.get("crit_rate", 0.0))
+				if sel_slot.has("base_stats") and sel_slot["base_stats"] is Dictionary and not (sel_slot["base_stats"] as Dictionary).is_empty():
+					var hot_stats := EquipmentInstance.get_effective_stats(sel_slot)
+					flat["attack"] = int(flat.get("attack", 0)) + int(hot_stats.get("attack", 0))
+					flat["hit"] = int(flat.get("hit", 0)) + int(hot_stats.get("hit", 0))
+					flat["weapon_crit_rate"] = float(flat.get("weapon_crit_rate", 0.0)) + float(hot_stats.get("crit_rate", 0.0))
+				else:
+					flat["attack"] = int(flat.get("attack", 0)) + int(winfo.get("attack", winfo.get("damage", 0)))
+					flat["hit"] = int(flat.get("hit", 0)) + int(winfo.get("hit_bonus", 0))
+					flat["weapon_crit_rate"] = float(flat.get("weapon_crit_rate", 0.0)) + float(winfo.get("crit_bonus", 0.0))
+
 	var class_crit_bonus := maxf(0.0, float(spec.get("crit_chance", 0.05)) - 0.05)
 	var move_speed_pct := (float(spec.get("speed_mult", 1.0)) * (_skill_speed_mult if skill_buff_timer > 0.0 else 1.0)) - 1.0
-	var flat := {
-		"max_hp": int(spec.get("hp_bonus", 0)),
-		"attack": int(spec.get("atk_bonus", 0)) + weapon_atk,
-		"defense": get_equipment_defense_bonus(),
-		"hit": weapon_hit,
-		"weapon_crit_rate": weapon_crit,
-		"crit_rate": class_crit_bonus,
-		"move_speed_pct": move_speed_pct,
-	}
+	flat["max_hp"] = int(flat.get("max_hp", 0)) + int(spec.get("hp_bonus", 0))
+	flat["attack"] = int(flat.get("attack", 0)) + int(spec.get("atk_bonus", 0))
+	flat["defense"] = int(flat.get("defense", 0)) + get_equipment_defense_bonus()
+	flat["crit_rate"] = float(flat.get("crit_rate", 0.0)) + class_crit_bonus
+	flat["move_speed_pct"] = float(flat.get("move_speed_pct", 0.0)) + move_speed_pct
+
 	computed_stats = StatCalculator.compute_stats({
 		"level": level,
 		"allocated_points": allocated_stats,
 		"flat": flat,
-		"pct": {},
+		"pct": pct,
 		"current_hp": hp,
 	}, cfg)
 	max_hp = int(computed_stats["max_hp"])
@@ -1919,14 +2053,16 @@ func buy_shop_item(item_id: String, amount: int, total_cost: int) -> bool:
 func sell_slot_item(idx: int, sell_all: bool = false) -> int:
 	if not _movable(idx) or slots[idx].is_empty():
 		return 0
-	var item_id := str(slots[idx].get("id", ""))
-	var unit_price := ItemDB.get_sell_price(item_id)
+	var entry: Dictionary = slots[idx]
+	var item_id := str(entry.get("id", ""))
+	var unit_price := ItemDB.get_sell_price_for_entry(entry)
 	if unit_price <= 0:
 		status_message.emit("此物品無法出售。")
 		return 0
-	var cur_count := int(slots[idx].get("count", 1))
+	var cur_count := int(entry.get("count", 1))
 	var sell_count := cur_count if sell_all else 1
 	var earned := unit_price * sell_count
+	var display_name := EquipmentInstance.format_display_name(entry) if EquipmentInstance.is_equipment_entry(entry) else ItemDB.get_item_name(item_id)
 	cur_count -= sell_count
 	if cur_count <= 0:
 		slots[idx] = {}
@@ -1936,7 +2072,7 @@ func sell_slot_item(idx: int, sell_all: bool = false) -> int:
 	_inventory_updated()
 	progression_changed.emit(level, exp, get_exp_to_next(), gold)
 	_float_message("+%d G" % earned, Color.GOLD, 14)
-	status_message.emit("已出售 %s ×%d，獲得 %d G" % [ItemDB.get_item_name(item_id), sell_count, earned])
+	status_message.emit("已出售 %s ×%d，獲得 %d G" % [display_name, sell_count, earned])
 	return earned
 
 func can_advance_job(target_job: String = "") -> bool:
@@ -1965,6 +2101,7 @@ func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 		selected_slot = 0
 		set_character(resolved_job)
 		select_slot(0)
+		equipment_changed.emit(equipment_slots.duplicate(true))
 	hp = max_hp
 	if not computed_stats.is_empty():
 		computed_stats["hp"] = hp
@@ -2051,6 +2188,46 @@ func pickup_item(item_id: String, amount: int, prefer_backpack: bool = true) -> 
 	_float_message("+%s ×%d" % [ItemDB.get_item_name(item_id), amount], Color.LIGHT_GREEN, 13)
 	return true
 
+func _is_unique_entry(entry: Dictionary) -> bool:
+	return not entry.is_empty() and (entry.has("instance_id") or EquipmentInstance.is_equipment_entry(entry))
+
+func _find_empty_movable_slot(prefer_backpack: bool) -> int:
+	if prefer_backpack:
+		for i in range(BACKPACK_START, TOTAL_SLOTS):
+			if slots[i].is_empty():
+				return i
+		for i in range(1, HOTBAR_SLOTS):
+			if slots[i].is_empty():
+				return i
+	else:
+		for i in range(1, TOTAL_SLOTS):
+			if slots[i].is_empty():
+				return i
+	return -1
+
+func pickup_item_entry(entry: Dictionary, prefer_backpack: bool = true) -> bool:
+	if entry.is_empty():
+		return false
+	if not EquipmentInstance.is_equipment_entry(entry):
+		return pickup_item(str(entry.get("id", "")), int(entry.get("count", 1)), prefer_backpack)
+	var sanitized := EquipmentInstance.sanitize_instance(entry)
+	if sanitized.is_empty():
+		return false
+	var target_idx := _find_empty_movable_slot(prefer_backpack)
+	if target_idx < 0:
+		if Time.get_ticks_msec() >= _next_full_hint:
+			_next_full_hint = Time.get_ticks_msec() + 1500
+			backpack_full.emit()
+			status_message.emit("背包已滿！請按 %s 整理或丟棄物品" % InputCfg.get_action_key_label("toggle_backpack"))
+		return false
+	slots[target_idx] = sanitized
+	_inventory_updated()
+	var entered_bag := target_idx >= BACKPACK_START
+	item_picked_up.emit(str(sanitized["id"]), 1, entered_bag)
+	var tint := EquipmentInstance.get_display_color(str(sanitized["rarity"]), 0.0, EquipmentInstance.reduced_ancient_vfx)
+	_float_message("+%s" % EquipmentInstance.format_display_name(sanitized), tint, 13)
+	return true
+
 func _inventory_updated() -> void:
 	_apply_character_frames(false)
 	_refresh_held_tool()
@@ -2062,20 +2239,28 @@ func _movable(i: int) -> bool:
 	return i > 0 and i < TOTAL_SLOTS
 
 func _transfer(source: int, destination: int) -> void:
-	var from := slots[source]
-	var to := slots[destination]
+	var from: Dictionary = slots[source]
+	var to: Dictionary = slots[destination]
+	if _is_unique_entry(from):
+		if to.is_empty():
+			slots[destination] = from.duplicate(true)
+			slots[source] = {}
+		return
 	var limit := int(ItemDB.get_item(str(from.id)).max_stack)
-	var amount := mini(int(from.count), limit - int(to.get("count", 0)))
+	var amount := mini(int(from.get("count", 1)), limit - int(to.get("count", 0)))
 	slots[destination] = {"id": from.id, "count": int(to.get("count", 0)) + amount}
-	from.count -= amount
-	if from.count == 0:
+	from["count"] = int(from.get("count", 1)) - amount
+	if int(from["count"]) <= 0:
 		slots[source] = {}
 
 func swap_or_merge_slots(a: int, b: int) -> bool:
 	if not _movable(a) or not _movable(b) or a == b or slots[a].is_empty():
 		return false
-	if slots[a].get("id") == slots[b].get("id") and int(ItemDB.get_item(slots[a].id).max_stack) > 1:
-		_transfer(a,b)
+	var can_merge: bool = not _is_unique_entry(slots[a]) and not _is_unique_entry(slots[b]) \
+		and str(slots[a].get("id", "")) == str(slots[b].get("id", "")) \
+		and int(ItemDB.get_item(str(slots[a].get("id", ""))).get("max_stack", 1)) > 1
+	if can_merge:
+		_transfer(a, b)
 	else:
 		var temp := slots[a]
 		slots[a] = slots[b]
@@ -2086,16 +2271,24 @@ func swap_or_merge_slots(a: int, b: int) -> bool:
 func quick_move_slot(idx: int) -> bool:
 	if not _movable(idx) or slots[idx].is_empty():
 		return false
-	var destinations := range(1,HOTBAR_SLOTS) if idx >= BACKPACK_START else range(BACKPACK_START,TOTAL_SLOTS)
-	var before := int(slots[idx].count)
+	var destinations := range(1, HOTBAR_SLOTS) if idx >= BACKPACK_START else range(BACKPACK_START, TOTAL_SLOTS)
+	if _is_unique_entry(slots[idx]):
+		for i in destinations:
+			if slots[i].is_empty():
+				slots[i] = slots[idx].duplicate(true)
+				slots[idx] = {}
+				_inventory_updated()
+				return true
+		return false
+	var before := int(slots[idx].get("count", 1))
 	for empties in [false, true]:
 		for i in destinations:
-			if slots[i].is_empty() == empties and (empties or slots[i].get("id") == slots[idx].id):
-				_transfer(idx,i)
+			if slots[i].is_empty() == empties and (empties or (not _is_unique_entry(slots[i]) and slots[i].get("id") == slots[idx].id)):
+				_transfer(idx, i)
 				if slots[idx].is_empty():
 					_inventory_updated()
 					return true
-	if int(slots[idx].count) != before:
+	if int(slots[idx].get("count", 0)) != before:
 		_inventory_updated()
 		return true
 	return false
@@ -2128,11 +2321,18 @@ func use_slot_item(idx: int) -> bool:
 func drop_slot_item(idx: int, drop_all: bool = true) -> bool:
 	if not _movable(idx) or slots[idx].is_empty() or not is_instance_valid(world_ref):
 		return false
-	var count := int(slots[idx].count) if drop_all else 1
-	var angle := ["e","se","s","sw","w","nw","n","ne"].find(_facing) * PI / 4.0
-	world_ref.spawn_loot(slots[idx].id, count, global_position + Vector2.RIGHT.rotated(angle)*20, 1.2)
-	slots[idx].count -= count
-	if slots[idx].count <= 0:
+	var angle := ["e", "se", "s", "sw", "w", "nw", "n", "ne"].find(_facing) * PI / 4.0
+	var drop_pos := global_position + Vector2.RIGHT.rotated(angle) * 20
+	if _is_unique_entry(slots[idx]):
+		var dropped := slots[idx].duplicate(true)
+		world_ref.spawn_loot(str(dropped.get("id", "")), 1, drop_pos, 1.2, dropped)
+		slots[idx] = {}
+		_inventory_updated()
+		return true
+	var count := int(slots[idx].get("count", 1)) if drop_all else 1
+	world_ref.spawn_loot(str(slots[idx].get("id", "")), count, drop_pos, 1.2)
+	slots[idx]["count"] = int(slots[idx].get("count", 1)) - count
+	if int(slots[idx]["count"]) <= 0:
 		slots[idx] = {}
 	_inventory_updated()
 	return true
@@ -2142,28 +2342,65 @@ func get_backpack_capacity() -> int:
 
 func get_backpack_used_count() -> int:
 	var count := 0
-	for i in range(BACKPACK_START,TOTAL_SLOTS):
+	for i in range(BACKPACK_START, TOTAL_SLOTS):
 		if not slots[i].is_empty():
 			count += 1
 	return count
 
 func sort_backpack() -> void:
-	var totals := {}
-	for i in range(BACKPACK_START,TOTAL_SLOTS):
-		var slot := slots[i]
-		if not slot.is_empty():
-			totals[slot.id] = int(totals.get(slot.id,0)) + int(slot.count)
-			slots[i] = {}
+	var unique_entries: Array[Dictionary] = []
+	var totals: Dictionary = {}
+	for i in range(BACKPACK_START, TOTAL_SLOTS):
+		var slot: Dictionary = slots[i]
+		if slot.is_empty():
+			continue
+		if _is_unique_entry(slot):
+			unique_entries.append(slot.duplicate(true))
+		else:
+			var sid := str(slot.get("id", ""))
+			totals[sid] = int(totals.get(sid, 0)) + int(slot.get("count", 1))
+		slots[i] = {}
+
+	unique_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ia := ItemDB.get_item(str(a.get("id", "")))
+		var ib := ItemDB.get_item(str(b.get("id", "")))
+		var ca := ItemDB.get_category_sort_order(str(ia.get("category", "")))
+		var cb := ItemDB.get_category_sort_order(str(ib.get("category", "")))
+		if ca != cb:
+			return ca < cb
+		var sa := EquipmentInstance.SLOT_ORDER.find(EquipmentInstance.resolve_slot(a))
+		var sb := EquipmentInstance.SLOT_ORDER.find(EquipmentInstance.resolve_slot(b))
+		if sa != sb:
+			return sa < sb
+		var ra := EquipmentInstance.get_rarity_tier(str(a.get("rarity", "common")))
+		var rb := EquipmentInstance.get_rarity_tier(str(b.get("rarity", "common")))
+		if ra != rb:
+			return ra > rb
+		var la := int(a.get("level", 0))
+		var lb := int(b.get("level", 0))
+		if la != lb:
+			return la > lb
+		return str(a.get("id", "")) < str(b.get("id", ""))
+	)
+
 	var keys := totals.keys()
-	keys.sort_custom(func(a:String,b:String)->bool:
-		var x := ItemDB.get_category_sort_order(ItemDB.get_item(a).category)
-		var y := ItemDB.get_category_sort_order(ItemDB.get_item(b).category)
-		return a < b if x == y else x < y)
-	var i := BACKPACK_START
+	keys.sort_custom(func(a: String, b: String) -> bool:
+		var x := ItemDB.get_category_sort_order(str(ItemDB.get_item(a).get("category", "")))
+		var y := ItemDB.get_category_sort_order(str(ItemDB.get_item(b).get("category", "")))
+		return a < b if x == y else x < y
+	)
+
+	var cursor := BACKPACK_START
+	for u: Dictionary in unique_entries:
+		if cursor >= TOTAL_SLOTS:
+			break
+		slots[cursor] = u
+		cursor += 1
 	for id: String in keys:
-		while totals[id] > 0:
-			var amount := mini(totals[id], ItemDB.get_item(id).max_stack)
-			slots[i] = {"id":id, "count":amount}
-			totals[id] -= amount
-			i += 1
+		var max_stk := maxi(1, int(ItemDB.get_item(id).get("max_stack", 99)))
+		while int(totals[id]) > 0 and cursor < TOTAL_SLOTS:
+			var amount := mini(int(totals[id]), max_stk)
+			slots[cursor] = {"id": id, "count": amount}
+			totals[id] = int(totals[id]) - amount
+			cursor += 1
 	_inventory_updated()

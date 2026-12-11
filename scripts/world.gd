@@ -2132,14 +2132,19 @@ func spawn_floating_text(pos: Vector2, text: String, col: Color, font_size: int 
 	floating.global_position = pos
 	floating.show_message(text, col, font_size)
 
-func spawn_loot(item_id: String, amount: int, pos: Vector2, pickup_delay: float = 0.25) -> Area2D:
+func spawn_loot(item_id: String, amount: int, pos: Vector2, pickup_delay: float = 0.25, item_instance: Dictionary = {}) -> Area2D:
 	if not is_instance_valid(loot_container):
 		return null
 	var drop := Area2D.new()
 	drop.set_script(LootDropScript)
-	drop.setup(item_id, amount, pos, pickup_delay)
+	drop.setup(item_id, amount, pos, pickup_delay, item_instance)
 	loot_container.add_child(drop)
 	return drop
+
+func spawn_equipment_loot(item_instance: Dictionary, pos: Vector2, pickup_delay: float = 0.25) -> Area2D:
+	if item_instance.is_empty():
+		return null
+	return spawn_loot(str(item_instance.get("id", "")), 1, pos, pickup_delay, item_instance)
 
 func _spawn_hit_particles(pos: Vector2, col: Color) -> void:
 	if not is_instance_valid(props_container):

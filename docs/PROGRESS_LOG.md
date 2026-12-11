@@ -281,3 +281,24 @@ Git commit 或差異位置（如有）：
   - 效能基準（`bench_baseline.gd`，5 輪取樣，`errors=0`、`moved_entities=209`～`210`）：受本輪主機省電／降頻影響（同輪 `verify_onboarding.gd` 耗時 43,836 ms、約為 `PR-01` 基線 2.57 倍），全套內測得 `step_p50=13.912 ms`、`switch_p50=369.593 ms`、`village_p50=122.231 ms`；單跑 `-Suite bench` 測得 `step_p50=8.804 ms`、`switch_p50=397.889 ms`（切天空 `82.5 ms`／切地下城 `305.845 ms`）、`village_p50=130.442 ms`（鐵誓營地 `65.309 ms`／星塔村 `69.715 ms`）。
   - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：驗證鐵誓營地女初心者 Lv.10 一轉戰士（卸除並鎖定 `starter_warrior`）→ 星塔村魔法師教官跨職拒轉 → 鐵誓營地依序完成二至四轉（Lv.30/60/100）並達最高階禁用按鈕 → `Account Save v3` 讀檔保留四轉與 4 招技能（`PR09_LIVE_SMOKE PASS` 11/11，3 張實機截圖目視檢查無裁切、0 腳本錯誤）。
 - 解鎖相依：`PR-10`（`EQ-001`～`EQ-004`）與 `PR-18`（`WORLD-001`～`WORLD-003`）已解除 `PR-09` 硬相依，待負責人完成 `PR-09` 人工審查。
+
+## 紀錄 LOG-016｜2026-12-11｜PR-10 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式（`EQ-001`～`EQ-004`）
+
+- 任務 ID：`PR-10` / `EQ-001`、`EQ-002`、`EQ-003`、`EQ-004`（`READY/TODO → DONE`，分支 `feat/pr-10-equipment-7slots` 堆疊於 `PR-09` `f99e6b2` 之上，待負責人合併審查）。
+- 實作摘要：
+  - 新增純函式領域模組 `scripts/equipment/equipment_instance.gd`（`EquipmentInstance`）：定義 7 部位裝備快照標準結構（`instance_id`、`id`、`slot`、`rarity`、`level`、`enhance_level`、`affix_slots`、`appraised`、`locked`、`base_stats`、`affixes`、`count`）、O(1) 快取式 `GameConfig` 查詢、`SafeMath.equipment_scaled_stat` 單次取整計算（武器暴擊率維持模板基準不隨等級倍率膨脹）、7 部位統計聚合 `aggregate_equipped_stats()`、`JobSystem` 委託之武器職業相容檢查 `can_equip()`、邊界清洗／驗證，以及七品質非色彩符號徽章（`◇ [一般]`～`✦ [古代]`）與古代漸層／靜態 `#F4B8FF` 色碼。
+  - 新增純函式生成器 `scripts/equipment/equipment_generator.gd`（`EquipmentGenerator`）：以預編譯累積權重表（55/25/12/5/2/0.8/0.2%）與模板快取支援確定性 RNG 抽樣、邊界測試 `roll_rarity_from_unit_roll()`、鎖定掉落當下等級之 `create_instance()`／`generate_random_equipment()`，以及 `create_starter_weapon()`。
+  - 新增結構化裝備提示元件 `scripts/ui/equipment_tooltip.gd`（`EquipmentTooltip`）：統一顯示非色彩品質徽章、鎖定等級、部位／職業限制、職業不符警訊、快照基礎數值與潛能槽位，並重用單一 `StyleBoxFlat` 達成零每幀配置之古代邊框更新。
+  - 更新 `scripts/item_db.gd`：註冊全部 14 把 V2 六職業專屬武器與 6 件全職業通用防具／飾品（對齊已匯入 `PixelArt` 資產與 `jobs_config.json`／`equipment_config.json`），新增 `get_equipment_templates_for_slot()` 與 `get_sell_price_for_entry()`；完整保留既有裝備、商店與圓盾相容性。
+  - 更新 `scripts/player.gd`、`scripts/core/account_save.gd`、`scripts/loot_drop.gd`、`scripts/world.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`：新增 `equipment_changed`、`pickup_item_entry()`、原子 `equip_from_inventory()` 與滿包防呆 `unequip_slot()`、`recalculate_stats()` 7 部位聚合零重複加成、修正 `_transfer()`／`swap_or_merge_slots()`／`quick_move_slot()`／`sort_backpack()`／`drop_slot_item()`／`sell_slot_item()` 保留完整裝備快照、`AccountSave` 整數欄位正規化，以及地面裝備掉落非色彩品質標籤與史萊姆／史萊姆王等級快照掉裝。
+  - 更新 `scripts/hud.gd`、`scripts/main.gd`、`scripts/ui/stash_panel.gd`：升級 `I` 背包加入左側 7 部位裝備欄、右側 `EquipmentTooltip` 與穿脫按鈕（含右鍵快速穿脫與每格非色彩品質短標籤）、系統選單新增「減少特效靜態模式」開關並持久化至 `AccountSave.settings.reduced_ancient_vfx`、背包與地面古代漸層僅於可視且非靜態模式原地更新色碼，並讓共用倉庫與商店出售清單顯示裝備品質與等級。
+  - 新增 `tools/verify_equipment_7slots.gd`（90 項檢查＋10,000 件生成效能探針）並接入 `tools/run_all_checks.ps1`（全套達 14 支單元腳本＋`bench_baseline.gd`）。
+- `comment-sicko` 審查與範圍內精煉：PR-10 全部新增檔案與變更 hunks 為 0 註解、0 抑制、0 阻塞；另於範圍內消除 `EquipmentTooltip` 與 `HUD._apply_ancient_colors()` 每幀新建 `StyleBoxFlat` 配置、`LootDrop` 靜態模式重複覆寫色碼，以及 `EquipmentGenerator` 重複建構路徑與 3 屬性硬編碼上限（淨刪 41 行）。
+- 驗證結果（清理後最終實測，Godot 4.7.2-stable，隔離 `APPDATA`）：
+  - `powershell -ExecutionPolicy Bypass -File tools/run_all_checks.ps1 -Suite all`：全套 **15 支腳本全數 Exit 0**，14 支單元與回歸腳本合計 **1,265 checks, 0 failures**（`verify_equipment_7slots.gd` 90/90 PASS、`verify_jobs_four_tiers.gd` 137/137 PASS、`verify_combat_math.gd` 87/87 PASS 與 `resolve_10k_p50_ms=46.5260 ms`、`verify_core_config.gd` `avg_load_ms=2.5517 ms`、`verify_login_flow.gd` `login_to_world_ms=365.99 ms`）。
+  - `PR-10` 專屬效能指標：
+    - `gen_10k_equips_ms`：**55.65 ms**（10,000 件唯一 ID 生成，遠低於 `120.0 ms` 門檻）。
+    - `ancient_vfx_frame_delta_ms`（5 輪交替各 120 幀，同步顯示已穿戴古代武器＋背包古代戒指＋古代提示卡）：動態 p50 `0.8464 ms` vs 靜態 p50 `0.0002 ms`，每幀增加 **`0.8462 ms`**（低於 `1.0 ms` 門檻）。
+    - `bench_baseline.gd`（5 輪取樣，`errors=0`、`moved_entities=206`）：`step_p50=11.776 ms`、`switch_p50=584.861 ms`、`village_p50=221.127 ms`（同機電池／背景負載狀態下 `verify_onboarding.gd` 為 28,710 ms，約為 `PR-01` 基線 1.68 倍）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060，1541×866）：實測 Lv.25 戰士穿齊七部位七品質裝備、檢視古代雙手大劍提示卡與卸下按鈕、檢視傳奇忍者匕首跨職紅色警訊、切換系統選單「減少特效靜態模式：開」、驗證 `S` 能力值表同步更新（HP 100/307 不自動回滿、ATK 153、DEF 142、HIT 994、EVA 161）與地面古代裝備標籤（`PR10_LIVE_SMOKE` 21/21 PASS，4 張實機截圖目視無裁切、0 腳本錯誤）。
+- 解鎖相依：`PR-11`（`ENH-001`～`003`）、`PR-13`（`SK-CORE-01`～`06`）與 `AFX-001`／`DUN-001`／`LOOT-001`／`AUTO-001` 均已解除硬相依；下一個建議任務為 `PR-11`（強化石掉落與 `O` 鍛造 `[強化]`／`[分解]` 分頁）。
