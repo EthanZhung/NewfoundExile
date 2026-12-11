@@ -10,6 +10,7 @@ const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 const IdGen = preload("res://scripts/core/id_generator.gd")
+const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 
 static var pending_account_slot: int = -1
 
@@ -38,6 +39,7 @@ var _account_data: Dictionary = {}
 func _ready() -> void:
 	randomize()
 	InputCfg.ensure_actions_registered()
+	var initial_reduced_ancient_vfx := false
 	if Saves.has_account_save():
 		var acc := Saves.load_account()
 		if not acc.is_empty():
@@ -46,6 +48,8 @@ func _ready() -> void:
 				var saved_keybinds: Variant = (settings as Dictionary).get("keybinds", {})
 				if saved_keybinds is Dictionary and not (saved_keybinds as Dictionary).is_empty():
 					InputCfg.import_keybinds(saved_keybinds as Dictionary)
+				initial_reduced_ancient_vfx = bool((settings as Dictionary).get("reduced_ancient_vfx", false))
+	EquipmentInstance.reduced_ancient_vfx = initial_reduced_ancient_vfx
 	_adjust_window_to_screen()
 	_ensure_backdrop()
 
@@ -53,6 +57,7 @@ func _ready() -> void:
 	world.scene_change_requested.connect(_on_scene_change_requested)
 
 	hud.setup(player, world, self, self)
+	hud.set_reduced_ancient_vfx(initial_reduced_ancient_vfx)
 	world.shop_npc_interacted.connect(hud.open_shop_panel)
 	world.star_guide_interacted.connect(hud.open_star_guide)
 	world.instructor_interacted.connect(hud.open_instructor_dialogue)
@@ -67,6 +72,7 @@ func _ready() -> void:
 	if hud.has_signal("scene_switch_requested"):
 		hud.scene_switch_requested.connect(toggle_scene)
 	hud.keybinds_changed.connect(_on_keybinds_changed)
+	hud.reduced_ancient_vfx_changed.connect(_on_reduced_ancient_vfx_changed)
 	hud.stash_deposit_requested.connect(deposit_item_to_stash)
 	hud.stash_withdraw_requested.connect(withdraw_item_from_stash)
 	hud.return_to_login_requested.connect(return_to_login_screen)
@@ -103,6 +109,8 @@ func _ready() -> void:
 	player.leveled_up.connect(func(_lv: int, _unlocked: bool): _schedule_save())
 	player.job_advanced.connect(func(_job: String, _title: String): _schedule_save())
 	player.inventory_changed.connect(_schedule_save)
+	if player.has_signal("equipment_changed"):
+		player.equipment_changed.connect(func(_eq: Dictionary): _schedule_save())
 	player.progression_changed.connect(func(_level: int, _xp: int, _next: int, _gold: int): _schedule_save())
 	player.stat_allocated.connect(func(_stat_key: String, _points: int): _schedule_save())
 	_respawn_timer = Timer.new()
@@ -145,6 +153,11 @@ func load_account_slot(slot_index: int) -> bool:
 	_account_data = acc
 	active_account_slot = slot_index
 	_account_data["active_slot"] = slot_index
+	var loaded_settings: Variant = _account_data.get("settings", {})
+	var loaded_reduced := bool((loaded_settings as Dictionary).get("reduced_ancient_vfx", false)) if loaded_settings is Dictionary else false
+	EquipmentInstance.reduced_ancient_vfx = loaded_reduced
+	if is_instance_valid(hud) and hud.has_method("set_reduced_ancient_vfx"):
+		hud.set_reduced_ancient_vfx(loaded_reduced)
 
 	var ws_raw: Variant = ch.get("world_state", {})
 	var ws: Dictionary = ws_raw as Dictionary if ws_raw is Dictionary else {}
@@ -334,6 +347,22 @@ func _on_keybinds_changed(keybinds: Dictionary) -> void:
 	if not (account.get("settings", null) is Dictionary):
 		account["settings"] = {"keybinds": {}, "reduced_ancient_vfx": false}
 	account["settings"]["keybinds"] = keybinds.duplicate(true)
+	Saves.save_account(account)
+
+func _on_reduced_ancient_vfx_changed(enabled: bool) -> void:
+	EquipmentInstance.reduced_ancient_vfx = enabled
+	if active_account_slot >= 0 and not _account_data.is_empty():
+		if not (_account_data.get("settings", null) is Dictionary):
+			_account_data["settings"] = {"keybinds": {}, "reduced_ancient_vfx": false}
+		_account_data["settings"]["reduced_ancient_vfx"] = enabled
+		Saves.save_account(_account_data)
+		return
+	var account := Saves.load_account()
+	if account.is_empty():
+		account = AccountSaveScript.create_empty_account()
+	if not (account.get("settings", null) is Dictionary):
+		account["settings"] = {"keybinds": {}, "reduced_ancient_vfx": false}
+	account["settings"]["reduced_ancient_vfx"] = enabled
 	Saves.save_account(account)
 
 func _unhandled_input(event: InputEvent) -> void:

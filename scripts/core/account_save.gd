@@ -5,6 +5,8 @@ const _IdGen = preload("res://scripts/core/id_generator.gd")
 const _Registry = preload("res://scripts/world_registry.gd")
 const _ItemDB = preload("res://scripts/item_db.gd")
 const _JobSystem = preload("res://scripts/core/job_system.gd")
+const _EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const _EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 
 const ACCOUNT_VERSION := 3
 const MAX_CHARACTER_SLOTS := 3
@@ -49,15 +51,24 @@ static func _default_equipment(starter_weapon_id: String = "") -> Dictionary:
 	for slot_key: String in EQUIPMENT_SLOTS:
 		eq[slot_key] = null
 	if not starter_weapon_id.is_empty():
-		eq["weapon"] = {
-			"instance_id": _IdGen.next_equipment_id(),
-			"id": starter_weapon_id,
-			"slot": "weapon",
-			"rarity": "common",
-			"level": 1,
-			"enhance_level": 0,
-			"affixes": [],
-		}
+		var created := _EquipmentGenerator.create_starter_weapon(starter_weapon_id)
+		if not created.is_empty():
+			eq["weapon"] = created
+		else:
+			eq["weapon"] = {
+				"instance_id": _IdGen.next_equipment_id(),
+				"id": starter_weapon_id,
+				"slot": "weapon",
+				"rarity": "common",
+				"level": 1,
+				"enhance_level": 0,
+				"affix_slots": 1,
+				"appraised": true,
+				"locked": false,
+				"base_stats": {},
+				"affixes": [],
+				"count": 1,
+			}
 	return eq
 
 static func _default_inventory() -> Array:
@@ -326,6 +337,19 @@ static func _validate_character(ch: Dictionary, expected_slot: int, errors: Arra
 	if not (ch.get("bots", null) is Dictionary):
 		errors.append("%s.bots must be a dictionary" % prefix)
 
+static func _normalize_item_entry(entry: Dictionary) -> void:
+	if entry.is_empty():
+		return
+	for key: String in ["count", "level", "enhance_level", "affix_slots"]:
+		if entry.has(key) and _is_whole_int(entry[key]):
+			entry[key] = int(entry[key])
+	var bs: Variant = entry.get("base_stats", null)
+	if bs is Dictionary:
+		var bsd := bs as Dictionary
+		for stat_key: String in _EquipmentInstance.INT_STAT_KEYS:
+			if bsd.has(stat_key) and _is_whole_int(bsd[stat_key]):
+				bsd[stat_key] = int(bsd[stat_key])
+
 static func normalize_account(data: Dictionary) -> Dictionary:
 	data["account_version"] = int(data["account_version"])
 	data["active_slot"] = int(data["active_slot"])
@@ -355,17 +379,20 @@ static func normalize_account(data: Dictionary) -> Dictionary:
 					for item_id in (loot as Dictionary).keys():
 						if _is_whole_int((loot as Dictionary)[item_id]):
 							(loot as Dictionary)[item_id] = int((loot as Dictionary)[item_id])
+		var eq: Variant = ch.get("equipment", null)
+		if eq is Dictionary:
+			for slot_key: String in EQUIPMENT_SLOTS:
+				var eq_entry: Variant = (eq as Dictionary).get(slot_key, null)
+				if eq_entry is Dictionary:
+					_normalize_item_entry(eq_entry as Dictionary)
 		var inv: Array = ch["inventory"]
 		for idx in range(inv.size()):
 			var slot_d: Dictionary = inv[idx]
-			if slot_d.has("count") and _is_whole_int(slot_d["count"]):
-				slot_d["count"] = int(slot_d["count"])
+			_normalize_item_entry(slot_d)
 	var stash: Array = data["shared_stash"]
 	for s in stash:
 		if s is Dictionary:
-			var sd := s as Dictionary
-			if sd.has("count") and _is_whole_int(sd["count"]):
-				sd["count"] = int(sd["count"])
+			_normalize_item_entry(s as Dictionary)
 	return data
 
 static func is_valid_legacy_v1_v2(legacy: Variant) -> bool:

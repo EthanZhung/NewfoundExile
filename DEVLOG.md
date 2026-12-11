@@ -26,11 +26,30 @@
 | **PR-08 — Phase 2 Lv.150 上限、每級 5 點自由配點與 `S` 能力值表** | Lv.150 等級封頂（顯示 `MAX`）、每級 5 點自由配點（滿級累計 745 點，加 MaxHP 不回滿 HP）、實戰接線 `StatCalculator` 與 `CombatResolver`（含等差 ±10%）、`StatPanel` 顯示全 12 項屬性與 Account Save v3 持久化，全套 1,070 項與 Forward+ 實機通過 | ✅ 已完成 |
 | **UX-6JOBS — 動態互動提示、教官限定轉職、地下城傳送與 V2 六職業八向動畫整合** | 移除 `[E]` 寫死提示與遠端切圖／轉職／倉庫按鈕、移除全地圖轉職祭壇改由各村教官單職轉職、新增地下城／天空之城傳送 NPC 與返回傳送點、匯入 V2 六職業男女共 2,304 張八向動畫並原生接線六職業存檔與手持武器，11 支功能／資產／UX 測試 1,031/1,031 PASS | ✅ 已完成 |
 | **PR-09 — Phase 2 六職業資料收斂、四階轉職（10/30/60/100）與六村教官整合** | `JobSystem` 四階順序狀態機與武器分類收斂至 `jobs_config.json`、`Player`／`AccountSave` v3 持久化 `job_tier` 與 `unlocked_skill_ids`、六村教官對話卡一至四轉與技能預覽，全套 1,155 checks（`verify_jobs_four_tiers.gd` 137/137）與 Forward+ `PR09_LIVE_SMOKE` 11/11 PASS | 🔎 待審查（實作與驗證完成） |
-| **Phase 3～6 後續（PR-10～21）** | 7 部位裝備與鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+| **PR-10 — Phase 3 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式** | `EquipmentInstance`／`EquipmentGenerator`／`EquipmentTooltip`、14 把 V2 武器＋6 件全職防具飾品、7 部位裝備欄與非色彩品質徽章、古代漸層與 `reduced_ancient_vfx` 存檔開關，全套 1,265 checks（`verify_equipment_7slots.gd` 90/90，`gen_10k_equips_ms=55.65 ms`）與 Forward+ `PR10_LIVE_SMOKE` 21/21 PASS | 🔎 待審查（實作與驗證完成） |
+| **Phase 3～6 後續（PR-11～21）** | 鍛造強化／分解／鑑定重鑄、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-11（民國 115-12-11）— PR-10 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式（`EQ-001`～`EQ-004`）
+- **目標**：建立 7 部位裝備快照模型（武器限職業；衣服、褲子、鞋子、手套、耳環、戒指全職業通用）與七品質權重生成器，接入 `I` 背包 7 格穿脫與非色彩辨識提示卡，並實作古代裝備彩色漸層與可持久化之「減少特效靜態模式」，同時維持既有全部 13 支回歸腳本與圓盾／快捷欄武器相容性。
+- **主要異動檔案**：
+  - 新增：`scripts/equipment/equipment_instance.gd`（`EquipmentInstance`）、`scripts/equipment/equipment_generator.gd`（`EquipmentGenerator`）、`scripts/ui/equipment_tooltip.gd`（`EquipmentTooltip`）、`tools/verify_equipment_7slots.gd`（90 項檢查＋10,000 件生成效能探針）。
+  - 修改：`scripts/item_db.gd`、`scripts/core/account_save.gd`、`scripts/player.gd`、`scripts/loot_drop.gd`、`scripts/world.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/hud.gd`、`scripts/main.gd`、`scripts/ui/stash_panel.gd`、`tools/run_all_checks.ps1`（全套達 14 支單元腳本＋`bench_baseline.gd`）。
+  - 文件：`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`（`LOG-016`）、`docs/SYSTEM_PRODUCTION_PLAN.md`、`DEVLOG.md`、`docs/開發日誌/115-12-11_開發日誌.md`（並鏡像至 `../開發日誌/115-12-11_開發日誌.md`）。
+- **實作重點**：
+  - `EquipmentInstance` 集中管理 7 部位標準快照結構、單次取整基礎值縮放（`SafeMath.equipment_scaled_stat`，武器暴擊率維持模板基準）、`aggregate_equipped_stats()` 屬性聚合、`JobSystem` 委託之武器職業檢查與非色彩品質徽章／古代漸層色碼。
+  - `EquipmentGenerator` 透過預編譯累積權重表（55/25/12/5/2/0.8/0.2%）與模板快取於掉落當下鎖定玩家等級快照，角色後續升級、整理、丟棄重拾、進出共用倉庫與存讀 `Account Save v3` 均不改變原實例 ID 與數值。
+  - `Player` 新增原子 `equip_from_inventory()` 與滿包防呆 `unequip_slot()`，穿脫即時連動 `StatCalculator`、`CombatResolver`、`StatPanel (S)` 與手持武器外觀，並修正背包整理／交換／丟棄流程保留裝備快照。
+  - `HUD` 升級 `I` 背包新增左側 7 部位裝備欄、右側 `EquipmentTooltip`、穿脫／右鍵快速穿脫與每格非色彩品質短標籤，於系統選單加入「減少特效靜態模式」並持久化至 `AccountSave.settings.reduced_ancient_vfx`；同時消除古代特效更新之每幀 `StyleBoxFlat` 配置。
+- **驗證結果（Godot 4.7.2-stable 無頭＋Forward+ 實機，隔離 `APPDATA`）**：
+  - `comment-sicko` 審查：PR-10 全部新增程式碼與變更區段 0 註解、0 抑制、0 阻塞。
+  - `tools/run_all_checks.ps1 -Suite all`：全套 15 支腳本全數 Exit 0，14 支單元／回歸腳本合計 **1,265 checks, 0 failures**（`verify_equipment_7slots.gd` 90/90 PASS、`gen_10k_equips_ms=55.65 ms <= 120 ms`、`verify_combat_math.gd` 87/87 PASS 與 `resolve_10k_p50_ms=46.5260 ms`、`bench_baseline.gd` `errors=0`）。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060，1541×866）：驗證七部位七品質穿戴、古代雙手大劍提示卡與動態／靜態模式切換、跨職傳奇匕首警訊、系統選單靜態模式開關、`S` 面板數值連動與地面古代掉落物標籤（`PR10_LIVE_SMOKE` 21/21 PASS，古代漸層每幀增加耗時 `0.8462 ms <= 1.0 ms`，4 張實機圖目視通過）。
+
+---
 
 ### 2026-12-08（民國 115-12-08）— PR-09 六職業資料收斂、四階轉職（10/30/60/100）與六村教官整合（`WP-001`、`JOB-001`、`JOB-002`、`DEC-304`）
 - **目標**：將六職業定義與武器分類收斂至 `GameConfig`（`jobs_config.json`）單一來源，建立純函式 `JobSystem` 四階轉職狀態機（Lv.10/30/60/100，禁跳轉、禁重領、保留低階技能與 `DEC-304` 0 轉普攻技），並整合六村教官一至四轉對話介面與 Account Save v3 持久化。

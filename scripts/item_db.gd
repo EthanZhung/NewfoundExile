@@ -9,6 +9,26 @@ const LEGACY_TO_V2_JOB: Dictionary = {
 	"wind_mage": "mage",
 }
 const STARTER_WEAPON_IDS: Array[String] = ["starter_warrior", "starter_ninja", "starter_lancer", "starter_mechanist", "starter_druid", "starter_mage"]
+const V2_WEAPON_IDS: Array[String] = [
+	"weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer",
+	"weapon_ninja_dagger", "weapon_ninja_shuriken",
+	"weapon_lancer_lance", "weapon_lancer_spear",
+	"weapon_mechanist_pistol", "weapon_mechanist_cannon", "weapon_mechanist_smg",
+	"weapon_druid_wand", "weapon_druid_staff",
+	"weapon_mage_grimoire", "weapon_mage_orb",
+]
+const V2_ARMOR_ACCESSORY_IDS: Array[String] = [
+	"eq_armor", "eq_pants", "eq_boots", "eq_gloves", "eq_earring", "eq_ring",
+]
+const RARITY_SELL_MULTS: Dictionary = {
+	"common": 1.0,
+	"uncommon": 1.4,
+	"rare": 2.0,
+	"epic": 3.0,
+	"unique": 4.5,
+	"legendary": 6.5,
+	"ancient": 10.0,
+}
 
 const ACTIVE_SKILLS: Dictionary = {
 	"novice": {
@@ -498,6 +518,270 @@ const ITEMS: Dictionary = {
 		"max_stack": 1,
 		"desc": "初心者專用 Lv.0 巫師道具（基礎攻 3／暴率 30%／命中 130）。完成一轉後不可裝備。"
 	},
+	"weapon_warrior_greatsword": {
+		"name": "雙手大劍",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "warrior",
+		"weapon_category": "雙手武器",
+		"attack": 10,
+		"damage": 10,
+		"crit_bonus": 0.10,
+		"hit_bonus": 80,
+		"ranged": false,
+		"icon": "weapon_warrior_greatsword",
+		"max_stack": 1,
+		"desc": "戰士專屬雙手大劍，具備厚重揮砍威力。"
+	},
+	"weapon_warrior_greataxe": {
+		"name": "重型戰斧",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "warrior",
+		"weapon_category": "雙手武器",
+		"attack": 10,
+		"damage": 10,
+		"crit_bonus": 0.10,
+		"hit_bonus": 80,
+		"ranged": false,
+		"icon": "weapon_warrior_greataxe",
+		"max_stack": 1,
+		"desc": "戰士專屬雙手大斧，擅長正面劈裂重甲。"
+	},
+	"weapon_warrior_warhammer": {
+		"name": "破甲戰錘",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "warrior",
+		"weapon_category": "雙手武器",
+		"attack": 10,
+		"damage": 10,
+		"crit_bonus": 0.10,
+		"hit_bonus": 80,
+		"ranged": false,
+		"icon": "weapon_warrior_warhammer",
+		"max_stack": 1,
+		"desc": "戰士專屬雙手大錘，每次重擊皆具強大壓制力。"
+	},
+	"weapon_ninja_dagger": {
+		"name": "影刃匕首",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "ninja",
+		"weapon_category": "短武器",
+		"attack": 7,
+		"damage": 7,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"ranged": false,
+		"icon": "weapon_ninja_dagger",
+		"max_stack": 1,
+		"desc": "忍者專屬短刃，出手迅捷且暴擊出眾。"
+	},
+	"weapon_ninja_shuriken": {
+		"name": "十字飛鏢",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "ninja",
+		"weapon_category": "短武器",
+		"attack": 7,
+		"damage": 7,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"ranged": false,
+		"icon": "weapon_ninja_shuriken",
+		"max_stack": 1,
+		"desc": "忍者專屬飛鏢，輕巧銳利且命中精準。"
+	},
+	"weapon_lancer_lance": {
+		"name": "蒼風長槍",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "lancer",
+		"weapon_category": "長型武器",
+		"attack": 5,
+		"damage": 5,
+		"crit_bonus": 0.25,
+		"hit_bonus": 80,
+		"ranged": false,
+		"icon": "weapon_lancer_lance",
+		"max_stack": 1,
+		"desc": "槍騎兵專屬長槍，突刺射程長且暴擊率高。"
+	},
+	"weapon_lancer_spear": {
+		"name": "貫穿長矛",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "lancer",
+		"weapon_category": "長型武器",
+		"attack": 5,
+		"damage": 5,
+		"crit_bonus": 0.25,
+		"hit_bonus": 80,
+		"ranged": false,
+		"icon": "weapon_lancer_spear",
+		"max_stack": 1,
+		"desc": "槍騎兵專屬長矛，兼具中距穿刺與穩定破陣能力。"
+	},
+	"weapon_mechanist_pistol": {
+		"name": "連發手槍",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "mechanist",
+		"weapon_category": "現代射擊武器",
+		"attack": 6,
+		"damage": 6,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"ranged": true,
+		"icon": "weapon_mechanist_pistol",
+		"max_stack": 1,
+		"desc": "機械師專屬手槍，遠程射擊靈活精準。"
+	},
+	"weapon_mechanist_cannon": {
+		"name": "重型火炮",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "mechanist",
+		"weapon_category": "現代射擊武器",
+		"attack": 6,
+		"damage": 6,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"ranged": true,
+		"icon": "weapon_mechanist_cannon",
+		"max_stack": 1,
+		"desc": "機械師專屬火炮，發射高壓能量彈幕壓制敵陣。"
+	},
+	"weapon_mechanist_smg": {
+		"name": "銅輪衝鋒槍",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "mechanist",
+		"weapon_category": "現代射擊武器",
+		"attack": 6,
+		"damage": 6,
+		"crit_bonus": 0.20,
+		"hit_bonus": 100,
+		"ranged": true,
+		"icon": "weapon_mechanist_smg",
+		"max_stack": 1,
+		"desc": "機械師專屬衝鋒槍，提供穩定高頻遠程火力。"
+	},
+	"weapon_druid_wand": {
+		"name": "翡翠短杖",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "druid",
+		"weapon_category": "魔法杖",
+		"attack": 3,
+		"damage": 3,
+		"crit_bonus": 0.30,
+		"hit_bonus": 130,
+		"ranged": true,
+		"icon": "weapon_druid_wand",
+		"max_stack": 1,
+		"desc": "德魯伊專屬短杖，凝聚森林魔力施放遠程法彈。"
+	},
+	"weapon_druid_staff": {
+		"name": "古木長杖",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "druid",
+		"weapon_category": "魔法杖",
+		"attack": 3,
+		"damage": 3,
+		"crit_bonus": 0.30,
+		"hit_bonus": 130,
+		"ranged": true,
+		"icon": "weapon_druid_staff",
+		"max_stack": 1,
+		"desc": "德魯伊專屬長杖，擁有高命中與自然魔力共鳴。"
+	},
+	"weapon_mage_grimoire": {
+		"name": "星輝魔法書",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "mage",
+		"weapon_category": "巫師道具",
+		"attack": 3,
+		"damage": 3,
+		"crit_bonus": 0.30,
+		"hit_bonus": 130,
+		"ranged": true,
+		"icon": "weapon_mage_grimoire",
+		"max_stack": 1,
+		"desc": "魔法師專屬魔法書，引導元素奧術釋放遠程法擊。"
+	},
+	"weapon_mage_orb": {
+		"name": "星辰魔法球",
+		"category": "weapon",
+		"slot": "weapon",
+		"job_limit": "mage",
+		"weapon_category": "巫師道具",
+		"attack": 3,
+		"damage": 3,
+		"crit_bonus": 0.30,
+		"hit_bonus": 130,
+		"ranged": true,
+		"icon": "weapon_mage_orb",
+		"max_stack": 1,
+		"desc": "魔法師專屬魔法球，匯聚星光大幅提升暴擊與命中。"
+	},
+	"eq_armor": {
+		"name": "冒險胸甲",
+		"category": "equipment",
+		"slot": "armor",
+		"class_restricted": false,
+		"icon": "equip_slot_armor",
+		"max_stack": 1,
+		"desc": "全職業通用防具，提供最大生命、防禦力與迴避值加成。"
+	},
+	"eq_pants": {
+		"name": "冒險護腿",
+		"category": "equipment",
+		"slot": "pants",
+		"class_restricted": false,
+		"icon": "equip_slot_pants",
+		"max_stack": 1,
+		"desc": "全職業通用防具，提供最大生命、防禦力與迴避值加成。"
+	},
+	"eq_boots": {
+		"name": "冒險戰靴",
+		"category": "equipment",
+		"slot": "boots",
+		"class_restricted": false,
+		"icon": "equip_slot_boots",
+		"max_stack": 1,
+		"desc": "全職業通用防具，提供防禦力與迴避值加成。"
+	},
+	"eq_gloves": {
+		"name": "冒險護手",
+		"category": "equipment",
+		"slot": "gloves",
+		"class_restricted": false,
+		"icon": "equip_slot_gloves",
+		"max_stack": 1,
+		"desc": "全職業通用防具，提供攻擊力、防禦力與迴避值加成。"
+	},
+	"eq_earring": {
+		"name": "星光耳環",
+		"category": "equipment",
+		"slot": "earring",
+		"class_restricted": false,
+		"icon": "equip_slot_earring",
+		"max_stack": 1,
+		"desc": "全職業通用飾品，提供命中值與迴避值加成。"
+	},
+	"eq_ring": {
+		"name": "秘銀戒指",
+		"category": "equipment",
+		"slot": "ring",
+		"class_restricted": false,
+		"icon": "equip_slot_ring",
+		"max_stack": 1,
+		"desc": "全職業通用飾品，提供攻擊力與命中值加成。"
+	},
 	"novice_club": {
 		"name": "橡木短棒",
 		"category": "weapon",
@@ -640,6 +924,26 @@ const SELL_PRICES: Dictionary = {
 	"scimitar": 62,
 	"battle_axe": 105,
 	"round_shield": 55,
+	"weapon_warrior_greatsword": 45,
+	"weapon_warrior_greataxe": 45,
+	"weapon_warrior_warhammer": 45,
+	"weapon_ninja_dagger": 45,
+	"weapon_ninja_shuriken": 45,
+	"weapon_lancer_lance": 45,
+	"weapon_lancer_spear": 45,
+	"weapon_mechanist_pistol": 45,
+	"weapon_mechanist_cannon": 45,
+	"weapon_mechanist_smg": 45,
+	"weapon_druid_wand": 45,
+	"weapon_druid_staff": 45,
+	"weapon_mage_grimoire": 45,
+	"weapon_mage_orb": 45,
+	"eq_armor": 38,
+	"eq_pants": 36,
+	"eq_boots": 32,
+	"eq_gloves": 34,
+	"eq_earring": 35,
+	"eq_ring": 35,
 }
 
 func get_sell_price(id: String) -> int:
@@ -647,6 +951,36 @@ func get_sell_price(id: String) -> int:
 	if info.is_empty() or bool(info.get("class_default", false)) or str(info.get("category", "")) == "currency":
 		return 0
 	return maxi(1, int(SELL_PRICES.get(id, 5)))
+
+func get_sell_price_for_entry(entry: Dictionary) -> int:
+	if entry.is_empty():
+		return 0
+	var item_id := str(entry.get("id", ""))
+	var base := get_sell_price(item_id)
+	if base <= 0:
+		return 0
+	if not entry.has("rarity") and not entry.has("instance_id"):
+		return base
+	var rarity_id := str(entry.get("rarity", "common"))
+	var mult := float(RARITY_SELL_MULTS.get(rarity_id, 1.0))
+	var lv := maxi(0, int(entry.get("level", 1)))
+	var lv_mult := 1.0 + float(lv) * 0.08
+	return maxi(1, roundi(float(base) * lv_mult * mult))
+
+func get_equipment_templates_for_slot(slot_id: String, job_filter: String = "") -> Array[String]:
+	var out: Array[String] = []
+	if slot_id == "weapon":
+		var norm_job := JobSystemScript.normalize_job_id(job_filter) if not job_filter.is_empty() else ""
+		for wid: String in V2_WEAPON_IDS:
+			var info: Dictionary = ITEMS.get(wid, {})
+			if norm_job.is_empty() or norm_job == "novice" or str(info.get("job_limit", "")) == norm_job:
+				out.append(wid)
+		return out
+	for eid: String in V2_ARMOR_ACCESSORY_IDS:
+		var info: Dictionary = ITEMS.get(eid, {})
+		if str(info.get("slot", "")) == slot_id:
+			out.append(eid)
+	return out
 
 func get_item(id: String) -> Dictionary:
 	return ITEMS.get(id, {})
