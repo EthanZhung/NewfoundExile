@@ -17,6 +17,7 @@ const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
 const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
+const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const TUTORIAL_KEYS := {
 	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
@@ -179,6 +180,8 @@ func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_prov
 		player_ref.active_skill_updated.connect(_on_active_skill_updated)
 	if player_ref.has_signal("stats_changed"):
 		player_ref.stats_changed.connect(_on_stats_changed)
+	if player_ref.has_signal("job_tier_changed"):
+		player_ref.job_tier_changed.connect(_on_job_tier_changed)
 	world_ref.status_message.connect(show_toast)
 	world_ref.core_activated.connect(_on_core_activated)
 	world_ref.map_revealed.connect(func(): _minimap_dirty = true)
@@ -1359,8 +1362,8 @@ func _show_story_view() -> void:
 		_story_portrait.texture = PixelArt.get_tex(_active_instructor.prop_key)
 		_story_speaker.text = _active_instructor.instructor_name
 		_story_chapter.text = _active_instructor.village_name
-		_story_text.text = "%s\n\n達到 Lv.10 後可直接向我轉職為「%s」。此地亦可補給，並可由傳送門前往地下城或返回星環原野。" % [
-			_active_instructor.summary, _active_instructor.job_theme
+		_story_text.text = "%s\n\n達到 Lv.10 / 30 / 60 / 100 時可向我進行一至四轉並解鎖專屬技能。此地亦可補給，並可由傳送門前往地下城或返回星環原野。" % [
+			_active_instructor.summary
 		]
 		_refresh_instructor_job_card()
 		_story_next_button.text = "結束對話"
@@ -1369,40 +1372,84 @@ func _show_story_view() -> void:
 	_story_speaker.text = "星環引導者"
 	_render_story_page()
 
+func _on_job_tier_changed(_new_job_id: String, _new_tier: int, _unlocked_skills: Array) -> void:
+	_refresh_character_info()
+	refresh_stat_panel()
+	if _dialogue_panel.visible and not _active_instructor.is_empty():
+		_refresh_instructor_job_card()
+
 func _refresh_instructor_job_card() -> void:
 	if _instructor_job_card == null or _active_instructor.is_empty() or not is_instance_valid(player_ref):
 		return
 	var target_job := str(_active_instructor.get("job_id", ""))
 	var spec: Dictionary = ItemDB.get_class_spec(target_job)
+	var cat_info: Dictionary = JobSystemScript.get_weapon_category_info(target_job)
 	var accent: Color = _active_instructor.get("accent", Color("#38bdf8"))
 	_style_panel(_instructor_job_card, Color("#102033"), accent, 1, 8, 14, 10)
 	var gen: String = str(player_ref.gender) if "gender" in player_ref else "male"
 	_instructor_job_portrait.texture = PixelArt.get_character_portrait(target_job, gen)
 	var def_wpn := str(spec.get("default_weapon", "class_unarmed"))
 	_instructor_job_weapon.texture = PixelArt.get_tex(str(ItemDB.get_item(def_wpn).get("icon", "class_unarmed")))
-	_instructor_job_info.text = "%s（%s）｜武器：%s\n生命 +%d　攻擊 +%d　暴擊 %d%%\n%s" % [
-		str(spec.get("name", target_job)),
+	var examples_arr: Array = cat_info.get("weapon_examples", [])
+	var examples_str := "／".join(examples_arr) if not examples_arr.is_empty() else ItemDB.get_item_name(def_wpn)
+	var wpn_cat := str(cat_info.get("weapon_category", spec.get("weapon_category", "")))
+	var base_atk := int(cat_info.get("base_weapon_attack", 0))
+	var base_crit := roundi(float(cat_info.get("base_weapon_crit_rate", spec.get("crit_chance", 0.05))) * 100.0)
+	var base_hit := int(cat_info.get("base_weapon_hit", 0))
+	var check: Dictionary = player_ref.get_job_advancement_check(target_job) if player_ref.has_method("get_job_advancement_check") else {}
+	var next_tier := int(check.get("next_tier", 0))
+	var cur_tier := int(player_ref.job_tier) if "job_tier" in player_ref else 0
+	var cur_job := JobSystemScript.normalize_job_id(str(player_ref.job_id))
+	var tier_status := "目前：%s" % (JobSystemScript.get_tier_name(cur_tier) if cur_job == target_job else "初心者")
+	var unlock_preview := ""
+	var next_tier_sid := JobSystemScript.get_skill_for_tier(target_job, next_tier) if next_tier >= 1 else ""
+	var next_tier_skill_name := JobSystemScript.get_skill_display_name(next_tier_sid) if not next_tier_sid.is_empty() else ""
+	if cur_job == target_job and cur_tier >= JobSystemScript.MAX_TIER:
+		unlock_preview = "四階技能已全數解鎖"
+	elif next_tier >= 1:
+		var preview_names: Array[String] = []
+		var basic_sid := str(cat_info.get("basic_skill_id", ""))
+		if next_tier == 1 and not basic_sid.is_empty():
+			preview_names.append("普攻技 %s" % JobSystemScript.get_skill_display_name(basic_sid))
+		if not next_tier_skill_name.is_empty():
+			preview_names.append("%s技 %s" % [JobSystemScript.TIER_SLOT_ORDER[next_tier - 1], next_tier_skill_name])
+		if not preview_names.is_empty():
+			unlock_preview = "%s解鎖：%s" % [JobSystemScript.get_tier_name(next_tier), "、".join(preview_names)]
+	var info_lines := "%s（%s）｜%s（%s）｜%s\n基礎武器 攻 %d / 暴率 %d%% / 命中 %d" % [
+		str(cat_info.get("name", spec.get("name", target_job))),
 		str(spec.get("title", "")),
-		str(spec.get("weapon_category", ItemDB.get_item_name(def_wpn))),
-		int(spec.get("hp_bonus", 0)),
-		int(spec.get("atk_bonus", 0)),
-		roundi(float(spec.get("crit_chance", 0.05)) * 100.0),
-		str(spec.get("summary", "")),
+		wpn_cat,
+		examples_str,
+		tier_status,
+		base_atk,
+		base_crit,
+		base_hit,
 	]
-	var cur_job := str(player_ref.job_id)
-	var can_adv: bool = player_ref.can_advance_job()
-	if cur_job == target_job:
-		_instructor_advance_btn.disabled = true
-		_instructor_advance_btn.text = "目前已是%s" % str(spec.get("name", target_job))
-	elif cur_job != "novice":
+	if not unlock_preview.is_empty():
+		info_lines += "\n" + unlock_preview
+	_instructor_job_info.text = info_lines
+	var ok: bool = bool(check.get("ok", false))
+	var reason := str(check.get("reason", ""))
+	if ok:
+		_instructor_advance_btn.disabled = false
+		if next_tier == 1:
+			_instructor_advance_btn.text = "一轉為%s（解鎖 %s）" % [str(cat_info.get("name", target_job)), next_tier_skill_name]
+		else:
+			_instructor_advance_btn.text = "進行%s（解鎖 %s）" % [JobSystemScript.get_tier_name(next_tier), next_tier_skill_name]
+	elif reason == "wrong_instructor":
 		_instructor_advance_btn.disabled = true
 		_instructor_advance_btn.text = "已轉職其他職業"
-	elif not can_adv:
+	elif reason == "max_tier":
 		_instructor_advance_btn.disabled = true
-		_instructor_advance_btn.text = "需達 Lv.10（目前 Lv.%d）" % int(player_ref.level)
+		_instructor_advance_btn.text = "已完成四轉（最高階）"
+	elif reason == "level_too_low":
+		_instructor_advance_btn.disabled = true
+		var req_lv := int(check.get("required_level", 10))
+		var t_lbl := JobSystemScript.get_tier_name(maxi(1, next_tier))
+		_instructor_advance_btn.text = "需達 Lv.%d %s（目前 Lv.%d）" % [req_lv, t_lbl, int(player_ref.level)]
 	else:
-		_instructor_advance_btn.disabled = false
-		_instructor_advance_btn.text = "轉職為%s" % str(spec.get("name", target_job))
+		_instructor_advance_btn.disabled = true
+		_instructor_advance_btn.text = "目前無法轉職"
 
 func _on_instructor_advance_pressed() -> void:
 	if _active_instructor.is_empty() or not is_instance_valid(player_ref):

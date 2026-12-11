@@ -25,11 +25,29 @@
 | **ART-B1B2 — V2 批次 1（裝備／基礎道具）與批次 2（26 招技能／2 召喚物）整合** | 驗收並匯入 66 張 RGBA8 像素圖與 V2 `weapon_grips.json`，接上 `PixelArt`（含 `get_skill_icon`、`get_summon_sprite_frames`）、6 把 Lv.0 新手武器正式圖與手持 256px 縮放修正，全套 1,017 項與 Forward+ 實機通過 | ✅ 已完成 |
 | **PR-08 — Phase 2 Lv.150 上限、每級 5 點自由配點與 `S` 能力值表** | Lv.150 等級封頂（顯示 `MAX`）、每級 5 點自由配點（滿級累計 745 點，加 MaxHP 不回滿 HP）、實戰接線 `StatCalculator` 與 `CombatResolver`（含等差 ±10%）、`StatPanel` 顯示全 12 項屬性與 Account Save v3 持久化，全套 1,070 項與 Forward+ 實機通過 | ✅ 已完成 |
 | **UX-6JOBS — 動態互動提示、教官限定轉職、地下城傳送與 V2 六職業八向動畫整合** | 移除 `[E]` 寫死提示與遠端切圖／轉職／倉庫按鈕、移除全地圖轉職祭壇改由各村教官單職轉職、新增地下城／天空之城傳送 NPC 與返回傳送點、匯入 V2 六職業男女共 2,304 張八向動畫並原生接線六職業存檔與手持武器，11 支功能／資產／UX 測試 1,031/1,031 PASS | ✅ 已完成 |
-| **Phase 2～6 後續（PR-09～21）** | 六職四轉與教官、7 部位鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+| **PR-09 — Phase 2 六職業資料收斂、四階轉職（10/30/60/100）與六村教官整合** | `JobSystem` 四階順序狀態機與武器分類收斂至 `jobs_config.json`、`Player`／`AccountSave` v3 持久化 `job_tier` 與 `unlocked_skill_ids`、六村教官對話卡一至四轉與技能預覽，全套 1,155 checks（`verify_jobs_four_tiers.gd` 137/137）與 Forward+ `PR09_LIVE_SMOKE` 11/11 PASS | 🔎 待審查（實作與驗證完成） |
+| **Phase 3～6 後續（PR-10～21）** | 7 部位裝備與鍛造、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-08（民國 115-12-08）— PR-09 六職業資料收斂、四階轉職（10/30/60/100）與六村教官整合（`WP-001`、`JOB-001`、`JOB-002`、`DEC-304`）
+- **目標**：將六職業定義與武器分類收斂至 `GameConfig`（`jobs_config.json`）單一來源，建立純函式 `JobSystem` 四階轉職狀態機（Lv.10/30/60/100，禁跳轉、禁重領、保留低階技能與 `DEC-304` 0 轉普攻技），並整合六村教官一至四轉對話介面與 Account Save v3 持久化。
+- **主要異動檔案**：
+  - 新增：`scripts/core/job_system.gd`（`JobSystem`）、`tools/verify_jobs_four_tiers.gd`（137 項檢查）。
+  - 修改：`scripts/item_db.gd`、`scripts/core/account_save.gd`、`scripts/player.gd`、`scripts/hud.gd`、`tools/run_all_checks.ps1`（全套達 13 支單元腳本＋`bench_baseline.gd`）。
+  - 文件：`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`（`LOG-015`）、`docs/SYSTEM_PRODUCTION_PLAN.md`、`DEVLOG.md`、`docs/開發日誌/115-12-07_開發日誌.md`、`docs/開發日誌/115-12-08_開發日誌.md`（並同步至 `../開發日誌/`）。
+- **實作重點**：
+  - `JobSystem` 統一讀取 `jobs_config.json` 與 `skills_config.json`，嚴格驗證一至四轉門檻（10/30/60/100）、不可跳轉或重複解鎖、跨職教官阻擋，並以 `validate_weapon_equip()` 集中執行 Lv.0 新手武器轉職鎖定與武器分類相容檢查。
+  - `Player` 新增 `job_tier`、`unlocked_skill_ids` 與 `job_tier_changed` 訊號，修正 `restore_progress()` 舊職業 ID 同步問題，並於 `AccountSave` 補齊跨欄位職階驗證與舊版 v1／v2 遷移解鎖技能。
+  - `HUD` 教官對話卡新增武器分類與範例武器資訊、目前階級、下一階技能解鎖預覽與對應按鈕鎖定提示；同時保留 `bot_roster.gd` 舊三職相容直到 `PR-16`。
+- **驗證結果（Godot 4.7.2-stable 無頭＋Forward+ 實機，隔離 `APPDATA`）**：
+  - `tools/run_all_checks.ps1 -Suite all`：全套 14 支腳本全數 Exit 0，13 支單元／回歸腳本合計 **1,155 checks, 0 failures**（`verify_jobs_four_tiers.gd` 137/137、`verify_combat_math.gd` 87/87 與 `resolve_10k_p50_ms=47.9960 ms`、`verify_ux_and_six_jobs.gd` 17/17、`verify_base_regression.gd` 142/142）。
+  - 效能探針（`bench_baseline.gd`，5 輪取樣，`errors=0`、`moved_entities=209`～`210`）：本輪筆電處於降頻模式（`verify_onboarding.gd` 耗時為 `PR-01` 基線 2.57 倍），全套內測得 `step_p50=13.912 ms`、`switch_p50=369.593 ms`、`village_p50=122.231 ms`；單跑 `-Suite bench` 測得 `step_p50=8.804 ms`、`switch_p50=397.889 ms`、`village_p50=130.442 ms`。
+  - Forward+ 實機視窗驗收（Vulkan 1.4.357 / RTX 4060）：實測鐵誓營地 Lv.10 一轉戰士並鎖定 `starter_warrior` → 星塔村跨職拒轉 → 鐵誓營地完成二至四轉（Lv.30/60/100）→ 重讀 Account Save v3 保留四轉與 4 招技能（`PR09_LIVE_SMOKE PASS` 11/11，3 張實機圖目視通過）。
+
+---
 
 ### 2026-12-07（民國 115-12-07）— UX 互動改造、教官限定轉職、地下城傳送與 V2 六職業八向動畫匯入
 - **目標**：修正實機遊玩回饋的按鍵誤導與遠端按鈕問題，徹底落實各村教官單職轉職與場內傳送 NPC／返回傳送點體驗，並完成 V2 六大職業（戰士、忍者、槍騎兵、機械師、德魯伊、魔法師）男女八方向動作動畫全面匯入與原生接線。

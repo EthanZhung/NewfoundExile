@@ -135,9 +135,9 @@
 |---|---|---|---|---|---|---|
 | V2-001 | P0 | 盤點本次變更及原任務影響 | AUD-001, AUD-002 | DONE | 核對等級/職業/輸入/技能/裝備實作及進度；寫回規格、決策與 `SYSTEM_PRODUCTION_PLAN.md`，不覆蓋使用者檔案（見 LOG-006） |
 | LV-150 | P0 | 角色等級 150 上限與存檔 | V2-001, CORE-002, STAT-002 | DONE | 149→150、連升累計 745 點、滿級 `EXP MAX` 與百萬經驗鎖定、Account Save v3 與舊檔遷移保留配點（`verify_stats_and_lv150.gd` 52/52 PASS，見 LOG-013） |
-| WP-001 | P0 | 六職業武器分類與資料驗證 | V2-001, EQ-001 | READY | 六分類及指定基礎值；舊武器／角色 ID 對照及相容，衝突列決策 |
-| JOB-001 | P0 | 四轉門檻及解鎖狀態 | LV-150, WP-001, CORE-002 | TODO | 四門檻、不可跳轉/重複解鎖、保存狀態；NPC 流程規則另確認 |
-| JOB-002 | P1 | 轉職 NPC 及四轉流程整合 | JOB-001, WORLD-001 | TODO | 使用核准轉職流程；各轉、回村與前置條件測試；未核准部分 BLOCKED |
+| WP-001 | P0 | 六職業武器分類與資料驗證 | V2-001, EQ-001 | DONE | `JobSystem` + `ItemDB` 收斂至 `jobs_config.json` 單一來源；保留 `bot_roster.gd` 舊三職相容至 `PR-16`（`verify_jobs_four_tiers.gd` 137/137 PASS，見 LOG-015） |
+| JOB-001 | P0 | 四轉門檻及解鎖狀態 | LV-150, WP-001, CORE-002 | DONE | 10/30/60/100 四階順序推進、禁跳轉與禁重複解鎖、保留低階技能與 Account Save v3 持久化（`verify_jobs_four_tiers.gd` 137/137 PASS，見 LOG-015） |
+| JOB-002 | P1 | 轉職 NPC 及四轉流程整合 | JOB-001, WORLD-001 | DONE | 六村教官單職一至四轉對話卡、技能解鎖預覽、跨職教官拒轉與 Lv.0 新手武器禁穿提示（`verify_jobs_four_tiers.gd` + Forward+ `PR09_LIVE_SMOKE` 11/11 PASS，見 LOG-015） |
 | SK-CORE-01 | P0 | 技能資料、共用施放與冷卻 | JOB-001, STAT-001 | TODO | 解鎖/武器/目標檢查、資料合法、冷卻、基礎傷害及時間管理 |
 | SK-CORE-02 | P0 | 技能輸入與四槽 UI | SK-CORE-01, CORE-003 | TODO | Q/W/E/R 解鎖與冷卻提示；現有移動、UI 焦點與 M 地圖不衝突（E 互動及既有 Q 也須回歸；正式鍵位待 DEC-212） |
 | SK-CORE-03 | P0 | 多段、範圍、投射與連鎖 | SK-CORE-01 | TODO | 各次命中唯一、範圍/敵我、一次連鎖與無次要目標 |
@@ -170,7 +170,7 @@
 | SK-MAG-03 | P1 | 蔓藤地獄 | SK-CORE-01, SK-CORE-04 | TODO | 束縛 10 秒、每秒 0.5 倍攻擊力、CD 12 秒 |
 | SK-MAG-04 | P1 | 三重攻擊 | SK-CORE-01, SK-CORE-04 | TODO | 單體、燒傷/中毒各 5 秒每秒 0.5 倍攻擊力、冰凍 5 秒、CD 10 秒 |
 | SK-MAG-05 | P1 | 火隕石 | SK-CORE-01, SK-CORE-03 | TODO | 落下火焰隕石造成範圍傷害、CD 5 秒；正式槽位及解鎖另行決策 |
-| SK-EXTRA-01 | P1 | 額外兩招正式解鎖與技能槽 | SK-CORE-02, SK-DRU-05, SK-MAG-05 | BLOCKED | 負責人核准熱鍵/解鎖後整合；未核准為 BLOCKED（DEC-212；兩招本體可分開技術驗收） |
+| SK-EXTRA-01 | P1 | 額外兩招正式解鎖與技能槽 | SK-CORE-02, SK-DRU-05, SK-MAG-05 | TODO | `DEC-304`（2026-12-06）已解除阻塞：德魯伊「魔法彈」（`SK-DRU-01`）與魔法師「冰霜彈」（`SK-MAG-01`）改列 0 轉基礎普攻技不佔 `Q/W/E/R`；餘四招依序接上四槽 |
 | SK-QA-01 | P0 | 四轉、武器、26 招整合回歸 | LV-150, WP-001, JOB-002, SK-CORE-02, 全部 26 項職業技能（下方清單）, SK-EXTRA-01 | TODO | 六職業可用、各槽解鎖、正確敵我、時間/狀態/死亡、存檔、裝備數值、既有戰鬥與 UI；不得因未核准事項宣稱整體驗收完成 |
 | SK-AI-01 | P1 | AI 玩家與自動戰鬥技能相容 | SK-CORE-02, AUTO-002, SK-QA-01 | TODO | AI/掛機不繞過解鎖、冷卻、消耗；新技能自動施放策略需核准 |
 | ART-SK-01 | P2 | 技能圖示批次及遊戲匯入 | ART-001, SK-CORE-02 | TODO | 26 招圖示 ID 對應，先小批核准風格；已生成/核准/匯入分開記錄 |

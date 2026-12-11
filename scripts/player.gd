@@ -7,6 +7,7 @@ const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 const StatCalculator = preload("res://scripts/combat/stat_calculator.gd")
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const SafeMath = preload("res://scripts/core/safe_math.gd")
+const JobSystemScript = preload("res://scripts/core/job_system.gd")
 
 signal inventory_changed
 signal hotbar_selected(idx: int)
@@ -43,6 +44,7 @@ signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: f
 signal skill_slot_triggered(slot_id: String)
 signal stats_changed(stats: Dictionary, unspent_points: int, allocated: Dictionary)
 signal stat_allocated(stat_key: String, points: int)
+signal job_tier_changed(new_job_id: String, new_tier: int, unlocked_skills: Array[String])
 
 var level := 1
 var exp := 0
@@ -77,6 +79,8 @@ var hp: int = MAX_HP
 var selected_slot: int = 0
 var slots: Array[Dictionary] = []
 var job_id: String = "novice"
+var job_tier: int = 0
+var unlocked_skill_ids: Array[String] = []
 var gender: String = "male"
 var character_name: String = ""
 var account_job_id: String = "novice"
@@ -266,9 +270,31 @@ func get_character_display_name() -> String:
 
 func get_display_title() -> String:
 	var base := "Lv.%d %s" % [level, get_character_display_name()]
+	if job_tier > 0:
+		base += "・%s" % get_job_tier_label()
 	if character_name != "":
 		return "%s｜%s" % [character_name, base]
 	return base
+
+func get_job_state() -> Dictionary:
+	return {
+		"level": level,
+		"job_id": job_id,
+		"job_tier": job_tier,
+		"unlocked_skill_ids": unlocked_skill_ids.duplicate(),
+	}
+
+func get_job_tier_label() -> String:
+	return JobSystemScript.get_tier_name(job_tier)
+
+func has_unlocked_skill(skill_id: String) -> bool:
+	return unlocked_skill_ids.has(skill_id)
+
+func get_job_advancement_check(target_job: String, requested_tier: int = -1) -> Dictionary:
+	var state := get_job_state()
+	if requested_tier > 0:
+		return JobSystemScript.can_advance_to_tier(state, target_job, requested_tier)
+	return JobSystemScript.can_advance(state, target_job)
 
 func _account_job_to_runtime(acc_job: String) -> String:
 	var norm := ItemDB.normalize_v2_job(acc_job)
@@ -279,12 +305,7 @@ func _runtime_job_to_account(rt_job: String) -> String:
 	return norm if norm in AccountSaveScript.VALID_JOBS else "novice"
 
 func can_equip_item(item_id: String) -> Dictionary:
-	var info := ItemDB.get_item(item_id)
-	if info.is_empty():
-		return {"ok": false, "message": "未知物品"}
-	if str(info.get("class_limit", "")) == "novice" and job_id != "novice":
-		return {"ok": false, "message": "與目前職業不相符"}
-	return {"ok": true, "message": ""}
+	return JobSystemScript.validate_weapon_equip(job_id, job_tier, ItemDB.get_item(item_id))
 
 func try_equip_starter_weapon(weapon_id: String) -> bool:
 	var check := can_equip_item(weapon_id)
@@ -327,6 +348,8 @@ func apply_account_character(ch: Dictionary) -> void:
 		"hp": int(ch.get("hp", MAX_HP)),
 		"gold": int(ch.get("gold", 0)),
 		"job_id": runtime_job,
+		"job_tier": int(ch.get("job_tier", 1 if runtime_job != "novice" else 0)),
+		"unlocked_skill_ids": ch.get("unlocked_skill_ids", []),
 		"gender": str(ch.get("gender", "male")),
 		"slots": inv_slots,
 		"selected_slot": 0,
@@ -369,8 +392,11 @@ func export_account_character(base_ch: Dictionary) -> Dictionary:
 		account_job_id = str(out["job_id"])
 	if str(out["job_id"]) == "novice":
 		out["job_tier"] = 0
+		out["unlocked_skill_ids"] = []
 	else:
-		out["job_tier"] = maxi(1, int(out.get("job_tier", 1)))
+		out["job_tier"] = clampi(job_tier if job_tier > 0 else int(out.get("job_tier", 1)), 1, JobSystemScript.MAX_TIER)
+		var sanitized := JobSystemScript.sanitize_job_state(str(out["job_id"]), int(out["job_tier"]), unlocked_skill_ids)
+		out["unlocked_skill_ids"] = (sanitized["unlocked_skill_ids"] as Array[String]).duplicate()
 	return out
 
 func set_character(new_job_id: String, new_gender: String = "") -> void:
@@ -1626,6 +1652,8 @@ func reset_new_character() -> void:
 		"hp": MAX_HP,
 		"gold": 0,
 		"job_id": "novice",
+		"job_tier": 0,
+		"unlocked_skill_ids": [],
 		"gender": "male",
 		"slots": empty_slots,
 		"selected_slot": 0,
@@ -1705,7 +1733,15 @@ func restore_progress(data: Dictionary) -> void:
 	_knock_vel = Vector2.ZERO
 	velocity = Vector2.ZERO
 	_facing = "s"
-	set_character(str(data.get("job_id", "novice")), str(data.get("gender", "male")))
+	var norm_job := JobSystemScript.normalize_job_id(str(data.get("job_id", "novice")))
+	account_job_id = norm_job
+	set_character(norm_job, str(data.get("gender", "male")))
+	var raw_tier: int = int(data.get("job_tier", 1 if job_id != "novice" else 0))
+	var raw_skills: Variant = data.get("unlocked_skill_ids", [])
+	var skills_arr: Array = raw_skills as Array if raw_skills is Array else []
+	var sanitized_job := JobSystemScript.sanitize_job_state(job_id, raw_tier, skills_arr)
+	job_tier = int(sanitized_job["job_tier"])
+	unlocked_skill_ids = (sanitized_job["unlocked_skill_ids"] as Array[String]).duplicate()
 	hp = clampi(int(data.get("hp", max_hp)), 1, max_hp)
 	select_slot(selected_slot)
 	_refresh_offhand_sprite()
@@ -1823,7 +1859,7 @@ func gain_exp(amount: int) -> void:
 		hp_changed.emit(hp, max_hp)
 		_float_message("LEVEL UP! Lv.%d" % level, Color.GOLD, 23)
 		_celebrate(Color.GOLD)
-		var unlocked := old_level < JOB_ADVANCE_LEVEL and can_advance_job()
+		var unlocked := old_level < JobSystemScript.get_tier_required_level(1) and can_advance_job()
 		if unlocked:
 			status_message.emit("已達 Lv.10，可前往對應職業村莊向教官轉職！")
 		leveled_up.emit(level, unlocked)
@@ -1903,35 +1939,51 @@ func sell_slot_item(idx: int, sell_all: bool = false) -> int:
 	status_message.emit("已出售 %s ×%d，獲得 %d G" % [ItemDB.get_item_name(item_id), sell_count, earned])
 	return earned
 
-func can_advance_job() -> bool:
-	return job_id == "novice" and level >= JOB_ADVANCE_LEVEL
+func can_advance_job(target_job: String = "") -> bool:
+	if not target_job.is_empty():
+		return bool(get_job_advancement_check(target_job).get("ok", false))
+	if job_id == "novice":
+		return level >= JobSystemScript.get_tier_required_level(1)
+	return bool(get_job_advancement_check(job_id).get("ok", false))
 
-func advance_job(target_job: String) -> bool:
-	if not can_advance_job():
-		status_message.emit("需達到 Lv.10 才能轉職" if job_id == "novice" else "你已完成轉職")
-		return false
+func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 	var resolved_job := ItemDB.normalize_v2_job(target_job)
-	if resolved_job not in ItemDB.ADVANCED_JOBS:
+	var res := JobSystemScript.apply_advance(get_job_state(), resolved_job, requested_tier)
+	if not bool(res.get("ok", false)):
+		status_message.emit(str(res.get("message", "目前無法轉職")))
 		return false
-	if starter_weapon_id != "":
-		starter_weapon_id = ""
-	var wpn_entry: Variant = equipment_slots.get("weapon", null)
-	if wpn_entry is Dictionary and ItemDB.is_starter_weapon(str((wpn_entry as Dictionary).get("id", ""))):
-		equipment_slots["weapon"] = null
-	account_job_id = _runtime_job_to_account(resolved_job)
-	selected_slot = 0
-	set_character(resolved_job)
-	select_slot(0)
+	job_tier = int(res["job_tier"])
+	unlocked_skill_ids = (res["unlocked_skill_ids"] as Array[String]).duplicate()
+	var is_first: bool = bool(res.get("is_first_advancement", false))
+	if is_first:
+		if starter_weapon_id != "":
+			starter_weapon_id = ""
+		var wpn_entry: Variant = equipment_slots.get("weapon", null)
+		if wpn_entry is Dictionary and ItemDB.is_starter_weapon(str((wpn_entry as Dictionary).get("id", ""))):
+			equipment_slots["weapon"] = null
+		account_job_id = _runtime_job_to_account(resolved_job)
+		selected_slot = 0
+		set_character(resolved_job)
+		select_slot(0)
 	hp = max_hp
 	if not computed_stats.is_empty():
 		computed_stats["hp"] = hp
 	hp_changed.emit(hp, max_hp)
 	stats_changed.emit(computed_stats, unspent_stat_points, allocated_stats.duplicate())
 	_celebrate(Color.AQUAMARINE)
-	_float_message("轉職成功！", Color.AQUAMARINE, 22)
+	var tier_label := get_job_tier_label()
+	_float_message("%s成功！" % tier_label, Color.AQUAMARINE, 22)
 	progression_changed.emit(level, exp, get_exp_to_next(), gold)
 	job_advanced.emit(job_id, get_character_display_name())
-	status_message.emit("已轉職為【%s】，獲得專屬武器：%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id))])
+	job_tier_changed.emit(job_id, job_tier, unlocked_skill_ids.duplicate())
+	var skill_names: Array[String] = []
+	for sid: String in (res.get("newly_unlocked_skills", []) as Array[String]):
+		skill_names.append(JobSystemScript.get_skill_display_name(sid))
+	var unlocked_suffix := "，解鎖技能：%s" % "、".join(skill_names) if not skill_names.is_empty() else ""
+	if is_first:
+		status_message.emit("已完成一轉成為【%s】，獲得專屬武器：%s%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id)), unlocked_suffix])
+	else:
+		status_message.emit("【%s】%s成功%s！" % [get_character_display_name(), tier_label, unlocked_suffix])
 	return true
 
 func _insert_into(target: Array[Dictionary], item_id: String, amount: int, prefer_backpack: bool) -> bool:
