@@ -42,6 +42,7 @@ var _base_combat_stats: Dictionary = {}
 func setup(p_kind: String, pos: Vector2, p_world: Node2D) -> void:
 	kind = p_kind if TIERS.has(p_kind) else "green"
 	global_position = pos
+	reset_physics_interpolation()
 	world_ref = p_world
 	var tier: Dictionary = TIERS[kind]
 	max_hp = tier.hp

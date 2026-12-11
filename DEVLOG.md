@@ -28,11 +28,20 @@
 | **PR-09 — Phase 2 六職業資料收斂、四階轉職（10/30/60/100）與六村教官整合** | `JobSystem` 四階順序狀態機與武器分類收斂至 `jobs_config.json`、`Player`／`AccountSave` v3 持久化 `job_tier` 與 `unlocked_skill_ids`、六村教官對話卡一至四轉與技能預覽，全套 1,155 checks（`verify_jobs_four_tiers.gd` 137/137）與 Forward+ `PR09_LIVE_SMOKE` 11/11 PASS | 🔎 待審查（實作與驗證完成） |
 | **PR-10 — Phase 3 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式** | `EquipmentInstance`／`EquipmentGenerator`／`EquipmentTooltip`、14 把 V2 武器＋6 件全職防具飾品、7 部位裝備欄與非色彩品質徽章、古代漸層與 `reduced_ancient_vfx` 存檔開關，全套 1,265 checks（`verify_equipment_7slots.gd` 90/90，`gen_10k_equips_ms=55.65 ms`）與 Forward+ `PR10_LIVE_SMOKE` 21/21 PASS | 🔎 待審查（實作與驗證完成） |
 | **WP-002 — 武器手持優化：逐格手部錨點與七種握法** | V2 七職男女 2,128 格自動手部錨點（可手調覆寫）、武器跟隨每格動畫的手、單手／重武器／突刺／法杖／法書／槍械／投擲七種握法與攻擊動作、`verify_weapon_hold.gd` 128/128 | 🔎 待審查（待實機目視驗收） |
+| **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **Phase 3～6 後續（PR-11～21）** | 鍛造強化／分解／鑑定重鑄、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-11（民國 115-12-11）— SMOOTH-001 角色移動與動畫流暢度
+- **目標**：消除角色移動與動畫卡頓：高刷新率螢幕抖動、瞬間起停、八向換向時步伐重播與方向閃爍、按住滑鼠時角色亂轉。
+- **主要異動檔案**：
+  - 新增：`tools/verify_movement_smoothness.gd`（19 項檢查）。
+  - 修改：`project.godot`、`scenes/player.tscn`、`data/config/world_config.json`、`scripts/player.gd`、`scripts/main.gd`、`scripts/bot_adventurer.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/loot_drop.gd`、`scripts/wind_projectile.gd`、`scripts/floating_text.gd`、`scripts/world.gd`、`tools/run_all_checks.ps1`。
+  - 文件：`docs/PROGRESS_LOG.md`（`LOG-018`）、`docs/TASK_BOARD.md`、`docs/DECISIONS.md`（`DEC-312`）。
+- **驗證結果（Godot 4.7.2-stable 無頭）**：`verify_movement_smoothness.gd` 19/19 PASS，其餘 12 支既有腳本全數 Exit 0；Windows 實機手感尚未驗證。
 
 ### 2026-12-11（民國 115-12-11）— WP-002 武器手持優化：逐格手部錨點與七種握法
 - **目標**：讓 V2 六職業＋初心者手上的武器在 8 個方向、走路／待機／攻擊／跳躍的每一格都貼著拳頭，並依武器種類有不同的握法與攻擊動作。

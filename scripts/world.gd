@@ -277,6 +277,9 @@ func _process(delta: float) -> void:
 			_animated_decor.remove_at(i)
 			continue
 		var n: Node2D = raw_node as Node2D
+		# Decor is animated in _process, so it must not be physics-interpolated (would step at 60 Hz)
+		if n.physics_interpolation_mode != Node.PHYSICS_INTERPOLATION_MODE_OFF:
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var mode: String = str(item.get("mode", "bob"))
 		if mode == "drift":
 			var speed: float = float(item.get("speed", 12.0))
