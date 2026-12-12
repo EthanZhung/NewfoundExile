@@ -1,5 +1,70 @@
 {
   "schema_version": 1,
+  "runtime": {
+    "slot_tiers": {"Q": 1, "W": 2, "E": 3, "R": 4},
+    "engine_slots": ["Q", "W", "E", "R"],
+    "cast_lock_sec": 0.3,
+    "target_pick_radius_px": 44.0,
+    "default_knockback_px": 220.0,
+    "leap_duration_sec": 0.38,
+    "leap_landing_offset_px": 24.0,
+    "blink_offset_px": 26.0,
+    "projectile_speed_px_s": 560.0,
+    "lob_flight_sec": 0.45,
+    "meteor_fall_sec": 0.6,
+    "aoe_blast_delay_sec": 0.2,
+    "barrage_wave_interval_sec": 0.25,
+    "tornado_move_speed_px_s": 150.0,
+    "shadow": {
+      "offset_px": 22.0,
+      "hit_delay_sec": 0.1,
+      "alpha": 0.55
+    },
+    "summon": {
+      "move_speed_px_s": 165.0,
+      "attack_interval_sec": 1.2,
+      "attack_range_px": 230.0,
+      "aggro_range_px": 320.0,
+      "follow_distance_px": 56.0,
+      "leash_px": 480.0,
+      "bot_shots_per_attack": 2,
+      "bot_shot_damage_mult": 0.9,
+      "archangel_attack_mult": 1.0,
+      "archangel_attack_range_px": 200.0
+    },
+    "status": {
+      "boss_freeze_mult": 0.5,
+      "dot_can_crit": false
+    },
+    "vfx_colors": {
+      "SK-WAR-01": "#fb927d",
+      "SK-NIN-01": "#a7a2fa",
+      "SK-LAN-01": "#e1d580",
+      "SK-MEC-01": "#f0ba72",
+      "SK-DRU-01": "#86efac",
+      "SK-DRU-02": "#8be6a2",
+      "SK-MAG-01": "#7dd3fc",
+      "SK-MAG-02": "#d6a3fb",
+      "SK-WAR-02": "#f59e0b",
+      "SK-WAR-03": "#fb923c",
+      "SK-WAR-04": "#d97706",
+      "SK-NIN-02": "#6366f1",
+      "SK-NIN-03": "#a5b4fc",
+      "SK-NIN-04": "#c084fc",
+      "SK-LAN-02": "#facc15",
+      "SK-LAN-03": "#7dd3fc",
+      "SK-LAN-04": "#38bdf8",
+      "SK-MEC-02": "#f97316",
+      "SK-MEC-03": "#94a3b8",
+      "SK-MEC-04": "#ef4444",
+      "SK-DRU-03": "#fde68a",
+      "SK-DRU-04": "#fef3c7",
+      "SK-DRU-05": "#fef9c3",
+      "SK-MAG-03": "#4ade80",
+      "SK-MAG-04": "#e879f9",
+      "SK-MAG-05": "#f87171"
+    }
+  },
   "skills": {
     "SK-WAR-01": {
       "id": "SK-WAR-01",

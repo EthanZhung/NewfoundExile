@@ -139,11 +139,13 @@
 | WP-002 | P1 | 武器手持優化：逐格手部錨點＋七種握法 | WP-001, EQ-001 | REVIEW | V2 七職男女 × 8 向 × idle/walk/attack/jump 逐格錨點（`hand_anchors.json`，`tools/gen_hand_anchors.gd` 自動產生、`hand_anchor_overrides.json` 手調）；武器依 `data/config/weapon_hold_styles.json` 分單手/重武器/突刺/法杖/法書/槍械/投擲；`verify_weapon_hold.gd` 128/128；待負責人實機目視驗收 |
 | JOB-001 | P0 | 四轉門檻及解鎖狀態 | LV-150, WP-001, CORE-002 | DONE | 10/30/60/100 四階順序推進、禁跳轉與禁重複解鎖、保留低階技能與 Account Save v3 持久化（`verify_jobs_four_tiers.gd` 137/137 PASS，見 LOG-015） |
 | JOB-002 | P1 | 轉職 NPC 及四轉流程整合 | JOB-001, WORLD-001 | DONE | 六村教官單職一至四轉對話卡、技能解鎖預覽、跨職教官拒轉與 Lv.0 新手武器禁穿提示（`verify_jobs_four_tiers.gd` + Forward+ `PR09_LIVE_SMOKE` 11/11 PASS，見 LOG-015） |
-| SK-CORE-01 | P0 | 技能資料、共用施放與冷卻 | JOB-001, STAT-001 | READY | 解鎖/武器/目標檢查、資料合法、冷卻、基礎傷害及時間管理 |
-| SK-CORE-02 | P0 | 技能輸入與四槽 UI | SK-CORE-01, CORE-003 | TODO | Q/W/E/R 解鎖與冷卻提示；現有移動、UI 焦點與 M 地圖不衝突（E 互動及既有 Q 也須回歸；正式鍵位待 DEC-212） |
-| SK-CORE-03 | P0 | 多段、範圍、投射與連鎖 | SK-CORE-01 | TODO | 各次命中唯一、範圍/敵我、一次連鎖與無次要目標 |
-| SK-CORE-04 | P0 | Buff、減益、治療及週期結算 | SK-CORE-01 | TODO | 狀態生命週期、固定 tick、治療上限、無敵、清理 |
-| SK-CORE-05 | P0 | 位移、集氣、長按施放 | SK-CORE-01 | TODO | 有效落點、1 秒集氣、按住/放開、取消及死亡/轉場 |
+| SK-CORE-01 | P0 | 技能資料、共用施放與冷卻 | JOB-001, STAT-001 | DONE | 解鎖/武器/目標檢查、資料合法、冷卻、基礎傷害及時間管理（`SkillData`＋`SkillCaster`＋`SkillExecutor`，`verify_engine_skills.gd` 155/155、全套 18 支腳本中 17 支 Exit 0、`verify_combat_math.gd` 僅效能門檻浮動，見 LOG-021） |
+| SK-WER-01 | P0 | W/E/R 接上 18 招新技能（初版可實際施放） | SK-CORE-01 | REVIEW | 六職業 `W/E/R` 依轉職解鎖施放各自二～四轉技能，含冷卻、集氣、長按、召喚物、預警、束縛／冰凍／持續傷害與 HUD 三格狀態；`verify_engine_skills.gd` 逐招驗證；待負責人實機手感與特效目視驗收，暫定規則見 `DEC-315`。各招個別任務（`SK-WAR-02` 等）與 `SK-CORE-03`～`06` 的完整驗收仍分開進行 |
+| SK-QB-01 | P0 | `Q` 改接新技能引擎＋德魯伊／魔法師基礎普攻技（補齊 26 招中其餘 8 招） | SK-CORE-01, SK-WER-01 | REVIEW | 六職業 `Q` 改施放一轉技能（旋風斬／雙重打擊／突刺／雙重射擊／治療術／連鎖閃電），初心者保留舊「鼓舞衝刺」；德魯伊普攻改讀 `SK-DRU-01 魔法彈`（射程 280、1.0x、依攻速），魔法師普攻改讀 `SK-MAG-01 冰霜彈`（另 10% 冰凍 2 秒、BOSS 減半）；HUD `Q` 面板顯示新技能冷卻；影分身依 `sync_slots` 協同 `Q`。`verify_engine_skills.gd` 206/206、全套 18 支腳本見 LOG-022；待負責人實機手感驗收，暫定規則見 `DEC-316` |
+| SK-CORE-02 | P0 | 技能輸入與四槽 UI | SK-CORE-01, CORE-003 | READY | Q/W/E/R 解鎖與冷卻提示；現有移動、UI 焦點與 M 地圖不衝突（E 互動及既有 Q 也須回歸；正式鍵位待 DEC-212） |
+| SK-CORE-03 | P0 | 多段、範圍、投射與連鎖 | SK-CORE-01 | READY | 各次命中唯一、範圍/敵我、一次連鎖與無次要目標 |
+| SK-CORE-04 | P0 | Buff、減益、治療及週期結算 | SK-CORE-01 | READY | 狀態生命週期、固定 tick、治療上限、無敵、清理 |
+| SK-CORE-05 | P0 | 位移、集氣、長按施放 | SK-CORE-01 | READY | 有效落點、1 秒集氣、按住/放開、取消及死亡/轉場 |
 | SK-CORE-06 | P0 | 召喚物生命週期及死亡冷卻 | SK-CORE-01, SK-CORE-04 | TODO | 主人、敵我、獨立召喚物、最後死亡才冷卻且僅一次 |
 | SK-WAR-01 | P1 | 旋風斬 | SK-CORE-01, SK-CORE-03 | TODO | 一圈周圍斬擊，範圍內合法目標受擊 |
 | SK-WAR-02 | P1 | 橫掃 | SK-CORE-01, SK-CORE-03 | TODO | 前方半圓範圍；不誤擊背後目標 |

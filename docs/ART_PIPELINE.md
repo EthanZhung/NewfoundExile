@@ -80,7 +80,7 @@
 | A-SK-04 | 機械師四招圖示；雙重射擊、手榴彈、小型機器人、呼叫支援轟炸 | 後續 | INTEGRATED（`res://assets/icons/skills/sk_mec_01..04.png`，`PixelArt.get_skill_icon()`） |
 | A-SK-05 | 德魯伊五招圖示；魔法彈、治療術、神聖守護、天使長、神聖之光 | 後續 | INTEGRATED（`res://assets/icons/skills/sk_dru_01..05.png`，`PixelArt.get_skill_icon()`） |
 | A-SK-06 | 魔法師五招圖示；冰霜彈、連鎖閃電、蔓藤地獄、三重攻擊、火隕石 | 後續 | INTEGRATED（`res://assets/icons/skills/sk_mag_01..05.png`，`PixelArt.get_skill_icon()`） |
-| A-SK-07 | 共用狀態/VFX：冰凍、束縛、燒傷、中毒、無敵、治療、暴擊 | 依實作需求 | TODO |
+| A-SK-07 | 共用狀態/VFX：冰凍、束縛、燒傷、中毒、無敵、治療、暴擊 | 依實作需求 | TODO（`SK-WER-01` 先以程式繪製暫代：冰凍藍圈、束縛藤環、燒傷／中毒色點；技能範圍圈、扇形、直線、投射物、龍捲風、預警紅圈由 `scripts/skills/skill_effect.gd` 繪製，顏色集中於 `skills_config.json` 的 `runtime.vfx_colors`。交付正式圖後替換繪製函式即可，不影響判定） |
 | A-SK-08 | 小型機器人、天使長四向站姿與攻擊精靈（影分身採程式著色） | 已完成匯入 | INTEGRATED（`res://assets/characters/summons/{mechanist_bot,druid_archangel}/`，`PixelArt.get_summon_sprite_frames()`） |
 | A-SK-09 | 六職業 14 件 V2 武器＋6 防具飾品欄＋4 基礎道具圖示 | 已完成匯入 | INTEGRATED（`assets/weapons/v2/`、`assets/icons/equipment/`、`assets/icons/v2/`，6 把新手武器與 4 道具已實裝） |
 

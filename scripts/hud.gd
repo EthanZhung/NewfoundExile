@@ -21,6 +21,7 @@ const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
+const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const TUTORIAL_KEYS := {
 	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
@@ -107,6 +108,11 @@ var _skill_key_lbl: Label
 var _skill_name_lbl: Label
 var _skill_status_lbl: Label
 var _skill_cd_bar: ProgressBar
+## SK-CORE-01: W/E/R engine skill slots. slot -> {"panel","icon","key","name","status","shade"}
+var _engine_slot_ui: Dictionary = {}
+const ENGINE_SLOT_IDS: Array[String] = ["w", "e", "r"]
+## Border key last applied to the Q panel while it shows an engine Q skill ("" = legacy mode).
+var _q_engine_style: String = ""
 
 var _bag_grid: GridContainer
 var _bag_boxes: Array[PanelContainer] = []
@@ -602,6 +608,9 @@ func _refresh_character_info() -> void:
 func _on_active_skill_updated(skill_name: String, cd_remaining: float, cd_total: float, buff_remaining: float) -> void:
 	if _skill_panel == null or _skill_name_lbl == null:
 		return
+	if _player_uses_engine_q():
+		return
+	_q_engine_style = ""
 	var jid: String = str(player_ref.job_id) if is_instance_valid(player_ref) and "job_id" in player_ref else "novice"
 	var sk := ItemDB.get_active_skill(jid)
 	var accent := Color(str(sk.get("accent", "#38bdf8")))
@@ -624,7 +633,193 @@ func _on_active_skill_updated(skill_name: String, cd_remaining: float, cd_total:
 		_skill_status_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
 		_style_panel(_skill_panel, Color(0.06, 0.08, 0.13, 0.88), Color("#334155"), 2, 8, 8, 6)
 
+func _build_engine_skill_slots(root: Control) -> void:
+	var x := 452
+	for slot: String in ENGINE_SLOT_IDS:
+		var panel := PanelContainer.new()
+		panel.name = "EngineSkill_%s" % slot.to_upper()
+		panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		panel.offset_left = x
+		panel.offset_right = x + 76
+		panel.offset_top = -96
+		panel.offset_bottom = -20
+		_style_panel(panel, Color(0.06, 0.08, 0.13, 0.9), Color("#334155"), 2, 8, 4, 4)
+		root.add_child(panel)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 1)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(vb)
+		var top := HBoxContainer.new()
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_theme_constant_override("separation", 3)
+		vb.add_child(top)
+		var icon_holder := Control.new()
+		icon_holder.custom_minimum_size = Vector2(34, 34)
+		icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_child(icon_holder)
+		var icon := TextureRect.new()
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_holder.add_child(icon)
+		# Cooldown shade: covers the icon from the top, shrinking as the cooldown runs out.
+		var shade := ColorRect.new()
+		shade.color = Color(0.02, 0.03, 0.06, 0.72)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shade.anchor_right = 1.0
+		shade.anchor_bottom = 0.0
+		icon_holder.add_child(shade)
+		var key_lbl := Label.new()
+		key_lbl.add_theme_font_size_override("font_size", 13)
+		key_lbl.add_theme_color_override("font_color", Color("#fde047"))
+		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_child(key_lbl)
+		var name_lbl := Label.new()
+		name_lbl.add_theme_font_size_override("font_size", 11)
+		name_lbl.add_theme_color_override("font_color", Color("#f8fafc"))
+		name_lbl.clip_text = true
+		name_lbl.custom_minimum_size = Vector2(66, 0)
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(name_lbl)
+		var status_lbl := Label.new()
+		status_lbl.add_theme_font_size_override("font_size", 10)
+		status_lbl.clip_text = true
+		status_lbl.custom_minimum_size = Vector2(66, 0)
+		status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(status_lbl)
+		var btn := Button.new()
+		btn.flat = true
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		btn.gui_input.connect(_block_party_click)
+		btn.pressed.connect(func():
+			if is_instance_valid(player_ref) and player_ref.has_method("try_use_skill_slot"):
+				player_ref.try_use_skill_slot(slot)
+		)
+		panel.add_child(btn)
+		_engine_slot_ui[slot] = {"panel": panel, "icon": icon, "shade": shade, "key": key_lbl, "name": name_lbl, "status": status_lbl, "btn": btn, "skill_id": "", "style": ""}
+		x += 82
+	_refresh_engine_skill_slots()
+
+func _player_uses_engine_q() -> bool:
+	return is_instance_valid(player_ref) and player_ref.has_method("uses_engine_q") and bool(player_ref.uses_engine_q())
+
+## The Q panel keeps its layout; when the job's Q is an engine skill it shows that skill's state.
+func _refresh_engine_q_panel() -> void:
+	if _skill_panel == null or _skill_name_lbl == null or not _player_uses_engine_q():
+		if _q_engine_style != "" and is_instance_valid(player_ref) and player_ref.has_method("get_active_skill_spec"):
+			_q_engine_style = ""
+			var sk: Dictionary = player_ref.get_active_skill_spec()
+			_on_active_skill_updated(str(sk.get("name", "主動技")), float(player_ref.skill_cd), maxf(0.1, float(player_ref.skill_cd_max)), maxf(float(player_ref.skill_buff_timer), float(player_ref.guaranteed_crit_timer)))
+		return
+	var st: Dictionary = player_ref.get_engine_slot_state("q")
+	var sid := str(st.get("skill_id", ""))
+	var name_text := str(st.get("name", sid))
+	var key_label := InputCfg.get_action_key_label("skill_q")
+	var status_text := ""
+	var status_col := Color("#94a3b8")
+	var border := Color("#334155")
+	var bg := Color(0.06, 0.08, 0.13, 0.88)
+	var ratio := 1.0
+	if not bool(st.get("unlocked", false)):
+		status_text = "Lv.%d %s解鎖" % [int(st.get("unlock_level", 0)), str(st.get("tier_name", ""))]
+		ratio = 0.0
+	else:
+		match str(st.get("state", "ready")):
+			"cooldown":
+				var rem := float(st.get("cd_remaining", 0.0))
+				status_text = "冷卻中 %.1fs" % rem
+				ratio = clampf(1.0 - rem / maxf(0.1, float(st.get("cd_total", 1.0))), 0.0, 1.0)
+			_:
+				status_text = "就緒（按 %s 施放）" % key_label
+				status_col = Color("#5eead4")
+				border = SkillDataScript.get_vfx_color(sid)
+				bg = Color(0.06, 0.11, 0.19, 0.94)
+	_skill_name_lbl.text = name_text
+	_skill_status_lbl.text = status_text
+	_skill_status_lbl.add_theme_color_override("font_color", status_col)
+	_skill_cd_bar.value = ratio * 100.0
+	var style_key := border.to_html() + bg.to_html()
+	if _q_engine_style != style_key:
+		_q_engine_style = style_key
+		_style_panel(_skill_panel, bg, border, 2, 8, 8, 6)
+	if _skill_btn:
+		var tip := "%s（%s）\n冷卻 %.1f 秒" % [name_text, sid, float(st.get("cooldown_sec", 0.0))]
+		if _skill_btn.tooltip_text != tip:
+			_skill_btn.tooltip_text = tip
+
+func _refresh_engine_skill_slots() -> void:
+	_refresh_engine_q_panel()
+	if _engine_slot_ui.is_empty() or not is_instance_valid(player_ref) or not player_ref.has_method("get_engine_slot_state"):
+		return
+	for slot: String in ENGINE_SLOT_IDS:
+		var ui: Dictionary = _engine_slot_ui[slot]
+		var st: Dictionary = player_ref.get_engine_slot_state(slot)
+		var sid := str(st.get("skill_id", ""))
+		(ui["key"] as Label).text = "[%s]" % InputCfg.get_action_key_label("skill_" + slot)
+		if str(ui["skill_id"]) != sid:
+			ui["skill_id"] = sid
+			(ui["icon"] as TextureRect).texture = PixelArt.get_skill_icon(sid) if sid != "" else null
+		var name_text := str(st.get("name", ""))
+		var status_text := ""
+		var status_col := Color("#94a3b8")
+		var border := Color("#334155")
+		var shade_ratio := 0.0
+		var icon_alpha := 1.0
+		if sid == "":
+			name_text = "%s技能" % str(st.get("tier_name", ""))
+			status_text = "Lv.%d 轉職解鎖" % int(st.get("unlock_level", 0))
+			icon_alpha = 0.0
+		elif not bool(st.get("unlocked", false)):
+			status_text = "Lv.%d %s解鎖" % [int(st.get("unlock_level", 0)), str(st.get("tier_name", ""))]
+			icon_alpha = 0.35
+			shade_ratio = 1.0
+		else:
+			match str(st.get("state", "ready")):
+				"cooldown":
+					var rem := float(st.get("cd_remaining", 0.0))
+					status_text = "冷卻 %.1fs" % rem
+					shade_ratio = clampf(rem / maxf(0.1, float(st.get("cd_total", 1.0))), 0.0, 1.0)
+				"charging":
+					status_text = "集氣中…"
+					status_col = Color("#facc15")
+					border = Color("#facc15")
+				"channeling":
+					status_text = "連續施放中"
+					status_col = Color("#38bdf8")
+					border = Color("#38bdf8")
+				"summon_active":
+					status_text = "召喚中 ×%d" % int(st.get("live_summons", 0))
+					status_col = Color("#fde68a")
+					border = Color("#fde68a")
+					shade_ratio = 0.0
+				_:
+					if float(st.get("buff_remaining", 0.0)) > 0.0:
+						status_text = "增益 %ds" % int(ceil(float(st.get("buff_remaining", 0.0))))
+						status_col = Color("#c4b5fd")
+					else:
+						status_text = "就緒"
+						status_col = Color("#5eead4")
+					border = Color("#5eead4")
+		(ui["name"] as Label).text = name_text
+		(ui["status"] as Label).text = status_text
+		(ui["status"] as Label).add_theme_color_override("font_color", status_col)
+		(ui["icon"] as TextureRect).modulate.a = icon_alpha
+		var shade := ui["shade"] as ColorRect
+		shade.anchor_bottom = shade_ratio
+		shade.offset_bottom = 0.0
+		var style_key := border.to_html()
+		if str(ui["style"]) != style_key:
+			ui["style"] = style_key
+			_style_panel(ui["panel"] as PanelContainer, Color(0.06, 0.08, 0.13, 0.9), border, 2, 8, 4, 4)
+		var tip := "%s\n%s" % [name_text, status_text]
+		if (ui["btn"] as Button).tooltip_text != tip:
+			(ui["btn"] as Button).tooltip_text = tip
+
 func _process(delta: float) -> void:
+	_refresh_engine_skill_slots()
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast_panel:
@@ -1052,6 +1247,7 @@ func _build_ui() -> void:
 			player_ref.try_use_active_skill()
 	)
 	_skill_panel.add_child(_skill_btn)
+	_build_engine_skill_slots(root)
 
 	_build_tutorial_panel(root)
 

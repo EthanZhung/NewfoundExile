@@ -3,6 +3,7 @@ extends CharacterBody2D
 const SlimeScript = preload("res://scripts/slime.gd")
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
 signal boss_defeated(boss_name: String)
@@ -208,6 +209,15 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("player")
 
+	# Skill freeze (already shortened for bosses when applied): cancels the charge attack too.
+	if EnemySkillStatus.is_frozen(self):
+		_telegraph_timer = 0.0
+		_charge_timer = 0.0
+		_knock_vel = Vector2.ZERO
+		velocity = Vector2.ZERO
+		_sprite.modulate = Color(0.65, 0.88, 1.25, 1.0)
+		return
+
 	_target = _choose_target()
 	var cur_speed := enrage_speed if is_enraged else move_speed
 	var desired_vel := Vector2.ZERO
@@ -253,6 +263,10 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(world_ref) and _player_within(EFFECT_RADIUS):
 				world_ref.spawn_floating_text(global_position + Vector2(0, -44), "蓄力衝撞！", Color("#fb923c"), 16)
 
+	if EnemySkillStatus.is_rooted(self):
+		desired_vel = Vector2.ZERO
+		_knock_vel = Vector2.ZERO
+		_charge_timer = 0.0
 	velocity = desired_vel + _knock_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 650.0 * delta)
 	if _in_sky_sanctuary(global_position + velocity * delta):
@@ -309,7 +323,7 @@ func _is_alive(actor: Node) -> bool:
 	return is_instance_valid(actor) and actor.is_inside_tree() and not actor.is_queued_for_deletion() and actor.hp > 0
 
 func _is_player_side(actor: Node) -> bool:
-	return is_instance_valid(actor) and (actor == _player_ref or (actor.is_in_group("bots") and actor.in_party))
+	return is_instance_valid(actor) and (actor == _player_ref or (actor.is_in_group("bots") and actor.in_party) or actor.is_in_group("player_summons"))
 
 func is_targeting(actor: Node) -> bool:
 	return is_instance_valid(actor) and _target == actor and not _is_dead
@@ -397,6 +411,8 @@ func _player_within(radius: float) -> bool:
 	return is_instance_valid(_player_ref) and global_position.distance_squared_to(_player_ref.global_position) <= radius * radius
 
 func _add_exp_recipient(recipients: Dictionary, actor: Node) -> void:
+	if is_instance_valid(actor) and actor.has_method("get_summon_owner"):
+		actor = actor.get_summon_owner()
 	if _is_alive(actor) and global_position.distance_squared_to(actor.global_position) <= EXP_RADIUS * EXP_RADIUS:
 		recipients[actor.get_instance_id()] = actor
 

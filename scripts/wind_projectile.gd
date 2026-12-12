@@ -8,6 +8,9 @@ var knockback_force: float = 265.0
 var is_crit: bool = false
 var pierce_left: int = 2
 var skill_mult: float = 1.0
+## Optional: called as on_hit.call(enemy, result) after a hit that landed (basic-attack skills
+## use it for on-hit effects such as SK-MAG-01's freeze roll).
+var on_hit: Callable = Callable()
 var world_ref: Node2D = null
 var visual_offset := Vector2.ZERO
 
@@ -97,6 +100,9 @@ func _check_hits() -> bool:
 			if is_instance_valid(attacker) and attacker.has_method("resolve_attack_against") and attacker.has_method("apply_attack_result"):
 				var res: Dictionary = attacker.resolve_attack_against(enemy, skill_mult)
 				attacker.apply_attack_result(enemy, res, direction * knockback_force)
+				if on_hit.is_valid() and bool(res.get("hit", false)) and not bool(res.get("invincible_blocked", false)) \
+						and is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
+					on_hit.call(enemy, res)
 			else:
 				if is_instance_valid(attacker) and attacker.has_method("record_combat_hit"):
 					attacker.record_combat_hit(enemy)

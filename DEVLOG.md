@@ -345,3 +345,19 @@
 - **主要異動檔案**：新增 `tools/import_armed_sets.py`、`tools/verify_armed_sets.gd`、`assets/characters/v2/ninja/{male,female}_dagger/`（各 192 張＋`sprite_frames.tres`）；修改 `scripts/player.gd`、`scripts/bot_adventurer.gd`、`scripts/pixel_art.gd`、`scripts/equipment/weapon_hold_styles.gd`、`data/config/weapon_hold_styles.json`、`tools/verify_fist_overlay.gd`、`tools/run_all_checks.ps1`。
 - **實作重點**：`armed_sets` 設定（職業 → 武器圖示 → 動作組）；忍者拿短劍時身體換成持劍動畫、隱藏浮動武器，揮砍特效依品質上色；選到藥水等非武器時切回原本動作。
 - **驗證**：`verify_armed_sets.gd` 48/48；其餘 17 支中 15 支 Exit 0，2 支為雲端效能門檻（既有問題）。
+
+---
+
+### 2026-12-11 — SK-CORE-01＋SK-WER-01：W/E/R 接上 18 招新技能
+- **目標**：六職業按 `W/E/R` 能實際施放二～四轉新技能（`skills_config.json` 的 26 招），而不是舊的 `Q` 主動技。
+- **主要異動檔案**：新增 `scripts/skills/`（`skill_data.gd`、`skill_caster.gd`、`skill_executor.gd`、`skill_effect.gd`、`skill_summon.gd`、`enemy_skill_status.gd`）、`tools/verify_engine_skills.gd`；修改 `scripts/player.gd`、`scripts/hud.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/bot_adventurer.gd`、`scripts/main.gd`、`data/config/skills_config.json`、`tools/run_all_checks.ps1`。
+- **實作重點**：共用施放檢查與三種冷卻觸發；18 招各自的範圍、目標、集氣、長按、召喚、預警、束縛／冰凍／持續傷害；HUD 新增 `W/E/R` 三格冷卻狀態；所有時間與距離參數集中於 `skills_config.json` 的 `runtime`。`Q` 暫維持舊主動技。
+- **驗證結果**：`verify_engine_skills.gd` 155/155，全套 18 支腳本 Exit 0；llvmpipe 截圖目視特效與 HUD。詳見 PROGRESS_LOG LOG-021，暫定規則見 DEC-315。
+
+---
+
+### 2026-12-11 — SK-QB-01：補齊 26 招（`Q` 改接新技能引擎＋魔法彈／冰霜彈）
+- **目標**：26 招新技能全部接上：6 招一轉 `Q` 改走新技能引擎，德魯伊／魔法師普攻改讀 0 轉基礎技。
+- **主要異動檔案**：`data/config/skills_config.json`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/wind_projectile.gd`、`scripts/skills/skill_executor.gd`、`tools/verify_engine_skills.gd`。
+- **實作重點**：`engine_slots` 加入 `Q`，初心者保留舊「鼓舞衝刺」；`Q` 與 `W/E/R` 共用施放檢查與冷卻；魔法彈／冰霜彈射程 280 px，冰霜彈 10% 冰凍 2 秒、BOSS 減半；HUD `Q` 面板顯示新技能冷卻；影分身依 `sync_slots` 協同普攻與 `Q`。
+- **驗證結果**：`verify_engine_skills.gd` 206/206；全套 18 支腳本 17 支 Exit 0，`verify_combat_math.gd` 僅效能門檻浮動，單獨重跑 87/87。詳見 PROGRESS_LOG LOG-022，暫定規則見 DEC-316。
