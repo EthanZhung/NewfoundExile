@@ -19,6 +19,7 @@ const InputCfg = preload("res://scripts/core/input_config.gd")
 const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
 const WorldMapPanelScript = preload("res://scripts/ui/world_map_panel.gd")
 const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
+const AutoBattlePanelScript = preload("res://scripts/ui/auto_battle_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
@@ -184,6 +185,9 @@ var _rebinding_action: String = ""
 var _stash_panel: PanelContainer
 var _world_map_panel: PanelContainer
 var _stat_panel: PanelContainer
+var _auto_btn: Button
+var _auto_cfg_btn: Button
+var _auto_panel: PanelContainer
 
 func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_provider: Node = null) -> void:
 	player_ref = p_player
@@ -210,6 +214,12 @@ func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_prov
 	if player_ref.has_signal("equipment_changed"):
 		player_ref.equipment_changed.connect(_on_equipment_changed)
 	world_ref.status_message.connect(show_toast)
+	var ab: Variant = player_ref.get("auto_battle")
+	if ab != null:
+		ab.enabled_changed.connect(_on_auto_battle_enabled_changed)
+		if _auto_panel != null:
+			_auto_panel.call("setup", ab)
+		_on_auto_battle_enabled_changed(bool(ab.get("enabled")))
 	world_ref.core_activated.connect(_on_core_activated)
 	world_ref.map_revealed.connect(func(): _minimap_dirty = true)
 	if world_ref.has_signal("scene_loaded"):
@@ -312,6 +322,21 @@ func _input(event: InputEvent) -> void:
 		else:
 			return
 		get_viewport().set_input_as_handled()
+
+func _on_auto_button_pressed() -> void:
+	var ab: Variant = player_ref.get("auto_battle") if is_instance_valid(player_ref) else null
+	if ab != null:
+		ab.call("toggle")
+
+func _on_auto_settings_pressed() -> void:
+	if _auto_panel != null:
+		_auto_panel.visible = not _auto_panel.visible
+
+func _on_auto_battle_enabled_changed(on: bool) -> void:
+	if _auto_btn == null:
+		return
+	_auto_btn.text = "自動戰鬥：開" if on else "自動戰鬥：關"
+	_style_button(_auto_btn, Color("#4a3410") if on else Color("#2a2113"), Color("#5c4214") if on else Color("#3d3019"), Color("#fbbf24") if on else Color("#f59e0b"))
 
 func _toggle_panel(panel: PanelContainer) -> void:
 	_set_panel(null if panel.visible else panel)
@@ -1011,6 +1036,28 @@ func _build_ui() -> void:
 	_party_button.gui_input.connect(_block_party_click)
 	_style_button(_party_button, Color("#152b29"), Color("#1b3c37"), PARTY_MARKER)
 	_party_button.hide()
+
+	# AUTO-004: auto-battle on/off + settings (non-modal panel on the right edge).
+	var auto_row := HBoxContainer.new()
+	auto_row.add_theme_constant_override("separation", 8)
+	tl_vb.add_child(auto_row)
+	_auto_btn = _action_button(auto_row, "自動戰鬥：關", _on_auto_button_pressed)
+	_auto_btn.name = "AutoBattleButton"
+	_auto_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_auto_btn.add_theme_font_size_override("font_size", 14)
+	_style_button(_auto_btn, Color("#2a2113"), Color("#3d3019"), Color("#f59e0b"))
+	_auto_cfg_btn = _action_button(auto_row, "掛機設定", _on_auto_settings_pressed)
+	_auto_cfg_btn.add_theme_font_size_override("font_size", 14)
+	_style_button(_auto_cfg_btn, Color("#1e1b2e"), Color("#2a2640"), Color("#a78bfa"))
+	_auto_panel = AutoBattlePanelScript.new()
+	root.add_child(_auto_panel)
+	_auto_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_auto_panel.offset_left = -420
+	_auto_panel.offset_right = -24
+	_auto_panel.offset_top = -230
+	_auto_panel.offset_bottom = 230
+	_auto_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_auto_panel.hide()
 
 	var help_panel := PanelContainer.new()
 	_controls_help_panel = help_panel
@@ -2713,10 +2760,15 @@ func _update_boss_minimap(is_sky: bool, grid_size: Vector2) -> void:
 func _find_active_boss() -> Node2D:
 	if not is_instance_valid(world_ref) or not ("boss_container" in world_ref) or not is_instance_valid(world_ref.boss_container):
 		return null
+	# A scene can hold several bosses: show the one closest to the player.
+	var nearest: Node2D = null
+	var origin: Vector2 = (player_ref as Node2D).global_position if is_instance_valid(player_ref) else Vector2.ZERO
 	for child in world_ref.boss_container.get_children():
 		if is_instance_valid(child) and not child.is_queued_for_deletion() and int(child.get("hp")) > 0:
-			return child as Node2D
-	return null
+			var boss := child as Node2D
+			if nearest == null or origin.distance_squared_to(boss.global_position) < origin.distance_squared_to(nearest.global_position):
+				nearest = boss
+	return nearest
 
 func _refresh_boss_bar() -> void:
 	if _boss_panel == null or not is_instance_valid(player_ref):

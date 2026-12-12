@@ -1,0 +1,380 @@
+{
+ "schema_version": 1,
+ "sprite_scale": 0.84,
+ "clips": {
+  "masked_swordsman": {
+   "height": 58,
+   "cell": [
+    84,
+    76
+   ],
+   "feet": [
+    42,
+    75
+   ],
+   "cols": 4,
+   "rows": 5,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 4
+    },
+    "move": {
+     "row": 1,
+     "frames": 4
+    },
+    "attack": {
+     "row": 2,
+     "frames": 4
+    },
+    "hit": {
+     "row": 3,
+     "frames": 4
+    },
+    "die": {
+     "row": 4,
+     "frames": 4
+    }
+   }
+  },
+  "moving_statue": {
+   "height": 62,
+   "cell": [
+    82,
+    78
+   ],
+   "feet": [
+    41,
+    77
+   ],
+   "cols": 4,
+   "rows": 5,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 4
+    },
+    "move": {
+     "row": 1,
+     "frames": 4
+    },
+    "attack": {
+     "row": 2,
+     "frames": 4
+    },
+    "hit": {
+     "row": 3,
+     "frames": 4
+    },
+    "die": {
+     "row": 4,
+     "frames": 4
+    }
+   }
+  },
+  "blade_statue": {
+   "height": 62,
+   "cell": [
+    78,
+    80
+   ],
+   "feet": [
+    39,
+    79
+   ],
+   "cols": 4,
+   "rows": 5,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 4
+    },
+    "move": {
+     "row": 1,
+     "frames": 4
+    },
+    "attack": {
+     "row": 2,
+     "frames": 4
+    },
+    "hit": {
+     "row": 3,
+     "frames": 4
+    },
+    "die": {
+     "row": 4,
+     "frames": 4
+    }
+   }
+  },
+  "smiling_monkey": {
+   "height": 46,
+   "cell": [
+    50,
+    56
+   ],
+   "feet": [
+    25,
+    55
+   ],
+   "cols": 1,
+   "rows": 1,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 1
+    }
+   }
+  },
+  "fierce_monkey": {
+   "height": 58,
+   "cell": [
+    74,
+    71
+   ],
+   "feet": [
+    37,
+    70
+   ],
+   "cols": 1,
+   "rows": 1,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 1
+    }
+   }
+  },
+  "wild_spellbook": {
+   "height": 42,
+   "cell": [
+    64,
+    54
+   ],
+   "feet": [
+    32,
+    53
+   ],
+   "cols": 1,
+   "rows": 1,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 1
+    }
+   }
+  },
+  "angry_sprite": {
+   "height": 48,
+   "cell": [
+    57,
+    59
+   ],
+   "feet": [
+    29,
+    58
+   ],
+   "cols": 1,
+   "rows": 1,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 1
+    }
+   }
+  },
+  "corrupted_deer": {
+   "height": 66,
+   "cell": [
+    76,
+    80
+   ],
+   "feet": [
+    38,
+    79
+   ],
+   "cols": 1,
+   "rows": 1,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 1
+    }
+   }
+  },
+  "corrupted_cub": {
+   "height": 50,
+   "cell": [
+    50,
+    61
+   ],
+   "feet": [
+    25,
+    60
+   ],
+   "cols": 1,
+   "rows": 1,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 1
+    }
+   }
+  },
+  "rogue_robot": {
+   "height": 58,
+   "cell": [
+    66,
+    70
+   ],
+   "feet": [
+    33,
+    69
+   ],
+   "cols": 1,
+   "rows": 1,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 1
+    }
+   }
+  },
+  "masked_assassin": {
+   "height": 54,
+   "cell": [
+    68,
+    66
+   ],
+   "feet": [
+    34,
+    65
+   ],
+   "cols": 1,
+   "rows": 1,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 1
+    }
+   }
+  },
+  "boss_gorilla": {
+   "height": 112,
+   "cell": [
+    151,
+    153
+   ],
+   "feet": [
+    75,
+    152
+   ],
+   "cols": 4,
+   "rows": 6,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 2
+    },
+    "move": {
+     "row": 1,
+     "frames": 4
+    },
+    "attack": {
+     "row": 2,
+     "frames": 4
+    },
+    "ultimate": {
+     "row": 3,
+     "frames": 4
+    },
+    "hit": {
+     "row": 4,
+     "frames": 1
+    },
+    "die": {
+     "row": 5,
+     "frames": 4
+    }
+   }
+  },
+  "boss_corrupted_bear": {
+   "height": 100,
+   "cell": [
+    164,
+    148
+   ],
+   "feet": [
+    80,
+    147
+   ],
+   "cols": 4,
+   "rows": 6,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 2
+    },
+    "move": {
+     "row": 1,
+     "frames": 4
+    },
+    "attack": {
+     "row": 2,
+     "frames": 4
+    },
+    "ultimate": {
+     "row": 3,
+     "frames": 4
+    },
+    "hit": {
+     "row": 4,
+     "frames": 1
+    },
+    "die": {
+     "row": 5,
+     "frames": 4
+    }
+   }
+  },
+  "boss_cursed_samurai": {
+   "height": 92,
+   "cell": [
+    142,
+    116
+   ],
+   "feet": [
+    68,
+    115
+   ],
+   "cols": 4,
+   "rows": 6,
+   "anims": {
+    "idle": {
+     "row": 0,
+     "frames": 2
+    },
+    "move": {
+     "row": 1,
+     "frames": 4
+    },
+    "attack": {
+     "row": 2,
+     "frames": 4
+    },
+    "ultimate": {
+     "row": 3,
+     "frames": 4
+    },
+    "hit": {
+     "row": 4,
+     "frames": 1
+    },
+    "die": {
+     "row": 5,
+     "frames": 4
+    }
+   }
+  }
+ }
+}

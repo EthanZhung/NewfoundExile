@@ -29,12 +29,25 @@
 | **PR-10 — Phase 3 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式** | `EquipmentInstance`／`EquipmentGenerator`／`EquipmentTooltip`、14 把 V2 武器＋6 件全職防具飾品、7 部位裝備欄與非色彩品質徽章、古代漸層與 `reduced_ancient_vfx` 存檔開關，全套 1,265 checks（`verify_equipment_7slots.gd` 90/90，`gen_10k_equips_ms=55.65 ms`）與 Forward+ `PR10_LIVE_SMOKE` 21/21 PASS | 🔎 待審查（實作與驗證完成） |
 | **WP-002 — 武器手持優化：逐格手部錨點與七種握法** | V2 七職男女 2,128 格自動手部錨點（可手調覆寫）、武器跟隨每格動畫的手、單手／重武器／突刺／法杖／法書／槍械／投擲七種握法與攻擊動作、`verify_weapon_hold.gd` 128/128 | 🔎 待審查（待實機目視驗收） |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
+| **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
 | **Phase 3～6 後續（PR-11～21）** | 鍛造強化／分解／鑑定重鑄、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
 
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-12（民國 115-12-12）— WILD-MON-01 通用怪物框架、11 種一般怪與 3 隻野外 BOSS
+- 新增通用怪物框架：怪物的血量、速度、攻擊、掉落與出現地點都寫在 `data/config/enemies_config.json`，之後加怪不用改程式。
+- 加入 11 種一般怪，其中魔法書、小精靈、機器人會遠程攻擊；白、藍、黃三種變異依規格放大體型與能力。
+- 加入 3 隻野外 BOSS：巨大肌肉黑猩猩（震盪大地）、受污染的狂暴巨熊（狂暴威嚇）、持妖刀的蒙面刀客（瞬移居合斬），出招前地上有紅圈，詠唱結束就消失。
+- 角色 Lv.10 以上時，地下城深處會混入這些怪，並隨機出現一隻野外 BOSS。未滿 Lv.10 維持原樣。
+- 圖檔由 `tools/import_wild_monsters.py` 從素材庫打包，像素大小與主角一致。
+- **驗證**：
+- `verify_wild_monsters.gd` 59/59（新增）。
+- 全套 21 支功能測試＋1 支效能基準（Windows 本機，獨立 APPDATA）：22 支全部 Exit 0。
+- 實際畫面：以正式渲染器擷圖檢查怪物大小、名牌、三種必殺技的紅圈與 BOSS 血條。
+- **後續**：18 張野外圖、其餘 3 隻 BOSS、8 種一般怪的正式動畫（`A-043`、`A-044`）。
 
 ### 2026-12-12（民國 115-12-12）— PR-18 中央主城「星環城」與 `M` 大地圖
 - 新增主城「星環城」：使用精修構圖當地面，城牆、花圃、攤位與路燈都會擋路，走到傳送門、路燈或城門後面時會被遮住。
@@ -382,3 +395,8 @@
 - **主要異動檔案**：新增 `assets/vfx/skills/`（39 張圖集）、`data/config/skill_vfx.json`、`data/config/skill_vfx_clips.json`、`scripts/skills/skill_vfx.gd`、`tools/import_skill_vfx.py`、`tools/verify_skill_vfx.gd`、`tools/capture_skill_vfx.gd`；修改 `scripts/skills/skill_executor.gd`、`skill_effect.gd`、`skill_summon.gd`、`scripts/wind_projectile.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`。
 - **實作重點**：特效大小跟著技能範圍縮放；轟炸、隕石、神聖之光的爆炸格對齊傷害時間；缺圖時退回原本繪製。
 - **驗證結果**：詳見 PROGRESS_LOG LOG-023，暫定規則見 DEC-317。
+
+### 2026-12-12 — PR-17：地上掉落 30 秒清理與玩家自動戰鬥
+- **內容**：每件掉落各自 30 秒到期（最後 5 秒閃爍，任務物品豁免）；自動戰鬥含自動喝水、錨點範圍索敵＋普攻＋QWER 技能、自動拾取與七品質／非裝備篩選、HUD 開關與設定面板，切換地圖／倒下自動關閉、手動操作優先。
+- **新檔**：`scripts/combat/auto_battle_controller.gd`、`scripts/ui/auto_battle_panel.gd`、`tools/verify_loot_and_auto.gd`。
+- **驗證結果**：詳見 PROGRESS_LOG LOG-024，暫定規則見 DEC-318。

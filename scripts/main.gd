@@ -2,6 +2,7 @@ extends Node2D
 
 const SlimeScript = preload("res://scripts/slime.gd")
 const SlimeKingScript = preload("res://scripts/slime_king.gd")
+const WildSpawner = preload("res://scripts/enemies/wild_spawner.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const BotRosterScript = preload("res://scripts/bot_roster.gd")
 const BotAdventurerScript = preload("res://scripts/bot_adventurer.gd")
@@ -659,7 +660,9 @@ func _spawn_enemies_for_scene(scene_id: String) -> void:
 	outer_cells.shuffle()
 	var orange_count := mini(20, outer_cells.size())
 	for i in range(orange_count):
-		_spawn_slime("purple" if i % 7 == 6 else "orange", world.tile_to_world(outer_cells[i]))
+		var deep_pos: Vector2 = world.tile_to_world(outer_cells[i])
+		if not WildSpawner.try_spawn_monster(world, scene_id, player.level, deep_pos):
+			_spawn_slime("purple" if i % 7 == 6 else "orange", deep_pos)
 
 func _replenish_enemies() -> void:
 	if not Registry.scene(world.current_scene).get("has_enemies", false):
@@ -684,7 +687,8 @@ func _replenish_enemies() -> void:
 		var kind := "green"
 		if deep:
 			kind = "purple" if randi_range(0, 4) == 0 else "orange"
-		_spawn_slime(kind, world.tile_to_world(cell))
+		if not (deep and WildSpawner.try_spawn_monster(world, world.current_scene, player.level, world.tile_to_world(cell))):
+			_spawn_slime(kind, world.tile_to_world(cell))
 		vacancies -= 1
 		if vacancies == 0:
 			break
@@ -725,8 +729,12 @@ func _spawn_boss_for_scene(scene_id: String) -> void:
 	var boss := CharacterBody2D.new()
 	boss.set_script(SlimeKingScript)
 	boss.setup(boss_id, world.tile_to_world(spawn_cell), world)
-	boss.boss_defeated.connect(func(bname: String):
-		if is_instance_valid(hud):
-			hud.show_toast("【Boss 討伐成功】你擊敗了 %s！快拾取稀有戰利品！" % bname)
-	)
+	boss.boss_defeated.connect(_on_boss_defeated)
 	world.boss_container.add_child(boss)
+	var wild_boss := WildSpawner.try_spawn_boss(world, scene_id, player.level, world.get_open_spawn_cells(34.0, 58.0))
+	if wild_boss != null:
+		wild_boss.boss_defeated.connect(_on_boss_defeated)
+
+func _on_boss_defeated(bname: String) -> void:
+	if is_instance_valid(hud):
+		hud.show_toast("【Boss 討伐成功】你擊敗了 %s！快拾取稀有戰利品！" % bname)
