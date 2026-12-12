@@ -83,6 +83,7 @@
 | A-SK-07 | 共用狀態/VFX：冰凍、束縛、燒傷、中毒、無敵、治療、暴擊 | 依實作需求 | TODO（`SK-WER-01` 先以程式繪製暫代：冰凍藍圈、束縛藤環、燒傷／中毒色點；技能範圍圈、扇形、直線、投射物、龍捲風、預警紅圈由 `scripts/skills/skill_effect.gd` 繪製，顏色集中於 `skills_config.json` 的 `runtime.vfx_colors`。交付正式圖後替換繪製函式即可，不影響判定） |
 | A-SK-08 | 小型機器人、天使長四向站姿與攻擊精靈（影分身採程式著色） | 已完成匯入 | INTEGRATED（`res://assets/characters/summons/{mechanist_bot,druid_archangel}/`，`PixelArt.get_summon_sprite_frames()`） |
 | A-SK-09 | 六職業 14 件 V2 武器＋6 防具飾品欄＋4 基礎道具圖示 | 已完成匯入 | INTEGRATED（`assets/weapons/v2/`、`assets/icons/equipment/`、`assets/icons/v2/`，6 把新手武器與 4 道具已實裝） |
+| A-SK-10 | 26 招戰鬥特效（施放 26 組＋循環 8 組，共 488 格） | 已匯入待驗收 | INTEGRATED（來源 `遊戲素材/技能/戰鬥特效`；以 `tools/import_skill_vfx.py` 打包為 `res://assets/vfx/skills/`，擺放參數在 `data/config/skill_vfx.json`，播放由 `scripts/skills/skill_vfx.gd` 負責）。仍缺正式圖：天使長的光彈、燒傷／中毒／束縛狀態 |
 
 本批只新增美術工作清單，不宣稱任何新技能圖或動畫已生成。方向、影格數、畫布與 pivot 應參考既有角色素材，尤其原角色八方向動畫與裝備握點資料；若需新增動畫，先由 Antigravity 交付實際規格與動畫事件，再由 ChatGPT 生圖。禁止直接以 VFX 覆蓋現有角色、地圖或武器素材。
 

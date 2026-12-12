@@ -16,6 +16,7 @@ const FistOverlay = preload("res://scripts/equipment/fist_overlay.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const SkillCasterScript = preload("res://scripts/skills/skill_caster.gd")
 const SkillExecutorScript = preload("res://scripts/skills/skill_executor.gd")
+const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 
 signal inventory_changed
 signal equipment_changed(equipment_slots: Dictionary)
@@ -1904,11 +1905,13 @@ func _do_primary_action_impl(mouse_pos: Vector2) -> void:
 			# interval stays the class attack cooldown (mechanics.uses_attack_speed).
 			var bolt_spec := spec.duplicate()
 			bolt_spec["projectile_range"] = float(basic_skill.get("range_px", spec.get("projectile_range", 235.0)))
+			bolt_spec["vfx_id"] = str(basic_skill.get("id", ""))
 			var bolt := _spawn_wind_projectile(aim_dir, fallback_atk, guaranteed_crit_timer > 0.0, bolt_spec, float(basic_skill.get("damage_mult", 1.0)))
 			if bolt != null:
 				bolt.set_meta("skill_id", str(basic_skill.get("id", "")))
 				var tint := SkillDataScript.get_vfx_color(str(basic_skill.get("id", "")))
-				bolt.modulate = Color(1, 1, 1).lerp(tint, 0.55)
+				if not SkillVfxScript.has_entry(str(basic_skill.get("id", "")), "missile"):
+					bolt.modulate = Color(1, 1, 1).lerp(tint, 0.55)
 				if SkillDataScript.get_mech_float(basic_skill, "freeze_chance", 0.0) > 0.0:
 					bolt.set("on_hit", _on_basic_skill_hit.bind(basic_skill))
 	else:
@@ -1961,6 +1964,7 @@ func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: 
 	var spawn_pos := global_position + aim_dir * 16.0
 	bolt.setup(spawn_pos, aim_dir, damage, is_crit, world_ref, spd, rng_px, kb, self, true, p_skill_mult)
 	bolt.visual_offset = Vector2(0.0, -12.0)
+	bolt.vfx_id = str(spec.get("vfx_id", ""))
 	var parent_node: Node = world_ref.projectile_container if is_instance_valid(world_ref) else get_parent()
 	if not is_instance_valid(parent_node):
 		bolt.free()
@@ -1969,6 +1973,10 @@ func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: 
 	return bolt
 
 func _reset_skill_state() -> void:
+	var art_ids: Array = [JobSystemScript.get_basic_skill_id(job_id)]
+	for tier in range(1, JobSystemScript.MAX_TIER + 1):
+		art_ids.append(JobSystemScript.get_skill_for_tier(job_id, tier))
+	SkillVfxScript.preload_skills(art_ids)
 	var spec := ItemDB.get_active_skill(job_id)
 	skill_cd = 0.0
 	skill_cd_max = float(spec.get("cooldown", 6.0))
