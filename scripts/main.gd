@@ -458,6 +458,9 @@ func _run_teleport(target_scene: String, banner_name: String) -> void:
 	await hud.play_teleport_fade("正在傳送至【%s】…" % banner_name, _change_scene.bind(target_scene))
 	player.transition_locked = false
 	_is_transitioning = false
+	if not Registry.wild(target_scene).is_empty():
+		var enc: Dictionary = WildSpawner.active_encounter(target_scene, player.level)
+		hud.show_toast("【%s】怪物 Lv.%d～%d，請準備好再深入。" % [banner_name, int(enc.get("level_min", 1)), int(enc.get("level_max", 1))])
 
 func switch_scene(target_scene: String) -> void:
 	if _is_transitioning or not _change_scene(target_scene):
@@ -639,6 +642,9 @@ func _adjust_window_to_screen() -> void:
 func _spawn_enemies_for_scene(scene_id: String) -> void:
 	if not Registry.scene(scene_id).get("has_enemies", false):
 		return
+	if not Registry.wild(scene_id).is_empty():
+		WildSpawner.fill_zones(world, scene_id, player)
+		return
 	if scene_id == world.SCENE_SKY_CITY:
 		var outer_sky: Array[Vector2i] = world.get_open_spawn_cells(10.5, 20.0)
 		outer_sky.shuffle()
@@ -666,6 +672,9 @@ func _spawn_enemies_for_scene(scene_id: String) -> void:
 
 func _replenish_enemies() -> void:
 	if not Registry.scene(world.current_scene).get("has_enemies", false):
+		return
+	if not Registry.wild(world.current_scene).is_empty():
+		WildSpawner.fill_zones(world, world.current_scene, player)
 		return
 	var sky: bool = world.current_scene == world.SCENE_SKY_CITY
 	var vacancies: int = (10 if sky else 42) - world.enemy_container.get_child_count()

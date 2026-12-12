@@ -285,7 +285,7 @@ func _check_base_07() -> void:
 		"dungeon",
 		"sky_city",
 	]
-	_check(Registry.SCENES.size() == 10, "WorldRegistry.SCENES defines exactly 10 scenes")
+	_check(Registry.SCENES.size() == 10 + Registry.WILD_MAPS.size(), "WorldRegistry.SCENES defines 10 scenes and the wild maps")
 	for scene_id: String in expected_scenes:
 		_check(Registry.SCENES.has(scene_id) and Registry.is_valid_scene(scene_id),
 			"WorldRegistry.SCENES contains " + scene_id)

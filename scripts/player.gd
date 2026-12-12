@@ -1888,7 +1888,7 @@ func _respawn_at_core() -> void:
 	_play_anim("idle_" + _facing)
 	_refresh_held_tool()
 	_refresh_offhand_sprite()
-	status_message.emit("你在冒險途中倒下了，已被傳送回安全廣場！")
+	status_message.emit("你在冒險途中倒下了，已回到此區域的入口！")
 
 func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
 	var diff := mouse_pos - global_position

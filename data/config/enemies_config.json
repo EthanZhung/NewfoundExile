@@ -66,6 +66,15 @@
         "rogue_robot", "masked_assassin", "masked_swordsman", "moving_statue", "blade_statue"],
       "bosses": ["boss_gorilla", "boss_corrupted_bear", "boss_cursed_samurai"],
       "boss_min_tiles_from_other_boss": 16
+    },
+    "wild_red_rock_1": {
+      "min_player_level": 1,
+      "level_min": 10,
+      "level_max": 25,
+      "level_spread": 1,
+      "monsters": ["smiling_monkey", "fierce_monkey"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
     }
   }
 }

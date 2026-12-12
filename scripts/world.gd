@@ -432,7 +432,10 @@ func load_scene(scene_id: String) -> bool:
 		SCENE_HUB:
 			_build_hub_scene()
 		_:
-			_build_layout_scene(current_scene, Registry.village(current_scene))
+			if Registry.wild(current_scene).is_empty():
+				_build_layout_scene(current_scene, Registry.village(current_scene))
+			else:
+				_build_wild_scene()
 
 	rebuild_navigation()
 	scene_loaded.emit(current_scene)
@@ -505,6 +508,9 @@ func _build_layout_scene(scene_id: String, theme: Dictionary) -> void:
 			_place_prop(CORE_TILE + (landmarks["landmark"] as Vector2i), landmark_key)
 	if landmarks.has("city"):
 		_place_prop(CORE_TILE + (landmarks["city"] as Vector2i), "portal_to_city")
+	for meta: Dictionary in Registry.WILD_MAPS:
+		if meta.previous == scene_id:
+			_place_prop(CORE_TILE + (meta.gate as Vector2i), GATE_PREFIX + str(meta.scene_id))
 
 	var lantern_key: String = str(theme.get("lantern_key", "sky_lantern"))
 	for offset: Vector2i in layout.get("lights", []):
@@ -513,19 +519,38 @@ func _build_layout_scene(scene_id: String, theme: Dictionary) -> void:
 	reveal_around(CORE_TILE, 24)
 	reveal_around(get_spawn_tile(), 24)
 
-## Star Ring City: one painted ground, a walk grid from the layout, and interaction points on top.
-func _build_hub_scene() -> void:
-	var layout := Registry.get_map_layout(SCENE_HUB)
+## One painted ground with a walk grid from the layout: the city and the wild maps.
+func _build_painted_scene(layout: Dictionary, ground_tex: Texture2D, tall_tex: Texture2D) -> void:
 	var floor_idx: int = int(_onboarding_tile_ids.get("village_mage_floor", TileIdx.ORIGIN_FLOOR))
 	for offset: Vector2i in layout.get("walkable", []):
 		floor_layer.set_cell(CORE_TILE + offset, 0, Vector2i(floor_idx, 0))
 	for offset: Vector2i in layout.get("outer_barriers", []):
 		barrier_layer.set_cell(CORE_TILE + offset, 0, Vector2i(TileIdx.SKY_BARRIER, 0))
 
-	var ground_spr := _add_painting(props_container, "HubGround", PixelArt.get_tex("star_ring_city_ground"))
+	var ground_spr := _add_painting(props_container, "PaintedGround", ground_tex)
 	ground_spr.z_index = -2 # above the floor tiles, below every other prop
-	_add_tall_parts(layout, PixelArt.get_tex("star_ring_city_tall"))
+	_add_tall_parts(layout, tall_tex)
+	reveal_around(CORE_TILE, 30)
 
+## Wild map: the way back, the way on, and monsters (placed by main through WildSpawner).
+func _build_wild_scene() -> void:
+	var layout := Registry.get_map_layout(current_scene)
+	var picture := "res://assets/maps/wild/%s_%%s.webp" % current_scene
+	_build_painted_scene(layout, load(picture % "ground"), load(picture % "tall"))
+	var meta := Registry.wild(current_scene)
+	var landmarks: Dictionary = layout.get("landmarks", {})
+	_place_prop(CORE_TILE + (landmarks["return"] as Vector2i), GATE_PREFIX + str(meta.previous))
+	if not landmarks.has("next"):
+		return
+	var next_cell: Vector2i = CORE_TILE + (landmarks["next"] as Vector2i)
+	if Registry.is_valid_scene(str(meta.next)):
+		_place_prop(next_cell, GATE_PREFIX + str(meta.next))
+	else:
+		_place_hub_spot(next_cell, "wild_locked", "尚未開放 [%s]", Color("#94a3b8"), Vector2(0, -24), Rect2(-60, -60, 120, 120))
+
+func _build_hub_scene() -> void:
+	var layout := Registry.get_map_layout(SCENE_HUB)
+	_build_painted_scene(layout, PixelArt.get_tex("star_ring_city_ground"), PixelArt.get_tex("star_ring_city_tall"))
 	var landmarks: Dictionary = layout.get("landmarks", {})
 	for key: String in landmarks:
 		var cell: Vector2i = CORE_TILE + (landmarks[key] as Vector2i)
@@ -545,8 +570,6 @@ func _build_hub_scene() -> void:
 					_place_hub_spot(cell, key, "前往%s [%%s]" % meta.village_name, meta.accent, Vector2(0, -72),
 						Rect2(-70, -130, 140, 150))
 					portal_cells[cell] = str(meta.scene_id)
-
-	reveal_around(CORE_TILE, 30)
 
 ## ART-BG-01: painted surroundings of a tiled scene. The three layers share one canvas whose
 ## place is "ground" in the layout; tools/import_scene_backdrops.py makes them.
@@ -1675,7 +1698,7 @@ func find_clickable_npc_at(world_pos: Vector2, click_radius: float = 34.0) -> Di
 		var data: Dictionary = placed_props[cell]
 		var kind: String = data.kind
 		var is_clickable: bool = _is_story_npc(kind) or kind == "shop_npc" or kind == "travel_npc" \
-			or kind == "stash_npc" or kind == "atlas_portal" \
+			or kind == "stash_npc" or kind == "atlas_portal" or kind == "wild_locked" \
 			or kind == "portal_to_hub" or _portal_destination(kind) != ""
 		if not is_clickable:
 			continue
@@ -1756,6 +1779,10 @@ func try_interact_prop(cell: Vector2i, player: Node) -> bool:
 
 	if kind == "atlas_portal":
 		status_message.emit("輿圖傳送門尚未啟動，輿圖副本會在之後開放。")
+		return true
+
+	if kind == "wild_locked":
+		status_message.emit("前方是【%s】，地圖尚未開放。" % Registry.wild(current_scene).next_name)
 		return true
 
 	if kind == "portal_to_hub":
@@ -1905,6 +1932,9 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 				themed_portal_key = str(village_theme.get("return_portal_key", ""))
 			elif kind == "portal_to_dungeon":
 				themed_portal_key = str(village_theme.get("dungeon_portal_key", ""))
+		if kind.begins_with(GATE_PREFIX): # between a village and its wild maps
+			var wild_meta := Registry.wild(current_scene if village_theme.is_empty() else destination)
+			themed_portal_key = str(Registry.village(wild_meta.village).get("dungeon_portal_key", ""))
 		if destination == SCENE_HUB or current_scene == SCENE_HUB:
 			themed_portal_key = "village_mage_return_portal"
 		var spr := Sprite2D.new()
@@ -1929,8 +1959,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		pl.texture = PixelArt.get_light_texture()
 		pl.color = Color("#67e8f9") if is_to_sky else Color("#c084fc")
 		pl.energy = 0.62 if is_to_sky else 0.34
-		if current_scene == SCENE_HUB:
-			pl.energy = 0.10 # the painted city is already fully lit
+		if current_scene == SCENE_HUB or not Registry.wild(current_scene).is_empty():
+			pl.energy = 0.10 # these paintings are already fully lit
 		pl.texture_scale = 2.4 if is_to_sky else 2.0
 		node.add_child(pl)
 		_flicker_lights.append({
@@ -1965,12 +1995,13 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		var tag := Label.new()
 		var tag_tpl := "返回轉職區 [%s]"
 		if not is_hub_portal:
+			var going_back: bool = destination == Registry.wild(current_scene).get("previous", "")
 			tag_tpl = {
 				SCENE_SKY_CITY: "天空之城 [%s]",
 				SCENE_DUNGEON: "返回地下城 [%s]" if current_scene == SCENE_SKY_CITY else "前往地下城 [%s]",
 				SCENE_TUTORIAL: "前往星環原野 [%s]" if current_scene == SCENE_HUB else "返回星環原野 [%s]",
 				SCENE_HUB: "前往星環城 [%s]",
-			}[destination]
+			}.get(destination, ("返回%s [%%s]" if going_back else "前往%s [%%s]") % get_scene_display_name(destination))
 		_register_interact_tag(tag, tag_tpl)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

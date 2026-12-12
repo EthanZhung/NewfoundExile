@@ -76,6 +76,15 @@ const VILLAGES: Array[Dictionary] = [
 		"return_portal_key": "village_mage_return_portal", "dungeon_portal_key": "village_mage_dungeon_portal"},
 ]
 
+## Wild maps that can be entered. "previous" is where the return portal leads; when that is a
+## village, "gate" is the cell (from CORE_TILE) of the portal in it. "next" may still be unbuilt.
+## Pictures and grid come from tools/import_wild_maps.py, monsters from enemies_config.json.
+const WILD_MAPS: Array[Dictionary] = [
+	{"scene_id": "wild_red_rock_1", "name": "赤岩峽谷 I", "village": "village_warrior",
+		"previous": "village_warrior", "gate": Vector2i(15, -1),
+		"next": "wild_red_rock_2", "next_name": "赤岩部落外圍 II"},
+]
+
 const STAR_GUIDE_PAGES: Array[Dictionary] = [
 	{"chapter": "一、星環大陸", "text": "很久以前，星光落在大陸中央，刻出一道環形印記。旅人循著那圈光找到彼此，在它周圍修路、築屋，給這片土地取名為星環大陸。"},
 	{"chapter": "二、暗潮降臨", "text": "後來，地底裂縫湧出暗潮。沿路的燈塔先後熄滅，村落之間的道路也被切斷。人們帶著能帶走的物資，退往仍看得見星光的地方。"},
@@ -99,6 +108,10 @@ static func is_safe_scene(scene_id: String) -> bool:
 
 static func village(scene_id: String) -> Dictionary:
 	return scene(scene_id).get("village", {})
+
+## The WILD_MAPS row of a wild map, or {} for every other scene.
+static func wild(scene_id: String) -> Dictionary:
+	return scene(scene_id).get("wild", {})
 
 static func village_for_job(job_id: String) -> Dictionary:
 	for meta: Dictionary in VILLAGES:
@@ -161,6 +174,7 @@ static func get_map_layout(scene_id: String) -> Dictionary:
 		"landmarks": landmarks,
 		"ground": raw.get("ground", {}),
 		"overlays": raw.get("overlays", []),
+		"monster_spawns": raw.get("monster_spawns", []),
 	}
 	_layout_cache[scene_id] = layout
 	return layout
@@ -205,6 +219,15 @@ static func _build_scenes() -> Dictionary:
 		var entry := _safe_scene(meta.village_name, meta.accent, _layout_spawn_offset(meta.scene_id, Vector2i(0, 2)))
 		entry["village"] = meta
 		entry["fit_camera_to_ground"] = true
+		scenes[meta.scene_id] = entry
+	for meta: Dictionary in WILD_MAPS:
+		var accent: Color = (scenes[meta.village]["village"] as Dictionary).accent
+		var entry := _safe_scene(meta.name, accent, _layout_spawn_offset(meta.scene_id, Vector2i.ZERO))
+		entry["wild"] = meta
+		entry["has_enemies"] = true
+		entry["fit_camera_to_ground"] = true
+		entry["light_color"] = Color.WHITE # painted with its own light, like the city
+		entry["lantern_energy"] = 0.0
 		scenes[meta.scene_id] = entry
 	return scenes
 
