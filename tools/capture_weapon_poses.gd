@@ -13,7 +13,7 @@ var PlayerScene: PackedScene
 
 
 const CASES: Array[String] = [
-	"novice:",
+	"novice:", "novice:starter_ninja", "novice:starter_mage",
 	"warrior:", "warrior:weapon_warrior_greataxe",
 	"ninja:", "ninja:weapon_ninja_shuriken",
 	"lancer:", "lancer:weapon_lancer_spear",

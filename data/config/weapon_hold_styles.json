@@ -30,6 +30,23 @@
 				"swing_arc_scale": 0.85
 			}
 		],
+		"novice": [
+			{
+				"name": "dagger",
+				"_doc": "WP-007 (DEC-327): 初心者 knife-in-hand walk / jump / slash (初心者/動作/<男|女>/{走路,跳躍,短刀揮砍}). All Lv.0 starter weapons share the knife art. No armed idle or death art: idle holds jump frame 1, death keeps the normal frames. Bare hands (class_unarmed) stay bare.",
+				"frames": "res://assets/characters/v2/novice/%s_dagger/sprite_frames.tres",
+				"icons": ["weapon_warrior_greatsword", "weapon_ninja_dagger", "weapon_lancer_lance"],
+				"swing_arc": true,
+				"swing_arc_scale": 0.85
+			},
+			{
+				"name": "dagger_cast",
+				"_doc": "WP-007: same art for the ranged starter weapons, without the slash arc.",
+				"frames": "res://assets/characters/v2/novice/%s_dagger/sprite_frames.tres",
+				"icons": ["weapon_mechanist_pistol", "weapon_druid_wand", "weapon_mage_grimoire"],
+				"swing_arc": false
+			}
+		],
 		"warrior": [
 			{
 				"name": "sword",
