@@ -423,3 +423,9 @@
 - **主要異動檔案**：`assets/characters/v2/warrior/{male,female}_sword/`、新增 `assets/characters/v2/lancer/{male,female}_spear/` 與 `mechanist/{male,female}_gun/`；`data/config/weapon_hold_styles.json`、`tools/import_armed_sets.py`、`tools/capture_weapon_poses.gd`；測試 `verify_armed_sets.gd`、`verify_weapon_hold.gd`、`verify_fist_overlay.gd`。
 - **實作重點**：遊戲程式不需修改，只加設定與素材；匯入腳本支援持武器死亡圖與自選待機影格；缺圖的動作以測試固定其代用來源。
 - **驗證結果**：三支武器相關測試 262/262、147/147、38/38；全套 23 支功能測試全部 Exit 0。 詳見 PROGRESS_LOG LOG-029，規則見 DEC-325。
+
+### 2026-12-12 — ART-WILD-01：18 張野外地圖的生成提示詞
+- **目標**：讓負責人交給 Codex 產生六區野外地圖，供現有怪物使用。
+- **主要異動檔案**：新增 `docs/ART_PROMPTS_WILD_MAPS.md`；更新 `docs/ART_PIPELINE.md`（A-045）。
+- **實作重點**：沿用星環城的整張地面圖做法；統一尺寸、鏡頭、格網格式與自我檢查；先做一張樣板。
+- **驗證結果**：場景 ID 與名稱和設定檔一致；尚未生圖。詳見 PROGRESS_LOG LOG-030，規則見 DEC-326。
