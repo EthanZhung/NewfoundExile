@@ -1,6 +1,10 @@
 {
   "schema_version": 1,
   "ground_expiry_sec": 30.0,
+  "ground_expiry_warn_sec": 5.0,
+  "ground_expiry_exempt_ids": [
+    "core_shard"
+  ],
   "enhancement_stone_drop": {
     "chance": 0.15,
     "min_qty": 1,
@@ -12,12 +16,31 @@
     "enabled": false,
     "disable_on_scene_change": true,
     "manual_override": true,
-    "auto_potion_enabled": false,
-    "auto_potion_hp_threshold": 0.40,
-    "auto_target_enabled": false,
+    "manual_override_pause_sec": 2.0,
+    "auto_potion_enabled": true,
+    "auto_potion_hp_threshold": 0.4,
+    "auto_potion_interval_sec": 1.0,
+    "auto_target_enabled": true,
     "auto_target_radius_px": 260.0,
-    "auto_pickup_enabled": false,
+    "target_leash_margin_px": 40.0,
+    "auto_skill_enabled": true,
+    "skill_priority": [
+      "R",
+      "E",
+      "W",
+      "Q"
+    ],
+    "skill_slots": {
+      "Q": true,
+      "W": true,
+      "E": true,
+      "R": true
+    },
+    "channel_max_sec": 3.0,
+    "auto_pickup_enabled": true,
     "auto_pickup_radius_px": 180.0,
+    "pickup_give_up_sec": 4.0,
+    "pickup_retry_sec": 6.0,
     "rarity_filters": {
       "common": true,
       "uncommon": true,
@@ -33,7 +56,8 @@
       "enhancement_stone": true,
       "reforge_stone": true,
       "magnifier": true,
-      "atlas": true
+      "atlas": true,
+      "other": true
     }
   }
 }

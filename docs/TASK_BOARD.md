@@ -41,11 +41,11 @@
 | AFX-001 | P1 | 未鑑定生成、潛能池與鎖定結果 | EQ-002, STAT-001 | READY |
 | AFX-002 | P1 | 放大鏡取得及鑑定交易 | AFX-001, CORE-002 | TODO |
 | AFX-003 | P1 | 鑑定/潛能 UI 與實戰效果 | AFX-002, EQ-003 | TODO |
-| LOOT-001 | P1 | 個別掉落 30 秒到期與競態處理 | CORE-002, AUD-002 | READY |
-| AUTO-001 | P1 | 自動喝水及設定保存 | STAT-001, CORE-002 | READY |
-| AUTO-002 | P1 | 自動索敵、攻擊、範圍與停止 | AUTO-001, AUD-002 | TODO |
-| AUTO-003 | P1 | 自動拾取與七品質/非裝備篩選 | EQ-002, LOOT-001, AUTO-002 | TODO |
-| AUTO-004 | P1 | 自動戰鬥設定 UI 及整合 | AUTO-003, CORE-003 | TODO |
+| LOOT-001 | P1 | 個別掉落 30 秒到期與競態處理 | CORE-002, AUD-002 | REVIEW |
+| AUTO-001 | P1 | 自動喝水及設定保存 | STAT-001, CORE-002 | REVIEW |
+| AUTO-002 | P1 | 自動索敵、攻擊、範圍與停止 | AUTO-001, AUD-002 | REVIEW |
+| AUTO-003 | P1 | 自動拾取與七品質/非裝備篩選 | EQ-002, LOOT-001, AUTO-002 | REVIEW |
+| AUTO-004 | P1 | 自動戰鬥設定 UI 及整合 | AUTO-003, CORE-003 | REVIEW |
 | WORLD-001 | P1 | 大地圖資料、主城及六區連接 | CORE-001, AUD-002 | READY |
 | WORLD-002 | P1 | 地圖 UI、定位及熱鍵（暫建議 M） | WORLD-001, CORE-003 | TODO |
 | WORLD-003 | P1 | 避難所、轉職 NPC 及既有職業流程基礎 | WORLD-001, EQ-001 | TODO |

@@ -367,3 +367,8 @@
 - **主要異動檔案**：新增 `assets/vfx/skills/`（39 張圖集）、`data/config/skill_vfx.json`、`data/config/skill_vfx_clips.json`、`scripts/skills/skill_vfx.gd`、`tools/import_skill_vfx.py`、`tools/verify_skill_vfx.gd`、`tools/capture_skill_vfx.gd`；修改 `scripts/skills/skill_executor.gd`、`skill_effect.gd`、`skill_summon.gd`、`scripts/wind_projectile.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`。
 - **實作重點**：特效大小跟著技能範圍縮放；轟炸、隕石、神聖之光的爆炸格對齊傷害時間；缺圖時退回原本繪製。
 - **驗證結果**：詳見 PROGRESS_LOG LOG-023，暫定規則見 DEC-317。
+
+### 2026-12-12 — PR-17：地上掉落 30 秒清理與玩家自動戰鬥
+- **內容**：每件掉落各自 30 秒到期（最後 5 秒閃爍，任務物品豁免）；自動戰鬥含自動喝水、錨點範圍索敵＋普攻＋QWER 技能、自動拾取與七品質／非裝備篩選、HUD 開關與設定面板，切換地圖／倒下自動關閉、手動操作優先。
+- **新檔**：`scripts/combat/auto_battle_controller.gd`、`scripts/ui/auto_battle_panel.gd`、`tools/verify_loot_and_auto.gd`。
+- **驗證結果**：詳見 PROGRESS_LOG LOG-024，暫定規則見 DEC-318。
