@@ -17,6 +17,18 @@
 		"grip_px": {"up": [48, 72], "right": [40, 52], "center": [48, 64]},
 		"overrides": {}
 	},
+	"armed_sets": {
+		"_doc": "WP-004: per-job animation sets with the weapon drawn into the body art (imported by tools/import_armed_sets.py). When the displayed weapon's icon is listed, the body uses <frames> (%s = gender) and the floating weapon overlay is hidden. swing_arc spawns the slash VFX on each basic attack.",
+		"ninja": [
+			{
+				"name": "dagger",
+				"frames": "res://assets/characters/v2/ninja/%s_dagger/sprite_frames.tres",
+				"icons": ["weapon_ninja_dagger", "novice_dagger", "class_daggers"],
+				"swing_arc": true,
+				"swing_arc_scale": 0.85
+			}
+		]
+	},
 	"styles": {
 		"one_hand": {
 			"rest_rot": 0.2,

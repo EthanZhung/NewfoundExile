@@ -50,6 +50,7 @@ $unitScripts = @(
     'tools/verify_weapon_hold.gd',
     'tools/verify_movement_smoothness.gd',
     'tools/verify_fist_overlay.gd',
+    'tools/verify_armed_sets.gd',
     'tools/verify_engine_skills.gd'
 )
 $benchScripts = @(

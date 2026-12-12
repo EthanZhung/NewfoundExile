@@ -5,6 +5,7 @@ signal progression_changed
 enum State { PATROL, HUNT, FOLLOW, ASSIST, DOWNED }
 
 const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
+const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const DIRS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const BOT_LAYER := 32
 const SOLID_MASK := 1 | 16
@@ -147,7 +148,15 @@ func _apply_character_frames() -> void:
 	var meta: Dictionary = PixelArt.get_character_meta(job_id)
 	_sprite.position = meta.get("sprite_offset", Vector2(0, -25))
 	_sprite.scale = meta.get("sprite_scale", Vector2(0.84, 0.84))
-	_sprite.sprite_frames = PixelArt.get_character_sprite_frames(job_id, gender, false)
+	# WP-004: bots always hold their class weapon; use its armed animation set if one exists.
+	var frames: SpriteFrames = null
+	var default_wpn := str(ItemDB.CLASS_SPECS.get(job_id, {}).get("default_weapon", ""))
+	var armed: Dictionary = WeaponHoldStyles.armed_set_for(job_id, str(ItemDB.get_item(default_wpn).get("icon", "")))
+	if not armed.is_empty():
+		frames = PixelArt.get_armed_sprite_frames(str(armed.get("frames", "")), gender)
+	if frames == null:
+		frames = PixelArt.get_character_sprite_frames(job_id, gender, false)
+	_sprite.sprite_frames = frames
 	_sprite.play("idle_" + _facing)
 
 func _update_name_tag() -> void:

@@ -100,7 +100,7 @@ func _check_patches() -> void:
 
 func _check_runtime() -> void:
 	var scene: PackedScene = load("res://scenes/player.tscn")
-	var cases := [["ninja", ""], ["novice", "starter_ninja"], ["warrior", ""]]
+	var cases := [["lancer", ""], ["novice", "starter_ninja"], ["warrior", ""]] # ninja + dagger uses the armed set (WP-004), see verify_armed_sets.gd
 	for c in cases:
 		var p: CharacterBody2D = scene.instantiate()
 		root.add_child(p)
