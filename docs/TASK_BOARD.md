@@ -41,11 +41,11 @@
 | AFX-001 | P1 | 未鑑定生成、潛能池與鎖定結果 | EQ-002, STAT-001 | READY |
 | AFX-002 | P1 | 放大鏡取得及鑑定交易 | AFX-001, CORE-002 | TODO |
 | AFX-003 | P1 | 鑑定/潛能 UI 與實戰效果 | AFX-002, EQ-003 | TODO |
-| LOOT-001 | P1 | 個別掉落 30 秒到期與競態處理 | CORE-002, AUD-002 | READY |
-| AUTO-001 | P1 | 自動喝水及設定保存 | STAT-001, CORE-002 | READY |
-| AUTO-002 | P1 | 自動索敵、攻擊、範圍與停止 | AUTO-001, AUD-002 | TODO |
-| AUTO-003 | P1 | 自動拾取與七品質/非裝備篩選 | EQ-002, LOOT-001, AUTO-002 | TODO |
-| AUTO-004 | P1 | 自動戰鬥設定 UI 及整合 | AUTO-003, CORE-003 | TODO |
+| LOOT-001 | P1 | 個別掉落 30 秒到期與競態處理 | CORE-002, AUD-002 | REVIEW |
+| AUTO-001 | P1 | 自動喝水及設定保存 | STAT-001, CORE-002 | REVIEW |
+| AUTO-002 | P1 | 自動索敵、攻擊、範圍與停止 | AUTO-001, AUD-002 | REVIEW |
+| AUTO-003 | P1 | 自動拾取與七品質/非裝備篩選 | EQ-002, LOOT-001, AUTO-002 | REVIEW |
+| AUTO-004 | P1 | 自動戰鬥設定 UI 及整合 | AUTO-003, CORE-003 | REVIEW |
 | WORLD-001 | P1 | 大地圖資料、主城及六區連接 | CORE-001, AUD-002 | READY |
 | WORLD-002 | P1 | 地圖 UI、定位及熱鍵（暫建議 M） | WORLD-001, CORE-003 | TODO |
 | WORLD-003 | P1 | 避難所、轉職 NPC 及既有職業流程基礎 | WORLD-001, EQ-001 | TODO |
@@ -143,7 +143,7 @@
 | SK-WER-01 | P0 | W/E/R 接上 18 招新技能（初版可實際施放） | SK-CORE-01 | REVIEW | 六職業 `W/E/R` 依轉職解鎖施放各自二～四轉技能，含冷卻、集氣、長按、召喚物、預警、束縛／冰凍／持續傷害與 HUD 三格狀態；`verify_engine_skills.gd` 逐招驗證；待負責人實機手感與特效目視驗收，暫定規則見 `DEC-315`。各招個別任務（`SK-WAR-02` 等）與 `SK-CORE-03`～`06` 的完整驗收仍分開進行 |
 | SK-QB-01 | P0 | `Q` 改接新技能引擎＋德魯伊／魔法師基礎普攻技（補齊 26 招中其餘 8 招） | SK-CORE-01, SK-WER-01 | REVIEW | 六職業 `Q` 改施放一轉技能（旋風斬／雙重打擊／突刺／雙重射擊／治療術／連鎖閃電），初心者保留舊「鼓舞衝刺」；德魯伊普攻改讀 `SK-DRU-01 魔法彈`（射程 280、1.0x、依攻速），魔法師普攻改讀 `SK-MAG-01 冰霜彈`（另 10% 冰凍 2 秒、BOSS 減半）；HUD `Q` 面板顯示新技能冷卻；影分身依 `sync_slots` 協同 `Q`。`verify_engine_skills.gd` 206/206、全套 18 支腳本見 LOG-022；待負責人實機手感驗收，暫定規則見 `DEC-316` |
 | SK-VFX-01 | P1 | 26 招正式戰鬥特效接入（`ART-SK-02` 的特效部分） | SK-WER-01, SK-QB-01 | REVIEW | 26 招施放、飛行、命中、持續與預警改播正式像素特效；只換畫面，傷害／冷卻／範圍不變；缺圖或關閉時退回程式繪製；`verify_skill_vfx.gd` 通過；待負責人實機目視驗收 |
-| WILD-MON-01 | P1 | 通用怪物框架＋11 種一般怪＋3 隻野外 BOSS（`PR-19` 的怪物部分，先放進地下城） | CORE-002, STAT-001 | REVIEW | 怪物資料全在 `enemies_config.json`；白／藍／黃變異、出手前搖、遠程彈、紅圈預警與三種必殺技；`verify_wild_monsters.gd` 59/59；待負責人實機試玩手感與數值。18 張野外圖、骷髏魔法師／大型機器人／山賊頭目尚未做，暫定規則見 `DEC-318` |
+| WILD-MON-01 | P1 | 通用怪物框架＋11 種一般怪＋3 隻野外 BOSS（`PR-19` 的怪物部分，先放進地下城） | CORE-002, STAT-001 | REVIEW | 怪物資料全在 `enemies_config.json`；白／藍／黃變異、出手前搖、遠程彈、紅圈預警與三種必殺技；`verify_wild_monsters.gd` 59/59；待負責人實機試玩手感與數值。18 張野外圖、骷髏魔法師／大型機器人／山賊頭目尚未做，暫定規則見 `DEC-321` |
 | SK-CORE-02 | P0 | 技能輸入與四槽 UI | SK-CORE-01, CORE-003 | READY | Q/W/E/R 解鎖與冷卻提示；現有移動、UI 焦點與 M 地圖不衝突（E 互動及既有 Q 也須回歸；正式鍵位待 DEC-212） |
 | SK-CORE-03 | P0 | 多段、範圍、投射與連鎖 | SK-CORE-01 | READY | 各次命中唯一、範圍/敵我、一次連鎖與無次要目標 |
 | SK-CORE-04 | P0 | Buff、減益、治療及週期結算 | SK-CORE-01 | READY | 狀態生命週期、固定 tick、治療上限、無敵、清理 |
