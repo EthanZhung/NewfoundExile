@@ -35,7 +35,12 @@ func _run() -> void:
 	WeaponHoldStyles.reload()
 	_check_anchor_data()
 	_check_style_data()
+	await _check_overlay_hidden_default()
+	# The floating weapon overlay is off by default (WP-005); the hold-style checks below
+	# exercise the overlay itself, so force it on for them.
+	WeaponHoldStyles.set_held_overlay_override(1)
 	await _check_runtime()
+	WeaponHoldStyles.set_held_overlay_override(-1)
 	print("VERIFY_WEAPON_HOLD %d checks, %d failures" % [_checks, _failures])
 	quit(0 if _failures == 0 else 1)
 
@@ -146,14 +151,63 @@ func _make_player(job: String, gender: String = "male") -> CharacterBody2D:
 	p.call("_refresh_held_tool")
 	return p
 
+## WP-005: by default weapons are not drawn as a floating sprite over the character.
+func _check_overlay_hidden_default() -> void:
+	_check(is_equal_approx(WeaponHoldStyles.follow_value("show_held_overlay", 1.0), 0.0) and not WeaponHoldStyles.held_overlay_enabled(),
+		"config hides the floating weapon overlay by default (show_held_overlay = 0)")
+	WeaponHoldStyles.set_held_overlay_override(1)
+	_check(WeaponHoldStyles.held_overlay_enabled(), "overlay can be switched back on")
+	WeaponHoldStyles.set_held_overlay_override(-1)
+	_holder = Node2D.new()
+	root.add_child(_holder)
+	await process_frame
+	for job: String in ["novice", "warrior", "ninja", "lancer", "mechanist", "druid", "mage"]:
+		var p := _make_player(job)
+		p.call("_update_held_tool_pose", false)
+		var ts: Sprite2D = p.get("_tool_sprite")
+		var fist: Sprite2D = p.get("_fist_sprite")
+		_check(not ts.visible and not bool(p.call("_should_show_held_tool")) and (fist == null or not fist.visible),
+			"%s default weapon: no floating weapon or fist layer" % job)
+		p.free()
+	# WP-005: weapons drawn into the art -- 劍士 sword set, 魔法師 grimoire, 德魯伊 staff.
+	var sw := _make_player("warrior")
+	var sw_spr: AnimatedSprite2D = sw.get("_sprite")
+	_check(bool(sw.call("is_using_armed_set")) and str(sw_spr.sprite_frames.resource_path).contains("male_sword"),
+		"劍士 default greatsword uses the sword-in-hand set")
+	sw.free()
+	for job: String in ["mage", "druid"]:
+		_check(bool(PixelArt.get_character_meta(job).get("in_sprite_weapon", false)), "%s weapon is drawn into the character art" % job)
+	var w := _make_player("warrior")
+	w.slots[2] = {"id": "copper_sword", "count": 1}
+	w.call("select_slot", 2)
+	w.call("_update_held_tool_pose", false)
+	_check(not (w.get("_tool_sprite") as Sprite2D).visible, "a sword on another hotbar slot is not drawn floating")
+	var arcs_before := _count_arcs(w)
+	w.call("_do_primary_action", w.global_position + Vector2.RIGHT * 40.0)
+	var spr: AnimatedSprite2D = w.get("_sprite")
+	_check(str(spr.animation) == "attack_e" and spr.is_playing(), "hotbar sword attack still plays the body attack (%s)" % str(spr.animation))
+	_check(_count_arcs(w) - arcs_before == 1, "hotbar sword attack still spawns its slash arc")
+	_check(not (w.get("_tool_sprite") as Sprite2D).visible, "the sword stays hidden during the attack")
+	w.slots[3] = {"id": "hp_potion", "count": 1}
+	w.call("select_slot", 3)
+	_check((w.get("_tool_sprite") as Sprite2D).visible, "non-weapon items (potion) are still shown in hand")
+	w.free()
+	_holder.free()
+	_holder = null
+
 func _check_runtime() -> void:
 	_holder = Node2D.new()
 	root.add_child(_holder)
 	await process_frame
 
 	# A. Walking warrior: weapon pivot sits on the anchor of the playing frame.
+	# WP-005: the warrior's class/job weapons use the 劍士 sword set (no overlay), so the overlay
+	# mechanics are checked with a heavy hotbar weapon that has no armed art (battle axe).
 	var w := _make_player("warrior")
-	_check(w.call("get_weapon_hold_style") == "heavy", "warrior default greatsword held in heavy style")
+	w.slots[2] = {"id": "battle_axe", "count": 1}
+	w.call("select_slot", 2)
+	w.call("_refresh_held_tool")
+	_check(w.call("get_weapon_hold_style") == "heavy", "warrior hotbar battle axe held in heavy style")
 	w.set("_facing", "e")
 	var spr: AnimatedSprite2D = w.get("_sprite")
 	var max_err := 0.0

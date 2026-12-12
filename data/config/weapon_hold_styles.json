@@ -1,6 +1,8 @@
 {
 	"_doc": "In side views (e/w), while a swing tilts the weapon back past behind_rot it is drawn behind the body. Weapon hold styles (PR-10b). Angles in radians: 0 = weapon texture as drawn ('up' textures point up, 'right' textures point forward), positive = tip tilts towards the facing direction. Mirrored automatically for west-facing. keys: t = 0..1 of the swing; rot = extra rotation (for aim styles: relative to the aim line), fwd = px along the aim, lift = px upwards, scale = size multiplier, glow = extra brightness, aim = 0..1 blend from rest angle to the aim line (aim styles only). keys_front (s/se/sw) and keys_back (n/ne/nw) override keys for those facings.",
 	"follow": {
+		"_doc_show_held_overlay": "WP-005 (DEC-318): 0 hides the floating weapon sprite layer so characters only show the weapon drawn in their own art; 1 restores the overlay (and the WP-003 fist layer).",
+		"show_held_overlay": 0.0,
 		"behind_rot": -0.8,
 		"idle_breath_px": 0.4,
 		"aim_min_side": 0.45,
@@ -26,6 +28,16 @@
 				"icons": ["weapon_ninja_dagger", "novice_dagger", "class_daggers"],
 				"swing_arc": true,
 				"swing_arc_scale": 0.85
+			}
+		],
+		"warrior": [
+			{
+				"name": "sword",
+				"_doc": "WP-005 (DEC-319): 劍士 8-direction sword swing (劍士/動作/<男|女>/揮劍). Only attack has armed art; idle holds swing frame 1 (sword in hand); walk/jump/death keep the normal frames until armed walk/jump art arrives (ART-WP005-01). Axe/hammer icons also show the sword art until dedicated sets exist.",
+				"frames": "res://assets/characters/v2/warrior/%s_sword/sprite_frames.tres",
+				"icons": ["weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer", "class_sword", "copper_sword", "iron_sword", "scimitar"],
+				"swing_arc": true,
+				"swing_arc_scale": 1.0
 			}
 		]
 	},

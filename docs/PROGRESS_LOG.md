@@ -505,3 +505,23 @@ Git commit 或差異位置（如有）：
 - 未驗證：
   - 負責人對廣場配置、城門標示與大地圖文字大小的看法。
   - 實際用滑鼠走完全城的手感，碰撞以 32 px 格線計算，斜牆旁會有階梯感。
+
+## 紀錄 LOG-027｜2026-12-12｜隱藏浮動武器、改用角色美術內建武器＋「戰士」改名「劍士」（`WP-005`、`DEC-322`、`DEC-323`）
+
+- 任務 ID：`WP-005`（新增 → `REVIEW`）。負責人經另一工作階段轉達兩則需求：（1）拿劍或其他武器仍會飄浮，先隱藏另外疊上去的手持武器圖層，直接用角色美術裡的武器；（2）素材庫的角色都已配好武器，找出來改用，不要維持空手；「戰士」改成「劍士」。素材位置：雲端硬碟「遊戲素材／角色／職業角色」。
+- 素材盤點（雲端硬碟同步版）：
+  - 魔法師、德魯伊：12-10 版走路／跳躍／攻擊／死亡男女 8 方向皆已持魔導書／法杖（專案內為 12-07 空手版）。
+  - 劍士：只有「揮劍」有劍（男女 8 方向），走路／跳躍仍空手。
+  - 忍者：短劍組已於 `WP-004` 匯入。槍騎兵、機械師、初心者：無持武器素材。
+  - 大張「原生序列圖」底色不透明，改用每資料夾的 `預覽.gif`（6 格透明）；與 `01.png` 比對平均 RGB 差 2.7、僅邊緣半透明不同。
+- 實作摘要：
+  - `weapon_hold_styles.gd`／`.json`：新增 `follow.show_held_overlay`（預設 0 = 隱藏）、`held_overlay_enabled()` 與測試用 `set_held_overlay_override()`。
+  - `scripts/player.gd`：浮動圖層停用時隱藏武器與職業武器；武器普攻播放角色 `attack_<方向>` 動畫，有揮砍弧的握法保留揮砍特效。
+  - `tools/import_v2_jobs.py` 支援 `--src`／`--out`，重新匯入魔法師、德魯伊男女 768 格（`sprite_frames.tres` 不變）；`pixel_art.gd` 兩職業標 `in_sprite_weapon`。
+  - `tools/import_armed_sets.py` 改為參數化（`--layout`、`--motion`、`--attack-durations`、`--idle-from-attack`）；重跑忍者輸出與既有 `.tres` 逐位元相同。新增 `assets/characters/v2/warrior/{male,female}_sword/`（揮劍 96 格＋`sprite_frames.tres`），`armed_sets.warrior` 對應大劍／戰斧／戰鎚／各式劍。
+  - 「戰士」→「劍士」：`login_screen.gd`、`item_db.gd`、`world_registry.gd`、`pixel_art.gd`、`jobs_config.json` 與兩支測試的顯示文字；程式碼與設定檔已無「戰士」字樣，職業 ID 維持 `warrior`。
+  - 測試更新：`verify_weapon_hold.gd`（預設隱藏、劍士用持劍組、法系 `in_sprite_weapon`；疊圖機制改以快捷欄戰斧強制開啟測試）、`verify_fist_overlay.gd`（略過內建武器職業）、`verify_armed_sets.gd`（劍士組、機器人）、`verify_asset_integration.gd`、`verify_ux_and_six_jobs.gd`。
+- 驗證結果（Godot 4.7.2-stable Linux，雲端環境）：`verify_weapon_hold.gd` 145/145、`verify_fist_overlay.gd` 38/38、`verify_armed_sets.gd` 96/96；全套 20 支腳本（`run_checks.sh`，依 `tools/run_all_checks.ps1` 清單，含 master 新增的 `verify_skill_vfx.gd`）於合入最新 master 後重跑，全部 Exit 0、0 failures。`capture_weapon_poses.gd` 以 llvmpipe 截圖目視：劍士待機／揮劍持劍、走路空手（素材缺口）；魔法師各方向持書（東北／西北待機書被身體擋住，為原圖如此）；德魯伊持杖。
+- 回歸與存檔：存檔格式未變；職業 ID 未改，舊存檔的 `warrior`／`swordsman` 角色照常讀取並顯示「劍士」。
+- 尚未驗證／風險：未於 Windows 實機目視；劍士走路／跳躍仍空手，與待機／揮劍持劍會切換（待補 `ART-WP005-01`）；槍騎兵、機械師目前看不到武器（無素材、浮動圖層已隱藏）；外部鏡像 `../開發日誌/` 位於負責人本機，本輪未同步。
+- 合併衝突處理（df17082）：保留主線新功能與兩邊紀錄；合併版的 Godot 測試與 Windows 實機驗收尚未執行。

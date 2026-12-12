@@ -189,7 +189,7 @@ func _test_job_system_pure_state_machine() -> void:
 
 func _test_live_instructor_flow_and_persistence() -> void:
 	var acc := AccountSaveScript.create_empty_account()
-	acc["characters"][0] = AccountSaveScript.create_character(0, "四轉戰士", "female", "starter_warrior")
+	acc["characters"][0] = AccountSaveScript.create_character(0, "四轉劍士", "female", "starter_warrior")
 	acc["active_slot"] = 0
 	Saves.save_account(acc)
 

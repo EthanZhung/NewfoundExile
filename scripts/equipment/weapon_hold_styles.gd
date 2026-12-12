@@ -48,6 +48,19 @@ static func follow_value(key: String, default_val: float) -> float:
 	_ensure_loaded()
 	return float(_cfg.get("follow", {}).get(key, default_val))
 
+## -1 = use follow.show_held_overlay from the config; 0 / 1 = forced off / on (tests, tools).
+static var _held_overlay_override: int = -1
+
+## WP-005: whether the separate floating weapon sprite (inventory icon or _held art) is drawn
+## over the character. Off by default: characters show only the weapon in their own body art.
+static func held_overlay_enabled() -> bool:
+	if _held_overlay_override >= 0:
+		return _held_overlay_override == 1
+	return follow_value("show_held_overlay", 1.0) >= 0.5
+
+static func set_held_overlay_override(mode: int) -> void:
+	_held_overlay_override = clampi(mode, -1, 1)
+
 static func style_names() -> Array:
 	_ensure_loaded()
 	return _cfg.get("styles", {}).keys()

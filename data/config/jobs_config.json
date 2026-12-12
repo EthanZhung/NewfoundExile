@@ -17,7 +17,7 @@
     },
     "warrior": {
       "id": "warrior",
-      "name": "戰士",
+      "name": "劍士",
       "weapon_category": "雙手武器",
       "weapon_examples": ["大劍", "大斧", "大錘"],
       "base_weapon_attack": 10,

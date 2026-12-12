@@ -13,7 +13,7 @@ OUT_W = 110
 OUT_H = 99
 
 JOBS = [
-    ("warrior", "戰士"),
+    ("warrior", "劍士"),  # WP-005: the art library folder (and display name) is 劍士; job id stays "warrior"
     ("ninja", "忍者"),
     ("lancer", "槍騎兵"),
     ("mechanist", "機械師"),
@@ -94,7 +94,18 @@ def build_sprite_frames_tres(job_id: str, gender_id: str) -> str:
 
 
 def main() -> None:
-    requested = set(sys.argv[1:])
+    """Usage: python tools/import_v2_jobs.py [--src <職業角色 root>] [--out <assets/characters/v2>] [job ...]"""
+    global SRC_ROOT, OUT_ROOT
+    argv = sys.argv[1:]
+    while argv and argv[0] in ("--src", "--out"):
+        if len(argv) < 2:
+            raise SystemExit(main.__doc__)
+        if argv[0] == "--src":
+            SRC_ROOT = Path(argv[1])
+        else:
+            OUT_ROOT = Path(argv[1])
+        argv = argv[2:]
+    requested = set(argv)
     jobs_to_run = [j for j in JOBS if not requested or j[0] in requested]
     if not jobs_to_run:
         raise SystemExit(f"No matching jobs for: {sorted(requested)}")

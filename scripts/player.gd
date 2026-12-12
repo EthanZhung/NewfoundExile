@@ -1151,6 +1151,12 @@ func is_using_armed_set() -> bool:
 func _should_show_held_tool() -> bool:
 	if _is_dead:
 		return false
+	if not WeaponHoldStyles.held_overlay_enabled():
+		# WP-005: weapons are not drawn as a separate floating sprite; only the weapon in the
+		# character art shows. Other held items (potions, materials) keep the old icon.
+		var held_cat := str(ItemDB.get_item(_get_displayed_weapon_id()).get("category", ""))
+		if held_cat == "weapon" or held_cat == "class_weapon" or _is_using_default_weapon():
+			return false
 	if not _armed_set.is_empty() and _is_using_default_weapon():
 		return false # weapon is drawn into the armed body frames
 	var meta: Dictionary = PixelArt.get_character_meta(job_id)
@@ -1982,6 +1988,20 @@ func _do_primary_action_impl(mouse_pos: Vector2) -> void:
 			_spawn_swing_arc("class_sword")
 		elif bool(_armed_set.get("swing_arc", false)):
 			_spawn_swing_arc(item_id, float(_armed_set.get("swing_arc_scale", 1.0)), _armed_swing_tint())
+	elif is_weapon or cat == "class_weapon":
+		# WP-005: a weapon on another hotbar slot with the overlay hidden. Play the body attack
+		# so the swing still reads, plus the weapon's slash arc for melee hold styles.
+		_apply_character_frames(false)
+		_attack_timer = minf(ATTACK_DURATION, _action_cd + 0.12)
+		_swing_timer = 0.0
+		_swing_uses_body_attack = false
+		_swing_arc_spawned = false
+		_swing_aim_dir = aim_dir
+		_play_anim("attack_" + _facing, 1.0, true)
+		var icon_key := str(info.get("icon", item_id))
+		var hold := WeaponHoldStyles.get_style(WeaponHoldStyles.style_name_for(icon_key, info, PixelArt.get_weapon_grip(icon_key)))
+		if bool(hold.get("swing_arc", false)) and not bool(info.get("ranged", false)):
+			_spawn_swing_arc(item_id)
 	else:
 		_attack_timer = 0.0
 		_swing_timer = 0.22

@@ -28,6 +28,7 @@
 | **PR-09 — Phase 2 六職業資料收斂、四階轉職（10/30/60/100）與六村教官整合** | `JobSystem` 四階順序狀態機與武器分類收斂至 `jobs_config.json`、`Player`／`AccountSave` v3 持久化 `job_tier` 與 `unlocked_skill_ids`、六村教官對話卡一至四轉與技能預覽，全套 1,155 checks（`verify_jobs_four_tiers.gd` 137/137）與 Forward+ `PR09_LIVE_SMOKE` 11/11 PASS | 🔎 待審查（實作與驗證完成） |
 | **PR-10 — Phase 3 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式** | `EquipmentInstance`／`EquipmentGenerator`／`EquipmentTooltip`、14 把 V2 武器＋6 件全職防具飾品、7 部位裝備欄與非色彩品質徽章、古代漸層與 `reduced_ancient_vfx` 存檔開關，全套 1,265 checks（`verify_equipment_7slots.gd` 90/90，`gen_10k_equips_ms=55.65 ms`）與 Forward+ `PR10_LIVE_SMOKE` 21/21 PASS | 🔎 待審查（實作與驗證完成） |
 | **WP-002 — 武器手持優化：逐格手部錨點與七種握法** | V2 七職男女 2,128 格自動手部錨點（可手調覆寫）、武器跟隨每格動畫的手、單手／重武器／突刺／法杖／法書／槍械／投擲七種握法與攻擊動作、`verify_weapon_hold.gd` 128/128 | 🔎 待審查（待實機目視驗收） |
+| **WP-005 — 隱藏浮動武器、改用角色美術內建武器、戰士改名劍士** | 浮動手持武器圖層預設隱藏；魔法師／德魯伊改用持書／持杖新版 768 格；劍士新增揮劍動作組；「戰士」顯示名稱改「劍士」（ID 仍為 `warrior`） | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -400,3 +401,12 @@
 - **內容**：每件掉落各自 30 秒到期（最後 5 秒閃爍，任務物品豁免）；自動戰鬥含自動喝水、錨點範圍索敵＋普攻＋QWER 技能、自動拾取與七品質／非裝備篩選、HUD 開關與設定面板，切換地圖／倒下自動關閉、手動操作優先。
 - **新檔**：`scripts/combat/auto_battle_controller.gd`、`scripts/ui/auto_battle_panel.gd`、`tools/verify_loot_and_auto.gd`。
 - **驗證結果**：詳見 PROGRESS_LOG LOG-024，暫定規則見 DEC-318。
+
+---
+
+### 2026-12-12 — WP-005：隱藏浮動武器，改用角色美術內建武器；「戰士」改名「劍士」
+- **目標**：解決武器飄浮——不再疊浮動武器圖，直接用素材庫中已畫好武器的角色動畫。
+- **主要異動檔案**：`data/config/weapon_hold_styles.json`、`scripts/equipment/weapon_hold_styles.gd`、`scripts/player.gd`、`scripts/pixel_art.gd`、`tools/import_armed_sets.py`、`tools/import_v2_jobs.py`、`assets/characters/v2/{mage,druid}/{male,female}/`（768 張重新匯入）、新增 `assets/characters/v2/warrior/{male,female}_sword/`；改名涉及 `login_screen.gd`、`item_db.gd`、`world_registry.gd`、`jobs_config.json`；測試 `verify_weapon_hold.gd`、`verify_fist_overlay.gd`、`verify_armed_sets.gd`、`verify_asset_integration.gd`、`verify_ux_and_six_jobs.gd`、`verify_jobs_four_tiers.gd`、`verify_login_flow.gd`。
+- **實作重點**：`show_held_overlay=0` 預設隱藏；魔法師持魔導書、德魯伊持法杖全動作；劍士揮劍持劍、待機取揮劍首格、走路／跳躍暫用空手版；職業 ID 不變以保存檔相容。
+- **驗證**：三支武器相關測試 145/145、38/38、96/96；全套 20 支腳本 Exit 0；詳見 PROGRESS_LOG LOG-027，規則見 DEC-322／DEC-323。
+- **合併衝突處理**：與 GitHub 主線 df17082 對齊，保留自動戰鬥、地下城怪物與星環城；本次未重跑 Godot 整合測試。
