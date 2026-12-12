@@ -11,7 +11,7 @@ const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 
 const JOB_DISPLAY_NAMES: Dictionary = {
 	"novice": "初心者",
-	"warrior": "戰士",
+	"warrior": "劍士",
 	"ninja": "忍者",
 	"lancer": "槍騎兵",
 	"mechanist": "機械師",

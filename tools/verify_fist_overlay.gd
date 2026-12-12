@@ -41,11 +41,14 @@ func _run() -> void:
 	FistOverlay = load("res://scripts/equipment/fist_overlay.gd")
 	HandAnchors.reload()
 	WeaponHoldStyles.reload()
+	# The fist layer only exists with the floating weapon overlay, which is off by default (WP-005).
+	WeaponHoldStyles.set_held_overlay_override(1)
 	FistOverlay.clear_cache()
 	_check_config()
 	_check_patches()
 	await _check_runtime()
 	print("VERIFY_FIST_OVERLAY %d checks, %d failures" % [_checks, _failures])
+	WeaponHoldStyles.set_held_overlay_override(-1)
 	quit(0 if _failures == 0 else 1)
 
 func _check_config() -> void:
@@ -61,6 +64,10 @@ func _check_config() -> void:
 func _v2_jobs() -> Array:
 	var out: Array = []
 	for job: String in PixelArt.CHARACTER_JOBS.keys():
+		# WP-005: jobs whose weapon is drawn into the art (魔法師 grimoire, 德魯伊 staff) hold it
+		# in their hands, so there is no bare fist to cut a front layer from.
+		if bool(PixelArt.CHARACTER_JOBS[job].get("in_sprite_weapon", false)):
+			continue
 		if PixelArt.CHARACTER_JOBS[job].has("sprite_frames_path") and HandAnchors.has_job(job):
 			out.append(job)
 	return out
@@ -100,7 +107,7 @@ func _check_patches() -> void:
 
 func _check_runtime() -> void:
 	var scene: PackedScene = load("res://scenes/player.tscn")
-	var cases := [["lancer", ""], ["novice", "starter_ninja"], ["warrior", ""]] # ninja + dagger uses the armed set (WP-004), see verify_armed_sets.gd
+	var cases := [["lancer", ""], ["novice", "starter_ninja"], ["warrior", "battle_axe"]] # ninja dagger / 劍士 class weapons use armed sets (WP-004/005), see verify_armed_sets.gd
 	for c in cases:
 		var p: CharacterBody2D = scene.instantiate()
 		root.add_child(p)

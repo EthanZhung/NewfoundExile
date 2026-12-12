@@ -163,7 +163,7 @@ func _test_create_three_slots_and_enter_world(login: Control) -> void:
 		"Advanced job rejects Lv.0 starter weapon with '與目前職業不相符'")
 	_free_node(game1)
 
-	var c2: Dictionary = login.call("create_character", "鐵誓戰士", "male", "starter_warrior")
+	var c2: Dictionary = login.call("create_character", "鐵誓劍士", "male", "starter_warrior")
 	_check(bool(c2.get("ok", false)) and int(c2.get("slot_index", -1)) == 1,
 		"Char 2 created in slot 1 with male gender and starter_warrior")
 	var st2: Dictionary = login.call("get_button_states")

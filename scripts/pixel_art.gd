@@ -112,7 +112,7 @@ const CHARACTER_JOBS: Dictionary = {
 		"portrait": "res://assets/characters/v2/portraits/novice/male.png",
 	},
 	"warrior": {
-		"name": "戰士",
+		"name": "劍士",
 		"dir": "res://assets/characters/v2/warrior/male",
 		"unarmed_dir": "res://assets/characters/v2/warrior/male",
 		"sprite_frames_path": "res://assets/characters/v2/warrior/%s/sprite_frames.tres",
@@ -200,7 +200,7 @@ const CHARACTER_JOBS: Dictionary = {
 		"sprite_offset": Vector2(0, -25),
 		"sprite_scale": Vector2(0.84, 0.84),
 		"has_attack": true,
-		"in_sprite_weapon": false,
+		"in_sprite_weapon": true, # WP-005: 法杖／魔導書畫在角色美術內
 		"idle_source": "jump",
 		"jump_fps": 11.5,
 		"attack_fps": 11.5,
@@ -219,7 +219,7 @@ const CHARACTER_JOBS: Dictionary = {
 		"sprite_offset": Vector2(0, -25),
 		"sprite_scale": Vector2(0.84, 0.84),
 		"has_attack": true,
-		"in_sprite_weapon": false,
+		"in_sprite_weapon": true, # WP-005: 法杖／魔導書畫在角色美術內
 		"idle_source": "jump",
 		"jump_fps": 11.5,
 		"attack_fps": 11.5,

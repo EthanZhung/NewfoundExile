@@ -26,7 +26,7 @@ const ORIGIN_THEME: Dictionary = {
 
 const VILLAGES: Array[Dictionary] = [
 	{"scene_id": "village_warrior", "village_name": "鐵誓營地", "region_name": "赤岩高原",
-		"job_id": "warrior", "instructor_name": "戰士教官", "job_theme": "戰士", "accent": Color("#fb927d"),
+		"job_id": "warrior", "instructor_name": "劍士教官", "job_theme": "劍士", "accent": Color("#fb927d"),
 		"summary": "在赤岩防線練習近身作戰，學習擋在同伴前方。",
 		"floor_key": "village_warrior_floor", "wall_key": "village_warrior_wall", "prop_key": "instructor_warrior",
 		"edge_prefix": "village_warrior", "bridge_prefix": "",
@@ -78,7 +78,7 @@ const VILLAGES: Array[Dictionary] = [
 const STAR_GUIDE_PAGES: Array[Dictionary] = [
 	{"chapter": "一、星環大陸", "text": "很久以前，星光落在大陸中央，刻出一道環形印記。旅人循著那圈光找到彼此，在它周圍修路、築屋，給這片土地取名為星環大陸。"},
 	{"chapter": "二、暗潮降臨", "text": "後來，地底裂縫湧出暗潮。沿路的燈塔先後熄滅，村落之間的道路也被切斷。人們帶著能帶走的物資，退往仍看得見星光的地方。"},
-	{"chapter": "三、六位教官", "text": "六位教官分赴防線：戰士守住赤岩山口，忍者巡查林徑，槍騎兵護送草原車隊。機械師修起工事，德魯伊照護林地的傷者，魔法師則讓群峰的星塔重新亮起。"},
+	{"chapter": "三、六位教官", "text": "六位教官分赴防線：劍士守住赤岩山口，忍者巡查林徑，槍騎兵護送草原車隊。機械師修起工事，德魯伊照護林地的傷者，魔法師則讓群峰的星塔重新亮起。"},
 	{"chapter": "四、六座庇護村莊", "text": "撤離的人在防線後紮營。赤岩的鐵誓營地、林中的暮影聚落、草原的風矛前哨，加上銅輪工坊、古木庇護所和星塔村，逐漸成為旅人可以補給、練習與休息的地方。"},
 	{"chapter": "五、選擇啟程", "text": "六座村莊都願意接待你。挑一位你想拜訪的教官，我會啟動星環，把你送到當地。抵達後可以補給、向教官請教，也可以從村裡的傳送門前往地下城。"},
 ]

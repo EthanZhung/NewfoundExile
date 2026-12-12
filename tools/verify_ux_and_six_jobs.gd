@@ -65,9 +65,9 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 
-	_check(player.starter_weapon_id == "starter_mage" and player._should_show_held_tool()
-		and player._tool_sprite.visible and player.get_primary_attack_range() >= 200.0,
-		"Novice starter_mage renders held tool sprite and has ranged attack reach")
+	_check(player.starter_weapon_id == "starter_mage" and not player._should_show_held_tool()
+		and not player._tool_sprite.visible and player.get_primary_attack_range() >= 200.0,
+		"Novice starter_mage has ranged attack reach, no floating weapon sprite (WP-005)")
 
 	# 2. Enter Dungeon: verify no remote buttons, no job_shrine, travel NPC & return portal work
 	game.switch_scene(Registry.SCENE_DUNGEON)
@@ -123,8 +123,8 @@ func _run() -> void:
 	hud._instructor_advance_btn.pressed.emit()
 	await physics_frame
 	_check(player.job_id == "lancer" and player.account_job_id == "lancer"
-		and player._should_show_held_tool() and player._tool_sprite.visible,
-		"Instructor advances player natively to lancer with held V2 weapon")
+		and not player._should_show_held_tool() and not player._tool_sprite.visible,
+		"Instructor advances player natively to lancer (no floating weapon sprite, WP-005)")
 	_check(game.save_active_account_slot(), "Account Save v3 saves native lancer job")
 	game.free()
 

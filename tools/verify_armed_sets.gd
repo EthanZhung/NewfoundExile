@@ -45,6 +45,11 @@ func _check_config() -> void:
 	_check(not WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_dagger").is_empty(), "ninja dagger -> armed set")
 	_check(WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_shuriken").is_empty(), "ninja shuriken keeps the overlay")
 	_check(WeaponHoldStyles.armed_set_for("warrior", "weapon_ninja_dagger").is_empty(), "armed sets are per job")
+	# WP-005: 劍士 sword swing set covers the warrior's class / job weapons.
+	_check(sets.has("warrior"), "armed_sets has warrior (劍士)")
+	for icon in ["weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer"]:
+		_check(str(WeaponHoldStyles.armed_set_for("warrior", icon).get("name", "")) == "sword", "warrior %s -> sword set" % icon)
+	_check(WeaponHoldStyles.armed_set_for("lancer", "weapon_warrior_greatsword").is_empty(), "lancer has no sword set")
 	for job: String in sets.keys():
 		if job.begins_with("_") or not (sets[job] is Array):
 			continue
@@ -60,14 +65,17 @@ func _check_config() -> void:
 				for m in MOTIONS:
 					for d in DIRS8:
 						var anim := "%s_%s" % [m, d]
-						if not sf.has_animation(anim) or sf.get_frame_count(anim) != 6:
+						# WP-005: idle may be a single held frame (an armed attack frame) when the
+						# art delivery has no 待機 motion.
+						var want_counts := [1, 6] if m == "idle" else [6]
+						if not sf.has_animation(anim) or not (sf.get_frame_count(anim) in want_counts):
 							missing += 1
 							continue
-						for i in 6:
+						for i in sf.get_frame_count(anim):
 							var tex := sf.get_frame_texture(anim, i)
 							if tex == null or tex.get_width() != 110 or tex.get_height() != 99:
 								bad_size += 1
-				_check(missing == 0, "%s has 5 motions x 8 dirs x 6 frames (missing %d)" % [tag, missing])
+				_check(missing == 0, "%s has 5 motions x 8 dirs (6 frames; idle 1 or 6) (missing %d)" % [tag, missing])
 				_check(bad_size == 0, "%s frames are 110x99 (bad %d)" % [tag, bad_size])
 				_check(sf.get_animation_loop("walk_s") and sf.get_animation_loop("idle_s"), "%s walk/idle loop" % tag)
 				_check(not sf.get_animation_loop("attack_s") and not sf.get_animation_loop("die_s"), "%s attack/die play once" % tag)
@@ -79,7 +87,9 @@ func _check_runtime() -> void:
 		["ninja", "", true],
 		["ninja", "weapon_ninja_dagger", true],
 		["ninja", "weapon_ninja_shuriken", false],
-		["warrior", "", false],
+		["warrior", "", true],
+		["warrior", "weapon_warrior_greataxe", true],
+		["lancer", "", false],
 	]
 	for c in cases:
 		for gender in ["male", "female"]:
@@ -107,7 +117,9 @@ func _check_runtime() -> void:
 			_check(armed == c[2], "%s armed set = %s" % [tag, c[2]])
 			if c[2]:
 				_check(tool_sprite == null or not tool_sprite.visible, "%s floating weapon hidden" % tag)
-				_check(str(spr.sprite_frames.resource_path).contains("_dagger"), "%s body uses the dagger frames" % tag)
+				var set_name := "dagger" if c[0] == "ninja" else "sword"
+				_check(str(spr.sprite_frames.resource_path).contains("_" + set_name), "%s body uses the %s frames" % [tag, set_name])
+				_check(spr.sprite_frames.has_animation("idle_s") and spr.sprite_frames.get_frame_count("attack_s") == 6, "%s armed idle + attack present" % tag)
 				var tint: Color = p.call("_armed_swing_tint")
 				_check(c[1] == "" or tint.a > 0.0, "%s slash tinted by weapon rarity" % tag)
 				# Selecting a non-weapon hotbar item leaves the armed set.
@@ -119,7 +131,8 @@ func _check_runtime() -> void:
 				p.call("_apply_character_frames", false)
 				_check(bool(p.call("is_using_armed_set")), "%s back to weapon -> armed frames" % tag)
 			else:
-				_check(not str(spr.sprite_frames.resource_path).contains("_dagger"), "%s keeps normal frames" % tag)
+				var rp := str(spr.sprite_frames.resource_path)
+				_check(not rp.contains("_dagger") and not rp.contains("_sword"), "%s keeps normal frames" % tag)
 			p.queue_free()
 			await process_frame
 
@@ -135,7 +148,10 @@ func _check_bot() -> void:
 	_check(spr.sprite_frames != null and str(spr.sprite_frames.resource_path).contains("female_dagger"), "ninja bot uses the dagger set")
 	bot.set("job_id", "warrior")
 	bot.call("_apply_character_frames")
-	_check(not str(spr.sprite_frames.resource_path).contains("_dagger"), "warrior bot keeps its frames")
+	_check(str(spr.sprite_frames.resource_path).contains("female_sword"), "warrior (劍士) bot uses the sword set")
+	bot.set("job_id", "lancer")
+	bot.call("_apply_character_frames")
+	_check(not str(spr.sprite_frames.resource_path).contains("_dagger") and not str(spr.sprite_frames.resource_path).contains("_sword"), "lancer bot keeps its frames")
 	spr.free()
 	bot.free()
 	await process_frame

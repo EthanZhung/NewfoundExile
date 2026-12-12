@@ -192,7 +192,7 @@ const CLASS_SPECS: Dictionary = {
 		"summary": "以風晶法杖發射遠程穿透風刃法球，在安全距離風箏擊退敵人。"
 	},
 	"warrior": {
-		"name": "戰士",
+		"name": "劍士",
 		"title": "雙手重武",
 		"weapon_category": "雙手武器",
 		"default_weapon": "class_greatsword",
@@ -345,7 +345,7 @@ const ITEMS: Dictionary = {
 		"desc": "初心者的赤手空拳，左鍵施展近身拳擊。"
 	},
 	"class_greatsword": {
-		"name": "戰士大劍",
+		"name": "劍士大劍",
 		"category": "class_weapon",
 		"class_default": true,
 		"weapon_category": "雙手武器",
@@ -354,7 +354,7 @@ const ITEMS: Dictionary = {
 		"crit_bonus": 0.10,
 		"hit_bonus": 80,
 		"max_stack": 1,
-		"desc": "戰士專屬雙手大劍，左鍵施展寬弧重斬。"
+		"desc": "劍士專屬雙手大劍，左鍵施展寬弧重斬。"
 	},
 	"class_ninja_dagger": {
 		"name": "忍者匕首",
@@ -531,7 +531,7 @@ const ITEMS: Dictionary = {
 		"ranged": false,
 		"icon": "weapon_warrior_greatsword",
 		"max_stack": 1,
-		"desc": "戰士專屬雙手大劍，具備厚重揮砍威力。"
+		"desc": "劍士專屬雙手大劍，具備厚重揮砍威力。"
 	},
 	"weapon_warrior_greataxe": {
 		"name": "重型戰斧",
@@ -546,7 +546,7 @@ const ITEMS: Dictionary = {
 		"ranged": false,
 		"icon": "weapon_warrior_greataxe",
 		"max_stack": 1,
-		"desc": "戰士專屬雙手大斧，擅長正面劈裂重甲。"
+		"desc": "劍士專屬雙手大斧，擅長正面劈裂重甲。"
 	},
 	"weapon_warrior_warhammer": {
 		"name": "破甲戰錘",
@@ -561,7 +561,7 @@ const ITEMS: Dictionary = {
 		"ranged": false,
 		"icon": "weapon_warrior_warhammer",
 		"max_stack": 1,
-		"desc": "戰士專屬雙手大錘，每次重擊皆具強大壓制力。"
+		"desc": "劍士專屬雙手大錘，每次重擊皆具強大壓制力。"
 	},
 	"weapon_ninja_dagger": {
 		"name": "影刃匕首",

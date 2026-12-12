@@ -2,6 +2,7 @@ extends SceneTree
 
 const Registry = preload("res://scripts/world_registry.gd")
 const Saves = preload("res://scripts/save_manager.gd")
+const WeaponHoldStylesScript = preload("res://scripts/equipment/weapon_hold_styles.gd")
 
 const DIRS8: Array[String] = ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
 const VILLAGE_KEYS: Array[String] = ["warrior", "ninja", "lancer", "mechanist", "druid", "mage"]
@@ -205,9 +206,16 @@ func _verify_weapon_grips_and_combat(pixel_art: Node) -> void:
 		player.slots[2] = {"id": wid, "count": 1}
 		player.select_slot(2)
 		var ts: Sprite2D = player._tool_sprite
+		_check(not ts.visible and not player._should_show_held_tool(),
+			"Held weapon %s is not drawn as a floating sprite (WP-005)" % wid)
+		# The overlay can still be switched on; it must then scale through weapon_grips.
+		WeaponHoldStylesScript.set_held_overlay_override(1)
+		player._refresh_held_tool()
 		_check(ts.visible and ts.scale.x > 0.01 and ts.scale.x < 0.25
 			and ts.position == Vector2.ZERO,
-			"Held weapon %s scales via weapon_grips (<0.25)" % wid)
+			"Held weapon %s scales via weapon_grips (<0.25) when the overlay is on" % wid)
+		WeaponHoldStylesScript.set_held_overlay_override(-1)
+		player._refresh_held_tool()
 
 	player.slots[2] = {"id": "hp_potion", "count": 1}
 	player.select_slot(2)

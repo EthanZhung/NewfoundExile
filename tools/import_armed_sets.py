@@ -5,19 +5,30 @@ walk / jump / attack / idle with frames where the character holds the weapon,
 so no floating overlay is needed. Death reuses the unarmed frames (the weapon
 is hidden while dying).
 
-Source layout (Codex art library, 640x576 masters):
-    <src_root>/<set_cn>待機|走路|跳躍|揮砍/<男|女>/<DIR>/01..06.png
+WP-005: an art delivery may contain only some motions with the weapon (e.g. the
+swordsman only has the 8-direction sword swing 揮劍). Motions without armed art
+fall back to the job's normal frames (``<gender>/<motion>_<dir>_<f>.png``), and
+idle can be taken from one frame of the armed attack (``--idle-from-attack N``).
+
+Source layouts (Codex art library, 640x576 masters):
+    set-first   : <src_root>/<prefix><motion_cn>/<男|女>/<DIR>/01..06.png   (ninja 短劍待機/短劍走路/...)
+    gender-first: <src_root>/<男|女>/<motion_cn>/<DIR>/01..06.png          (劍士/動作/男/揮劍/...)
 Output:
-    assets/characters/v2/<job>/<gender>_<set>/{idle,walk,jump,attack}_<dir>_<f>.png
+    assets/characters/v2/<job>/<gender>_<set>/{idle,walk,jump,attack}_<dir>_<f>.png  (armed motions only)
     assets/characters/v2/<job>/<gender>_<set>/sprite_frames.tres
 
 Usage:
-    python tools/import_armed_sets.py <src_root> [job] [set] [set_cn]
+    python tools/import_armed_sets.py <src_root> [job] [set] [set_cn]                    (ninja-style, all 4 motions)
+    python tools/import_armed_sets.py <src_root> <job> <set> --layout gender-first \\
+        --motion attack=揮劍 --attack-durations 12,14,10,7,10,27 --idle-from-attack 0
     e.g. python tools/import_armed_sets.py "D:/Gemini/遊戲素材/角色/職業角色/忍者/動作" ninja dagger 短劍
+         python tools/import_armed_sets.py "D:/Gemini/遊戲素材/角色/職業角色/劍士/動作" warrior sword \\
+             --layout gender-first --motion attack=揮劍 --attack-durations 12,14,10,7,10,27 --idle-from-attack 0
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -28,7 +39,7 @@ from import_v2_jobs import DIRS, GENDERS, OUT_H, OUT_W, resize_clean  # noqa: E4
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# (motion id, source folder suffix, loop, per-frame durations at speed 100)
+# (motion id, default source folder name, loop, per-frame durations at speed 100)
 MOTIONS = [
     ("walk", "走路", True, [11.0, 9.0, 10.0, 11.0, 9.0, 10.0]),
     ("jump", "跳躍", False, [8.0, 12.0, 9.0, 12.0, 9.0, 15.0]),
@@ -36,9 +47,21 @@ MOTIONS = [
     ("idle", "待機", True, [16.0, 16.0, 16.0, 16.0, 16.0, 16.0]),
 ]
 DIE_DURATIONS = [11.0, 12.0, 12.0, 11.0, 10.0, 85.0]
+# Unarmed V2 idle is a single held frame (see import_v2_jobs.build_sprite_frames_tres).
+SINGLE_IDLE_DURATION = 25.0
 
 
-def build_tres(job_id: str, gender_id: str, set_id: str) -> str:
+def build_tres(
+    job_id: str,
+    gender_id: str,
+    set_id: str,
+    armed: set[str],
+    durations: dict[str, list[float]],
+    idle_from_attack: int | None,
+) -> str:
+    """Builds the SpriteFrames .tres. Motions in ``armed`` use the armed folder;
+    the rest point at the job's normal frames. ``idle_from_attack`` makes idle a
+    single held frame of the armed attack."""
     ext_lines: list[str] = []
     id_map: dict[tuple[str, str, int], int] = {}
     next_id = 1
@@ -50,52 +73,111 @@ def build_tres(job_id: str, gender_id: str, set_id: str) -> str:
         id_map[(motion_id, dir_id, f)] = next_id
         next_id += 1
 
+    armed_folder = f"{gender_id}_{set_id}"
     for motion_id, _, _, _ in MOTIONS:
+        if motion_id == "idle" and "idle" not in armed:
+            continue  # idle is built from another motion's frame below
+        folder = armed_folder if motion_id in armed else gender_id
         for dir_id, _ in DIRS:
             for f in range(6):
-                add(motion_id, dir_id, f, f"{gender_id}_{set_id}")
+                add(motion_id, dir_id, f, folder)
     for dir_id, _ in DIRS:
         for f in range(6):
             add("die", dir_id, f, gender_id)  # unarmed death frames
 
     anims: list[str] = []
-    all_motions = [(m, loop, d) for m, _, loop, d in MOTIONS] + [("die", False, DIE_DURATIONS)]
-    for motion_id, loop, durations in all_motions:
+    for motion_id, _, loop, _ in MOTIONS:
+        if motion_id == "idle" and "idle" not in armed:
+            continue
         for dir_id, _ in DIRS:
             frames = ", ".join(
-                f'{{"duration": {durations[f]:.1f}, "texture": ExtResource("{id_map[(motion_id, dir_id, f)]}")}}'
+                f'{{"duration": {durations[motion_id][f]:.1f}, "texture": ExtResource("{id_map[(motion_id, dir_id, f)]}")}}'
                 for f in range(6)
             )
             anims.append(
                 f'{{"frames": [{frames}], "loop": {"true" if loop else "false"}, "name": &"{motion_id}_{dir_id}", "speed": 100.0}}'
             )
+    if "idle" not in armed:
+        # Held single-frame idle: an armed attack frame (weapon in hand) or, failing that,
+        # the first jump frame like the unarmed V2 sets.
+        src_motion, src_frame = ("attack", idle_from_attack) if idle_from_attack is not None else ("jump", 0)
+        for dir_id, _ in DIRS:
+            tex = id_map[(src_motion, dir_id, src_frame)]
+            anims.append(
+                f'{{"frames": [{{"duration": {SINGLE_IDLE_DURATION:.1f}, "texture": ExtResource("{tex}")}}], "loop": true, "name": &"idle_{dir_id}", "speed": 100.0}}'
+            )
+    for dir_id, _ in DIRS:
+        frames = ", ".join(
+            f'{{"duration": {DIE_DURATIONS[f]:.1f}, "texture": ExtResource("{id_map[("die", dir_id, f)]}")}}'
+            for f in range(6)
+        )
+        anims.append(f'{{"frames": [{frames}], "loop": false, "name": &"die_{dir_id}", "speed": 100.0}}')
 
     header = f'[gd_resource type="SpriteFrames" load_steps={next_id} format=3]\n\n'
     return f"{header}" + "\n".join(ext_lines) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
 
 
+def _parse_durations(text: str) -> list[float]:
+    vals = [float(v) for v in text.split(",") if v.strip() != ""]
+    if len(vals) != 6:
+        raise SystemExit(f"Expected 6 comma-separated durations, got: {text}")
+    return vals
+
+
 def main() -> None:
-    if len(sys.argv) < 2:
-        raise SystemExit(__doc__)
-    src_root = Path(sys.argv[1])
-    job_id = sys.argv[2] if len(sys.argv) > 2 else "ninja"
-    set_id = sys.argv[3] if len(sys.argv) > 3 else "dagger"
-    set_cn = sys.argv[4] if len(sys.argv) > 4 else "短劍"
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("src_root", type=Path)
+    ap.add_argument("job", nargs="?", default="ninja")
+    ap.add_argument("set", nargs="?", default="dagger")
+    ap.add_argument("set_cn", nargs="?", default="短劍", help="set-first layout: folder prefix (e.g. 短劍)")
+    ap.add_argument("--layout", choices=["set-first", "gender-first"], default="set-first")
+    ap.add_argument(
+        "--motion",
+        action="append",
+        default=[],
+        metavar="ID=FOLDER",
+        help="armed motion and its source folder name; repeatable. Default: all 4 motions (ninja-style).",
+    )
+    ap.add_argument("--attack-durations", default="", help="6 comma-separated attack frame durations")
+    ap.add_argument("--idle-from-attack", type=int, default=None, help="use this armed attack frame (0-5) as held idle")
+    ap.add_argument("--out-root", type=Path, default=REPO_ROOT / "assets" / "characters" / "v2")
+    args = ap.parse_args()
+
+    motion_ids = [m[0] for m in MOTIONS]
+    if args.motion:
+        folders: dict[str, str] = {}
+        for spec in args.motion:
+            mid, _, folder = spec.partition("=")
+            if mid not in motion_ids or folder == "":
+                raise SystemExit(f"Bad --motion '{spec}' (ids: {motion_ids})")
+            folders[mid] = folder
+    else:
+        folders = {mid: (args.set_cn + cn if args.layout == "set-first" else cn) for mid, cn, _, _ in MOTIONS}
+    if args.idle_from_attack is not None and "attack" not in folders:
+        raise SystemExit("--idle-from-attack needs an armed attack motion")
+    durations = {mid: list(d) for mid, _, _, d in MOTIONS}
+    if args.attack_durations:
+        durations["attack"] = _parse_durations(args.attack_durations)
+
     total = 0
     for gender_id, gender_cn in GENDERS:
-        dst_dir = REPO_ROOT / "assets" / "characters" / "v2" / job_id / f"{gender_id}_{set_id}"
+        dst_dir = args.out_root / args.job / f"{gender_id}_{args.set}"
         dst_dir.mkdir(parents=True, exist_ok=True)
-        for motion_id, motion_cn, _, _ in MOTIONS:
+        for motion_id, folder in folders.items():
             for dir_id, dir_cn in DIRS:
                 for f in range(6):
-                    src = src_root / f"{set_cn}{motion_cn}" / gender_cn / dir_cn / f"{f + 1:02d}.png"
+                    if args.layout == "set-first":
+                        src = args.src_root / folder / gender_cn / dir_cn / f"{f + 1:02d}.png"
+                    else:
+                        src = args.src_root / gender_cn / folder / dir_cn / f"{f + 1:02d}.png"
                     if not src.exists():
                         raise FileNotFoundError(f"Missing armed frame: {src}")
                     with Image.open(src) as im:
                         resize_clean(im, OUT_W, OUT_H).save(dst_dir / f"{motion_id}_{dir_id}_{f}.png", "PNG")
                     total += 1
-        (dst_dir / "sprite_frames.tres").write_text(build_tres(job_id, gender_id, set_id), encoding="utf-8")
-        print(f"Imported {job_id}/{gender_id}_{set_id}")
+        tres = build_tres(args.job, gender_id, args.set, set(folders), durations, args.idle_from_attack)
+        (dst_dir / "sprite_frames.tres").write_text(tres, encoding="utf-8")
+        print(f"Imported {args.job}/{gender_id}_{args.set} (armed: {', '.join(folders)})")
     print(f"DONE: {total} PNG frames")
 
 

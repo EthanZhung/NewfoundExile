@@ -193,6 +193,7 @@ SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前�
 | SMOOTH-001 | P2 | 角色移動與動畫流暢度（物理插值、加減速、八向防抖、走路步伐連續、按住滑鼠死區） | — | REVIEW | `verify_movement_smoothness.gd` 19/19 PASS、全套 13 支腳本 Exit 0（見 LOG-018）；待負責人高刷新率螢幕實機手感驗收 |
 | WP-003 | P1 | 武器浮空修正：拳頭前景層＋原生解析度手持武器圖（`_held`） | WP-002 | REVIEW | 武器在身前時，從當前角色格切出握拳那一小塊再疊到武器上方，握柄藏進拳頭；武器錨點對齊實際拳心（最多 3px）；支援 `assets/weapons/v2/held/<icon>_held.png`（96×96、與角色同像素密度）取代背包圖示；`verify_fist_overlay.gd` 46/46、`verify_weapon_hold.gd` 128/128；待負責人實機目視與 Codex 手持圖（A-041） |
 | WP-004 | P1 | 持武器動作組：忍者拿短劍改用「短劍畫在身上」的待機／走路／跳躍／揮砍 | WP-003 | REVIEW | 負責人以 Codex 產生忍者男女 8 方向 × 6 格短劍待機／走路／跳躍／揮砍（384 格，640×576）；`tools/import_armed_sets.py` 縮為 110×99 並產生 `assets/characters/v2/ninja/<性別>_dagger/sprite_frames.tres`（死亡沿用空手版）；`weapon_hold_styles.json` 新增 `armed_sets`，忍者顯示武器圖示為短劍時切換動作組並隱藏浮動武器；揮砍特效依裝備品質上色；`verify_armed_sets.gd` 48/48；待負責人實機目視 |
+| WP-005 | P1 | 隱藏浮動手持武器圖層，改用角色美術內建武器；「戰士」顯示名稱改為「劍士」 | WP-004 | REVIEW | 負責人要求（跨工作階段轉達）：武器仍會飄浮，先隱藏另外疊上去的手持武器圖層，直接用角色美術裡的武器；並找出素材庫中已配好武器的角色素材改用。`weapon_hold_styles.json` 新增 `follow.show_held_overlay=0`（預設隱藏、測試可強制開啟）；從雲端硬碟「遊戲素材／角色／職業角色」重新匯入魔法師（魔導書）、德魯伊（法杖）男女 8 方向走路／跳躍／攻擊／死亡共 768 格；劍士新增 `male_sword`／`female_sword` 揮劍動作組（待機取揮劍第 1 格，走路／跳躍暫用空手版）；「戰士」顯示名稱全面改「劍士」，職業 ID 仍為 `warrior`（存檔相容）。`verify_weapon_hold.gd` 145/145、`verify_fist_overlay.gd` 38/38、`verify_armed_sets.gd` 96/96，全套見 LOG-024；待負責人實機目視，規則見 `DEC-318`／`DEC-319` |
 
 ## 4. 星環新手教學
 
