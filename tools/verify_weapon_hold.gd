@@ -170,11 +170,13 @@ func _check_overlay_hidden_default() -> void:
 			"%s default weapon: no floating weapon or fist layer" % job)
 		p.free()
 	# WP-005: weapons drawn into the art -- 劍士 sword set, 魔法師 grimoire, 德魯伊 staff.
-	var sw := _make_player("warrior")
-	var sw_spr: AnimatedSprite2D = sw.get("_sprite")
-	_check(bool(sw.call("is_using_armed_set")) and str(sw_spr.sprite_frames.resource_path).contains("male_sword"),
-		"劍士 default greatsword uses the sword-in-hand set")
-	sw.free()
+	# WP-006: 槍騎兵 spear set, 機械師 gun set.
+	for c in [["warrior", "male_sword"], ["lancer", "male_spear"], ["mechanist", "male_gun"]]:
+		var sw := _make_player(c[0])
+		var sw_spr: AnimatedSprite2D = sw.get("_sprite")
+		_check(bool(sw.call("is_using_armed_set")) and str(sw_spr.sprite_frames.resource_path).contains(c[1]),
+			"%s default weapon uses the weapon-in-hand set %s" % c)
+		sw.free()
 	for job: String in ["mage", "druid"]:
 		_check(bool(PixelArt.get_character_meta(job).get("in_sprite_weapon", false)), "%s weapon is drawn into the character art" % job)
 	var w := _make_player("warrior")
@@ -250,8 +252,13 @@ func _check_runtime() -> void:
 	_check(_count_arcs(w) - arcs_before == 1, "heavy swing spawns exactly one slash arc")
 
 	# C. Lance thrust points along the aim and pushes forward.
+	# WP-006: 槍騎兵 / 機械師 class weapons use armed sets (no overlay), so the overlay mechanics
+	# are checked with the same weapon on another hotbar slot, like the warrior above.
 	var l := _make_player("lancer")
-	_check(l.call("get_weapon_hold_style") == "thrust", "lancer default lance held in thrust style")
+	l.slots[2] = {"id": "weapon_lancer_lance", "count": 1}
+	l.call("select_slot", 2)
+	l.call("_refresh_held_tool")
+	_check(l.call("get_weapon_hold_style") == "thrust", "lancer hotbar lance held in thrust style")
 	l.set("_facing", "e")
 	var ls: AnimatedSprite2D = l.get("_sprite")
 	ls.play("attack_e")
@@ -272,7 +279,10 @@ func _check_runtime() -> void:
 
 	# D. Gun at rest points forward-down; aims at the target while firing.
 	var m := _make_player("mechanist")
-	_check(m.call("get_weapon_hold_style") == "gun", "mechanist pistol held in gun style")
+	m.slots[2] = {"id": "weapon_mechanist_pistol", "count": 1}
+	m.call("select_slot", 2)
+	m.call("_refresh_held_tool")
+	_check(m.call("get_weapon_hold_style") == "gun", "mechanist hotbar pistol held in gun style")
 	m.set("_facing", "e")
 	(m.get("_sprite") as AnimatedSprite2D).play("idle_e")
 	m.call("_update_held_tool_pose", false)
