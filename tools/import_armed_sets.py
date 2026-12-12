@@ -17,12 +17,14 @@ Output:
     assets/characters/v2/<job>/<gender>_<set>/{idle,walk,jump,attack}_<dir>_<f>.png  (armed motions only)
     assets/characters/v2/<job>/<gender>_<set>/sprite_frames.tres
 
+<src_root> is a folder of the art library (tools/art_paths.py) or an absolute path.
+
 Usage:
     python tools/import_armed_sets.py <src_root> [job] [set] [set_cn]                    (ninja-style, all 4 motions)
     python tools/import_armed_sets.py <src_root> <job> <set> --layout gender-first \\
         --motion attack=揮劍 --attack-durations 12,14,10,7,10,27 --idle-from-attack 0
-    e.g. python tools/import_armed_sets.py "D:/Gemini/遊戲素材/角色/職業角色/忍者/動作" ninja dagger 短劍
-         python tools/import_armed_sets.py "D:/Gemini/遊戲素材/角色/職業角色/劍士/動作" warrior sword \\
+    e.g. python tools/import_armed_sets.py "角色/職業角色/忍者/動作" ninja dagger 短劍
+         python tools/import_armed_sets.py "角色/職業角色/劍士/動作" warrior sword \\
              --layout gender-first --motion attack=揮劍 --attack-durations 12,14,10,7,10,27 --idle-from-attack 0
 """
 
@@ -35,6 +37,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from art_paths import art_dir  # noqa: E402
 from import_v2_jobs import DIRS, GENDERS, OUT_H, OUT_W, resize_clean  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -126,7 +129,7 @@ def _parse_durations(text: str) -> list[float]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("src_root", type=Path)
+    ap.add_argument("src_root", type=art_dir)
     ap.add_argument("job", nargs="?", default="ninja")
     ap.add_argument("set", nargs="?", default="dagger")
     ap.add_argument("set_cn", nargs="?", default="短劍", help="set-first layout: folder prefix (e.g. 短劍)")

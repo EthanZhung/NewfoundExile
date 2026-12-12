@@ -1,8 +1,11 @@
 extends SceneTree
 
-const SRC_ROOT := "D:/Gemini/遊戲製作/AI專案/遊戲素材/初心者_高解析增高版"
-const OUT_ROOT := "D:/Gemini/遊戲製作/AI專案/NewfoundExile/assets/characters"
-const SCRATCH_DIR := "C:/Users/User/.gemini/antigravity/brain/1ea838e9-f9b8-4212-95c8-edde07a700a7/scratch"
+# RETIRED: the source folder (初心者_高解析增高版) is no longer in the art library, so this
+# stops without changing anything. Its output was replaced by assets/characters/v2.
+
+const ArtPaths := preload("res://tools/art_paths.gd")
+const SRC_SUBDIR := "初心者_高解析增高版"
+const OUT_ROOT := "res://assets/characters"
 
 const GENDERS := [
 	{"src": "男性", "dst": "novice_hd_male"},
@@ -27,6 +30,10 @@ const DIRS := [
 ]
 
 func _init() -> void:
+	if not ArtPaths.check([SRC_SUBDIR]):
+		quit(1)
+		return
+	var src_root := ArtPaths.root().path_join(SRC_SUBDIR)
 	# Exact 1/6 downsample of 528x540 -> 88x90 using dead-center pixel sampling (x*6+3, y*6+3)
 	# Preserves 100% razor-sharp pixel-art edges and exact ground anchor (264,456)/6 = (44,76)
 	var out_w := 88
@@ -48,7 +55,7 @@ func _init() -> void:
 			for di in range(DIRS.size()):
 				var d = DIRS[di]
 				for f in range(6):
-					var src_path := "%s/%s/%s/%s/%02d.png" % [SRC_ROOT, g["src"], a["src"], d["src"], f + 1]
+					var src_path := "%s/%s/%s/%s/%02d.png" % [src_root, g["src"], a["src"], d["src"], f + 1]
 					var src_img := Image.load_from_file(src_path)
 					if src_img == null:
 						push_error("Missing: " + src_path)
@@ -69,6 +76,6 @@ func _init() -> void:
 					elif a["dst"] == "jump" and f == 2:
 						prev.blend_rect(dst_img, Rect2i(0, 0, out_w, out_h), Vector2i(di * out_w, (gi * 2 + 1) * out_h))
 
-	prev.save_png(SCRATCH_DIR + "/preview_novice_hd.png")
+	prev.save_png(ArtPaths.preview_dir() + "/preview_novice_hd.png")
 	print("Imported %d high-res 8-dir Novice frames (88x90, anchor 44,76)" % total)
 	quit(0)

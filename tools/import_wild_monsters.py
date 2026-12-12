@@ -13,7 +13,7 @@ HEIGHTS is the idle body height in world pixels (the player is about 59). The sh
 the player's own pixel density, so a monster next to the player has pixels of the same size.
 
 Usage:
-    python tools/import_wild_monsters.py "D:/Gemini/遊戲素材/怪物"
+    python tools/import_wild_monsters.py [<src_root>]      default: 怪物 in the art library (tools/art_paths.py)
 """
 
 from __future__ import annotations
@@ -25,6 +25,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+
+from art_paths import art_dir
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "assets" / "enemies" / "wild"
@@ -156,7 +158,7 @@ def pack(anims: dict[str, list[Frame]]) -> tuple[Image.Image, dict]:
 
 
 def main() -> None:
-    src = Path(sys.argv[1])
+    src = art_dir(sys.argv[1] if len(sys.argv) > 1 else "怪物")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     clips = {}
     for mid, (kind, rel, height, mirror) in MONSTERS.items():

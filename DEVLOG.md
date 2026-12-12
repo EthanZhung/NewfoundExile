@@ -410,3 +410,9 @@
 - **實作重點**：`show_held_overlay=0` 預設隱藏；魔法師持魔導書、德魯伊持法杖全動作；劍士揮劍持劍、待機取揮劍首格、走路／跳躍暫用空手版；職業 ID 不變以保存檔相容。
 - **驗證**：三支武器相關測試 145/145、38/38、96/96；全套 20 支腳本 Exit 0；詳見 PROGRESS_LOG LOG-027，規則見 DEC-322／DEC-323。
 - **合併衝突處理**：與 GitHub 主線 df17082 對齊，保留自動戰鬥、地下城怪物與星環城；本次未重跑 Godot 整合測試。
+
+### 2026-12-12 — TOOL-001：素材庫路徑統一
+- **目標**：素材庫維持放在專案外並同步雲端，匯入腳本只從一處取得它的位置。
+- **主要異動檔案**：新增 `tools/art_library.json`、`tools/art_paths.py`、`tools/art_paths.gd`、`tools/verify_art_paths.gd`；修改 `tools/` 下 9 支匯入腳本與 `run_all_checks.ps1`；文件 `CLAUDE.md`、`docs/ART_PIPELINE.md`。
+- **實作重點**：環境變數 `NEWFOUND_ART_ROOT` 優先，其次設定檔；輸出寫回目前專案；來源不齊時先停止，不刪除或覆蓋素材。
+- **驗證結果**：`verify_art_paths.gd` 50/50；全套 24 支功能測試 23 支 Exit 0，`verify_combat_math.gd` 僅效能門檻浮動（50.4 ms／上限 50 ms），單獨重跑 5 次皆 87/87。詳見 PROGRESS_LOG LOG-028，規則見 DEC-324。

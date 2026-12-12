@@ -7,7 +7,8 @@ painting lacks:
   - the two city NPCs, reduced to the size of the other NPCs
 
 Usage (from the project root, needs Pillow, numpy and opencv-python):
-    python tools/build_star_ring_city.py "D:/Gemini/遊戲素材"
+    python tools/build_star_ring_city.py [<art library root>] [<preview folder>]
+The library root defaults to the one in tools/art_paths.py.
 """
 import json
 import os
@@ -17,7 +18,9 @@ import cv2
 import numpy as np
 from PIL import Image
 
-ART = sys.argv[1] if len(sys.argv) > 1 else "D:/Gemini/遊戲素材"
+from art_paths import art_dir
+
+ART = art_dir(sys.argv[1] if len(sys.argv) > 1 else "")
 PREVIEW = sys.argv[2] if len(sys.argv) > 2 else ""
 TILE = 32
 ORIGIN = (813, 505)  # pixel of the painting that sits on the middle of CORE_TILE
