@@ -23,6 +23,8 @@ const INVALID_BOT_CELL := Vector2i(-1, -1)
 const SCENE_DUNGEON := Registry.SCENE_DUNGEON
 const SCENE_SKY_CITY := Registry.SCENE_SKY_CITY
 const SCENE_TUTORIAL := Registry.SCENE_TUTORIAL
+const SCENE_HUB := Registry.SCENE_HUB
+const GATE_PREFIX := "gate_"
 
 enum TileIdx {
 	FLOOR_DIRT = 0,
@@ -79,6 +81,7 @@ signal shop_npc_interacted
 signal star_guide_interacted
 signal instructor_interacted(village_meta: Dictionary)
 signal travel_npc_interacted
+signal stash_npc_interacted
 signal return_portal_interacted
 signal progress_committed
 signal core_activated
@@ -93,6 +96,9 @@ var pending_chest_loot: Dictionary = {}
 
 var current_scene: String = SCENE_DUNGEON
 var tutorial_completed := false
+
+## Tall parts of a painted scene; each is shown only while the player stands behind it.
+var _tall_parts: Array[Dictionary] = []
 
 var backdrop_container: Node2D
 var barrier_layer: TileMapLayer
@@ -256,6 +262,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_anim_time += delta
+	if not _tall_parts.is_empty():
+		_update_tall_parts()
 
 	for i in range(_flicker_lights.size() - 1, -1, -1):
 		var entry: Dictionary = _flicker_lights[i]
@@ -360,6 +368,7 @@ func clear_scene() -> void:
 	_nav_grid.clear()
 	_flicker_lights.clear()
 	_animated_decor.clear()
+	_tall_parts.clear()
 	_interact_tag_labels.clear()
 	indestructible_walls.clear()
 	placed_props.clear()
@@ -420,6 +429,8 @@ func load_scene(scene_id: String) -> bool:
 			_generate_dungeon()
 		SCENE_TUTORIAL:
 			_build_layout_scene(SCENE_TUTORIAL, Registry.ORIGIN_THEME)
+		SCENE_HUB:
+			_build_hub_scene()
 		_:
 			_build_layout_scene(current_scene, Registry.village(current_scene))
 
@@ -491,6 +502,8 @@ func _build_layout_scene(scene_id: String, theme: Dictionary) -> void:
 		var landmark_key: String = str(theme.get("landmark_key", ""))
 		if landmarks.has("landmark") and landmark_key != "":
 			_place_prop(CORE_TILE + (landmarks["landmark"] as Vector2i), landmark_key)
+	if landmarks.has("city"):
+		_place_prop(CORE_TILE + (landmarks["city"] as Vector2i), "portal_to_city")
 
 	var lantern_key: String = str(theme.get("lantern_key", "sky_lantern"))
 	for offset: Vector2i in layout.get("lights", []):
@@ -498,6 +511,140 @@ func _build_layout_scene(scene_id: String, theme: Dictionary) -> void:
 
 	reveal_around(CORE_TILE, 24)
 	reveal_around(get_spawn_tile(), 24)
+
+## Star Ring City: one painted ground, a walk grid from the layout, and interaction points on top.
+func _build_hub_scene() -> void:
+	var layout := Registry.get_map_layout(SCENE_HUB)
+	var floor_idx: int = int(_onboarding_tile_ids.get("village_mage_floor", TileIdx.ORIGIN_FLOOR))
+	for offset: Vector2i in layout.get("walkable", []):
+		floor_layer.set_cell(CORE_TILE + offset, 0, Vector2i(floor_idx, 0))
+	for offset: Vector2i in layout.get("outer_barriers", []):
+		barrier_layer.set_cell(CORE_TILE + offset, 0, Vector2i(TileIdx.SKY_BARRIER, 0))
+
+	var ground := get_ground_rect()
+	var ground_spr := Sprite2D.new()
+	ground_spr.name = "HubGround"
+	ground_spr.texture = PixelArt.get_tex("star_ring_city_ground")
+	ground_spr.centered = false
+	ground_spr.position = ground.position
+	props_container.add_child(ground_spr)
+	ground_spr.z_index = -2 # above the floor tiles, below every other prop
+
+	var tall_tex := PixelArt.get_tex("star_ring_city_tall")
+	for entry: Dictionary in layout.get("overlays", []):
+		var r: Array = entry["rect"]
+		var region := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+		var part := Sprite2D.new()
+		part.texture = tall_tex
+		part.region_enabled = true
+		part.region_rect = region
+		part.centered = false
+		part.position = ground.position + region.position
+		part.z_index = 5 # with the container's z this covers the player and the held weapon
+		part.visible = false
+		props_container.add_child(part)
+		_tall_parts.append({"node": part, "foot_y": ground.position.y + float(entry["foot_y"])})
+
+	var landmarks: Dictionary = layout.get("landmarks", {})
+	for key: String in landmarks:
+		var cell: Vector2i = CORE_TILE + (landmarks[key] as Vector2i)
+		match key:
+			"atlas":
+				_place_hub_spot(cell, "atlas_portal", "輿圖傳送門 [%s]", Color("#67e8f9"), Vector2(0, -206),
+					Rect2(-95, -190, 190, 205))
+			"stash":
+				_place_hub_npc(cell, "stash_npc", "star_ring_stash_keeper", "倉庫管理員 [%s]", Color("#38bdf8"))
+			"merchant":
+				_place_prop(cell, "shop_npc")
+			"origin":
+				_place_prop(cell, "portal_to_origin")
+			_:
+				if key.begins_with(GATE_PREFIX):
+					var meta := Registry.village(key.trim_prefix(GATE_PREFIX))
+					_place_hub_spot(cell, key, "前往%s [%%s]" % meta.village_name, meta.accent, Vector2(0, -72),
+						Rect2(-70, -130, 140, 150))
+					portal_cells[cell] = str(meta.scene_id)
+
+	reveal_around(CORE_TILE, 30)
+
+## World rectangle covered by the painted ground of the current scene; empty for tiled scenes.
+func get_ground_rect() -> Rect2:
+	var ground: Dictionary = Registry.get_map_layout(current_scene).get("ground", {})
+	if ground.is_empty():
+		return Rect2()
+	var origin := Vector2(float(ground["origin"][0]), float(ground["origin"][1]))
+	return Rect2(tile_to_world(CORE_TILE) - origin, Vector2(float(ground["size"][0]), float(ground["size"][1])))
+
+func _update_tall_parts() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if not is_instance_valid(player):
+		return
+	for part: Dictionary in _tall_parts:
+		(part.node as Sprite2D).visible = player.global_position.y < float(part.foot_y)
+
+## An interaction point for something that is already painted on the ground (gate, atlas portal).
+func _place_hub_spot(cell: Vector2i, kind: String, template: String, accent: Color, tag_offset: Vector2, click_area: Rect2) -> void:
+	var node := Node2D.new()
+	node.position = tile_to_world(cell)
+	props_container.add_child(node)
+	_add_hub_tag(node, template, accent, tag_offset)
+	placed_props[cell] = {
+		"kind": kind, "node": node, "sprite": null, "collider": null, "opened": false,
+		"click_area": Rect2(node.position + click_area.position, click_area.size),
+	}
+
+func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, template: String, accent: Color) -> void:
+	var node := Node2D.new()
+	node.position = tile_to_world(cell)
+	props_container.add_child(node)
+	var spr := Sprite2D.new()
+	spr.texture = PixelArt.get_tex(tex_key)
+	spr.position = Vector2(0, -20)
+	node.add_child(spr)
+	_add_hub_tag(node, template, accent, Vector2(0, -58))
+	var body := StaticBody2D.new()
+	body.collision_layer = 16
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(24, 17)
+	shape.shape = rect
+	body.add_child(shape)
+	node.add_child(body)
+	placed_props[cell] = {"kind": kind, "node": node, "sprite": spr, "collider": shape, "opened": false}
+	update_nav_cell(cell)
+
+func _add_hub_tag(node: Node2D, template: String, accent: Color, center: Vector2) -> void:
+	var unshaded := CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	var pill := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.08, 0.16, 0.90)
+	style.border_color = accent
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	pill.add_theme_stylebox_override("panel", style)
+	pill.material = unshaded
+	pill.scale = Vector2(0.52, 0.52)
+	pill.custom_minimum_size = Vector2(200, 30)
+	pill.position = center - Vector2(52, 8)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	pill.z_index = 6
+	var tag := Label.new()
+	_register_interact_tag(tag, template)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.use_parent_material = true
+	tag.add_theme_font_size_override("font_size", 18)
+	tag.add_theme_color_override("font_color", Color("#e0f2fe"))
+	tag.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.95))
+	tag.add_theme_constant_override("outline_size", 3)
+	pill.add_child(tag)
+	node.add_child(pill)
 
 # ==============================================================================
 # SCENE 1: 地下城 (Dungeon) — Subterranean Cavern Maze + Handcrafted Sanctuary
@@ -1505,6 +1652,7 @@ func find_clickable_npc_at(world_pos: Vector2, click_radius: float = 34.0) -> Di
 		var data: Dictionary = placed_props[cell]
 		var kind: String = data.kind
 		var is_clickable: bool = _is_story_npc(kind) or kind == "shop_npc" or kind == "travel_npc" \
+			or kind == "stash_npc" or kind == "atlas_portal" \
 			or kind == "portal_to_hub" or _portal_destination(kind) != ""
 		if not is_clickable:
 			continue
@@ -1512,6 +1660,9 @@ func find_clickable_npc_at(world_pos: Vector2, click_radius: float = 34.0) -> Di
 		var distance := position.distance_squared_to(world_pos)
 		if is_instance_valid(data.sprite):
 			distance = minf(distance, (data.sprite as Node2D).global_position.distance_squared_to(world_pos))
+		# Gates and the atlas portal are much larger than one tile.
+		if data.has("click_area") and (data.click_area as Rect2).has_point(world_pos):
+			distance = minf(distance, nearest_distance)
 		if distance <= nearest_distance:
 			nearest_distance = distance
 			nearest = {"cell": cell, "kind": kind, "position": position}
@@ -1552,6 +1703,10 @@ func _portal_destination(kind: String) -> String:
 			return SCENE_DUNGEON
 		"portal_to_origin":
 			return SCENE_TUTORIAL
+		"portal_to_city":
+			return SCENE_HUB
+	if kind.begins_with(GATE_PREFIX):
+		return kind.trim_prefix(GATE_PREFIX)
 	return ""
 
 func try_interact_prop(cell: Vector2i, player: Node) -> bool:
@@ -1572,6 +1727,14 @@ func try_interact_prop(cell: Vector2i, player: Node) -> bool:
 		travel_npc_interacted.emit()
 		return true
 
+	if kind == "stash_npc":
+		stash_npc_interacted.emit()
+		return true
+
+	if kind == "atlas_portal":
+		status_message.emit("輿圖傳送門尚未啟動，輿圖副本會在之後開放。")
+		return true
+
 	if kind == "portal_to_hub":
 		_spawn_hit_particles(tile_to_world(cell), Color("#8ab9fa"))
 		return_portal_interacted.emit()
@@ -1585,6 +1748,9 @@ func try_interact_prop(cell: Vector2i, player: Node) -> bool:
 		return true
 
 	var destination := _portal_destination(kind)
+	if destination == SCENE_HUB and current_scene == SCENE_TUTORIAL and not tutorial_completed:
+		status_message.emit("請先與星環引導者對話，選擇一座村莊出發。")
+		return true
 	if destination != "":
 		var portal_color := Color("#c084fc") if destination == SCENE_DUNGEON else Color("#7ef9ff")
 		_spawn_hit_particles(tile_to_world(cell), portal_color)
@@ -1708,7 +1874,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 	elif _portal_destination(kind) != "" or kind == "portal_to_hub":
 		var is_hub_portal := kind == "portal_to_hub"
 		var destination := "hub_menu" if is_hub_portal else _portal_destination(kind)
-		var is_to_sky := destination == SCENE_SKY_CITY or is_hub_portal
+		var is_to_sky := destination == SCENE_SKY_CITY or destination == SCENE_HUB or current_scene == SCENE_HUB or is_hub_portal
 		var village_theme := Registry.village(current_scene)
 		var themed_portal_key := ""
 		if not village_theme.is_empty():
@@ -1716,6 +1882,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 				themed_portal_key = str(village_theme.get("return_portal_key", ""))
 			elif kind == "portal_to_dungeon":
 				themed_portal_key = str(village_theme.get("dungeon_portal_key", ""))
+		if destination == SCENE_HUB or current_scene == SCENE_HUB:
+			themed_portal_key = "village_mage_return_portal"
 		var spr := Sprite2D.new()
 		if themed_portal_key != "":
 			spr.texture = PixelArt.get_tex(themed_portal_key)
@@ -1738,6 +1906,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		pl.texture = PixelArt.get_light_texture()
 		pl.color = Color("#67e8f9") if is_to_sky else Color("#c084fc")
 		pl.energy = 0.62 if is_to_sky else 0.34
+		if current_scene == SCENE_HUB:
+			pl.energy = 0.10 # the painted city is already fully lit
 		pl.texture_scale = 2.4 if is_to_sky else 2.0
 		node.add_child(pl)
 		_flicker_lights.append({
@@ -1775,7 +1945,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_tpl = {
 				SCENE_SKY_CITY: "天空之城 [%s]",
 				SCENE_DUNGEON: "返回地下城 [%s]" if current_scene == SCENE_SKY_CITY else "前往地下城 [%s]",
-				SCENE_TUTORIAL: "返回星環原野 [%s]",
+				SCENE_TUTORIAL: "前往星環原野 [%s]" if current_scene == SCENE_HUB else "返回星環原野 [%s]",
+				SCENE_HUB: "前往星環城 [%s]",
 			}[destination]
 		_register_interact_tag(tag, tag_tpl)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1841,6 +2012,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tex_key = str(village_theme["altar_key"])
 		elif kind == "shop_npc" and not village_theme.is_empty() and str(village_theme.get("merchant_key", "")) != "":
 			tex_key = str(village_theme["merchant_key"])
+		elif kind == "shop_npc" and current_scene == SCENE_HUB:
+			tex_key = "star_ring_supply_merchant"
 		spr.texture = PixelArt.get_tex(tex_key)
 
 		if kind == "job_shrine":
@@ -1897,6 +2070,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			shop_light.texture = PixelArt.get_light_texture()
 			shop_light.color = Color("#fde047")
 			shop_light.energy = 0.36 if current_scene == SCENE_SKY_CITY else 0.52
+			if current_scene == SCENE_HUB:
+				shop_light.energy = 0.07
 			shop_light.texture_scale = 1.9
 			spr.add_child(shop_light)
 			_flicker_lights.append({

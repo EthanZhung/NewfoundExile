@@ -275,6 +275,7 @@ func _check_base_06() -> void:
 func _check_base_07() -> void:
 	var expected_scenes: Array[String] = [
 		"star_ring_origin",
+		"star_ring_city",
 		"village_warrior",
 		"village_ninja",
 		"village_lancer",
@@ -284,7 +285,7 @@ func _check_base_07() -> void:
 		"dungeon",
 		"sky_city",
 	]
-	_check(Registry.SCENES.size() == 9, "WorldRegistry.SCENES defines exactly 9 scenes")
+	_check(Registry.SCENES.size() == 10, "WorldRegistry.SCENES defines exactly 10 scenes")
 	for scene_id: String in expected_scenes:
 		_check(Registry.SCENES.has(scene_id) and Registry.is_valid_scene(scene_id),
 			"WorldRegistry.SCENES contains " + scene_id)

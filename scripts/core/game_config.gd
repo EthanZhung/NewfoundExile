@@ -297,6 +297,18 @@ func _validate_world(data: Dictionary) -> Array[String]:
 			var boss: Variant = reg.get("wild_boss", null)
 			if not (boss is Dictionary) or (boss as Dictionary).is_empty():
 				errors.append("world.regions[%d].wild_boss must be a non-empty object" % i)
+	var map: Variant = data.get("world_map", {})
+	if not (map is Dictionary):
+		errors.append("world.world_map must be an object")
+	else:
+		for group: String in ["villages", "wild"]:
+			var places: Variant = (map as Dictionary).get(group, {})
+			if not (places is Dictionary):
+				errors.append("world.world_map.%s must be an object" % group)
+				continue
+			for id: String in places:
+				if not (places[id] is Array) or (places[id] as Array).size() != 2:
+					errors.append("world.world_map.%s.%s must be [x, y]" % [group, id])
 	var atlas: Variant = data.get("atlas_dungeon", null)
 	if not (atlas is Dictionary):
 		errors.append("world.atlas_dungeon must be an object")

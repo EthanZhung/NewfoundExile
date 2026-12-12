@@ -381,6 +381,10 @@ const PROP_ASSET_MAP: Dictionary = {
 	"village_mage_landmark": "res://assets/villages/props/village_mage_landmark.png",
 	"village_mage_lantern": "res://assets/villages/props/village_mage_lantern.png",
 	"village_mage_merchant": "res://assets/villages/props/village_mage_merchant.png",
+	"star_ring_city_ground": "res://assets/star_ring_city/ground.png",
+	"star_ring_city_tall": "res://assets/star_ring_city/tall.png",
+	"star_ring_stash_keeper": "res://assets/star_ring_city/stash_keeper.png",
+	"star_ring_supply_merchant": "res://assets/star_ring_city/supply_merchant.png",
 	"village_mage_return_portal": "res://assets/villages/props/village_mage_return_portal.png",
 	"village_mage_dungeon_portal": "res://assets/villages/props/village_mage_dungeon_portal.png",
 	# Dungeon props

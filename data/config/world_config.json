@@ -11,6 +11,39 @@
       "social_plaza"
     ]
   },
+  "world_map": {
+    "size": [1672, 941],
+    "hub": [835, 428],
+    "origin": [688, 577],
+    "villages": {
+      "village_mage": [835, 150],
+      "village_warrior": [1290, 262],
+      "village_mechanist": [1268, 570],
+      "village_lancer": [840, 715],
+      "village_druid": [390, 560],
+      "village_ninja": [420, 258]
+    },
+    "wild": {
+      "wild_starlight_1": [690, 228],
+      "wild_starlight_2": [1020, 165],
+      "wild_starlight_boss": [640, 145],
+      "wild_red_rock_1": [1490, 232],
+      "wild_red_rock_2": [1520, 365],
+      "wild_red_rock_boss": [1390, 115],
+      "wild_gear_1": [1525, 490],
+      "wild_gear_2": [1525, 620],
+      "wild_gear_boss": [1385, 735],
+      "wild_azure_1": [830, 850],
+      "wild_azure_2": [555, 805],
+      "wild_azure_boss": [1120, 805],
+      "wild_emerald_1": [165, 535],
+      "wild_emerald_2": [160, 650],
+      "wild_emerald_boss": [270, 730],
+      "wild_shadow_1": [215, 385],
+      "wild_shadow_2": [150, 305],
+      "wild_shadow_boss": [290, 105]
+    }
+  },
   "regions": [
     {
       "id": "red_rock_highland",
