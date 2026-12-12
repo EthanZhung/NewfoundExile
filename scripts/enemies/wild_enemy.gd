@@ -265,6 +265,9 @@ func _set_frame(anim: String, index: int) -> void:
 	var a: Dictionary = (_clip["anims"] as Dictionary).get(anim, _clip["anims"]["idle"])
 	_sprite.frame = int(a["row"]) * int(_clip["cols"]) + index % int(a["frames"])
 
+func _set_move_frame() -> void:
+	_set_frame("move", int(_anim_time * float((_clip["anims"]["move"] as Dictionary).get("fps", MOVE_FPS))))
+
 func _has_anim(anim: String) -> bool:
 	return (_clip["anims"] as Dictionary).has(anim)
 
@@ -286,11 +289,16 @@ func _animate(delta: float) -> void:
 		elif _hit_pose > 0.0:
 			_set_frame("hit", int((1.0 - _hit_pose / HIT_POSE_SEC) * 3.0))
 		elif moving:
-			_set_frame("move", int(_anim_time * MOVE_FPS))
+			_set_move_frame()
 		else:
 			_set_frame("idle", int(_anim_time * IDLE_FPS))
 	else:
-		# One picture only: pull back, then lunge; hop, waddle or float while moving.
+		# No attack frames: pull back, then lunge. Without a walk either: hop, waddle or float.
+		var walks := _has_anim("move")
+		if walks and moving and _attack_time < 0.0:
+			_set_move_frame()
+		else:
+			_set_frame("idle", 0)
 		if _attack_time >= 0.0:
 			if _attack_time < _windup:
 				var p := _attack_time / _windup
@@ -300,14 +308,16 @@ func _animate(delta: float) -> void:
 				var q := clampf((_attack_time - _windup) / maxf(0.01, _recover), 0.0, 1.0)
 				lunge = _attack_dir * (4.0 if is_ranged() else 13.0) * (1.0 - q)
 				squash = 1.0 + 0.06 * (1.0 - q)
-		match str(definition.get("motion", "walk")):
+		match "frames" if walks else str(definition.get("motion", "walk")):
+			"frames":
+				pass
 			"float":
 				lift = 9.0 + sin(_anim_time * 3.2) * 3.5
 			"hop":
 				lift = absf(sin(_anim_time * 8.0)) * 5.0 if moving else 0.0
 			_:
 				lift = absf(sin(_anim_time * 7.0)) * 2.0 if moving else 0.0
-		_sprite.rotation = sin(_anim_time * 7.0) * 0.05 if moving and _attack_time < 0.0 else 0.0
+		_sprite.rotation = sin(_anim_time * 7.0) * 0.05 if moving and not walks and _attack_time < 0.0 else 0.0
 		if not moving and _attack_time < 0.0:
 			squash = 1.0 + sin(_anim_time * 3.0) * 0.015
 	_sprite.scale = Vector2(_facing_x * _scale * (2.0 - squash), _scale * squash)

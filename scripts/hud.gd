@@ -2168,8 +2168,13 @@ func _refresh_all() -> void:
 		elif not village.is_empty():
 			_goal_lbl.text = "向%s請教或轉職，或從傳送門前往地下城。" % village.instructor_name
 		elif not Registry.wild(scene_id).is_empty():
-			var empty: bool = (EnemyDataScript.encounter(scene_id).get("monsters", []) as Array).is_empty()
-			_goal_lbl.text = ("BOSS 尚未登場，可從入口傳送門返回%s。" if empty else "擊敗這裡的怪物，或從入口傳送門返回%s。") % Registry.scene(Registry.wild(scene_id).previous).display_name
+			var enc := EnemyDataScript.encounter(scene_id)
+			var goal := "擊敗這裡的怪物，或從入口傳送門返回%s。"
+			if not (enc.get("bosses", []) as Array).is_empty():
+				goal = "討伐這裡的 BOSS，或從入口傳送門返回%s。"
+			elif (enc.get("monsters", []) as Array).is_empty():
+				goal = "BOSS 尚未登場，可從入口傳送門返回%s。"
+			_goal_lbl.text = goal % Registry.scene(Registry.wild(scene_id).previous).display_name
 		elif world_ref.core_is_active:
 			_goal_lbl.text = "風晶聖殿：遠古核心共鳴守護中！" if is_sky else "遠古核心：已覺醒！(地心守護啟用中)"
 		else:

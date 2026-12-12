@@ -72,6 +72,24 @@ static func _has_room(world: Node2D, cell: Vector2i) -> bool:
 				return false
 	return true
 
+## Boss maps: one boss on the "boss" landmark, or on the closest open cell that keeps
+## `spawn_min_tiles_from_player` away from the player. Null when the map has a boss or none is planned.
+static func spawn_territory_boss(world: Node2D, scene_id: String, player: Node2D) -> CharacterBody2D:
+	var enc := active_encounter(scene_id, player.level)
+	var pool: Array = enc.get("bosses", [])
+	var home: Vector2i = world.get_scene_landmark_cell("boss")
+	if pool.is_empty() or world.boss_container.get_children().any(func(b: Node) -> bool: return not b.is_queued_for_deletion()):
+		return null
+	var player_cell: Vector2i = world.world_to_tile(player.global_position)
+	var best := Vector2i(-1, -1)
+	for cell: Vector2i in world.get_open_spawn_cells(0.0, 60.0):
+		if Vector2(cell - player_cell).length() >= float(enc.get("spawn_min_tiles_from_player", 8)) and _has_room(world, cell) \
+				and (best == Vector2i(-1, -1) or Vector2(cell - home).length_squared() < Vector2(best - home).length_squared()):
+			best = cell
+	if best == Vector2i(-1, -1):
+		return null
+	return spawn_boss(world, str(pool.pick_random()), roll_level(enc, player.level), world.tile_to_world(best))
+
 ## Spawns one random boss of the encounter, away from bosses that are already there.
 static func try_spawn_boss(world: Node2D, scene_id: String, player_level: int, cells: Array[Vector2i]) -> CharacterBody2D:
 	var enc := active_encounter(scene_id, player_level)

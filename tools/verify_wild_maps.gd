@@ -16,7 +16,7 @@ var player: CharacterBody2D
 var hud: CanvasLayer
 
 func _initialize() -> void:
-	create_timer(150.0).timeout.connect(func():
+	create_timer(240.0).timeout.connect(func():
 		printerr("[FAIL] verify_wild_maps timed out")
 		quit(1))
 	for arg in OS.get_cmdline_user_args():
@@ -44,7 +44,7 @@ func _run() -> void:
 		_check_data(meta)
 		await _check_portals(meta)
 		await _check_walls(meta)
-		_check_monsters(meta)
+		await _check_monsters(meta)
 		await _check_fight_and_death(meta)
 		_check_save_and_map(meta)
 		await _pictures(meta)
@@ -158,6 +158,9 @@ func _check_monsters(meta: Dictionary) -> void:
 	var enc := EnemyDataScript.encounter(id)
 	var in_village := meta.has("gate")
 	var zones: int = Registry.get_map_layout(id)["monster_spawns"].size()
+	if not (enc.get("bosses", []) as Array).is_empty():
+		await _check_boss_territory(meta, enc)
+		return
 	if (enc["monsters"] as Array).is_empty():
 		player.level = 60
 		game._change_scene(meta.previous)
@@ -189,6 +192,46 @@ func _check_monsters(meta: Dictionary) -> void:
 	_check(world.enemy_container.get_child_count() == want and in_zone == int(enc["count_per_zone"]), "A killed monster comes back in its zone")
 	game._replenish_enemies()
 	_check(world.enemy_container.get_child_count() == want, "A full map gets no extra monsters")
+
+func _check_boss_territory(meta: Dictionary, enc: Dictionary) -> void:
+	var id: String = meta.scene_id
+	var bosses := func() -> Array: return world.boss_container.get_children().filter(func(b: Node) -> bool: return not b.is_queued_for_deletion())
+	for level: int in [5, 70, 100]:
+		player.level = level
+		game._change_scene(meta.previous)
+		_check(bosses.call().is_empty(), "The boss stays in its own map")
+		game._change_scene(id)
+		_check(bosses.call().size() == 1 and world.enemy_container.get_child_count() == 0, "Lv.%d: exactly one boss in %s" % [level, id])
+		var boss: Node2D = bosses.call()[0]
+		_check((enc["bosses"] as Array).has(boss.boss_id) and boss.level == clampi(level, int(enc["level_min"]), int(enc["level_max"])), "Lv.%d: boss and its level" % level)
+		_check(world.world_to_tile(boss.global_position) == _cell("boss"), "The boss stands on its landmark")
+		_check(boss.global_position.distance_to(player.global_position) > boss.aggro_range, "The boss does not attack at the entrance")
+	_check(hud._goal_lbl.text.contains("討伐"), "The HUD names the goal")
+	game._replenish_enemies()
+	_check(bosses.call().size() == 1, "No second boss")
+	var old: Node2D = bosses.call()[0]
+	player.teleport_to(old.global_position + Vector2(0, 45))
+	player.hp = player.max_hp
+	var anims := {}
+	for i in range(480):
+		player._invuln_timer = 1.0 # one hit of this boss kills the test player
+		await physics_frame
+		anims[old._sprite.frame / old._sprite.hframes] = true
+	_check(anims.has(int(old._clip["anims"]["attack"]["row"])) and anims.has(int(old._clip["anims"]["ultimate"]["row"])), "The boss attacks and uses its ultimate")
+	old.take_damage(old.max_hp * 10, Vector2.ZERO, false, player)
+	_check(not is_instance_valid(old) or old.is_queued_for_deletion(), "The boss can be defeated")
+	await process_frame
+	game._replenish_enemies()
+	_check(bosses.call().is_empty(), "A defeated boss does not come back at once")
+	game._change_scene(meta.previous)
+	game._change_scene(id)
+	_check(bosses.call().is_empty(), "Leaving and coming back does not bring the boss back early")
+	var left: int = int(game._boss_back_at_ms[id]) - Time.get_ticks_msec()
+	_check(left > 0 and left <= int(enc["boss_respawn_sec"]) * 1000, "Waiting time comes from the config")
+	player.teleport_to(world.tile_to_world(_cell("boss")))
+	game._boss_back_at_ms[id] = 0
+	game._replenish_enemies()
+	_check(bosses.call().size() == 1 and (bosses.call()[0] as Node2D).global_position.distance_to(player.global_position) >= 10.0 * 32.0, "The boss returns, but not on top of the player")
 
 func _check_fight_and_death(meta: Dictionary) -> void:
 	if world.enemy_container.get_child_count() > 0:
@@ -227,6 +270,10 @@ func _pictures(meta: Dictionary) -> void:
 		await _picture(meta.scene_id + "_next", _cell("next") + Vector2i(-2, 1))
 	if meta.scene_id == "wild_red_rock_1":
 		await _picture("wild_red_rock_1_tree", world.CORE_TILE + Vector2i(-15, 9))
+	if world.boss_container.get_child_count() > 0:
+		await _picture(meta.scene_id + "_boss", _cell("boss") + Vector2i(4, 1))
+	if meta.scene_id == "wild_emerald_1":
+		await _picture("wild_emerald_1_tree", world.CORE_TILE + Vector2i(-11, 9))
 	if meta.scene_id == "wild_starlight_1":
 		await _picture("wild_starlight_1_tree", world.CORE_TILE + Vector2i(0, -5))
 	var cam := player.get_node("Camera2D") as Camera2D

@@ -53,6 +53,7 @@ func _run() -> void:
 	await _enter_arena()
 	await _test_melee()
 	await _test_ranged()
+	await _test_walk_frames()
 	await _test_control_and_knockback()
 	await _test_death()
 	await _test_gorilla()
@@ -243,6 +244,32 @@ func _test_ranged() -> void:
 	for i in range(60):
 		await physics_frame
 	_check(_hits(1000000) and get_nodes_in_group("projectiles").is_empty(), "the shot hits once and disappears")
+
+## Monsters with a walk but no attack frames (and the bear): all walk frames at their own speed, no hop.
+func _test_walk_frames() -> void:
+	for id: String in ["corrupted_deer", "corrupted_cub", "boss_corrupted_bear"]:
+		_clear()
+		var e := _boss(id, Vector2.ZERO) if id.begins_with("boss") else _monster(id, Vector2.ZERO)
+		var move: Dictionary = e._clip["anims"]["move"]
+		_check(int(move["frames"]) == 10 and float(move.get("fps", 0)) == 10.0, "%s has ten walk frames at 10 fps" % id)
+		var row := int(move["row"]) * int(e._clip["cols"])
+		var seen := {}
+		var level := true
+		e.set_physics_process(false)
+		e._attack_time = -1.0
+		e._hit_pose = 0.0
+		e.velocity = Vector2(50, 0)
+		e._anim_time = 0.0
+		for i in range(60):
+			e._animate(1.0 / 60.0)
+			seen[e._sprite.frame - row] = true
+			level = level and is_equal_approx(e._sprite.position.y, e._feet) and is_zero_approx(e._sprite.rotation)
+		seen.erase(-row)
+		_check(seen.size() == 10 and seen.has(0) and seen.has(9) and level, "%s walks through all frames without hopping" % id)
+		e.velocity = Vector2.ZERO
+		e._animate(0.0)
+		_check(e._sprite.frame < row, "%s stands still in its idle picture" % id)
+	_clear()
 
 func _test_control_and_knockback() -> void:
 	_clear()

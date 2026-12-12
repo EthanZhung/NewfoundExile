@@ -191,7 +191,10 @@ func _animate(delta: float) -> void:
 		_set_frame("ultimate", 2 if _release_left > float(_ult.get("release_sec", 0.6)) * 0.4 else 3)
 	elif _hit_pose > 0.0 and _attack_time < 0.0:
 		# Bosses do not flinch on every hit; the red flash already shows it.
-		_set_frame("move" if velocity.length() > 8.0 else "idle", int(_anim_time * MOVE_FPS))
+		if velocity.length() > 8.0:
+			_set_move_frame()
+		else:
+			_set_frame("idle", int(_anim_time * IDLE_FPS))
 
 func _exp_reward() -> int:
 	return maxi(1, roundi(EnemyDataScript.rt_float("boss_exp_per_level", 58.0) * level))

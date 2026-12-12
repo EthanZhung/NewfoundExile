@@ -94,6 +94,34 @@
       "count_per_zone": 4,
       "spawn_min_tiles_from_player": 4
     },
-    "wild_starlight_boss": {"min_player_level": 1, "level_min": 56, "level_max": 75, "monsters": [], "bosses": []}
+    "wild_starlight_boss": {"min_player_level": 1, "level_min": 56, "level_max": 75, "monsters": [], "bosses": []},
+    "wild_emerald_1": {
+      "min_player_level": 1,
+      "level_min": 10,
+      "level_max": 35,
+      "level_spread": 1,
+      "monsters": ["corrupted_deer", "corrupted_cub"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_emerald_2": {
+      "min_player_level": 1,
+      "level_min": 36,
+      "level_max": 65,
+      "level_spread": 1,
+      "monsters": ["corrupted_deer", "corrupted_cub"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_emerald_boss": {
+      "min_player_level": 1,
+      "level_min": 66,
+      "level_max": 85,
+      "level_spread": 0,
+      "monsters": [],
+      "bosses": ["boss_corrupted_bear"],
+      "boss_respawn_sec": 120,
+      "spawn_min_tiles_from_player": 11
+    }
   }
 }

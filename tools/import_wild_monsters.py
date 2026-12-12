@@ -4,9 +4,11 @@ Three kinds of source art:
     seq     一般怪/<區域>/<名稱>/<待機|移動|攻擊|受擊|倒下>/01..04.png   640x576, feet at (320, 510)
     sheet   BOSS動畫序列圖/*_動畫4x4.png   rows: move, attack, ultimate, hit + fall
     single  one 2048x2048 picture; the game adds hops / lunges in code
+MOVE_STRIPS replaces or adds the walk of a monster: one row of finished frames facing right, with
+the cell size, feet and fps in 走動配置.json next to it.
 
 Output (every monster faces RIGHT; the game mirrors it for the left):
-    assets/enemies/wild/<id>.png          grid sheet, 4 columns, one row per animation
+    assets/enemies/wild/<id>.png          grid sheet, one row per animation
     data/config/enemy_clips.json          GENERATED: cell size, feet position and frames per animation
 
 HEIGHTS is the idle body height in world pixels (the player is about 59). The sheets are stored at
@@ -53,6 +55,11 @@ MONSTERS = {
     "boss_gorilla": ("sheet", "BOSS動畫序列圖/boss_赤岩高原_巨大肌肉黑猩猩_動畫4x4.png", 112, False),
     "boss_corrupted_bear": ("sheet", "BOSS動畫序列圖/boss_翡翠森境_受污染的狂暴巨熊_動畫4x4.png", 100, False),
     "boss_cursed_samurai": ("sheet", "BOSS動畫序列圖/boss_幽影林地_持妖刀的蒙面刀客_動畫4x4.png", 92, False),
+}
+MOVE_STRIPS = {
+    "corrupted_deer": "走動動畫/翡翠森境/10幀版",
+    "corrupted_cub": "走動動畫/翡翠森境/10幀版",
+    "boss_corrupted_bear": "走動動畫/翡翠森境/10幀版",
 }
 SHEET_ANIMS = {
     "idle": [(0, 0), (0, 3)],
@@ -114,6 +121,15 @@ def load_single(path: Path) -> dict[str, list[Frame]]:
     return {"idle": [(a, int(xs.min() + xs.max()) // 2, bottom(a))]}
 
 
+def load_strip(folder: Path, mid: str) -> tuple[list[Frame], int]:
+    meta = json.loads((folder / "走動配置.json").read_text(encoding="utf-8"))[mid]
+    (w, h), (fx, fy) = meta["cell"], meta["feet"]
+    a = load(folder / f"{mid}_move.png")
+    if a.shape[:2] != (h, w * meta["cols"]) or meta["facing"] != "right":
+        raise SystemExit(f"{mid}: the walk strip does not match 走動配置.json")
+    return [(a[:, i * w : (i + 1) * w], fx, fy) for i in range(meta["cols"])], meta["fps"]
+
+
 def shrink(frame: Frame, scale: float, mirror: bool) -> Frame:
     a, fx, fy = frame
     if mirror:
@@ -166,7 +182,12 @@ def main() -> None:
         idle, _, feet_y = anims["idle"][0]
         scale = height / SPRITE_SCALE / (feet_y - top(idle))
         small = {name: [shrink(f, scale, mirror) for f in fs] for name, fs in anims.items()}
+        fps = 0
+        if mid in MOVE_STRIPS:
+            small["move"], fps = load_strip(src / MOVE_STRIPS[mid], mid)
         sheet, meta = pack(small)
+        if fps:
+            meta["anims"]["move"]["fps"] = fps
         sheet.save(OUT_DIR / f"{mid}.png", optimize=True)
         clips[mid] = {"height": height, **meta}
         print(f"{mid:22s} {sheet.size} cell={meta['cell']} feet={meta['feet']}")
