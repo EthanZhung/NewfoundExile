@@ -2735,10 +2735,15 @@ func _update_boss_minimap(is_sky: bool, grid_size: Vector2) -> void:
 func _find_active_boss() -> Node2D:
 	if not is_instance_valid(world_ref) or not ("boss_container" in world_ref) or not is_instance_valid(world_ref.boss_container):
 		return null
+	# A scene can hold several bosses: show the one closest to the player.
+	var nearest: Node2D = null
+	var origin: Vector2 = (player_ref as Node2D).global_position if is_instance_valid(player_ref) else Vector2.ZERO
 	for child in world_ref.boss_container.get_children():
 		if is_instance_valid(child) and not child.is_queued_for_deletion() and int(child.get("hp")) > 0:
-			return child as Node2D
-	return null
+			var boss := child as Node2D
+			if nearest == null or origin.distance_squared_to(boss.global_position) < origin.distance_squared_to(nearest.global_position):
+				nearest = boss
+	return nearest
 
 func _refresh_boss_bar() -> void:
 	if _boss_panel == null or not is_instance_valid(player_ref):

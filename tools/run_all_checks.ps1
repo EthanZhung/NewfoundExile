@@ -53,7 +53,8 @@ $unitScripts = @(
     'tools/verify_armed_sets.gd',
     'tools/verify_engine_skills.gd',
     'tools/verify_skill_vfx.gd',
-    'tools/verify_loot_and_auto.gd'
+    'tools/verify_loot_and_auto.gd',
+    'tools/verify_wild_monsters.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'
