@@ -33,11 +33,29 @@
 		"warrior": [
 			{
 				"name": "sword",
-				"_doc": "WP-005 (DEC-319): 劍士 8-direction sword swing (劍士/動作/<男|女>/揮劍). Only attack has armed art; idle holds swing frame 1 (sword in hand); walk/jump/death keep the normal frames until armed walk/jump art arrives (ART-WP005-01). Axe/hammer icons also show the sword art until dedicated sets exist.",
+				"_doc": "WP-005/WP-006 (DEC-323, DEC-325): 劍士 sword-in-hand idle / walk / jump / swing (劍士/動作/<男|女>/{持劍待機,持劍走路,持劍跳躍,揮劍}). Death keeps the normal frames until 8-direction armed death art arrives (ART-WP006-01). Axe/hammer icons also show the sword art until dedicated sets exist (ART-WP006-04).",
 				"frames": "res://assets/characters/v2/warrior/%s_sword/sprite_frames.tres",
 				"icons": ["weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer", "class_sword", "copper_sword", "iron_sword", "scimitar"],
 				"swing_arc": true,
 				"swing_arc_scale": 1.0
+			}
+		],
+		"lancer": [
+			{
+				"name": "spear",
+				"_doc": "WP-006 (DEC-325): 槍騎兵 armed walk / jump / thrust / death (槍騎兵/動作/<男|女>/{持槍走路,持槍跳躍,長槍突刺,持長槍死亡}). Lance and spear share this art (ART-WP006-04). No armed idle art: idle holds jump frame 1, standing with the spear upright (ART-WP006-02).",
+				"frames": "res://assets/characters/v2/lancer/%s_spear/sprite_frames.tres",
+				"icons": ["weapon_lancer_lance", "weapon_lancer_spear"],
+				"swing_arc": false
+			}
+		],
+		"mechanist": [
+			{
+				"name": "gun",
+				"_doc": "WP-006 (DEC-325): 機械師 armed walk / jump / shot / death (機械師/動作/<男|女>/{持槍走路,持槍跳躍,槍械射擊,持槍死亡}). Pistol, cannon and SMG share this art (ART-WP006-04). No armed idle art: idle holds shot frame 1, gun lowered like in the walk (ART-WP006-02).",
+				"frames": "res://assets/characters/v2/mechanist/%s_gun/sprite_frames.tres",
+				"icons": ["weapon_mechanist_pistol", "weapon_mechanist_cannon", "weapon_mechanist_smg"],
+				"swing_arc": false
 			}
 		]
 	},

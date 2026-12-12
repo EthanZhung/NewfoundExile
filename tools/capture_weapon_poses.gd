@@ -7,6 +7,7 @@ extends SceneTree
 ##   godot --path . --script res://tools/capture_weapon_poses.gd -- --out=... --only=warrior:weapon_warrior_greataxe
 ##
 ## One PNG per job:weapon. Rows: s, se, e, ne, n, nw, w, sw. Columns: 6 walk frames | idle | 6 attack samples.
+## With --motions=jump_die (WP-006) the columns are 6 jump frames | 6 death frames instead.
 
 var PlayerScene: PackedScene
 
@@ -15,7 +16,7 @@ const CASES: Array[String] = [
 	"novice:",
 	"warrior:", "warrior:weapon_warrior_greataxe",
 	"ninja:", "ninja:weapon_ninja_shuriken",
-	"lancer:",
+	"lancer:", "lancer:weapon_lancer_spear",
 	"mechanist:", "mechanist:weapon_mechanist_cannon",
 	"druid:",
 	"mage:", "mage:weapon_mage_orb",
@@ -28,6 +29,7 @@ const ATTACK_SAMPLES := [0.0, 0.3, 0.45, 0.6, 0.72, 0.9]
 var _out := ""
 var _only := ""
 var _gender := "male"
+var _jump_die := false
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -37,6 +39,8 @@ func _initialize() -> void:
 			_only = arg.substr(7)
 		elif arg.begins_with("--gender="):
 			_gender = arg.substr(9)
+		elif arg == "--motions=jump_die":
+			_jump_die = true
 	if _out == "":
 		printerr("capture_weapon_poses: pass --out=<absolute folder>")
 		quit(1)
@@ -51,8 +55,9 @@ func _run() -> void:
 		cases.append(_only)
 	else:
 		cases = CASES
-	var cols := 6 + 1 + ATTACK_SAMPLES.size()
-	var size := Vector2i(int(CELL.x * cols * ZOOM), int(CELL.y * DIRS.size() * ZOOM))
+	var cols := 12 if _jump_die else 6 + 1 + ATTACK_SAMPLES.size()
+	var cell := Vector2(92, CELL.y) if _jump_die else CELL # lying bodies are wider
+	var size := Vector2i(int(cell.x * cols * ZOOM), int(cell.y * DIRS.size() * ZOOM))
 	var vp := SubViewport.new()
 	vp.size = size
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -85,7 +90,7 @@ func _run() -> void:
 				p.set_physics_process(false)
 				p.set_process(false)
 				p.set_process_unhandled_input(false)
-				p.position = Vector2(CELL.x * (col + 0.5), CELL.y * (r + 0.78))
+				p.position = Vector2(cell.x * (col + 0.5), cell.y * (r + 0.78))
 				players.append({"p": p, "dir": DIRS[r], "col": col})
 		await process_frame
 		for e in players:
@@ -94,7 +99,7 @@ func _run() -> void:
 		await process_frame
 		var img := vp.get_texture().get_image()
 		var name := "%s_%s" % [job, weapon if weapon != "" else "default"]
-		var path := "%s/weapon_poses_%s_%s.png" % [_out, name, _gender]
+		var path := "%s/weapon_poses_%s_%s%s.png" % [_out, name, _gender, "_jump_die" if _jump_die else ""]
 		img.save_png(path)
 		print("CAPTURE %s style=%s -> %s" % [name, (players[0]["p"] as Node).call("get_weapon_hold_style"), path])
 		holder.queue_free()
@@ -110,7 +115,12 @@ func _pose(p: CharacterBody2D, dir: String, col: int, weapon: String) -> void:
 	p.call("_apply_character_frames", true)
 	p.call("_refresh_held_tool")
 	var spr: AnimatedSprite2D = p.get("_sprite")
-	if col < 6:
+	if _jump_die:
+		spr.play(("jump_" if col < 6 else "die_") + dir)
+		spr.pause()
+		spr.set_frame_and_progress(col % 6, 0.0)
+		p.call("_update_held_tool_pose", false)
+	elif col < 6:
 		spr.play("walk_" + dir)
 		spr.pause()
 		spr.set_frame_and_progress(col, 0.0)
