@@ -77,12 +77,20 @@ const VILLAGES: Array[Dictionary] = [
 ]
 
 ## Wild maps that can be entered. "previous" is where the return portal leads; when that is a
-## village, "gate" is the cell (from CORE_TILE) of the portal in it. "next" may still be unbuilt.
+## village, "gate" is the cell (from CORE_TILE) of the portal in it. "next" may still be unbuilt
+## and is missing on boss maps.
 ## Pictures and grid come from tools/import_wild_maps.py, monsters from enemies_config.json.
 const WILD_MAPS: Array[Dictionary] = [
 	{"scene_id": "wild_red_rock_1", "name": "赤岩峽谷 I", "village": "village_warrior",
 		"previous": "village_warrior", "gate": Vector2i(15, -1),
 		"next": "wild_red_rock_2", "next_name": "赤岩部落外圍 II"},
+	{"scene_id": "wild_starlight_1", "name": "星霧林徑 I", "village": "village_mage",
+		"previous": "village_mage", "gate": Vector2i(-11, 0),
+		"next": "wild_starlight_2", "next_name": "浮空學院外廊 II"},
+	{"scene_id": "wild_starlight_2", "name": "浮空學院外廊 II", "village": "village_mage",
+		"previous": "wild_starlight_1", "next": "wild_starlight_boss", "next_name": "不死法師聖壇"},
+	{"scene_id": "wild_starlight_boss", "name": "不死法師聖壇", "village": "village_mage",
+		"previous": "wild_starlight_2"},
 ]
 
 const STAR_GUIDE_PAGES: Array[Dictionary] = [

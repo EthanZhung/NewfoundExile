@@ -409,6 +409,19 @@ func get_spawn_tile() -> Vector2i:
 func get_spawn_world_pos() -> Vector2:
 	return tile_to_world(get_spawn_tile())
 
+## Where the player appears after leaving `from_scene`: coming back from a wild map means next to
+## the portal that leads there, everything else is the normal spawn.
+func get_arrival_world_pos(from_scene: String) -> Vector2:
+	if Registry.wild(from_scene).get("previous", "") == current_scene:
+		for portal: Vector2i in portal_cells:
+			if portal_cells[portal] != from_scene:
+				continue
+			for step: Vector2i in [Vector2i(0, 2), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, -2)]:
+				var cell := portal + step
+				if get_floor_type(cell) != -1 and not has_wall(cell) and not has_barrier(cell) and not placed_props.has(cell):
+					return tile_to_world(cell)
+	return get_spawn_world_pos()
+
 func generate_world() -> void:
 	load_scene(current_scene)
 
@@ -509,7 +522,7 @@ func _build_layout_scene(scene_id: String, theme: Dictionary) -> void:
 	if landmarks.has("city"):
 		_place_prop(CORE_TILE + (landmarks["city"] as Vector2i), "portal_to_city")
 	for meta: Dictionary in Registry.WILD_MAPS:
-		if meta.previous == scene_id:
+		if meta.previous == scene_id: # wild maps lead on through their "next" landmark instead
 			_place_prop(CORE_TILE + (meta.gate as Vector2i), GATE_PREFIX + str(meta.scene_id))
 
 	var lantern_key: String = str(theme.get("lantern_key", "sky_lantern"))

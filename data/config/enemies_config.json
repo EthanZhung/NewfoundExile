@@ -75,6 +75,25 @@
       "monsters": ["smiling_monkey", "fierce_monkey"],
       "count_per_zone": 4,
       "spawn_min_tiles_from_player": 4
-    }
+    },
+    "wild_starlight_1": {
+      "min_player_level": 1,
+      "level_min": 10,
+      "level_max": 30,
+      "level_spread": 1,
+      "monsters": ["wild_spellbook", "angry_sprite"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_starlight_2": {
+      "min_player_level": 1,
+      "level_min": 31,
+      "level_max": 55,
+      "level_spread": 1,
+      "monsters": ["wild_spellbook", "angry_sprite"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_starlight_boss": {"min_player_level": 1, "level_min": 56, "level_max": 75, "monsters": [], "bosses": []}
   }
 }

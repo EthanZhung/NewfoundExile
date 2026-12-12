@@ -460,6 +460,9 @@ func _run_teleport(target_scene: String, banner_name: String) -> void:
 	_is_transitioning = false
 	if not Registry.wild(target_scene).is_empty():
 		var enc: Dictionary = WildSpawner.active_encounter(target_scene, player.level)
+		if (enc.get("monsters", []) as Array).is_empty():
+			hud.show_toast("【%s】目前只開放場地，這裡的 BOSS 尚未登場。" % banner_name)
+			return
 		hud.show_toast("【%s】怪物 Lv.%d～%d，請準備好再深入。" % [banner_name, int(enc.get("level_min", 1)), int(enc.get("level_max", 1))])
 
 func switch_scene(target_scene: String) -> void:
@@ -473,6 +476,7 @@ func switch_scene(target_scene: String) -> void:
 func _change_scene(target_scene: String) -> bool:
 	if not Registry.is_valid_scene(target_scene) or target_scene == world.current_scene:
 		return false
+	var from_scene: String = world.current_scene
 	_clear_adventurers()
 	if is_instance_valid(player) and player.has_method("on_scene_changing"):
 		player.on_scene_changing()
@@ -483,11 +487,11 @@ func _change_scene(target_scene: String) -> bool:
 		world.tutorial_completed = true
 	if scene_meta.has_bots:
 		bot_roster.roll_scene_roster(target_scene)
-	_apply_scene_environment(target_scene, false)
+	_apply_scene_environment(target_scene, false, from_scene)
 	_schedule_save()
 	return true
 
-func _apply_scene_environment(scene_id: String, is_initial: bool) -> void:
+func _apply_scene_environment(scene_id: String, is_initial: bool, from_scene: String = "") -> void:
 	var meta := Registry.scene(scene_id)
 	if is_instance_valid(darkness):
 		darkness.color = meta.light_color
@@ -498,10 +502,11 @@ func _apply_scene_environment(scene_id: String, is_initial: bool) -> void:
 		_sky_gradient_rect.texture = _scene_backgrounds[scene_id]
 
 	if is_instance_valid(player):
+		var arrival: Vector2 = world.get_arrival_world_pos(from_scene)
 		if player.has_method("teleport_to"):
-			player.teleport_to(world.get_spawn_world_pos())
+			player.teleport_to(arrival)
 		else:
-			player.global_position = world.get_spawn_world_pos()
+			player.global_position = arrival
 		player.velocity = Vector2.ZERO
 		if player.has_method("reset_cell_tracking"):
 			player.reset_cell_tracking()

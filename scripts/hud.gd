@@ -22,6 +22,7 @@ const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
 const AutoBattlePanelScript = preload("res://scripts/ui/auto_battle_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const TUTORIAL_KEYS := {
@@ -2167,7 +2168,8 @@ func _refresh_all() -> void:
 		elif not village.is_empty():
 			_goal_lbl.text = "向%s請教或轉職，或從傳送門前往地下城。" % village.instructor_name
 		elif not Registry.wild(scene_id).is_empty():
-			_goal_lbl.text = "擊敗這裡的怪物，或從入口傳送門返回%s。" % Registry.scene(Registry.wild(scene_id).previous).display_name
+			var empty: bool = (EnemyDataScript.encounter(scene_id).get("monsters", []) as Array).is_empty()
+			_goal_lbl.text = ("BOSS 尚未登場，可從入口傳送門返回%s。" if empty else "擊敗這裡的怪物，或從入口傳送門返回%s。") % Registry.scene(Registry.wild(scene_id).previous).display_name
 		elif world_ref.core_is_active:
 			_goal_lbl.text = "風晶聖殿：遠古核心共鳴守護中！" if is_sky else "遠古核心：已覺醒！(地心守護啟用中)"
 		else:

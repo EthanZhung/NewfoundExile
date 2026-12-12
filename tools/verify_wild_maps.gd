@@ -87,7 +87,7 @@ func _check_data(meta: Dictionary) -> void:
 				planned = entry
 				region_monsters = region["normal_monsters"]
 				_check(region["village_scene_id"] == meta.village, "Map belongs to the region's village: " + id)
-			if entry["scene_id"] == meta.next:
+			if entry["scene_id"] == meta.get("next", ""):
 				_check(entry["name"] == meta.next_name, "Next map has the planned name: " + id)
 	_check(planned.get("name", "") == meta.name, "Map has the planned name: " + id)
 	var enc := EnemyDataScript.encounter(id)
@@ -95,16 +95,18 @@ func _check_data(meta: Dictionary) -> void:
 		and int(enc.get("level_max", 0)) == int(planned.get("recommended_level_max", -1)), "Monster levels match the plan: " + id)
 	for monster: String in enc.get("monsters", []):
 		_check(region_monsters.has(EnemyDataScript.definition(monster)["name"]), "%s belongs to %s" % [monster, id])
+	_check(planned.get("is_boss_map", false) != meta.has("next"), "Only boss maps are the end of the road: " + id)
 	_check(not Registry.is_safe_scene(id), "Wild map is not a safe scene: " + id)
 
 func _check_portals(meta: Dictionary) -> void:
 	var id: String = meta.scene_id
 	game._change_scene(Registry.SCENE_HUB)
 	game._change_scene(meta.previous)
-	var gate: Vector2i = world.CORE_TILE + (meta.gate as Vector2i)
+	var in_village := meta.has("gate")
+	var gate: Vector2i = world.CORE_TILE + (meta.gate as Vector2i) if in_village else _cell("next")
 	var seen := _reachable(world.get_spawn_tile())
 	_check(world.portal_cells.get(gate, "") == id and _next_to(seen, gate), "Gate can be reached in the village: " + id)
-	for key: String in ["instructor", "merchant", "return", "dungeon", "city"]:
+	for key: String in ["instructor", "merchant", "return", "dungeon", "city"] if in_village else []:
 		_check(_next_to(seen, _cell(key)), "The gate does not block %s" % key)
 	await _picture("%s_gate" % id, gate)
 	_check(world.try_interact_prop(gate, player) and game._is_transitioning, "Gate starts the fade: " + id)
@@ -115,14 +117,17 @@ func _check_portals(meta: Dictionary) -> void:
 	var ground: Rect2 = world.get_ground_rect()
 	_check(cam.limit_left == int(ground.position.x) and cam.limit_bottom == int(ground.end.y), "Camera stays inside the picture")
 	seen = _reachable(world.get_spawn_tile())
-	_check(_next_to(seen, _cell("return")) and _next_to(seen, _cell("next")), "Both portals can be reached: " + id)
-	if not Registry.is_valid_scene(meta.next):
+	_check(_next_to(seen, _cell("return")), "Return portal can be reached: " + id)
+	_check(not meta.has("next") or _next_to(seen, _cell("next")), "The way on can be reached: " + id)
+	if meta.has("next") and not Registry.is_valid_scene(meta.next):
 		var hit: Dictionary = world.find_clickable_npc_at(world.tile_to_world(_cell("next")))
 		_check(hit.get("kind", "") == "wild_locked", "The closed way on can be clicked")
 		_check(world.try_interact_prop(_cell("next"), player) and not game._is_transitioning, "The closed way on does not teleport")
 	_check(world.try_interact_prop(_cell("return"), player), "Return portal reacts")
 	await _wait_transition()
 	_check(world.current_scene == meta.previous, "Return portal leads back")
+	var gap := Vector2(world.world_to_tile(player.global_position) - gate).length()
+	_check(gap <= 2.0 and gap > 0.0 and not player.test_move(player.global_transform, Vector2.ZERO), "Player comes back next to the gate (%.1f tiles)" % gap)
 	var t0 := Time.get_ticks_usec()
 	game._change_scene(id)
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
@@ -135,7 +140,10 @@ func _check_walls(meta: Dictionary) -> void:
 	await physics_frame
 	var layout := Registry.get_map_layout(meta.scene_id)
 	var start: Vector2 = world.get_spawn_world_pos()
-	for zone: Dictionary in layout["monster_spawns"]:
+	var zones: Array = layout["monster_spawns"]
+	if zones.is_empty():
+		zones = [{"center": [0, 0]}]
+	for zone: Dictionary in zones:
 		start = world.tile_to_world(world.CORE_TILE + Vector2i(int(zone["center"][0]), int(zone["center"][1])))
 		for i in range(16):
 			player.teleport_to(start)
@@ -148,12 +156,21 @@ func _check_walls(meta: Dictionary) -> void:
 func _check_monsters(meta: Dictionary) -> void:
 	var id: String = meta.scene_id
 	var enc := EnemyDataScript.encounter(id)
+	var in_village := meta.has("gate")
 	var zones: int = Registry.get_map_layout(id)["monster_spawns"].size()
+	if (enc["monsters"] as Array).is_empty():
+		player.level = 60
+		game._change_scene(meta.previous)
+		game._change_scene(id)
+		game._replenish_enemies()
+		_check(world.enemy_container.get_child_count() == 0 and world.boss_container.get_child_count() == 0, "Nothing spawns before the boss is ready: " + id)
+		_check(hud._goal_lbl.text.contains("尚未登場"), "The HUD says the boss is not ready")
+		return
 	var want := zones * int(enc["count_per_zone"])
 	for level: int in [5, 18, 100]:
 		player.level = level
 		game._change_scene(meta.previous)
-		_check(world.enemy_container.get_child_count() == 0, "No monsters in the village")
+		_check(not in_village or world.enemy_container.get_child_count() == 0, "No monsters in the village")
 		game._change_scene(id)
 		var enemies: Array = world.enemy_container.get_children()
 		_check(enemies.size() == want, "Lv.%d: %d monsters (%d)" % [level, want, enemies.size()])
@@ -174,12 +191,14 @@ func _check_monsters(meta: Dictionary) -> void:
 	_check(world.enemy_container.get_child_count() == want, "A full map gets no extra monsters")
 
 func _check_fight_and_death(meta: Dictionary) -> void:
-	var enemy: CharacterBody2D = world.enemy_container.get_child(0)
-	var start: Vector2 = enemy.global_position
-	player.teleport_to(start + Vector2(120, 0))
-	for i in range(60):
-		await physics_frame
-	_check(not is_instance_valid(enemy) or enemy.global_position.distance_to(start) > 8.0, "Monsters chase the player")
+	if world.enemy_container.get_child_count() > 0:
+		var enemy: CharacterBody2D = world.enemy_container.get_child(0)
+		var start: Vector2 = enemy.global_position
+		player.teleport_to(start + Vector2(120, 0))
+		var hp_before: int = player.hp
+		for i in range(150):
+			await physics_frame
+		_check(player.hp < hp_before or not is_instance_valid(enemy) or enemy.global_position.distance_to(start) > 8.0, "Monsters go for the player")
 	player._invuln_timer = 0.0
 	player._is_dead = false
 	player.call("_respawn_at_core")
@@ -201,10 +220,15 @@ func _pictures(meta: Dictionary) -> void:
 	game._change_scene(meta.scene_id)
 	await _picture(meta.scene_id + "_spawn", world.get_spawn_tile())
 	var layout := Registry.get_map_layout(meta.scene_id)
-	var zone: Dictionary = layout["monster_spawns"][0]
-	await _picture(meta.scene_id + "_zone", world.CORE_TILE + Vector2i(int(zone["center"][0]), int(zone["center"][1])))
-	await _picture(meta.scene_id + "_next", _cell("next") + Vector2i(-2, 1))
-	await _picture(meta.scene_id + "_tree", world.CORE_TILE + Vector2i(-15, 9))
+	if not layout["monster_spawns"].is_empty():
+		var zone: Dictionary = layout["monster_spawns"][0]
+		await _picture(meta.scene_id + "_zone", world.CORE_TILE + Vector2i(int(zone["center"][0]), int(zone["center"][1])))
+	if meta.has("next"):
+		await _picture(meta.scene_id + "_next", _cell("next") + Vector2i(-2, 1))
+	if meta.scene_id == "wild_red_rock_1":
+		await _picture("wild_red_rock_1_tree", world.CORE_TILE + Vector2i(-15, 9))
+	if meta.scene_id == "wild_starlight_1":
+		await _picture("wild_starlight_1_tree", world.CORE_TILE + Vector2i(0, -5))
 	var cam := player.get_node("Camera2D") as Camera2D
 	var zoom := cam.zoom
 	hud.visible = false
