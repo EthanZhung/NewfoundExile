@@ -461,6 +461,8 @@ func _change_scene(target_scene: String) -> bool:
 	if not Registry.is_valid_scene(target_scene) or target_scene == world.current_scene:
 		return false
 	_clear_adventurers()
+	if is_instance_valid(player) and player.has_method("on_scene_changing"):
+		player.on_scene_changing()
 	if not world.load_scene(target_scene):
 		return false
 	var scene_meta := Registry.scene(target_scene)

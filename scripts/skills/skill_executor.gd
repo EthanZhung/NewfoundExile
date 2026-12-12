@@ -1,0 +1,945 @@
+class_name SkillExecutor
+extends RefCounted
+
+## Runs the job skills on behalf of one Player. Every number comes from skills_config.json
+## (per-skill entries plus the `runtime` block); damage always goes through
+## Player.resolve_attack_against() / apply_attack_result(), so hit, crit, defence, invincibility,
+## lifesteal and floating text stay identical to normal attacks.
+##
+## execute() returns {"ok": bool, "reason": String, "message": String, ...}. When ok is false
+## nothing was spent: the caller must not start a cooldown (invalid target, no landing spot...).
+## Multi-frame skills (leap, charge, channel) are advanced by physics_tick() and can be cancelled
+## by interrupt() on death, scene change or an opened UI.
+
+const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const SkillEffectScript = preload("res://scripts/skills/skill_effect.gd")
+const SkillSummonScript = preload("res://scripts/skills/skill_summon.gd")
+const EnemyStatusScript = preload("res://scripts/skills/enemy_skill_status.gd")
+
+const ENEMY_BODY_RADIUS := 12.0
+const SUMMON_KINDS := {"SK-MEC-03": "mechanist_bot", "SK-DRU-04": "druid_archangel"}
+
+var player: Node2D
+var caster: RefCounted
+
+## Multi-frame actions. Empty dictionary = inactive.
+var _leap: Dictionary = {}
+var _charge: Dictionary = {}
+var _channel: Dictionary = {}
+## skill_id -> Array of summon nodes (WeakRef)
+var _summons: Dictionary = {}
+var shadow_left: float = 0.0
+var shadow_ratio: float = 0.5
+var shadow_skill_id: String = ""
+## Slots the shadow echoes (mechanics.sync_slots of the shadow skill), upper case.
+var shadow_sync_slots: Array[String] = ["BASIC", "Q"]
+## Test hook: when >= 0, used instead of randf() for on-hit status rolls (freeze chance).
+var roll_override: float = -1.0
+
+func _init(p_player: Node2D, p_caster: RefCounted) -> void:
+	player = p_player
+	caster = p_caster
+
+# ---------------------------------------------------------------------------------------------
+# Queries
+# ---------------------------------------------------------------------------------------------
+
+func is_valid_enemy(e: Variant) -> bool:
+	return e is Node2D and is_instance_valid(e) and (e as Node).is_inside_tree() \
+		and not (e as Node).is_queued_for_deletion() and int((e as Node).get("hp")) > 0
+
+func get_enemies() -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	if not is_instance_valid(player) or not player.is_inside_tree():
+		return out
+	for e in player.get_tree().get_nodes_in_group("enemies"):
+		if is_valid_enemy(e):
+			out.append(e as Node2D)
+	return out
+
+func aim_direction(aim_world: Vector2) -> Vector2:
+	var v := aim_world - player.global_position
+	if v.length() < 1.0:
+		return player.call("_facing_vector")
+	return v.normalized()
+
+## Clamp a ground-targeted point to the skill range. Aiming at the character itself drops the
+## point in front of it instead of on top of it.
+func clamp_point(aim_world: Vector2, max_range: float) -> Vector2:
+	var v := aim_world - player.global_position
+	if v.length() < 8.0:
+		v = (player.call("_facing_vector") as Vector2) * maxf(0.0, max_range) * 0.6
+	return player.global_position + v.limit_length(maxf(0.0, max_range))
+
+## Target choice for single-target skills, in order: enemy under the cursor, the locked
+## click-target, then the enemy closest to the aim line. Only enemies within `max_range`.
+func pick_target(aim_world: Vector2, max_range: float, exclude: Array = []) -> Node2D:
+	var origin := player.global_position
+	var reach := max_range + ENEMY_BODY_RADIUS
+	var cands: Array[Node2D] = []
+	for e: Node2D in get_enemies():
+		if e in exclude:
+			continue
+		if origin.distance_to(e.global_position) <= reach:
+			cands.append(e)
+	if cands.is_empty():
+		return null
+	var pick_r := SkillDataScript.rt_float("target_pick_radius_px", 44.0)
+	var best: Node2D = null
+	var best_d := pick_r
+	for e: Node2D in cands:
+		var d := e.global_position.distance_to(aim_world)
+		if d <= best_d:
+			best_d = d
+			best = e
+	if best != null:
+		return best
+	var locked: Variant = player.get("_locked_target")
+	if locked is WeakRef:
+		var lt: Variant = (locked as WeakRef).get_ref()
+		if lt is Node2D and lt in cands:
+			return lt as Node2D
+	var dir := aim_direction(aim_world)
+	var best_score := INF
+	for e: Node2D in cands:
+		var to_e := e.global_position - origin
+		var dist := to_e.length()
+		var dot := 1.0 if dist < 1.0 else to_e.normalized().dot(dir)
+		var score := dist * (2.0 - dot)
+		if score < best_score:
+			best_score = score
+			best = e
+	return best
+
+func enemies_in_circle(center: Vector2, radius: float) -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	for e: Node2D in get_enemies():
+		if center.distance_to(e.global_position) <= radius + ENEMY_BODY_RADIUS:
+			out.append(e)
+	return out
+
+func enemies_in_arc(center: Vector2, dir: Vector2, radius: float, arc_deg: float) -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	var cos_half := cos(deg_to_rad(clampf(arc_deg, 0.0, 360.0) * 0.5))
+	for e: Node2D in get_enemies():
+		var to_e := e.global_position - center
+		var dist := to_e.length()
+		if dist > radius + ENEMY_BODY_RADIUS:
+			continue
+		if dist < 6.0 or to_e.normalized().dot(dir) >= cos_half - 0.0001:
+			out.append(e)
+	return out
+
+func enemies_in_line(origin: Vector2, dir: Vector2, length: float, width: float) -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	for e: Node2D in get_enemies():
+		var to_e := e.global_position - origin
+		var along := to_e.dot(dir)
+		if along < -ENEMY_BODY_RADIUS or along > length + ENEMY_BODY_RADIUS:
+			continue
+		var side := absf(to_e.cross(dir))
+		if side <= width * 0.5 + ENEMY_BODY_RADIUS:
+			out.append(e)
+	return out
+
+func get_party_allies(radius: float) -> Array[Node]:
+	var out: Array[Node] = [player]
+	if not player.is_inside_tree():
+		return out
+	for bot in player.get_tree().get_nodes_in_group("bots"):
+		if not is_instance_valid(bot) or not bool(bot.get("in_party")):
+			continue
+		if bot.has_method("is_downed") and bot.is_downed():
+			continue
+		if (bot as Node2D).global_position.distance_to(player.global_position) <= radius:
+			out.append(bot)
+	return out
+
+func is_walkable_point(p: Vector2) -> bool:
+	var w: Variant = player.get("world_ref")
+	if not (w is Node) or not is_instance_valid(w) or not (w as Node).has_method("is_cell_walkable_for_bot"):
+		return true
+	var world := w as Node
+	return bool(world.call("is_cell_walkable_for_bot", world.call("world_to_tile", p)))
+
+## Nearest walkable spot between `target_pos` and the player, at least `offset` px away from the
+## target. Returns Vector2.INF when every sample is inside a wall / off the map.
+func find_landing(target_pos: Vector2, offset: float) -> Vector2:
+	var back := player.global_position - target_pos
+	var dir := back.normalized() if back.length() > 1.0 else -(player.call("_facing_vector") as Vector2)
+	var span := maxf(offset, back.length())
+	var d := offset
+	while d <= span + 0.01:
+		var p := target_pos + dir * d
+		if is_walkable_point(p):
+			return p
+		d += 8.0
+	for k in range(8):
+		var p2 := target_pos + Vector2.RIGHT.rotated(TAU * float(k) / 8.0) * offset
+		if is_walkable_point(p2):
+			return p2
+	return Vector2.INF
+
+func count_live_summons(skill_id: String) -> int:
+	var n := 0
+	var arr: Variant = _summons.get(skill_id, [])
+	for ref: Variant in (arr as Array):
+		var s: Variant = (ref as WeakRef).get_ref()
+		if s is Node and is_instance_valid(s) and not (s as Node).is_queued_for_deletion() and not bool((s as Node).call("is_dead")):
+			n += 1
+	return n
+
+func get_summons(skill_id: String) -> Array[Node]:
+	var out: Array[Node] = []
+	for ref: Variant in (_summons.get(skill_id, []) as Array):
+		var s: Variant = (ref as WeakRef).get_ref()
+		if s is Node and is_instance_valid(s) and not (s as Node).is_queued_for_deletion():
+			out.append(s as Node)
+	return out
+
+func is_charging() -> bool:
+	return not _charge.is_empty()
+
+func is_channeling() -> bool:
+	return not _channel.is_empty()
+
+func is_leaping() -> bool:
+	return not _leap.is_empty()
+
+func locks_movement() -> bool:
+	return is_charging() or is_channeling() or is_leaping()
+
+# ---------------------------------------------------------------------------------------------
+# Damage helpers
+# ---------------------------------------------------------------------------------------------
+
+func hit(enemy: Node2D, mult: float, extra: Dictionary = {}, kb_dir: Vector2 = Vector2.ZERO, kb_force: float = -1.0) -> Dictionary:
+	if not is_valid_enemy(enemy):
+		return {"hit": false, "skipped": true}
+	var force := SkillDataScript.rt_float("default_knockback_px", 220.0) if kb_force < 0.0 else kb_force
+	var dir := kb_dir
+	if dir.length() < 0.01:
+		var away := enemy.global_position - player.global_position
+		dir = away.normalized() if away.length() > 1.0 else Vector2.ZERO
+	var res: Dictionary = player.call("resolve_attack_against", enemy, mult, extra)
+	player.call("apply_attack_result", enemy, res, dir * force)
+	return res
+
+static func _landed(res: Dictionary) -> bool:
+	return bool(res.get("hit", false)) and not bool(res.get("invincible_blocked", false))
+
+func hit_all(targets: Array[Node2D], mult: float, hits: int, extra: Dictionary, origin: Vector2, kb_force: float = -1.0) -> int:
+	var landed := 0
+	for e: Node2D in targets:
+		for _i in range(maxi(1, hits)):
+			if not is_valid_enemy(e):
+				break
+			var away := e.global_position - origin
+			if _landed(hit(e, mult, extra, away.normalized() if away.length() > 1.0 else Vector2.ZERO, kb_force)):
+				landed += 1
+	return landed
+
+## DoT tick: always lands (no evasion roll) and never crits unless runtime.status.dot_can_crit.
+func tick_damage(enemy: Node2D, mult: float) -> void:
+	if not is_valid_enemy(enemy):
+		return
+	var rolls := {} if SkillDataScript.rt_bool("status.dot_can_crit", false) else {"crit_roll": 1.0}
+	var res: Dictionary = player.call("resolve_attack_against", enemy, mult, {"cannot_miss": true}, rolls)
+	player.call("apply_attack_result", enemy, res, Vector2.ZERO)
+
+# ---------------------------------------------------------------------------------------------
+# Effects
+# ---------------------------------------------------------------------------------------------
+
+func _effect_parent() -> Node:
+	var w: Variant = player.get("world_ref")
+	if w is Node and is_instance_valid(w):
+		var pc: Variant = (w as Node).get("projectile_container")
+		if pc is Node and is_instance_valid(pc):
+			return pc as Node
+	return player.get_parent()
+
+func spawn_effect(mode: String, pos: Vector2, props: Dictionary) -> Node2D:
+	var fx := Node2D.new()
+	fx.set_script(SkillEffectScript)
+	fx.set("mode", mode)
+	for k: String in props.keys():
+		fx.set(k, props[k])
+	fx.position = pos
+	var parent := _effect_parent()
+	if is_instance_valid(parent):
+		parent.add_child(fx)
+	return fx
+
+func flash_ring(pos: Vector2, radius: float, col: Color, dur: float = 0.3) -> void:
+	spawn_effect("flash", pos, {"radius": radius, "color": col, "duration": dur, "flash_shape": "ring"})
+
+func flash_cone(pos: Vector2, dir: Vector2, radius: float, arc_deg: float, col: Color) -> void:
+	spawn_effect("flash", pos, {"radius": radius, "color": col, "duration": 0.24, "flash_shape": "cone", "cone_dir": dir, "cone_half_angle": deg_to_rad(arc_deg * 0.5)})
+
+func flash_line(from: Vector2, to: Vector2, col: Color, width: float = 10.0, dur: float = 0.18) -> void:
+	spawn_effect("flash", from, {"color": col, "duration": dur, "flash_shape": "line", "line_to": to - from, "line_width": width})
+
+func _pose(dir: Vector2, speed: float = 1.3) -> void:
+	if player.has_method("play_skill_pose"):
+		player.call("play_skill_pose", dir, speed)
+
+func _announce(skill: Dictionary, col: Color, detail: String) -> String:
+	var name := str(skill.get("name", ""))
+	if player.has_method("_float_message"):
+		player.call("_float_message", "%s!" % name, col, 18)
+	return "施放【%s】%s" % [name, detail]
+
+# ---------------------------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------------------------
+
+func execute(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+	if not is_instance_valid(player) or not player.is_inside_tree():
+		return {"ok": false, "reason": "no_player", "message": ""}
+	var behaviour := SkillDataScript.get_behaviour(skill)
+	var col := SkillDataScript.get_vfx_color(str(skill.get("id", "")))
+	match behaviour:
+		"circle_self":
+			return _cast_circle_self(skill, col)
+		"arc_front":
+			return _cast_arc_front(skill, aim_world, col)
+		"leap_slam":
+			return _cast_leap(skill, aim_world, col)
+		"single_target":
+			return _cast_single_target(skill, aim_world, col)
+		"shadow_buff":
+			return _cast_shadow(skill, col)
+		"projectile_chain", "chain_lightning":
+			return _cast_chain(skill, aim_world, col, behaviour == "chain_lightning")
+		"blink_strike":
+			return _cast_blink(skill, aim_world, col)
+		"line_pierce":
+			return _cast_line(skill, aim_world, col)
+		"charged_single_target":
+			return _cast_charge(skill, aim_world, col)
+		"homing_tornado":
+			return _cast_tornado(skill, aim_world, col)
+		"hold_channel_line":
+			return _cast_channel(skill, aim_world, col)
+		"ranged_projectile":
+			return _cast_ranged(skill, aim_world, col)
+		"lob_aoe":
+			return _cast_lob(skill, aim_world, col)
+		"summon":
+			return _cast_summon(skill, col)
+		"telegraph_barrage":
+			return _cast_barrage(skill, aim_world, col)
+		"party_heal":
+			return _cast_party_heal(skill, col)
+		"party_invincible":
+			return _cast_party_invincible(skill, col)
+		"aoe_blast", "meteor_aoe":
+			return _cast_blast(skill, aim_world, col, behaviour == "meteor_aoe")
+		"root_dot_aoe":
+			return _cast_root_zone(skill, aim_world, col)
+		"single_target_tri_element":
+			return _cast_tri_element(skill, aim_world, col)
+	return {"ok": false, "reason": "unsupported", "message": "【%s】尚未支援" % str(skill.get("name", ""))}
+
+static func _no_target(skill: Dictionary) -> Dictionary:
+	return {"ok": false, "reason": "no_target", "message": "【%s】射程內沒有可攻擊的目標" % str(skill.get("name", ""))}
+
+# ---------------------------------------------------------------------------------------------
+# Instant area / melee skills
+# ---------------------------------------------------------------------------------------------
+
+func _cast_circle_self(skill: Dictionary, col: Color) -> Dictionary:
+	var r := float(skill.get("radius_px", 100.0))
+	var origin := player.global_position
+	var landed := hit_all(enemies_in_circle(origin, r), float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, origin, 320.0)
+	flash_ring(origin, r, col, 0.32)
+	_pose(player.call("_facing_vector"), 1.35)
+	return {"ok": true, "hits": landed, "message": _announce(skill, col, "命中 %d 次！" % landed)}
+
+func _cast_arc_front(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var r := float(skill.get("radius_px", 120.0))
+	var arc := SkillDataScript.get_mech_float(skill, "arc_degrees", 180.0)
+	var dir := aim_direction(aim_world)
+	var origin := player.global_position
+	var targets := enemies_in_arc(origin, dir, r, arc)
+	var landed := hit_all(targets, float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, origin, 300.0)
+	flash_cone(origin + Vector2(0, -10), dir, r, arc, col)
+	_pose(dir, 1.35)
+	return {"ok": true, "hits": landed, "targets": targets, "message": _announce(skill, col, "命中 %d 個敵人！" % landed)}
+
+func _cast_single_target(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var target := pick_target(aim_world, float(skill.get("range_px", 72.0)))
+	if target == null:
+		return _no_target(skill)
+	var dir := (target.global_position - player.global_position).normalized()
+	var single: Array[Node2D] = [target]
+	var landed := hit_all(single, float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, player.global_position, 160.0)
+	_pose(dir, 1.4)
+	return {"ok": true, "hits": landed, "target": target, "message": _announce(skill, col, "造成 %d 段命中！" % landed)}
+
+func _cast_line(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var length := SkillDataScript.get_mech_float(skill, "length_px", float(skill.get("range_px", 120.0)))
+	var width := SkillDataScript.get_mech_float(skill, "width_px", float(skill.get("radius_px", 22.0)) * 2.0)
+	var dir := aim_direction(aim_world)
+	var origin := player.global_position
+	var landed := hit_all(enemies_in_line(origin, dir, length, width), float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, origin, 260.0)
+	flash_line(origin + Vector2(0, -12), origin + Vector2(0, -12) + dir * length, col, width * 0.5)
+	_pose(dir, 1.3)
+	return {"ok": true, "hits": landed, "message": _announce(skill, col, "貫穿命中 %d 次！" % landed)}
+
+# ---------------------------------------------------------------------------------------------
+# Warrior E: leap slam
+# ---------------------------------------------------------------------------------------------
+
+func _cast_leap(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var target := pick_target(aim_world, float(skill.get("range_px", 220.0)))
+	if target == null:
+		return _no_target(skill)
+	var landing := find_landing(target.global_position, SkillDataScript.rt_float("leap_landing_offset_px", 24.0))
+	if landing == Vector2.INF:
+		return {"ok": false, "reason": "no_landing", "message": "【%s】目標附近沒有可落地的位置" % str(skill.get("name", ""))}
+	var dir := (target.global_position - player.global_position).normalized()
+	_leap = {
+		"skill": skill,
+		"from": player.global_position,
+		"to": landing,
+		"t": 0.0,
+		"dur": maxf(0.05, SkillDataScript.rt_float("leap_duration_sec", 0.38)),
+		"col": col,
+		"dir": dir,
+	}
+	if player.has_method("begin_skill_leap"):
+		player.call("begin_skill_leap", dir, float(_leap["dur"]))
+	return {"ok": true, "target": target, "landing": landing, "message": _announce(skill, col, "躍向目標！")}
+
+func _finish_leap() -> void:
+	var lp := _leap
+	_leap = {}
+	var skill: Dictionary = lp["skill"]
+	player.call("teleport_to", lp["to"])
+	var r := float(skill.get("radius_px", 84.0))
+	var landed := hit_all(enemies_in_circle(player.global_position, r), float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, player.global_position, 300.0)
+	flash_ring(player.global_position, r, lp["col"], 0.35)
+	_pose(lp["dir"], 1.4)
+	if player.has_method("end_skill_leap"):
+		player.call("end_skill_leap")
+	player.emit_signal("status_message", "【%s】重擊命中 %d 次！" % [str(skill.get("name", "")), landed])
+
+# ---------------------------------------------------------------------------------------------
+# Ninja W: shadow partner buff
+# ---------------------------------------------------------------------------------------------
+
+func _cast_shadow(skill: Dictionary, col: Color) -> Dictionary:
+	var dur := float(skill.get("duration_sec", 300.0))
+	var refreshed := shadow_left > 0.0
+	shadow_left = dur
+	shadow_ratio = SkillDataScript.get_mech_float(skill, "shadow_damage_ratio", 0.5)
+	shadow_skill_id = str(skill.get("id", ""))
+	var raw_sync: Variant = SkillDataScript.get_mech(skill, "sync_slots", ["basic", "Q"])
+	shadow_sync_slots.clear()
+	if raw_sync is Array:
+		for v: Variant in (raw_sync as Array):
+			shadow_sync_slots.append(str(v).to_upper())
+	flash_ring(player.global_position, 46.0, col, 0.4)
+	if player.has_method("_celebrate"):
+		player.call("_celebrate", col)
+	var verb := "重新整理" if refreshed else "召喚"
+	return {"ok": true, "message": _announce(skill, col, "%s影子分身（%d 秒，%d%% 傷害協同普攻與 Q）" % [verb, int(dur), int(round(shadow_ratio * 100.0))])}
+
+# ---------------------------------------------------------------------------------------------
+# Ninja E / Mage Q: one-bounce chains
+# ---------------------------------------------------------------------------------------------
+
+func _cast_chain(skill: Dictionary, aim_world: Vector2, col: Color, instant: bool) -> Dictionary:
+	var first := pick_target(aim_world, float(skill.get("range_px", 260.0)))
+	if first == null:
+		return _no_target(skill)
+	var dir := (first.global_position - player.global_position).normalized()
+	_pose(dir, 1.3)
+	var state := {"hit_ids": [], "bounces_left": int(skill.get("chain_max_bounces", 1))}
+	if instant:
+		_chain_hit(first, first.global_position, skill, col, state, player.global_position, true)
+	else:
+		spawn_effect("projectile", player.global_position + Vector2(0, -14), {
+			"color": col,
+			"speed": SkillDataScript.rt_float("projectile_speed_px_s", 560.0),
+			"target_ref": weakref(first),
+			"target_point": first.global_position,
+			"on_arrive": _chain_hit.bind(skill, col, state, player.global_position, false),
+		})
+	return {"ok": true, "target": first, "chain_state": state, "message": _announce(skill, col, "出手！")}
+
+func _chain_hit(target: Node2D, pos: Vector2, skill: Dictionary, col: Color, state: Dictionary, from: Vector2, instant: bool) -> void:
+	if not is_instance_valid(player):
+		return
+	var ids: Array = state["hit_ids"]
+	var src := pos
+	if is_valid_enemy(target) and not ids.has(target.get_instance_id()):
+		ids.append(target.get_instance_id())
+		src = target.global_position
+		if instant:
+			flash_line(from + Vector2(0, -12), src + Vector2(0, -12), col, 6.0)
+		hit(target, float(skill["damage_mult"]), {}, (src - from).normalized(), 160.0)
+	var max_targets := int(SkillDataScript.get_mech_float(skill, "max_distinct_targets", 2.0))
+	if int(state["bounces_left"]) <= 0 or ids.size() >= max_targets or ids.is_empty():
+		return
+	state["bounces_left"] = int(state["bounces_left"]) - 1
+	var radius := float(skill.get("chain_radius_px", 150.0))
+	var next: Node2D = null
+	var best := radius + ENEMY_BODY_RADIUS
+	for e: Node2D in get_enemies():
+		if ids.has(e.get_instance_id()):
+			continue
+		var d := src.distance_to(e.global_position)
+		if d <= best:
+			best = d
+			next = e
+	if next == null:
+		return
+	if instant:
+		_chain_hit(next, next.global_position, skill, col, state, src, true)
+	else:
+		spawn_effect("projectile", src + Vector2(0, -14), {
+			"color": col,
+			"speed": SkillDataScript.rt_float("projectile_speed_px_s", 560.0),
+			"target_ref": weakref(next),
+			"target_point": next.global_position,
+			"on_arrive": _chain_hit.bind(skill, col, state, src, false),
+		})
+
+# ---------------------------------------------------------------------------------------------
+# Ninja R: blink strike (always crits)
+# ---------------------------------------------------------------------------------------------
+
+func _cast_blink(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var target := pick_target(aim_world, float(skill.get("range_px", 240.0)))
+	if target == null:
+		return _no_target(skill)
+	var landing := find_landing(target.global_position, SkillDataScript.rt_float("blink_offset_px", 26.0))
+	if landing == Vector2.INF:
+		return {"ok": false, "reason": "no_landing", "message": "【%s】目標前方沒有可站立的位置" % str(skill.get("name", ""))}
+	var from := player.global_position
+	flash_ring(from, 28.0, col, 0.25)
+	player.call("teleport_to", landing)
+	flash_line(from + Vector2(0, -14), landing + Vector2(0, -14), col, 5.0, 0.2)
+	var dir := (target.global_position - landing).normalized()
+	var res := hit(target, float(skill["damage_mult"]), {"guaranteed_crit": bool(skill.get("guaranteed_crit", true))}, dir, 200.0)
+	_pose(dir, 1.45)
+	return {"ok": true, "target": target, "result": res, "message": _announce(skill, col, "瞬身必殺！")}
+
+# ---------------------------------------------------------------------------------------------
+# Lancer W: auto-charged single strike (always crits, interrupt refunds)
+# ---------------------------------------------------------------------------------------------
+
+func _cast_charge(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var target := pick_target(aim_world, float(skill.get("range_px", 150.0)))
+	if target == null:
+		return _no_target(skill)
+	var dir := (target.global_position - player.global_position).normalized()
+	_charge = {"skill": skill, "target": weakref(target), "dir": dir, "t": 0.0, "col": col}
+	caster.call("begin_busy", str(skill["id"]), "charging")
+	if player.has_method("_face_dir"):
+		player.call("_face_dir", dir)
+	spawn_effect("flash", player.global_position, {"radius": 30.0, "color": col, "duration": maxf(0.1, float(skill.get("charge_sec", 1.0))), "flash_shape": "ring"})
+	player.call("_float_message", "%s 集氣…" % str(skill.get("name", "")), col, 16)
+	return {"ok": true, "deferred_commit": true, "target": target, "message": "【%s】集氣中（%.1f 秒，期間無法移動）" % [str(skill.get("name", "")), float(skill.get("charge_sec", 1.0))]}
+
+func _release_charge() -> void:
+	var ch := _charge
+	_charge = {}
+	caster.call("end_busy")
+	var skill: Dictionary = ch["skill"]
+	caster.call("commit_cast", skill)
+	var rng := float(skill.get("range_px", 150.0))
+	var tgt: Variant = (ch["target"] as WeakRef).get_ref()
+	var target: Node2D = tgt as Node2D if is_valid_enemy(tgt) and player.global_position.distance_to((tgt as Node2D).global_position) <= rng + ENEMY_BODY_RADIUS else null
+	if target == null:
+		target = pick_target(player.global_position + (ch["dir"] as Vector2) * rng, rng)
+	var col: Color = ch["col"]
+	if target == null:
+		player.emit_signal("status_message", "【%s】揮空了！" % str(skill.get("name", "")))
+		_pose(ch["dir"], 1.3)
+		return
+	var dir := (target.global_position - player.global_position).normalized()
+	var res := hit(target, float(skill["damage_mult"]), {"guaranteed_crit": bool(skill.get("guaranteed_crit", true))}, dir, 300.0)
+	flash_line(player.global_position + Vector2(0, -12), target.global_position + Vector2(0, -12), col, 12.0, 0.22)
+	_pose(dir, 1.4)
+	player.call("_float_message", "%s!" % str(skill.get("name", "")), col, 18)
+	player.emit_signal("status_message", "【%s】造成 %d 點傷害！" % [str(skill.get("name", "")), int(res.get("total_damage", 0))])
+
+# ---------------------------------------------------------------------------------------------
+# Lancer E: homing tornado
+# ---------------------------------------------------------------------------------------------
+
+func _cast_tornado(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var dir := aim_direction(aim_world)
+	var interval := float(skill.get("tick_interval_sec", 0.5))
+	var ticks := int(SkillDataScript.get_mech_float(skill, "total_ticks", 0.0))
+	if ticks <= 0:
+		ticks = maxi(1, int(round(float(skill.get("duration_sec", 10.0)) / interval)))
+	var fx := spawn_effect("tornado", player.global_position + dir * 36.0, {
+		"color": col,
+		"radius": SkillDataScript.get_mech_float(skill, "damage_radius_px", float(skill.get("radius_px", 64.0))),
+		"seek_radius": SkillDataScript.get_mech_float(skill, "seek_radius_px", float(skill.get("range_px", 300.0))),
+		"speed": SkillDataScript.rt_float("tornado_move_speed_px_s", 150.0),
+		"interval": interval,
+		"ticks": ticks,
+		"on_tick": _tornado_tick.bind(skill),
+	})
+	_pose(dir, 1.2)
+	return {"ok": true, "effect": fx, "message": _announce(skill, col, "（%d 秒、每 %.1f 秒結算一次）" % [int(round(ticks * interval)), interval])}
+
+func _tornado_tick(pos: Vector2, skill: Dictionary) -> void:
+	if not is_instance_valid(player):
+		return
+	var r := SkillDataScript.get_mech_float(skill, "damage_radius_px", float(skill.get("radius_px", 64.0)))
+	var mult := float(skill.get("dot_mult_per_tick", 0.0))
+	if mult <= 0.0:
+		mult = float(skill.get("damage_mult", 0.5))
+	hit_all(enemies_in_circle(pos, r), mult, 1, {}, pos, 90.0)
+
+# ---------------------------------------------------------------------------------------------
+# Lancer R: hold-to-channel thrusts (cooldown starts on release)
+# ---------------------------------------------------------------------------------------------
+
+func _cast_channel(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var dir := aim_direction(aim_world)
+	_channel = {"skill": skill, "dir": dir, "t": 0.0, "timer": 0.0, "col": col, "stabs": 0}
+	caster.call("begin_busy", str(skill["id"]), "channeling")
+	_channel_stab()
+	return {"ok": true, "message": _announce(skill, col, "按住持續刺擊，放開停止")}
+
+func _channel_stab() -> void:
+	var skill: Dictionary = _channel["skill"]
+	var dir: Vector2 = _channel["dir"]
+	if player.has_method("get_skill_aim_point"):
+		var aim: Vector2 = player.call("get_skill_aim_point")
+		if aim != Vector2.INF:
+			dir = aim_direction(aim)
+			_channel["dir"] = dir
+	var length := SkillDataScript.get_mech_float(skill, "length_px", float(skill.get("range_px", 120.0)))
+	var width := float(skill.get("radius_px", 24.0)) * 2.0
+	var origin := player.global_position
+	hit_all(enemies_in_line(origin, dir, length, width), float(skill["damage_mult"]), 1, {}, origin, 120.0)
+	flash_line(origin + Vector2(0, -12), origin + Vector2(0, -12) + dir * length, _channel["col"], 7.0, 0.12)
+	_pose(dir, 2.0)
+	_channel["stabs"] = int(_channel["stabs"]) + 1
+
+func stop_channel(reason: String = "release") -> void:
+	if _channel.is_empty():
+		return
+	var skill: Dictionary = _channel["skill"]
+	var stabs := int(_channel["stabs"])
+	_channel = {}
+	caster.call("end_busy")
+	caster.call("resolve_pending", skill, "release")
+	if reason == "release" or reason == "max":
+		player.emit_signal("status_message", "【%s】結束，共刺擊 %d 次" % [str(skill.get("name", "")), stabs])
+
+# ---------------------------------------------------------------------------------------------
+# Mechanist: ranged shots, grenade, summons, barrage
+# ---------------------------------------------------------------------------------------------
+
+func _cast_ranged(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var target := pick_target(aim_world, float(skill.get("range_px", 280.0)))
+	if target == null:
+		return _no_target(skill)
+	var dir := (target.global_position - player.global_position).normalized()
+	for i in range(maxi(1, int(skill.get("hits", 1)))):
+		spawn_effect("projectile", player.global_position + Vector2(0, -14 - 4 * i), {
+			"color": col,
+			"speed": SkillDataScript.rt_float("projectile_speed_px_s", 560.0),
+			"target_ref": weakref(target),
+			"target_point": target.global_position,
+			"on_arrive": _projectile_hit.bind(float(skill["damage_mult"])),
+		})
+	_pose(dir, 1.25)
+	return {"ok": true, "target": target, "message": _announce(skill, col, "射擊！")}
+
+func _projectile_hit(target: Node2D, _pos: Vector2, mult: float) -> void:
+	if is_instance_valid(player) and is_valid_enemy(target):
+		hit(target, mult, {}, Vector2.ZERO, 160.0)
+
+func _cast_lob(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var point := clamp_point(aim_world, float(skill.get("range_px", 240.0)))
+	var radius := SkillDataScript.get_mech_float(skill, "explosion_radius_px", float(skill.get("radius_px", 88.0)))
+	spawn_effect("projectile", player.global_position + Vector2(0, -14), {
+		"color": col,
+		"radius": radius,
+		"lob_time": maxf(0.05, SkillDataScript.rt_float("lob_flight_sec", 0.45)),
+		"target_point": point,
+		"on_arrive": _explode.bind(skill, radius, float(skill["damage_mult"]), col),
+	})
+	_pose(aim_direction(point), 1.25)
+	return {"ok": true, "point": point, "message": _announce(skill, col, "投擲！")}
+
+func _explode(_tgt: Node2D, pos: Vector2, skill: Dictionary, radius: float, mult: float, col: Color) -> void:
+	if not is_instance_valid(player):
+		return
+	hit_all(enemies_in_circle(pos, radius), mult, int(skill.get("hits", 1)), {}, pos, 280.0)
+	flash_ring(pos, radius, col, 0.3)
+
+func _cast_summon(skill: Dictionary, col: Color) -> Dictionary:
+	var sid := str(skill["id"])
+	var kind := str(SUMMON_KINDS.get(sid, "mechanist_bot"))
+	var count := maxi(1, int(skill.get("summon_count", 1)))
+	var stats: Dictionary = (player.call("get_combat_stats") as Dictionary).duplicate()
+	var atk_ratio := float(skill.get("summon_atk_ratio", 0.5))
+	var hp_ratio := float(skill.get("summon_hp_ratio", 0.5))
+	var owner_max_hp := int(stats.get("max_hp", player.get("max_hp")))
+	stats["attack"] = maxi(1, int(floor(float(stats.get("attack", 1)) * atk_ratio)))
+	stats["max_hp"] = maxi(1, int(floor(float(owner_max_hp) * hp_ratio)))
+	var parent := _effect_parent()
+	if not is_instance_valid(parent):
+		return {"ok": false, "reason": "no_world", "message": "目前無法召喚"}
+	var refs: Array = []
+	for i in range(count):
+		var ang := PI * 0.5 + (float(i) - float(count - 1) * 0.5) * 1.3 + PI
+		var pos := player.global_position + Vector2.RIGHT.rotated(ang) * 40.0
+		if not is_walkable_point(pos):
+			pos = player.global_position
+		var s := Node2D.new()
+		s.set_script(SkillSummonScript)
+		s.call("setup", player, kind, sid, stats, int(player.get("level")), pos, ang)
+		parent.add_child(s)
+		s.tree_exited.connect(_on_summon_exited.bind(sid))
+		refs.append(weakref(s))
+		flash_ring(pos, 26.0, col, 0.35)
+	_summons[sid] = refs
+	_pose(player.call("_facing_vector"), 1.1)
+	return {"ok": true, "summons": count, "message": _announce(skill, col, "召喚 %d 隻（攻擊 %d、HP %d）" % [count, int(stats["attack"]), int(stats["max_hp"])])}
+
+func _on_summon_exited(skill_id: String) -> void:
+	if not is_instance_valid(player):
+		return
+	if count_live_summons(skill_id) > 0:
+		return
+	_summons.erase(skill_id)
+	var skill := SkillDataScript.get_skill(skill_id)
+	if caster.call("resolve_pending", skill, "summons"):
+		player.emit_signal("status_message", "【%s】的召喚物全數離場，開始冷卻 %d 秒" % [str(skill.get("name", "")), int(float(skill.get("cooldown_sec", 0.0)))])
+
+func dismiss_all_summons() -> void:
+	for sid: Variant in _summons.keys():
+		for s: Node in get_summons(str(sid)):
+			if s.has_method("die"):
+				s.call("die")
+
+func _cast_barrage(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var point := clamp_point(aim_world, float(skill.get("range_px", 260.0)))
+	var waves := maxi(1, int(SkillDataScript.get_mech_float(skill, "barrage_waves", float(skill.get("hits", 3)))))
+	var per_wave := float(skill["damage_mult"])
+	var total := SkillDataScript.get_mech_float(skill, "total_damage_mult", 0.0)
+	if total > 0.0:
+		per_wave = total / float(waves)
+	var radius := float(skill.get("radius_px", 180.0))
+	var fx := spawn_effect("delayed", point, {
+		"color": col,
+		"radius": radius,
+		"delay": SkillDataScript.get_mech_float(skill, "telegraph_sec", 0.5),
+		"waves": waves,
+		"wave_interval": SkillDataScript.rt_float("barrage_wave_interval_sec", 0.25),
+		"on_wave": _area_wave.bind(radius, per_wave, col),
+	})
+	_pose(aim_direction(point), 1.1)
+	return {"ok": true, "point": point, "effect": fx, "message": _announce(skill, col, "%.1f 秒後 %d 段轟炸！" % [float(fx.get("delay")), waves])}
+
+func _area_wave(pos: Vector2, _idx: int, radius: float, mult: float, col: Color) -> void:
+	if not is_instance_valid(player):
+		return
+	hit_all(enemies_in_circle(pos, radius), mult, 1, {}, pos, 240.0)
+	flash_ring(pos, radius * 0.6, col, 0.2)
+
+# ---------------------------------------------------------------------------------------------
+# Druid: heal, invincibility, holy light
+# ---------------------------------------------------------------------------------------------
+
+func _cast_party_heal(skill: Dictionary, col: Color) -> Dictionary:
+	var amount := maxi(1, int(round(float((player.call("get_combat_stats") as Dictionary).get("attack", 1)) * SkillDataScript.get_mech_float(skill, "heal_atk_ratio", 1.0))))
+	var healed := 0
+	for ally: Node in get_party_allies(float(skill.get("radius_px", 220.0))):
+		if ally.has_method("receive_skill_heal"):
+			healed += int(ally.call("receive_skill_heal", amount))
+		elif "hp" in ally and "max_hp" in ally:
+			var before := int(ally.get("hp"))
+			ally.set("hp", mini(int(ally.get("max_hp")), before + amount))
+			healed += int(ally.get("hp")) - before
+	flash_ring(player.global_position, float(skill.get("radius_px", 220.0)), col, 0.4)
+	return {"ok": true, "healed": healed, "message": _announce(skill, col, "共回復 %d HP" % healed)}
+
+func _cast_party_invincible(skill: Dictionary, col: Color) -> Dictionary:
+	var dur := SkillDataScript.get_mech_float(skill, "invincible_sec", float(skill.get("duration_sec", 3.0)))
+	var count := 0
+	for ally: Node in get_party_allies(float(skill.get("radius_px", 220.0))):
+		if ally.has_method("grant_skill_invincible"):
+			ally.call("grant_skill_invincible", dur)
+			count += 1
+	flash_ring(player.global_position, float(skill.get("radius_px", 220.0)), col, 0.45)
+	if player.has_method("_celebrate"):
+		player.call("_celebrate", col)
+	return {"ok": true, "allies": count, "message": _announce(skill, col, "%d 名友軍無敵 %.0f 秒" % [count, dur])}
+
+func _cast_blast(skill: Dictionary, aim_world: Vector2, col: Color, meteor: bool) -> Dictionary:
+	var point := clamp_point(aim_world, float(skill.get("range_px", 240.0)))
+	var radius := float(skill.get("radius_px", 160.0))
+	var delay := SkillDataScript.rt_float("meteor_fall_sec", 0.6) if meteor else SkillDataScript.rt_float("aoe_blast_delay_sec", 0.2)
+	var fx := spawn_effect("delayed", point, {
+		"color": col,
+		"radius": radius,
+		"delay": delay,
+		"waves": maxi(1, int(skill.get("hits", 1))),
+		"wave_interval": 0.2,
+		"on_wave": _area_wave.bind(radius, float(skill["damage_mult"]), col),
+	})
+	_pose(aim_direction(point), 1.1)
+	return {"ok": true, "point": point, "effect": fx, "message": _announce(skill, col, "降下！")}
+
+# ---------------------------------------------------------------------------------------------
+# Mage: vine hell (root + DoT on enemies inside at cast time), tri-element strike
+# ---------------------------------------------------------------------------------------------
+
+func _cast_root_zone(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var point := clamp_point(aim_world, float(skill.get("range_px", 240.0)))
+	var radius := float(skill.get("radius_px", 120.0))
+	var root_sec := SkillDataScript.get_mech_float(skill, "root_sec", float(skill.get("duration_sec", 10.0)))
+	var interval := float(skill.get("tick_interval_sec", 1.0))
+	var ticks := int(SkillDataScript.get_mech_float(skill, "total_ticks", float(skill.get("hits", 10))))
+	var mult := float(skill.get("dot_mult_per_tick", 0.5))
+	var victims := enemies_in_circle(point, radius)
+	for e: Node2D in victims:
+		var st := EnemyStatusScript.get_or_create(e)
+		if st == null:
+			continue
+		st.call("add_root", root_sec)
+		st.call("add_dot", "vine", ticks, interval, mult, player, str(skill["id"]))
+	spawn_effect("zone", point, {"color": col, "radius": radius, "duration": root_sec})
+	flash_ring(point, radius, col, 0.35)
+	_pose(aim_direction(point), 1.1)
+	return {"ok": true, "point": point, "victims": victims, "message": _announce(skill, col, "束縛 %d 個敵人 %.0f 秒" % [victims.size(), root_sec])}
+
+func _cast_tri_element(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var target := pick_target(aim_world, float(skill.get("range_px", 260.0)))
+	if target == null:
+		return _no_target(skill)
+	var dir := (target.global_position - player.global_position).normalized()
+	var hits := maxi(1, int(skill.get("hits", 3)))
+	# damage_mult is the total opening damage, split evenly over the fire / ice / leaf strikes.
+	var per_hit := float(skill["damage_mult"]) / float(hits)
+	for i in range(hits):
+		var elem_cols := [Color("#f97316"), Color("#7dd3fc"), Color("#4ade80")]
+		hit(target, per_hit, {}, dir, 80.0)
+		flash_line(player.global_position + Vector2(0, -14), target.global_position + Vector2(0, -14), elem_cols[i % 3], 5.0, 0.16 + 0.05 * i)
+		if not is_valid_enemy(target):
+			break
+	if is_valid_enemy(target):
+		var st := EnemyStatusScript.get_or_create(target)
+		if st != null:
+			var mech_burn := SkillDataScript.get_mech_float(skill, "burn_sec", 5.0)
+			var mech_poison := SkillDataScript.get_mech_float(skill, "poison_sec", 5.0)
+			var interval := maxf(0.05, float(skill.get("tick_interval_sec", 1.0)))
+			st.call("add_dot", "burn", int(round(mech_burn / interval)), interval, SkillDataScript.get_mech_float(skill, "burn_atk_ratio_per_sec", 0.5) * interval, player, str(skill["id"]))
+			st.call("add_dot", "poison", int(round(mech_poison / interval)), interval, SkillDataScript.get_mech_float(skill, "poison_atk_ratio_per_sec", 0.5) * interval, player, str(skill["id"]))
+			var freeze := SkillDataScript.get_mech_float(skill, "freeze_sec", 5.0)
+			if target.is_in_group("bosses"):
+				freeze *= SkillDataScript.rt_float("status.boss_freeze_mult", 0.5)
+			st.call("add_freeze", freeze)
+	_pose(dir, 1.3)
+	return {"ok": true, "target": target, "message": _announce(skill, col, "火・冰・葉三連擊！")}
+
+# ---------------------------------------------------------------------------------------------
+# Frame update / interruption
+# ---------------------------------------------------------------------------------------------
+
+func physics_tick(delta: float, hold_pressed: bool) -> void:
+	if shadow_left > 0.0:
+		shadow_left = maxf(0.0, shadow_left - delta)
+	if not _leap.is_empty():
+		_leap["t"] = float(_leap["t"]) + delta
+		var k := clampf(float(_leap["t"]) / float(_leap["dur"]), 0.0, 1.0)
+		var pos := (_leap["from"] as Vector2).lerp(_leap["to"] as Vector2, k)
+		player.global_position = pos
+		if k >= 1.0:
+			_finish_leap()
+	if not _charge.is_empty():
+		_charge["t"] = float(_charge["t"]) + delta
+		var sk: Dictionary = _charge["skill"]
+		if float(_charge["t"]) >= float(sk.get("charge_sec", 1.0)):
+			_release_charge()
+	if not _channel.is_empty():
+		var sk2: Dictionary = _channel["skill"]
+		_channel["t"] = float(_channel["t"]) + delta
+		if not hold_pressed:
+			stop_channel("release")
+			return
+		if float(_channel["t"]) >= float(sk2.get("max_channel_sec", 5.0)):
+			stop_channel("max")
+			return
+		_channel["timer"] = float(_channel["timer"]) + delta
+		var interval := maxf(0.02, float(sk2.get("tick_interval_sec", 0.18)))
+		while float(_channel["timer"]) >= interval and not _channel.is_empty():
+			_channel["timer"] = float(_channel["timer"]) - interval
+			_channel_stab()
+
+## True while the shadow buff is up and it echoes `slot` ("basic", "Q", ...).
+func shadow_echoes(slot: String) -> bool:
+	return shadow_left > 0.0 and shadow_sync_slots.has(slot.to_upper())
+
+# ---------------------------------------------------------------------------------------------
+# Basic-attack skills (SK-DRU-01 魔法彈 / SK-MAG-01 冰霜彈)
+# ---------------------------------------------------------------------------------------------
+
+## On-hit side effects of a basic-attack skill, called by the projectile after a landed hit.
+## Returns {"frozen": bool, "freeze_sec": float}.
+func apply_basic_on_hit(skill: Dictionary, enemy: Node2D) -> Dictionary:
+	var out := {"frozen": false, "freeze_sec": 0.0}
+	if not is_valid_enemy(enemy):
+		return out
+	var chance := SkillDataScript.get_mech_float(skill, "freeze_chance", 0.0)
+	if chance <= 0.0:
+		return out
+	var roll := roll_override if roll_override >= 0.0 else randf()
+	if roll >= chance:
+		return out
+	var sec := SkillDataScript.get_mech_float(skill, "freeze_sec", 2.0)
+	if enemy.is_in_group("bosses"):
+		sec *= SkillDataScript.get_mech_float(skill, "boss_freeze_mult", SkillDataScript.rt_float("status.boss_freeze_mult", 0.5))
+	var st := EnemyStatusScript.get_or_create(enemy)
+	if st == null or sec <= 0.0:
+		return out
+	st.call("add_freeze", sec)
+	var w: Variant = player.get("world_ref")
+	if w is Node and is_instance_valid(w) and (w as Node).has_method("spawn_floating_text"):
+		(w as Node).call("spawn_floating_text", enemy.global_position + Vector2(0, -40), "冰凍", SkillDataScript.get_vfx_color(str(skill.get("id", ""))), 14)
+	out["frozen"] = true
+	out["freeze_sec"] = sec
+	return out
+
+func get_channel_slot() -> String:
+	return str((_channel.get("skill", {}) as Dictionary).get("slot", "")) if not _channel.is_empty() else ""
+
+## Death, scene change, opened UI: charge is refunded, channel ends (its cooldown starts),
+## an unfinished leap is dropped where the player stands. Summons are dismissed only on death /
+## scene change (they count as dead, so the summon cooldown starts).
+func interrupt(reason: String) -> void:
+	if not _charge.is_empty():
+		var sk: Dictionary = _charge["skill"]
+		_charge = {}
+		caster.call("cancel_charge", sk)
+		if is_instance_valid(player):
+			player.emit_signal("status_message", "【%s】集氣被中斷（不進入冷卻）" % str(sk.get("name", "")))
+	if not _channel.is_empty():
+		stop_channel(reason)
+	if not _leap.is_empty():
+		_leap = {}
+		if is_instance_valid(player) and player.has_method("end_skill_leap"):
+			player.call("end_skill_leap")
+	if reason in ["death", "scene_change", "reset"]:
+		dismiss_all_summons()
+	if reason in ["death", "reset"]:
+		shadow_left = 0.0
+
+func reset() -> void:
+	interrupt("reset")
+	_summons.clear()
+	shadow_left = 0.0

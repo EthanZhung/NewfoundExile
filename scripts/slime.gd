@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
 
 const TIERS := {
 	"green": {"level": 2, "hp": 38, "damage": 10, "speed": 66.0, "exp": 55, "gold": [4, 8],
@@ -159,6 +160,13 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("player")
 
+	# Skill freeze: no movement and no attacks until it wears off.
+	if EnemySkillStatus.is_frozen(self):
+		_knock_vel = Vector2.ZERO
+		velocity = Vector2.ZERO
+		_sprite.modulate = Color(0.65, 0.88, 1.25, 1.0)
+		return
+
 	_target = _choose_target()
 	var desired_vel := Vector2.ZERO
 	if _target != null:
@@ -178,6 +186,10 @@ func _physics_process(delta: float) -> void:
 			_pick_wander()
 		desired_vel = _wander_dir * (move_speed * 0.55)
 
+	# Skill root: can still attack whatever is in contact range, but cannot move.
+	if EnemySkillStatus.is_rooted(self):
+		desired_vel = Vector2.ZERO
+		_knock_vel = Vector2.ZERO
 	velocity = desired_vel + _knock_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 600.0 * delta)
 	if _in_sky_sanctuary(global_position + velocity * delta):
@@ -219,7 +231,7 @@ func _is_alive(actor: Node) -> bool:
 	return is_instance_valid(actor) and actor.is_inside_tree() and not actor.is_queued_for_deletion() and actor.hp > 0
 
 func _is_player_side(actor: Node) -> bool:
-	return is_instance_valid(actor) and (actor == _player_ref or (actor.is_in_group("bots") and actor.in_party))
+	return is_instance_valid(actor) and (actor == _player_ref or (actor.is_in_group("bots") and actor.in_party) or actor.is_in_group("player_summons"))
 
 func is_targeting(actor: Node) -> bool:
 	return is_instance_valid(actor) and _target == actor and not _is_dead
@@ -280,6 +292,9 @@ func _player_within(radius: float) -> bool:
 	return is_instance_valid(_player_ref) and global_position.distance_squared_to(_player_ref.global_position) <= radius * radius
 
 func _add_exp_recipient(recipients: Dictionary, actor: Node) -> void:
+	# Player summons earn EXP for their owner (counted once, never as an extra party member).
+	if is_instance_valid(actor) and actor.has_method("get_summon_owner"):
+		actor = actor.get_summon_owner()
 	if _is_alive(actor) and global_position.distance_squared_to(actor.global_position) <= EXP_RADIUS * EXP_RADIUS:
 		recipients[actor.get_instance_id()] = actor
 

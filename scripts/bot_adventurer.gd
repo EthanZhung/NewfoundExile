@@ -53,6 +53,8 @@ var _combat_idle := 0.0
 var _heal_clock := 0.0
 var _revive_time := 0.0
 var _flash_time := 0.0
+## SK-DRU-03 Holy Guard: seconds of skill invincibility granted by the player's druid.
+var skill_invincible_timer := 0.0
 var _flash_color := Color.WHITE
 var _sprite: AnimatedSprite2D
 var _shadow: Sprite2D
@@ -201,6 +203,7 @@ func _physics_process(delta: float) -> void:
 			_respawn()
 		return
 	_next_attack = maxf(0.0, _next_attack - delta)
+	skill_invincible_timer = maxf(0.0, skill_invincible_timer - delta)
 	_attack_animation = maxf(0.0, _attack_animation - delta)
 	_path_refresh = maxf(0.0, _path_refresh - delta)
 	_target_refresh = maxf(0.0, _target_refresh - delta)
@@ -491,6 +494,8 @@ func _update_animation(move_direction: Vector2) -> void:
 func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null) -> void:
 	if amount <= 0 or is_downed():
 		return
+	if skill_invincible_timer > 0.0:
+		return
 	_reset_combat_idle()
 	hp = maxi(0, hp - amount)
 	_knockback = knockback
@@ -510,6 +515,18 @@ func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null) ->
 	_sprite.modulate = Color("#94a3b8")
 	_sprite.play("die_" + _facing)
 	_update_name_tag()
+
+func grant_skill_invincible(sec: float) -> void:
+	if sec > 0.0 and is_finite(sec) and not is_downed():
+		skill_invincible_timer = maxf(skill_invincible_timer, sec)
+
+func receive_skill_heal(amount: int) -> int:
+	if amount <= 0 or is_downed():
+		return 0
+	var before := hp
+	hp = mini(max_hp, hp + amount)
+	_update_health_bar()
+	return hp - before
 
 func _reset_combat_idle() -> void:
 	_combat_idle = 0.0

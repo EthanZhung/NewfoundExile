@@ -13,6 +13,9 @@ const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.
 const HandAnchors = preload("res://scripts/equipment/hand_anchors.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const FistOverlay = preload("res://scripts/equipment/fist_overlay.gd")
+const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const SkillCasterScript = preload("res://scripts/skills/skill_caster.gd")
+const SkillExecutorScript = preload("res://scripts/skills/skill_executor.gd")
 
 signal inventory_changed
 signal equipment_changed(equipment_slots: Dictionary)
@@ -55,6 +58,8 @@ signal job_panel_requested
 signal movement_action_performed(direction_key: String)
 signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: float, buff_remaining: float)
 signal skill_slot_triggered(slot_id: String)
+## SK-CORE-01: emitted after a W/E/R job skill actually fired (cooldown committed or charge started).
+signal engine_skill_cast(slot_id: String, skill_id: String)
 signal stats_changed(stats: Dictionary, unspent_points: int, allocated: Dictionary)
 signal stat_allocated(stat_key: String, points: int)
 signal job_tier_changed(new_job_id: String, new_tier: int, unlocked_skills: Array[String])
@@ -143,6 +148,16 @@ var skill_cd_max: float = 0.0
 var skill_buff_timer: float = 0.0
 var _skill_speed_mult: float = 1.0
 var guaranteed_crit_timer: float = 0.0
+## SK-CORE-01: data-driven job skills on the engine slots (W/E/R; Q keeps the legacy active skill).
+var skill_caster: SkillCasterScript = SkillCasterScript.new()
+var skill_executor: SkillExecutorScript = null
+var skill_invincible_timer: float = 0.0
+## Automation / test hooks: aim point used instead of the mouse, and a held channel key.
+var skill_aim_override: Vector2 = Vector2.INF
+var skill_hold_override: bool = false
+var _shadow_sync_depth: int = 0
+var _shadow_clone: AnimatedSprite2D = null
+var _skill_leaping: bool = false
 var _move_target: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
 var _locked_target: WeakRef = null
@@ -200,6 +215,14 @@ func _ready() -> void:
 	# Relative to the body sprite (z 4): 4 + 2 = 6, above a front-held weapon (z 5).
 	_fist_sprite.z_index = 2
 	_sprite.add_child(_fist_sprite)
+
+	# SK-NIN-02 shadow partner: a tinted copy of the body sprite drawn behind the character.
+	_shadow_clone = AnimatedSprite2D.new()
+	_shadow_clone.name = "ShadowPartner"
+	_shadow_clone.visible = false
+	_shadow_clone.z_index = 3
+	add_child(_shadow_clone)
+	skill_executor = SkillExecutorScript.new(self, skill_caster)
 
 	if has_node("LanternLight"):
 		_light = $LanternLight
@@ -550,6 +573,7 @@ func set_character(new_job_id: String, new_gender: String = "") -> void:
 	_swing_arc_spawned = false
 	_sync_default_weapon_slot()
 	_reset_skill_state()
+	_reset_engine_skills()
 	recalculate_stats()
 	_apply_character_frames(true)
 	inventory_changed.emit()
@@ -701,16 +725,266 @@ func try_use_skill_slot(slot_id: String) -> bool:
 	if _is_dead or ui_modal_open or transition_locked or InputCfg.is_text_input_focused(get_viewport()):
 		return false
 	var normalized := slot_id.to_lower()
-	if normalized == "q":
-		if try_use_active_skill():
+	if normalized == "q" and not uses_engine_q():
+		# Legacy Q (novice 鼓舞衝刺, or Q taken out of runtime.engine_slots).
+		if skill_executor != null and skill_executor.locks_movement():
+			return false
+		var sync_q := skill_executor != null and skill_executor.shadow_echoes("Q")
+		if sync_q:
+			_shadow_sync_depth += 1
+		var used := try_use_active_skill()
+		if sync_q:
+			_shadow_sync_depth -= 1
+		if used:
 			skill_slot_triggered.emit("q")
 			return true
 		return false
-	if normalized in ["w", "e", "r"]:
+	if normalized in ["q", "w", "e", "r"]:
 		skill_slot_triggered.emit(normalized)
-		status_message.emit("【%s】技能需完成對應轉職解鎖" % normalized.to_upper())
-		return true
+		return try_cast_engine_slot(normalized)
 	return false
+
+# ---------------------------------------------------------------------------------------------
+# SK-CORE-01: engine job skills (W/E/R)
+# ---------------------------------------------------------------------------------------------
+
+func _reset_engine_skills() -> void:
+	skill_caster.reset_all()
+	if skill_executor != null:
+		skill_executor.reset()
+	skill_invincible_timer = 0.0
+	_skill_leaping = false
+
+func get_engine_skill_id(slot_id: String) -> String:
+	return SkillDataScript.get_skill_id_for_slot(job_id, slot_id)
+
+## Q runs through the skill engine when Q is an engine slot and this job has a Q skill in
+## skills_config.json; otherwise (novice) the legacy ItemDB active skill stays on Q.
+func uses_engine_q() -> bool:
+	return SkillDataScript.is_engine_slot("Q") and not get_engine_skill_id("Q").is_empty()
+
+## The job's 0-tier basic-attack skill (SK-DRU-01 魔法彈 / SK-MAG-01 冰霜彈), or {} if none.
+func get_basic_attack_skill() -> Dictionary:
+	var bid := JobSystemScript.get_basic_skill_id(JobSystemScript.normalize_job_id(job_id))
+	if bid.is_empty():
+		return {}
+	var skill := SkillDataScript.get_skill(bid)
+	if skill.is_empty() or SkillDataScript.get_behaviour(skill) != "ranged_projectile":
+		return {}
+	return skill
+
+func _on_basic_skill_hit(enemy: Node, _res: Dictionary, skill: Dictionary) -> void:
+	if skill_executor != null and enemy is Node2D:
+		skill_executor.apply_basic_on_hit(skill, enemy as Node2D)
+
+func get_skill_aim_point() -> Vector2:
+	if skill_aim_override != Vector2.INF:
+		return skill_aim_override
+	if not is_inside_tree():
+		return Vector2.INF
+	return get_global_mouse_position()
+
+## The weapon that drives skills is the equipped weapon (or the job's default weapon), whatever
+## hotbar slot is selected, so holding a potion never blocks a skill.
+func get_skill_weapon_check() -> Dictionary:
+	var eq := get_equipped_item("weapon")
+	var wid := str(eq.get("id", "")) if not eq.is_empty() else get_default_weapon_id(job_id)
+	var info := ItemDB.get_item(wid)
+	var chk := JobSystemScript.validate_weapon_equip(job_id, job_tier, info)
+	if not bool(chk.get("ok", false)):
+		return {"ok": false, "message": "需裝備%s專屬武器才能施放技能" % get_character_display_name()}
+	return {"ok": true, "message": ""}
+
+func get_skill_cast_context(skill: Dictionary) -> Dictionary:
+	var wchk := get_skill_weapon_check()
+	var sid := str(skill.get("id", ""))
+	return {
+		"job_id": job_id,
+		"job_tier": job_tier,
+		"unlocked_skill_ids": unlocked_skill_ids,
+		"dead": _is_dead,
+		"input_locked": ui_modal_open or transition_locked,
+		"weapon_ok": bool(wchk.get("ok", false)),
+		"weapon_message": str(wchk.get("message", "")),
+		"live_summons": skill_executor.count_live_summons(sid) if skill_executor != null else 0,
+	}
+
+func try_cast_engine_slot(slot_id: String) -> bool:
+	var slot := slot_id.to_upper()
+	var sid := get_engine_skill_id(slot)
+	if sid.is_empty():
+		var tier := SkillDataScript.get_slot_tier(slot)
+		status_message.emit("【%s】技能需完成%s後解鎖" % [slot, JobSystemScript.get_tier_name(tier)])
+		return false
+	var skill := SkillDataScript.get_skill(sid)
+	var chk := skill_caster.check_cast(skill, get_skill_cast_context(skill))
+	if not bool(chk.get("ok", false)):
+		var msg := str(chk.get("message", ""))
+		if msg != "":
+			status_message.emit(msg)
+		return false
+	var aim := get_skill_aim_point()
+	if aim == Vector2.INF:
+		aim = global_position + _facing_vector() * 80.0
+	var sync_shadow := skill_executor.shadow_echoes(slot)
+	if sync_shadow:
+		_shadow_sync_depth += 1
+	var res: Dictionary = skill_executor.execute(skill, aim)
+	if sync_shadow:
+		_shadow_sync_depth -= 1
+	if not bool(res.get("ok", false)):
+		var fail_msg := str(res.get("message", ""))
+		if fail_msg != "":
+			status_message.emit(fail_msg)
+		return false
+	if not bool(res.get("deferred_commit", false)):
+		skill_caster.commit_cast(skill)
+	var ok_msg := str(res.get("message", ""))
+	if ok_msg != "":
+		status_message.emit(ok_msg)
+	engine_skill_cast.emit(slot.to_lower(), sid)
+	return true
+
+## HUD snapshot for one engine slot.
+func get_engine_slot_state(slot_id: String) -> Dictionary:
+	var slot := slot_id.to_upper()
+	var sid := get_engine_skill_id(slot)
+	var out := {
+		"slot": slot,
+		"skill_id": sid,
+		"name": "",
+		"unlocked": false,
+		"state": "locked",
+		"cd_remaining": 0.0,
+		"cd_total": 0.0,
+		"live_summons": 0,
+		"unlock_level": 0,
+		"tier_name": JobSystemScript.get_tier_name(SkillDataScript.get_slot_tier(slot)),
+	}
+	var tier := SkillDataScript.get_slot_tier(slot)
+	var levels := JobSystemScript.get_tier_levels()
+	if tier >= 1 and tier <= levels.size():
+		out["unlock_level"] = levels[tier - 1]
+	if sid.is_empty():
+		return out
+	var skill := SkillDataScript.get_skill(sid)
+	out["name"] = str(skill.get("name", sid))
+	out["cooldown_sec"] = float(skill.get("cooldown_sec", 0.0))
+	out["unlocked"] = unlocked_skill_ids.has(sid)
+	if not bool(out["unlocked"]):
+		return out
+	out["state"] = skill_caster.get_state(sid)
+	out["cd_remaining"] = skill_caster.get_cooldown_remaining(sid)
+	out["cd_total"] = skill_caster.get_cooldown_total(sid)
+	out["live_summons"] = skill_executor.count_live_summons(sid) if skill_executor != null else 0
+	if skill_executor != null and sid == skill_executor.shadow_skill_id and skill_executor.shadow_left > 0.0:
+		out["buff_remaining"] = skill_executor.shadow_left
+	return out
+
+func _tick_engine_skills(delta: float) -> void:
+	skill_caster.tick(delta)
+	if skill_invincible_timer > 0.0:
+		skill_invincible_timer = maxf(0.0, skill_invincible_timer - delta)
+	if skill_executor == null:
+		return
+	var hold := false
+	var ch_slot := skill_executor.get_channel_slot()
+	if ch_slot != "":
+		hold = skill_hold_override or Input.is_action_pressed("skill_" + ch_slot.to_lower())
+	skill_executor.physics_tick(delta, hold)
+	_update_shadow_clone()
+
+## Scene change (called by main before the new map loads): stop multi-frame skills, dismiss summons.
+func on_scene_changing() -> void:
+	if skill_executor != null:
+		skill_executor.interrupt("scene_change")
+
+func deal_skill_tick_damage(enemy: Node, mult: float, _kind: String = "", _skill_id: String = "") -> void:
+	if skill_executor != null and enemy is Node2D:
+		skill_executor.tick_damage(enemy as Node2D, mult)
+
+func play_skill_pose(dir: Vector2, anim_speed: float = 1.3) -> void:
+	if dir.length() > 0.01:
+		_facing = _vec_to_dir8(dir)
+	_start_weapon_swing()
+	_swing_uses_body_attack = true
+	_swing_arc_spawned = false
+	_swing_aim_dir = dir if dir.length() > 0.01 else _facing_vector()
+	_play_anim("attack_" + _facing, anim_speed, true)
+
+func _face_dir(dir: Vector2) -> void:
+	if dir.length() > 0.01:
+		_facing = _vec_to_dir8(dir)
+
+func begin_skill_leap(dir: Vector2, _duration: float) -> void:
+	_skill_leaping = true
+	_face_dir(dir)
+	clear_mouse_move_target()
+	_jump_timer = JUMP_DURATION
+	_play_anim("jump_" + _facing, 1.0, true)
+
+func end_skill_leap() -> void:
+	_skill_leaping = false
+	_jump_timer = 0.0
+
+func grant_skill_invincible(sec: float) -> void:
+	if sec > 0.0 and is_finite(sec) and not _is_dead:
+		skill_invincible_timer = maxf(skill_invincible_timer, sec)
+
+func has_skill_invincibility() -> bool:
+	return skill_invincible_timer > 0.0
+
+func receive_skill_heal(amount: int) -> int:
+	if _is_dead or amount <= 0:
+		return 0
+	var before := hp
+	hp = mini(max_hp, hp + amount)
+	if not computed_stats.is_empty():
+		computed_stats["hp"] = hp
+	if hp != before:
+		hp_changed.emit(hp, max_hp)
+	return hp - before
+
+func get_shadow_buff_left() -> float:
+	return skill_executor.shadow_left if skill_executor != null else 0.0
+
+func _update_shadow_clone() -> void:
+	if _shadow_clone == null:
+		return
+	var active := skill_executor != null and skill_executor.shadow_left > 0.0 and not _is_dead and _sprite != null and _sprite.sprite_frames != null
+	_shadow_clone.visible = active
+	if not active:
+		return
+	if _shadow_clone.sprite_frames != _sprite.sprite_frames:
+		_shadow_clone.sprite_frames = _sprite.sprite_frames
+	if _shadow_clone.animation != _sprite.animation:
+		_shadow_clone.animation = _sprite.animation
+	_shadow_clone.frame = _sprite.frame
+	_shadow_clone.flip_h = _sprite.flip_h
+	_shadow_clone.scale = _sprite.scale
+	var back := -_facing_vector() * SkillDataScript.rt_float("shadow.offset_px", 22.0)
+	_shadow_clone.position = _sprite.position + Vector2(back.x, back.y * 0.6)
+	_shadow_clone.modulate = Color(0.22, 0.18, 0.42, SkillDataScript.rt_float("shadow.alpha", 0.55))
+
+## SK-NIN-02: while the shadow buff is up, basic attacks and Q are echoed by the shadow for
+## `shadow_damage_ratio` of the damage that actually landed.
+func _queue_shadow_hit(enemy: Node, landed_damage: int, is_crit: bool, knockback: Vector2) -> void:
+	if skill_executor == null or skill_executor.shadow_left <= 0.0 or landed_damage <= 0 or not is_inside_tree():
+		return
+	var dmg := maxi(1, int(floor(float(landed_damage) * skill_executor.shadow_ratio)))
+	var enemy_ref: WeakRef = weakref(enemy)
+	var delay := SkillDataScript.rt_float("shadow.hit_delay_sec", 0.1)
+	var apply := func() -> void:
+		var e: Variant = enemy_ref.get_ref()
+		if e == null or not is_instance_valid(e) or (e as Node).is_queued_for_deletion() or int((e as Node).get("hp")) <= 0:
+			return
+		if not is_instance_valid(self) or _is_dead:
+			return
+		(e as Node).take_damage(dmg, knockback * 0.3, is_crit, self)
+	if delay <= 0.0:
+		apply.call()
+	else:
+		get_tree().create_timer(delay, false, true).timeout.connect(apply)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_dead or ui_modal_open or transition_locked or InputCfg.is_text_input_focused(get_viewport()):
@@ -1308,6 +1582,7 @@ func _physics_process(delta: float) -> void:
 
 	if _action_cd > 0.0:
 		_action_cd -= delta
+	_tick_engine_skills(delta)
 	var skill_ticked := false
 	if skill_cd > 0.0:
 		skill_cd = maxf(0.0, skill_cd - delta)
@@ -1335,6 +1610,8 @@ func _physics_process(delta: float) -> void:
 		_sprite.modulate = Color.WHITE
 
 	if ui_modal_open or transition_locked:
+		if skill_executor != null and skill_executor.locks_movement():
+			skill_executor.interrupt("ui")
 		clear_mouse_move_target()
 		velocity = Vector2.ZERO
 		_move_vel = Vector2.ZERO
@@ -1387,6 +1664,12 @@ func _physics_process(delta: float) -> void:
 				else:
 					move_dir = to_goal.normalized()
 					arrive_dist = to_goal.length()
+
+	if skill_executor != null and skill_executor.locks_movement():
+		move_dir = Vector2.ZERO
+		arrive_dist = INF
+		_move_vel = Vector2.ZERO
+		_knock_vel = Vector2.ZERO
 
 	if computed_stats.is_empty():
 		recalculate_stats()
@@ -1542,6 +1825,16 @@ func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
 	return Vector2i.ZERO
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
+	if skill_executor != null and skill_executor.locks_movement():
+		return
+	var sync_basic := skill_executor != null and skill_executor.shadow_echoes("basic")
+	if sync_basic:
+		_shadow_sync_depth += 1
+	_do_primary_action_impl(mouse_pos)
+	if sync_basic:
+		_shadow_sync_depth -= 1
+
+func _do_primary_action_impl(mouse_pos: Vector2) -> void:
 	if computed_stats.is_empty():
 		recalculate_stats()
 	var item_id := _get_displayed_weapon_id()
@@ -1570,7 +1863,21 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 		_action_cd = 0.25
 
 	if is_ranged_cast:
-		_spawn_wind_projectile(aim_dir, fallback_atk, guaranteed_crit_timer > 0.0, spec, 1.0)
+		var basic_skill := get_basic_attack_skill()
+		if basic_skill.is_empty():
+			_spawn_wind_projectile(aim_dir, fallback_atk, guaranteed_crit_timer > 0.0, spec, 1.0)
+		else:
+			# 0-tier basic skill: range and multiplier come from skills_config.json; the attack
+			# interval stays the class attack cooldown (mechanics.uses_attack_speed).
+			var bolt_spec := spec.duplicate()
+			bolt_spec["projectile_range"] = float(basic_skill.get("range_px", spec.get("projectile_range", 235.0)))
+			var bolt := _spawn_wind_projectile(aim_dir, fallback_atk, guaranteed_crit_timer > 0.0, bolt_spec, float(basic_skill.get("damage_mult", 1.0)))
+			if bolt != null:
+				bolt.set_meta("skill_id", str(basic_skill.get("id", "")))
+				var tint := SkillDataScript.get_vfx_color(str(basic_skill.get("id", "")))
+				bolt.modulate = Color(1, 1, 1).lerp(tint, 0.55)
+				if SkillDataScript.get_mech_float(basic_skill, "freeze_chance", 0.0) > 0.0:
+					bolt.set("on_hit", _on_basic_skill_hit.bind(basic_skill))
 	else:
 		var reach: float = float(spec.get("reach", 62.0)) if using_default_wpn else float(info.get("attack_range", 66.0))
 		var dot_thresh: float = float(spec.get("dot_thresh", 0.15)) if using_default_wpn else 0.12
@@ -1608,9 +1915,9 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 		_swing_uses_body_attack = false
 		_swing_arc_spawned = false
 
-func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: Dictionary, p_skill_mult: float = 1.0) -> void:
+func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: Dictionary, p_skill_mult: float = 1.0) -> Node2D:
 	if not is_inside_tree():
-		return
+		return null
 	var bolt := Node2D.new()
 	bolt.set_script(WindProjectileScript)
 	var spd: float = float(spec.get("projectile_speed", 430.0))
@@ -1620,8 +1927,11 @@ func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: 
 	bolt.setup(spawn_pos, aim_dir, damage, is_crit, world_ref, spd, rng_px, kb, self, true, p_skill_mult)
 	bolt.visual_offset = Vector2(0.0, -12.0)
 	var parent_node: Node = world_ref.projectile_container if is_instance_valid(world_ref) else get_parent()
-	if is_instance_valid(parent_node):
-		parent_node.add_child(bolt)
+	if not is_instance_valid(parent_node):
+		bolt.free()
+		return null
+	parent_node.add_child(bolt)
+	return bolt
 
 func _reset_skill_state() -> void:
 	var spec := ItemDB.get_active_skill(job_id)
@@ -1931,6 +2241,9 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
+		if skill_executor != null:
+			skill_executor.interrupt("death")
+		skill_invincible_timer = 0.0
 		clear_mouse_move_target()
 		_death_timer = DEATH_DURATION
 		_jump_timer = 0.0
@@ -1946,13 +2259,20 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
 	if _is_dead or _invuln_timer > 0.0:
 		return
+	if skill_invincible_timer > 0.0:
+		_float_message("無敵", Color("#fde68a"), 15)
+		return
 	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
 	_apply_hp_loss(mitigated, knockback, source_enemy)
 
 func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: Vector2, source_enemy: Node = null, rng_rolls: Dictionary = {}) -> Dictionary:
 	if _is_dead or _invuln_timer > 0.0:
 		return {"hit": false, "ignored": true}
-	var res := CombatResolver.resolve_hit(attacker_stats, get_combat_stats(), {"skill_mult": skill_mult}, rng_rolls, _get_combat_params())
+	var defender_stats := get_combat_stats()
+	if skill_invincible_timer > 0.0:
+		defender_stats = defender_stats.duplicate()
+		defender_stats["invincible"] = true
+	var res := CombatResolver.resolve_hit(attacker_stats, defender_stats, {"skill_mult": skill_mult}, rng_rolls, _get_combat_params())
 	if not bool(res.get("hit", false)):
 		_invuln_timer = 0.25
 		_float_message("MISS", Color("#38bdf8"), 15)
@@ -1995,6 +2315,8 @@ func apply_attack_result(enemy: Node, res: Dictionary, knockback: Vector2) -> vo
 		return
 	record_combat_hit(enemy)
 	enemy.take_damage(int(res.get("total_damage", 1)), knockback, bool(res.get("is_crit", false)), self)
+	if _shadow_sync_depth > 0 and skill_executor != null and skill_executor.shadow_left > 0.0:
+		_queue_shadow_hit(enemy, int(res.get("total_damage", 1)), bool(res.get("is_crit", false)), knockback)
 	var heal := int(res.get("lifesteal_heal", 0))
 	if heal > 0 and not _is_dead:
 		var before := hp
