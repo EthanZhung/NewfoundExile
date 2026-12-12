@@ -2,13 +2,14 @@
 
 WP-004: unarmed jobs (ninja, ...) punch with empty fists. An armed set replaces
 walk / jump / attack / idle with frames where the character holds the weapon,
-so no floating overlay is needed. Death reuses the unarmed frames (the weapon
-is hidden while dying).
+so no floating overlay is needed. Death reuses the unarmed frames unless the
+delivery has armed death art (``--motion die=<folder>``, WP-006).
 
 WP-005: an art delivery may contain only some motions with the weapon (e.g. the
 swordsman only has the 8-direction sword swing 揮劍). Motions without armed art
 fall back to the job's normal frames (``<gender>/<motion>_<dir>_<f>.png``), and
-idle can be taken from one frame of the armed attack (``--idle-from-attack N``).
+idle can be held on one frame of another motion (``--idle-from jump:0``;
+``--idle-from-attack N`` is the same as ``--idle-from attack:N``).
 
 Source layouts (Codex art library, 640x576 masters):
     set-first   : <src_root>/<prefix><motion_cn>/<男|女>/<DIR>/01..06.png   (ninja 短劍待機/短劍走路/...)
@@ -48,8 +49,10 @@ MOTIONS = [
     ("jump", "跳躍", False, [8.0, 12.0, 9.0, 12.0, 9.0, 15.0]),
     ("attack", "揮砍", False, [12.0, 11.0, 9.0, 7.0, 11.0, 15.0]),
     ("idle", "待機", True, [16.0, 16.0, 16.0, 16.0, 16.0, 16.0]),
+    ("die", "死亡", False, [11.0, 12.0, 12.0, 11.0, 10.0, 85.0]),
 ]
-DIE_DURATIONS = [11.0, 12.0, 12.0, 11.0, 10.0, 85.0]
+# Motions imported when no --motion is given (ninja-style); death art is opt-in.
+DEFAULT_MOTIONS = ("walk", "jump", "attack", "idle")
 # Unarmed V2 idle is a single held frame (see import_v2_jobs.build_sprite_frames_tres).
 SINGLE_IDLE_DURATION = 25.0
 
@@ -60,11 +63,11 @@ def build_tres(
     set_id: str,
     armed: set[str],
     durations: dict[str, list[float]],
-    idle_from_attack: int | None,
+    idle_from: tuple[str, int] | None,
 ) -> str:
     """Builds the SpriteFrames .tres. Motions in ``armed`` use the armed folder;
-    the rest point at the job's normal frames. ``idle_from_attack`` makes idle a
-    single held frame of the armed attack."""
+    the rest point at the job's normal frames. ``idle_from`` (motion, frame) makes
+    idle a single held frame of that motion."""
     ext_lines: list[str] = []
     id_map: dict[tuple[str, str, int], int] = {}
     next_id = 1
@@ -84,13 +87,18 @@ def build_tres(
         for dir_id, _ in DIRS:
             for f in range(6):
                 add(motion_id, dir_id, f, folder)
-    for dir_id, _ in DIRS:
-        for f in range(6):
-            add("die", dir_id, f, gender_id)  # unarmed death frames
 
     anims: list[str] = []
     for motion_id, _, loop, _ in MOTIONS:
         if motion_id == "idle" and "idle" not in armed:
+            # Held single-frame idle: a frame with the weapon in hand or, failing that,
+            # the first jump frame like the unarmed V2 sets.
+            src_motion, src_frame = idle_from if idle_from is not None else ("jump", 0)
+            for dir_id, _ in DIRS:
+                tex = id_map[(src_motion, dir_id, src_frame)]
+                anims.append(
+                    f'{{"frames": [{{"duration": {SINGLE_IDLE_DURATION:.1f}, "texture": ExtResource("{tex}")}}], "loop": true, "name": &"idle_{dir_id}", "speed": 100.0}}'
+                )
             continue
         for dir_id, _ in DIRS:
             frames = ", ".join(
@@ -100,21 +108,6 @@ def build_tres(
             anims.append(
                 f'{{"frames": [{frames}], "loop": {"true" if loop else "false"}, "name": &"{motion_id}_{dir_id}", "speed": 100.0}}'
             )
-    if "idle" not in armed:
-        # Held single-frame idle: an armed attack frame (weapon in hand) or, failing that,
-        # the first jump frame like the unarmed V2 sets.
-        src_motion, src_frame = ("attack", idle_from_attack) if idle_from_attack is not None else ("jump", 0)
-        for dir_id, _ in DIRS:
-            tex = id_map[(src_motion, dir_id, src_frame)]
-            anims.append(
-                f'{{"frames": [{{"duration": {SINGLE_IDLE_DURATION:.1f}, "texture": ExtResource("{tex}")}}], "loop": true, "name": &"idle_{dir_id}", "speed": 100.0}}'
-            )
-    for dir_id, _ in DIRS:
-        frames = ", ".join(
-            f'{{"duration": {DIE_DURATIONS[f]:.1f}, "texture": ExtResource("{id_map[("die", dir_id, f)]}")}}'
-            for f in range(6)
-        )
-        anims.append(f'{{"frames": [{frames}], "loop": false, "name": &"die_{dir_id}", "speed": 100.0}}')
 
     header = f'[gd_resource type="SpriteFrames" load_steps={next_id} format=3]\n\n'
     return f"{header}" + "\n".join(ext_lines) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
@@ -125,6 +118,13 @@ def _parse_durations(text: str) -> list[float]:
     if len(vals) != 6:
         raise SystemExit(f"Expected 6 comma-separated durations, got: {text}")
     return vals
+
+
+def _parse_idle_from(text: str) -> tuple[str, int]:
+    motion_id, _, frame = text.partition(":")
+    if not frame.isdigit() or int(frame) > 5:
+        raise SystemExit(f"Bad --idle-from '{text}' (expected MOTION:FRAME with frame 0-5)")
+    return motion_id, int(frame)
 
 
 def main() -> None:
@@ -142,7 +142,15 @@ def main() -> None:
         help="armed motion and its source folder name; repeatable. Default: all 4 motions (ninja-style).",
     )
     ap.add_argument("--attack-durations", default="", help="6 comma-separated attack frame durations")
-    ap.add_argument("--idle-from-attack", type=int, default=None, help="use this armed attack frame (0-5) as held idle")
+    ap.add_argument(
+        "--durations",
+        action="append",
+        default=[],
+        metavar="ID=D1,..,D6",
+        help="6 comma-separated frame durations (1 = 10 ms) for one motion; repeatable",
+    )
+    ap.add_argument("--idle-from-attack", type=int, default=None, help="same as --idle-from attack:N")
+    ap.add_argument("--idle-from", default="", metavar="MOTION:FRAME", help="hold this armed frame (0-5) as idle, e.g. jump:0")
     ap.add_argument("--out-root", type=Path, default=REPO_ROOT / "assets" / "characters" / "v2")
     args = ap.parse_args()
 
@@ -155,12 +163,20 @@ def main() -> None:
                 raise SystemExit(f"Bad --motion '{spec}' (ids: {motion_ids})")
             folders[mid] = folder
     else:
-        folders = {mid: (args.set_cn + cn if args.layout == "set-first" else cn) for mid, cn, _, _ in MOTIONS}
-    if args.idle_from_attack is not None and "attack" not in folders:
-        raise SystemExit("--idle-from-attack needs an armed attack motion")
+        folders = {mid: (args.set_cn + cn if args.layout == "set-first" else cn) for mid, cn, _, _ in MOTIONS if mid in DEFAULT_MOTIONS}
+    if args.idle_from_attack is not None:
+        args.idle_from = args.idle_from or f"attack:{args.idle_from_attack}"
+    idle_from = _parse_idle_from(args.idle_from) if args.idle_from else None
+    if idle_from is not None and ("idle" in folders or idle_from[0] not in folders):
+        raise SystemExit("--idle-from needs an armed source motion and no armed idle motion")
     durations = {mid: list(d) for mid, _, _, d in MOTIONS}
     if args.attack_durations:
         durations["attack"] = _parse_durations(args.attack_durations)
+    for spec in args.durations:
+        mid, _, vals = spec.partition("=")
+        if mid not in motion_ids:
+            raise SystemExit(f"Bad --durations '{spec}' (ids: {motion_ids})")
+        durations[mid] = _parse_durations(vals)
 
     total = 0
     for gender_id, gender_cn in GENDERS:
@@ -178,7 +194,7 @@ def main() -> None:
                     with Image.open(src) as im:
                         resize_clean(im, OUT_W, OUT_H).save(dst_dir / f"{motion_id}_{dir_id}_{f}.png", "PNG")
                     total += 1
-        tres = build_tres(args.job, gender_id, args.set, set(folders), durations, args.idle_from_attack)
+        tres = build_tres(args.job, gender_id, args.set, set(folders), durations, idle_from)
         (dst_dir / "sprite_frames.tres").write_text(tres, encoding="utf-8")
         print(f"Imported {args.job}/{gender_id}_{args.set} (armed: {', '.join(folders)})")
     print(f"DONE: {total} PNG frames")

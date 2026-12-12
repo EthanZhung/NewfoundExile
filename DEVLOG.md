@@ -29,6 +29,7 @@
 | **PR-10 — Phase 3 7 部位裝備快照、七品質、`I` 背包穿脫與古代特效靜態模式** | `EquipmentInstance`／`EquipmentGenerator`／`EquipmentTooltip`、14 把 V2 武器＋6 件全職防具飾品、7 部位裝備欄與非色彩品質徽章、古代漸層與 `reduced_ancient_vfx` 存檔開關，全套 1,265 checks（`verify_equipment_7slots.gd` 90/90，`gen_10k_equips_ms=55.65 ms`）與 Forward+ `PR10_LIVE_SMOKE` 21/21 PASS | 🔎 待審查（實作與驗證完成） |
 | **WP-002 — 武器手持優化：逐格手部錨點與七種握法** | V2 七職男女 2,128 格自動手部錨點（可手調覆寫）、武器跟隨每格動畫的手、單手／重武器／突刺／法杖／法書／槍械／投擲七種握法與攻擊動作、`verify_weapon_hold.gd` 128/128 | 🔎 待審查（待實機目視驗收） |
 | **WP-005 — 隱藏浮動武器、改用角色美術內建武器、戰士改名劍士** | 浮動手持武器圖層預設隱藏；魔法師／德魯伊改用持書／持杖新版 768 格；劍士新增揮劍動作組；「戰士」顯示名稱改「劍士」（ID 仍為 `warrior`） | REVIEW |
+| **WP-006 — 劍士、槍騎兵、機械師持武器動作接線** | 劍士待機／走路／跳躍全程持劍；槍騎兵持長槍、機械師持槍械（走路／跳躍／攻擊／死亡），共匯入 1,152 格；各職業武器共用一組動作（`DEC-325`） | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -416,3 +417,9 @@
 - **主要異動檔案**：新增 `tools/art_library.json`、`tools/art_paths.py`、`tools/art_paths.gd`、`tools/verify_art_paths.gd`；修改 `tools/` 下 9 支匯入腳本與 `run_all_checks.ps1`；文件 `CLAUDE.md`、`docs/ART_PIPELINE.md`。
 - **實作重點**：環境變數 `NEWFOUND_ART_ROOT` 優先，其次設定檔；輸出寫回目前專案；來源不齊時先停止，不刪除或覆蓋素材。
 - **驗證結果**：`verify_art_paths.gd` 50/50；全套 24 支功能測試 23 支 Exit 0，`verify_combat_math.gd` 僅效能門檻浮動（50.4 ms／上限 50 ms），單獨重跑 5 次皆 87/87。詳見 PROGRESS_LOG LOG-028，規則見 DEC-324。
+
+### 2026-12-12 — WP-006：劍士、槍騎兵、機械師持武器動作接線
+- **目標**：把素材庫已完成的持武器動作接進遊戲，解決劍士走動變空手、槍騎兵與機械師看不到武器。
+- **主要異動檔案**：`assets/characters/v2/warrior/{male,female}_sword/`、新增 `assets/characters/v2/lancer/{male,female}_spear/` 與 `mechanist/{male,female}_gun/`；`data/config/weapon_hold_styles.json`、`tools/import_armed_sets.py`、`tools/capture_weapon_poses.gd`；測試 `verify_armed_sets.gd`、`verify_weapon_hold.gd`、`verify_fist_overlay.gd`。
+- **實作重點**：遊戲程式不需修改，只加設定與素材；匯入腳本支援持武器死亡圖與自選待機影格；缺圖的動作以測試固定其代用來源。
+- **驗證結果**：三支武器相關測試 262/262、147/147、38/38；全套 23 支功能測試全部 Exit 0。 詳見 PROGRESS_LOG LOG-029，規則見 DEC-325。

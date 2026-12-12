@@ -13,6 +13,14 @@ var _failures := 0
 
 const DIRS8: Array[String] = ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
 const MOTIONS: Array[String] = ["idle", "walk", "jump", "attack", "die"]
+## WP-006: job -> armed set name, icons it covers, motions that must use the armed art (the
+## others fall back to the job's normal frames) and the idle frame count / idle source file.
+const EXPECTED := {
+	"ninja": {"name": "dagger", "icons": ["weapon_ninja_dagger"], "armed": ["idle", "walk", "jump", "attack"], "idle_frames": 6, "idle_src": "idle_%s_0"},
+	"warrior": {"name": "sword", "icons": ["weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer"], "armed": ["idle", "walk", "jump", "attack"], "idle_frames": 6, "idle_src": "idle_%s_0"},
+	"lancer": {"name": "spear", "icons": ["weapon_lancer_lance", "weapon_lancer_spear"], "armed": ["idle", "walk", "jump", "attack", "die"], "idle_frames": 1, "idle_src": "jump_%s_0"},
+	"mechanist": {"name": "gun", "icons": ["weapon_mechanist_pistol", "weapon_mechanist_cannon", "weapon_mechanist_smg"], "armed": ["idle", "walk", "jump", "attack", "die"], "idle_frames": 1, "idle_src": "attack_%s_0"},
+}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -34,6 +42,7 @@ func _run() -> void:
 	WeaponHoldStyles = load("res://scripts/equipment/weapon_hold_styles.gd")
 	WeaponHoldStyles.reload()
 	_check_config()
+	_check_sources()
 	await _check_runtime()
 	await _check_bot()
 	print("VERIFY_ARMED_SETS %d checks, %d failures" % [_checks, _failures])
@@ -41,14 +50,13 @@ func _run() -> void:
 
 func _check_config() -> void:
 	var sets: Dictionary = WeaponHoldStyles.get_config().get("armed_sets", {})
-	_check(sets.has("ninja"), "armed_sets has ninja")
 	_check(not WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_dagger").is_empty(), "ninja dagger -> armed set")
 	_check(WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_shuriken").is_empty(), "ninja shuriken keeps the overlay")
 	_check(WeaponHoldStyles.armed_set_for("warrior", "weapon_ninja_dagger").is_empty(), "armed sets are per job")
-	# WP-005: 劍士 sword swing set covers the warrior's class / job weapons.
-	_check(sets.has("warrior"), "armed_sets has warrior (劍士)")
-	for icon in ["weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer"]:
-		_check(str(WeaponHoldStyles.armed_set_for("warrior", icon).get("name", "")) == "sword", "warrior %s -> sword set" % icon)
+	# WP-005 / WP-006: each job's set covers all its class / job weapons.
+	for job: String in EXPECTED.keys():
+		for icon: String in EXPECTED[job]["icons"]:
+			_check(str(WeaponHoldStyles.armed_set_for(job, icon).get("name", "")) == EXPECTED[job]["name"], "%s %s -> %s set" % [job, icon, EXPECTED[job]["name"]])
 	_check(WeaponHoldStyles.armed_set_for("lancer", "weapon_warrior_greatsword").is_empty(), "lancer has no sword set")
 	for job: String in sets.keys():
 		if job.begins_with("_") or not (sets[job] is Array):
@@ -80,6 +88,32 @@ func _check_config() -> void:
 				_check(sf.get_animation_loop("walk_s") and sf.get_animation_loop("idle_s"), "%s walk/idle loop" % tag)
 				_check(not sf.get_animation_loop("attack_s") and not sf.get_animation_loop("die_s"), "%s attack/die play once" % tag)
 
+## WP-006: armed motions really come from the armed folder; only motions without art fall back.
+func _check_sources() -> void:
+	for job: String in EXPECTED.keys():
+		var exp: Dictionary = EXPECTED[job]
+		for gender in ["male", "female"]:
+			var base := "res://assets/characters/v2/%s/%s" % [job, gender]
+			var sf: SpriteFrames = PixelArt.get_armed_sprite_frames("res://assets/characters/v2/%s/%%s_%s/sprite_frames.tres" % [job, exp["name"]], gender)
+			if sf == null:
+				_check(false, "%s/%s armed frames load" % [job, gender])
+				continue
+			for m in MOTIONS:
+				var folder: String = "%s_%s/" % [base, exp["name"]] if m in exp["armed"] else base + "/"
+				var wrong := 0
+				var order := 0
+				for d in DIRS8:
+					var anim := "%s_%s" % [m, d]
+					for i in sf.get_frame_count(anim):
+						var path := sf.get_frame_texture(anim, i).resource_path
+						if not path.begins_with(folder):
+							wrong += 1
+						var want: String = "%s_%d" % [anim, i] if m != "idle" else str(exp["idle_src"] % d).trim_suffix("_0") + "_%d" % i
+						if path.get_file().get_basename() != want:
+							order += 1
+				_check(wrong == 0 and order == 0, "%s/%s %s uses %s (wrong folder %d, wrong frame %d)" % [job, gender, m, folder.get_file() if folder.get_file() != "" else folder.trim_suffix("/").get_file(), wrong, order])
+			_check(sf.get_frame_count("idle_s") == int(exp["idle_frames"]), "%s/%s idle has %d frame(s)" % [job, gender, exp["idle_frames"]])
+
 func _check_runtime() -> void:
 	var scene: PackedScene = load("res://scenes/player.tscn")
 	# [job, equipped weapon id ("" = class default), expect armed]
@@ -89,7 +123,13 @@ func _check_runtime() -> void:
 		["ninja", "weapon_ninja_shuriken", false],
 		["warrior", "", true],
 		["warrior", "weapon_warrior_greataxe", true],
-		["lancer", "", false],
+		["lancer", "", true],
+		["lancer", "weapon_lancer_spear", true],
+		["mechanist", "", true],
+		["mechanist", "weapon_mechanist_cannon", true],
+		["mechanist", "weapon_mechanist_smg", true],
+		["novice", "starter_lancer", false],
+		["novice", "starter_mechanist", false],
 	]
 	for c in cases:
 		for gender in ["male", "female"]:
@@ -117,7 +157,7 @@ func _check_runtime() -> void:
 			_check(armed == c[2], "%s armed set = %s" % [tag, c[2]])
 			if c[2]:
 				_check(tool_sprite == null or not tool_sprite.visible, "%s floating weapon hidden" % tag)
-				var set_name := "dagger" if c[0] == "ninja" else "sword"
+				var set_name: String = EXPECTED[c[0]]["name"]
 				_check(str(spr.sprite_frames.resource_path).contains("_" + set_name), "%s body uses the %s frames" % [tag, set_name])
 				_check(spr.sprite_frames.has_animation("idle_s") and spr.sprite_frames.get_frame_count("attack_s") == 6, "%s armed idle + attack present" % tag)
 				var tint: Color = p.call("_armed_swing_tint")
@@ -130,28 +170,36 @@ func _check_runtime() -> void:
 				p.selected_slot = 0
 				p.call("_apply_character_frames", false)
 				_check(bool(p.call("is_using_armed_set")), "%s back to weapon -> armed frames" % tag)
+				# WP-006: the weapon stays in hand for the whole cycle, including death art if any.
+				p.call("_apply_hp_loss", 999999, Vector2.ZERO)
+				var die_path := spr.sprite_frames.get_frame_texture(spr.animation, 5).resource_path
+				_check(str(spr.animation) == "die_s" and die_path.contains("_%s/" % set_name) == ("die" in EXPECTED[c[0]]["armed"]),
+					"%s death plays %s" % [tag, die_path.trim_prefix("res://assets/characters/v2/")])
 			else:
-				var rp := str(spr.sprite_frames.resource_path)
-				_check(not rp.contains("_dagger") and not rp.contains("_sword"), "%s keeps normal frames" % tag)
+				_check(not _is_armed_path(str(spr.sprite_frames.resource_path)), "%s keeps normal frames" % tag)
 			p.queue_free()
 			await process_frame
+
+func _is_armed_path(path: String) -> bool:
+	for job: String in EXPECTED.keys():
+		if path.contains("_%s/" % EXPECTED[job]["name"]):
+			return true
+	return false
 
 func _check_bot() -> void:
 	# Not added to the tree (bot _ready needs a world); only the frame selection is checked.
 	var bot := CharacterBody2D.new()
 	bot.set_script(load("res://scripts/bot_adventurer.gd"))
-	bot.set("job_id", "ninja")
 	bot.set("gender", "female")
 	var spr := AnimatedSprite2D.new()
 	bot.set("_sprite", spr)
+	for job: String in EXPECTED.keys():
+		bot.set("job_id", job)
+		bot.call("_apply_character_frames")
+		_check(spr.sprite_frames != null and str(spr.sprite_frames.resource_path).contains("female_%s/" % EXPECTED[job]["name"]), "%s bot uses the %s set" % [job, EXPECTED[job]["name"]])
+	bot.set("job_id", "mage")
 	bot.call("_apply_character_frames")
-	_check(spr.sprite_frames != null and str(spr.sprite_frames.resource_path).contains("female_dagger"), "ninja bot uses the dagger set")
-	bot.set("job_id", "warrior")
-	bot.call("_apply_character_frames")
-	_check(str(spr.sprite_frames.resource_path).contains("female_sword"), "warrior (劍士) bot uses the sword set")
-	bot.set("job_id", "lancer")
-	bot.call("_apply_character_frames")
-	_check(not str(spr.sprite_frames.resource_path).contains("_dagger") and not str(spr.sprite_frames.resource_path).contains("_sword"), "lancer bot keeps its frames")
+	_check(not _is_armed_path(str(spr.sprite_frames.resource_path)), "mage bot keeps its frames")
 	spr.free()
 	bot.free()
 	await process_frame
