@@ -187,6 +187,8 @@ func _attack(target: Node2D) -> void:
 		fx.set_script(SkillEffectScript)
 		fx.mode = "projectile"
 		fx.color = col
+		if summon_kind == "mechanist_bot":
+			fx.vfx_id = "SK-MEC-01"
 		fx.speed = SkillDataScript.rt_float("projectile_speed_px_s", 560.0)
 		fx.target_ref = weakref(target)
 		fx.target_point = target.global_position

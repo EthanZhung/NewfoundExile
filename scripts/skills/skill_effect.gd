@@ -10,11 +10,21 @@ extends Node2D
 ##   "delayed"    - telegraph circle for `delay`, then calls on_wave(pos, wave_index) `waves` times.
 ##   "tornado"    - seeks the nearest enemy, calls on_tick(pos) every `interval`, `ticks` times.
 ##   "zone"       - visual only: a persistent area marker for `duration` seconds.
+##
+## SK-VFX-01: when the skill has sprite art, the art is drawn by SkillVfx nodes and this node only
+## keeps the logic plus a faint outline of the real hit area (`strength` < 1).
+
+const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 
 var mode: String = "flash"
 var color: Color = Color("#38bdf8")
 var radius: float = 40.0
 var duration: float = 0.3
+## Opacity multiplier of the vector drawing.
+var strength: float = 1.0
+## Skill whose "missile" / "impact" art a projectile uses ("" = vector dot).
+var vfx_id: String = ""
+var _missile: Node2D = null
 ## flash
 var flash_shape: String = "ring" # ring | cone | line
 var cone_dir: Vector2 = Vector2.RIGHT
@@ -51,6 +61,8 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_start = global_position
 	_tick_timer = interval
+	if mode == "projectile" and not vfx_id.is_empty():
+		_missile = SkillVfxScript.play(self, vfx_id, "missile", Vector2.ZERO, {"loop": true, "dir": target_point - _start})
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:
@@ -85,6 +97,8 @@ func _step_projectile(delta: float) -> void:
 	if lob_time > 0.0:
 		var k := clampf(_t / lob_time, 0.0, 1.0)
 		global_position = _start.lerp(dest, k)
+		if _missile != null:
+			_missile.position = Vector2(0, _lob_lift(k))
 		if k >= 1.0:
 			_arrive(tgt, dest)
 		return
@@ -96,7 +110,12 @@ func _step_projectile(delta: float) -> void:
 	else:
 		global_position += to.normalized() * step
 
+static func _lob_lift(k: float) -> float:
+	return -sin(k * PI) * 46.0
+
 func _arrive(tgt: Node2D, pos: Vector2) -> void:
+	if _missile != null and lob_time <= 0.0: # a lobbed shot explodes through on_arrive instead
+		SkillVfxScript.play(get_parent(), vfx_id, "impact", pos + Vector2(0, -12), {"dir": pos - _start})
 	if on_arrive.is_valid():
 		on_arrive.call(tgt, pos)
 	_finish()
@@ -144,7 +163,7 @@ func _draw() -> void:
 	match mode:
 		"flash":
 			var k := clampf(_t / maxf(0.01, duration), 0.0, 1.0)
-			var a := 1.0 - k
+			var a := (1.0 - k) * strength
 			match flash_shape:
 				"cone":
 					var r := radius * (0.55 + 0.45 * k)
@@ -164,30 +183,34 @@ func _draw() -> void:
 		"projectile":
 			if lob_time > 0.0:
 				var k2 := clampf(_t / lob_time, 0.0, 1.0)
-				var lift := -sin(k2 * PI) * 46.0
+				var lift := _lob_lift(k2)
 				draw_circle(Vector2(0, 0), 4.0, Color(0, 0, 0, 0.3))
-				draw_circle(Vector2(0, lift), 6.0, color)
+				if _missile == null:
+					draw_circle(Vector2(0, lift), 6.0, color)
 				draw_arc(target_point - global_position, radius, 0.0, TAU, 32, Color(color, 0.55), 2.0)
-			else:
+			elif _missile == null:
 				draw_circle(Vector2.ZERO, 5.0, color)
 				draw_circle(Vector2.ZERO, 2.5, Color.WHITE)
 		"delayed":
 			var tele := clampf(_t / maxf(0.01, delay), 0.0, 1.0)
 			if _waves_done == 0:
-				draw_circle(Vector2.ZERO, radius, Color(color, 0.12 + 0.18 * tele))
-				draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(color, 0.9), 2.5)
-				draw_arc(Vector2.ZERO, radius * tele, 0.0, TAU, 48, Color(color, 0.7), 2.0)
+				draw_circle(Vector2.ZERO, radius, Color(color, (0.12 + 0.18 * tele) * strength))
+				draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(color, 0.9 * strength), 2.5)
+				draw_arc(Vector2.ZERO, radius * tele, 0.0, TAU, 48, Color(color, 0.7 * strength), 2.0)
 			else:
 				var since := _t - (delay + wave_interval * (_waves_done - 1))
 				var fade := clampf(1.0 - since / 0.25, 0.0, 1.0)
-				draw_circle(Vector2.ZERO, radius, Color(color, 0.35 * fade))
-				draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(1, 1, 1, 0.8 * fade), 3.0)
+				draw_circle(Vector2.ZERO, radius, Color(color, 0.35 * fade * strength))
+				draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(1, 1, 1, 0.8 * fade * strength), 3.0)
 		"tornado":
+			if strength < 1.0:
+				draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(color, 0.8 * strength), 2.0)
+				return
 			for i in range(3):
 				var rr := radius * (0.45 + 0.25 * float(i))
 				var spin := _t * (9.0 - float(i) * 2.0)
 				draw_arc(Vector2(0, -6.0 * float(i)), rr, spin, spin + PI * 1.4, 18, Color(color, 0.85 - 0.2 * float(i)), 3.0)
 		"zone":
-			var a3 := clampf(1.0 - (_t - duration + 0.4) / 0.4, 0.0, 1.0)
+			var a3 := clampf(1.0 - (_t - duration + 0.4) / 0.4, 0.0, 1.0) * strength
 			draw_circle(Vector2.ZERO, radius, Color(color, 0.14 * a3))
 			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(color, 0.6 * a3), 2.0)

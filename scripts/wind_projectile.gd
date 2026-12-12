@@ -1,5 +1,7 @@
 extends Node2D
 
+const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
+
 var direction: Vector2 = Vector2.RIGHT
 var speed: float = 430.0
 var max_range: float = 235.0
@@ -11,6 +13,8 @@ var skill_mult: float = 1.0
 ## Optional: called as on_hit.call(enemy, result) after a hit that landed (basic-attack skills
 ## use it for on-hit effects such as SK-MAG-01's freeze roll).
 var on_hit: Callable = Callable()
+## Basic-attack skill whose sprite art replaces the wind bolt ("" = wind bolt). Set before _ready.
+var vfx_id: String = ""
 var world_ref: Node2D = null
 var visual_offset := Vector2.ZERO
 
@@ -46,6 +50,11 @@ func _ready() -> void:
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_sprite.material = unshaded
 	add_child(_sprite)
+	if SkillVfxScript.has_entry(vfx_id, "missile"):
+		_sprite.visible = false
+		var art := SkillVfxScript.play(self, vfx_id, "missile", visual_offset, {"loop": true, "dir": direction})
+		if is_crit:
+			art.scale = Vector2(1.25, 1.25)
 
 	if _enable_light:
 		var light := PointLight2D.new()
@@ -118,4 +127,6 @@ func _burst_and_free() -> void:
 	var show_particles := _enable_light or (is_instance_valid(player) and player.global_position.distance_to(global_position) <= 450.0)
 	if show_particles and is_instance_valid(world_ref) and world_ref.has_method("_spawn_hit_particles"):
 		world_ref._spawn_hit_particles(global_position, Color("#7dd3fc"))
+	if not vfx_id.is_empty():
+		SkillVfxScript.play(get_parent(), vfx_id, "impact", global_position + visual_offset, {"dir": direction})
 	queue_free()

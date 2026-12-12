@@ -907,6 +907,8 @@ func _test_interrupts_and_scene_change() -> void:
 
 func _test_hud() -> void:
 	await _setup_job("warrior", 2)
+	# process_frame fires before the HUD runs its own _process, so one frame is not enough.
+	await process_frame
 	await process_frame
 	var ui: Dictionary = hud.get("_engine_slot_ui")
 	_check(ui.has("w") and ui.has("e") and ui.has("r"), "HUD builds W/E/R skill slots")

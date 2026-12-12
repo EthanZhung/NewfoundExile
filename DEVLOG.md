@@ -361,3 +361,9 @@
 - **主要異動檔案**：`data/config/skills_config.json`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/wind_projectile.gd`、`scripts/skills/skill_executor.gd`、`tools/verify_engine_skills.gd`。
 - **實作重點**：`engine_slots` 加入 `Q`，初心者保留舊「鼓舞衝刺」；`Q` 與 `W/E/R` 共用施放檢查與冷卻；魔法彈／冰霜彈射程 280 px，冰霜彈 10% 冰凍 2 秒、BOSS 減半；HUD `Q` 面板顯示新技能冷卻；影分身依 `sync_slots` 協同普攻與 `Q`。
 - **驗證結果**：`verify_engine_skills.gd` 206/206；全套 18 支腳本 17 支 Exit 0，`verify_combat_math.gd` 僅效能門檻浮動，單獨重跑 87/87。詳見 PROGRESS_LOG LOG-022，暫定規則見 DEC-316。
+
+### 2026-12-12 — SK-VFX-01：26 招正式戰鬥特效
+- **目標**：把 26 招技能的程式繪製圓圈／直線換成已完成的正式像素特效，不改傷害、冷卻與範圍。
+- **主要異動檔案**：新增 `assets/vfx/skills/`（39 張圖集）、`data/config/skill_vfx.json`、`data/config/skill_vfx_clips.json`、`scripts/skills/skill_vfx.gd`、`tools/import_skill_vfx.py`、`tools/verify_skill_vfx.gd`、`tools/capture_skill_vfx.gd`；修改 `scripts/skills/skill_executor.gd`、`skill_effect.gd`、`skill_summon.gd`、`scripts/wind_projectile.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`。
+- **實作重點**：特效大小跟著技能範圍縮放；轟炸、隕石、神聖之光的爆炸格對齊傷害時間；缺圖時退回原本繪製。
+- **驗證結果**：詳見 PROGRESS_LOG LOG-023，暫定規則見 DEC-317。
