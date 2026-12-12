@@ -16,6 +16,7 @@ const MOTIONS: Array[String] = ["idle", "walk", "jump", "attack", "die"]
 ## WP-006: job -> armed set name, icons it covers, motions that must use the armed art (the
 ## others fall back to the job's normal frames) and the idle frame count / idle source file.
 const EXPECTED := {
+	"novice": {"name": "dagger", "icons": ["weapon_warrior_greatsword", "weapon_ninja_dagger", "weapon_lancer_lance"], "armed": ["idle", "walk", "jump", "attack"], "idle_frames": 1, "idle_src": "jump_%s_0"},
 	"ninja": {"name": "dagger", "icons": ["weapon_ninja_dagger"], "armed": ["idle", "walk", "jump", "attack"], "idle_frames": 6, "idle_src": "idle_%s_0"},
 	"warrior": {"name": "sword", "icons": ["weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer"], "armed": ["idle", "walk", "jump", "attack"], "idle_frames": 6, "idle_src": "idle_%s_0"},
 	"lancer": {"name": "spear", "icons": ["weapon_lancer_lance", "weapon_lancer_spear"], "armed": ["idle", "walk", "jump", "attack", "die"], "idle_frames": 1, "idle_src": "jump_%s_0"},
@@ -58,6 +59,14 @@ func _check_config() -> void:
 		for icon: String in EXPECTED[job]["icons"]:
 			_check(str(WeaponHoldStyles.armed_set_for(job, icon).get("name", "")) == EXPECTED[job]["name"], "%s %s -> %s set" % [job, icon, EXPECTED[job]["name"]])
 	_check(WeaponHoldStyles.armed_set_for("lancer", "weapon_warrior_greatsword").is_empty(), "lancer has no sword set")
+	# WP-007: every starter weapon a novice can choose shows the knife; only melee ones slash.
+	var item_db: Node = root.get_node("ItemDB")
+	for wid: String in item_db.STARTER_WEAPON_IDS:
+		var info: Dictionary = item_db.get_item(wid)
+		var starter_set: Dictionary = WeaponHoldStyles.armed_set_for("novice", str(info["icon"]))
+		_check(str(starter_set.get("frames", "")).contains("novice/%s_dagger/"), "novice %s -> knife art" % wid)
+		_check(bool(starter_set.get("swing_arc", false)) != bool(info.get("ranged", false)), "novice %s slash arc only when melee" % wid)
+	_check(WeaponHoldStyles.armed_set_for("novice", "class_unarmed").is_empty(), "bare-handed novice stays bare-handed")
 	for job: String in sets.keys():
 		if job.begins_with("_") or not (sets[job] is Array):
 			continue
@@ -128,8 +137,10 @@ func _check_runtime() -> void:
 		["mechanist", "", true],
 		["mechanist", "weapon_mechanist_cannon", true],
 		["mechanist", "weapon_mechanist_smg", true],
-		["novice", "starter_lancer", false],
-		["novice", "starter_mechanist", false],
+		["novice", "", false],
+		["novice", "starter_warrior", true],
+		["novice", "starter_lancer", true],
+		["novice", "starter_mechanist", true],
 	]
 	for c in cases:
 		for gender in ["male", "female"]:
@@ -194,6 +205,8 @@ func _check_bot() -> void:
 	var spr := AnimatedSprite2D.new()
 	bot.set("_sprite", spr)
 	for job: String in EXPECTED.keys():
+		if job == "novice":
+			continue # novice bots fight bare-handed (class_unarmed)
 		bot.set("job_id", job)
 		bot.call("_apply_character_frames")
 		_check(spr.sprite_frames != null and str(spr.sprite_frames.resource_path).contains("female_%s/" % EXPECTED[job]["name"]), "%s bot uses the %s set" % [job, EXPECTED[job]["name"]])

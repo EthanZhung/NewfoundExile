@@ -14,7 +14,7 @@ game can move the projectile itself. Placement (anchor, scale, layer) is NOT her
 hand in data/config/skill_vfx.json.
 
 Usage:
-    python tools/import_skill_vfx.py "D:/Gemini/遊戲素材/技能/戰鬥特效"
+    python tools/import_skill_vfx.py [<src_root>]      default: 技能/戰鬥特效 in the art library (tools/art_paths.py)
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+from art_paths import art_dir
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "assets" / "vfx" / "skills"
@@ -77,9 +79,9 @@ def pack(name: str, frames: list[np.ndarray]) -> dict:
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         raise SystemExit(__doc__)
-    src = Path(sys.argv[1])
+    src = art_dir(sys.argv[1] if len(sys.argv) > 1 else "技能/戰鬥特效")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     clips: dict[str, dict] = {}
     for spec_path in sorted(src.glob("*/SK-*/技能規格.json"), key=lambda p: p.parent.name):

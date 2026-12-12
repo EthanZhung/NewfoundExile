@@ -22,6 +22,7 @@ const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
 const AutoBattlePanelScript = preload("res://scripts/ui/auto_battle_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const TUTORIAL_KEYS := {
@@ -103,7 +104,6 @@ var _selected_lbl: Label
 var _hotbar_boxes: Array[PanelContainer] = []
 var _hotbar_icons: Array[TextureRect] = []
 var _hotbar_counts: Array[Label] = []
-var _hotbar_badges: Array[Label] = []
 var _skill_panel: PanelContainer
 var _skill_btn: Button
 var _skill_key_lbl: Label
@@ -120,7 +120,6 @@ var _bag_grid: GridContainer
 var _bag_boxes: Array[PanelContainer] = []
 var _bag_icons: Array[TextureRect] = []
 var _bag_counts: Array[Label] = []
-var _bag_badges: Array[Label] = []
 
 var _minimap_rect: TextureRect
 var _minimap_img: Image
@@ -171,6 +170,7 @@ var _instructor_job_weapon: TextureRect
 var _instructor_job_info: Label
 var _instructor_advance_btn: Button
 var _travel_panel: PanelContainer
+var _debug_panel: PanelContainer # debug builds only
 var _travel_title: Label
 var _travel_subtitle: Label
 var _travel_grid: GridContainer
@@ -303,6 +303,9 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("toggle_world_map") and _world_map_panel.visible:
 				close_panels()
 				get_viewport().set_input_as_handled()
+			elif event.keycode == KEY_F10 and _debug_panel != null and _debug_panel.visible:
+				close_panels()
+				get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("toggle_backpack"):
 			_set_panel(_backpack_panel)
@@ -319,6 +322,8 @@ func _input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F9 and OS.is_debug_build():
 			player_ref.gain_exp(player_ref.get_exp_to_next() - player_ref.exp)
 			show_toast("【測試】已提升等級至 Lv.%d" % player_ref.level)
+		elif event.keycode == KEY_F10 and _debug_panel != null:
+			_set_panel(_debug_panel)
 		else:
 			return
 		get_viewport().set_input_as_handled()
@@ -549,7 +554,7 @@ func _set_panel(panel: PanelContainer) -> void:
 	var leaving_dialogue := _dialogue_panel.visible and panel != _dialogue_panel
 	if panel != _keybind_panel:
 		_rebinding_action = ""
-	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel, _world_map_panel]:
+	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel, _world_map_panel, _debug_panel]:
 		if entry != null:
 			entry.visible = entry == panel
 	_shade.visible = panel != null
@@ -906,8 +911,6 @@ func _apply_ancient_colors() -> void:
 		if not slot.is_empty() and str(slot.get("rarity", "")) == "ancient":
 			var border_col := Color("#facc15") if idx == _selected_bag_slot else col
 			_set_panel_border_color(_bag_boxes[idx], border_col)
-			if idx < _bag_badges.size():
-				_bag_badges[idx].add_theme_color_override("font_color", col)
 	if _equip_tooltip != null and _equip_tooltip.is_showing_ancient():
 		_equip_tooltip.update_ancient_tint(_ancient_anim_time, reduced_ancient_vfx)
 
@@ -1049,6 +1052,11 @@ func _build_ui() -> void:
 	_auto_cfg_btn = _action_button(auto_row, "掛機設定", _on_auto_settings_pressed)
 	_auto_cfg_btn.add_theme_font_size_override("font_size", 14)
 	_style_button(_auto_cfg_btn, Color("#1e1b2e"), Color("#2a2640"), Color("#a78bfa"))
+	if OS.is_debug_build():
+		var debug_btn := _action_button(auto_row, "測試 (F10)", func(): _set_panel(_debug_panel))
+		debug_btn.name = "DebugToolsButton"
+		debug_btn.add_theme_font_size_override("font_size", 14)
+		_style_button(debug_btn, Color("#2a1b24"), Color("#452735"), Color("#fb7185"))
 	_auto_panel = AutoBattlePanelScript.new()
 	root.add_child(_auto_panel)
 	_auto_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
@@ -1242,7 +1250,6 @@ func _build_ui() -> void:
 		_hotbar_boxes.append(slot_data["box"])
 		_hotbar_icons.append(slot_data["icon"])
 		_hotbar_counts.append(slot_data["count"])
-		_hotbar_badges.append(slot_data["badge"])
 
 	_skill_panel = PanelContainer.new()
 	_skill_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -1412,6 +1419,8 @@ func _build_ui() -> void:
 	_build_keybind_panel(root)
 	_build_onboarding_dialogue(root)
 	_build_travel_panel(root)
+	if OS.is_debug_build():
+		_build_debug_panel(root)
 	_build_teleport_overlay(root)
 	refresh_keybind_labels()
 
@@ -1810,6 +1819,38 @@ func _on_instructor_advance_pressed() -> void:
 	if target_job != "" and player_ref.advance_job(target_job):
 		close_panels()
 
+func _build_debug_panel(root: Control) -> void:
+	_debug_panel = _new_panel(root, Vector2(330, 136))
+	_debug_panel.name = "DebugPanel"
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	_debug_panel.add_child(body)
+	var head := HBoxContainer.new()
+	body.add_child(head)
+	_onboarding_label(head, "測試工具", 24, Color("#f8fafc")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(_action_button(head, "關閉 (Esc)", close_panels), Color("#2a1b24"), Color("#452735"), Color("#fb7185"))
+	var level := JobSystemScript.get_tier_required_level(JobSystemScript.MAX_TIER)
+	_onboarding_label(body, "會直接改變目前角色並自動存檔，建議用測試角色。", 15, Color("#fda4af"))
+	var level_btn := _onboarding_button(body, "只升到 Lv.%d（不轉職）" % level, _on_debug_max_out.bind(""), Color("#facc15"))
+	level_btn.name = "DebugLevel"
+	_onboarding_label(body, "升到 Lv.%d 並完成四轉：" % level, 16, Color("#cbd5e1"))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	body.add_child(grid)
+	for job: String in JobSystemScript.ADVANCED_JOBS:
+		var btn := _onboarding_button(grid, str(JobSystemScript.get_job_data(job).get("name", job)), _on_debug_max_out.bind(job), Color("#67e8f9"))
+		btn.name = "DebugJob_" + job
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func _on_debug_max_out(job: String) -> void:
+	if player_ref.debug_max_out(job):
+		close_panels()
+		show_toast("【測試】%s" % player_ref.get_display_title())
+	else:
+		show_toast("【測試】無法變更：角色已倒下，或背包已滿放不下原本的武器。")
+
 func _build_travel_panel(root: Control) -> void:
 	_travel_panel = _new_panel(root, Vector2(525, 315))
 	_travel_panel.name = "TravelPanel"
@@ -2018,16 +2059,6 @@ func _make_slot_box(slot_idx: int, is_hotbar: bool, inventory: bool = false) -> 
 	cnt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(cnt)
 
-	var badge := Label.new()
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	badge.add_theme_font_size_override("font_size", 11)
-	badge.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
-	badge.add_theme_constant_override("shadow_offset_x", 1)
-	badge.add_theme_constant_override("shadow_offset_y", 1)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(badge)
-
 	if is_hotbar:
 		var num := Label.new()
 		if slot_idx == 0:
@@ -2044,7 +2075,7 @@ func _make_slot_box(slot_idx: int, is_hotbar: bool, inventory: bool = false) -> 
 		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(num)
 
-	return {"box": box, "icon": icon, "count": cnt, "badge": badge}
+	return {"box": box, "icon": icon, "count": cnt}
 
 func _get_slot0_display_entry() -> Dictionary:
 	var eq_wpn: Dictionary = player_ref.get_equipped_item("weapon") if player_ref.has_method("get_equipped_item") else {}
@@ -2060,7 +2091,7 @@ func _refresh_all() -> void:
 	_has_visible_ancient = false
 	for i in range(8):
 		var display_slot: Dictionary = _get_slot0_display_entry() if i == 0 else player_ref.slots[i]
-		_update_slot_visual(display_slot, _hotbar_icons[i], _hotbar_counts[i], _hotbar_badges[i])
+		_update_slot_visual(display_slot, _hotbar_icons[i], _hotbar_counts[i])
 		var is_locked: bool = (player_ref.has_method("is_locked_slot") and player_ref.is_locked_slot(i)) or (i == 0)
 		var is_sel: bool = (i == player_ref.selected_slot)
 		var is_eq := EquipmentInstance.is_equipment_entry(display_slot)
@@ -2082,8 +2113,7 @@ func _refresh_all() -> void:
 
 	for idx in range(_bag_boxes.size()):
 		var slot: Dictionary = _get_slot0_display_entry() if idx == 0 else player_ref.slots[idx]
-		var badge_lbl: Label = _bag_badges[idx] if idx < _bag_badges.size() else null
-		_update_slot_visual(slot, _bag_icons[idx], _bag_counts[idx], badge_lbl)
+		_update_slot_visual(slot, _bag_icons[idx], _bag_counts[idx])
 		var is_eq := EquipmentInstance.is_equipment_entry(slot)
 		if is_eq and str(slot.get("rarity", "")) == "ancient":
 			_has_visible_ancient = true
@@ -2137,6 +2167,14 @@ func _refresh_all() -> void:
 			_goal_lbl.text = "六座城門通往六座村莊；廣場南側有倉庫與補給。"
 		elif not village.is_empty():
 			_goal_lbl.text = "向%s請教或轉職，或從傳送門前往地下城。" % village.instructor_name
+		elif not Registry.wild(scene_id).is_empty():
+			var enc := EnemyDataScript.encounter(scene_id)
+			var goal := "擊敗這裡的怪物，或從入口傳送門返回%s。"
+			if not (enc.get("bosses", []) as Array).is_empty():
+				goal = "討伐這裡的 BOSS，或從入口傳送門返回%s。"
+			elif (enc.get("monsters", []) as Array).is_empty():
+				goal = "BOSS 尚未登場，可從入口傳送門返回%s。"
+			_goal_lbl.text = goal % Registry.scene(Registry.wild(scene_id).previous).display_name
 		elif world_ref.core_is_active:
 			_goal_lbl.text = "風晶聖殿：遠古核心共鳴守護中！" if is_sky else "遠古核心：已覺醒！(地心守護啟用中)"
 		else:
@@ -2163,6 +2201,7 @@ func _refresh_equipment_slots() -> void:
 		if equipped.is_empty():
 			ic.texture = PixelArt.get_tex(EquipmentInstance.get_slot_placeholder_icon(slot_key))
 			ic.modulate = Color(0.55, 0.62, 0.72, 0.35)
+			_set_rarity_art(ic, "")
 			nm.text = "%s：未穿戴" % slot_label
 			nm.add_theme_color_override("font_color", Color("#64748b"))
 			badge.text = ""
@@ -2176,6 +2215,7 @@ func _refresh_equipment_slots() -> void:
 			var rarity_col := EquipmentInstance.get_display_color(rarity_id, _ancient_anim_time, reduced_ancient_vfx)
 			ic.texture = PixelArt.get_tex(str(info.get("icon", EquipmentInstance.get_slot_placeholder_icon(slot_key))))
 			ic.modulate = Color.WHITE
+			_set_rarity_art(ic, rarity_id)
 			var lv := maxi(0, int(equipped.get("level", 1)))
 			nm.text = "%s｜Lv.%d %s" % [slot_label, lv, str(info.get("name", tid))]
 			nm.add_theme_color_override("font_color", rarity_col)
@@ -2183,24 +2223,42 @@ func _refresh_equipment_slots() -> void:
 			badge.add_theme_color_override("font_color", rarity_col)
 			_style_panel(box, Color(0.11, 0.15, 0.24, 0.96), Color("#facc15") if is_selected else rarity_col, 2, 6, 6, 4)
 
-func _update_slot_visual(slot: Dictionary, icon: TextureRect, cnt: Label, badge: Label = null) -> void:
+## Quality frame and badge art on an item icon; an empty rarity hides both.
+func _set_rarity_art(icon: TextureRect, rarity_id: String) -> void:
+	for kind: String in ["frame", "badge"]:
+		var art := icon.get_node_or_null("Rarity_" + kind) as TextureRect
+		if rarity_id == "":
+			if art != null:
+				art.visible = false
+			continue
+		if art == null:
+			art = TextureRect.new()
+			art.name = "Rarity_" + kind
+			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if kind == "frame":
+				art.set_anchors_preset(Control.PRESET_FULL_RECT)
+			else:
+				art.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+				art.offset_right = 16
+				art.offset_top = -16
+			icon.add_child(art)
+		art.texture = PixelArt.get_tex("rarity_%s_%s" % [kind, rarity_id])
+		art.visible = true
+
+func _update_slot_visual(slot: Dictionary, icon: TextureRect, cnt: Label) -> void:
+	var is_equipment := not slot.is_empty() and EquipmentInstance.is_equipment_entry(slot)
+	_set_rarity_art(icon, EquipmentInstance.normalize_rarity_id(str(slot.get("rarity", "common"))) if is_equipment else "")
 	if slot.is_empty():
 		icon.texture = null
 		cnt.text = ""
-		if badge != null:
-			badge.text = ""
 	else:
 		var info := ItemDB.get_item(str(slot["id"]))
 		icon.texture = PixelArt.get_tex(info.get("icon", "item_berry"))
 		var c: int = int(slot.get("count", 1))
 		cnt.text = str(c) if c > 1 else ""
-		if badge != null:
-			if EquipmentInstance.is_equipment_entry(slot):
-				var rarity_id := EquipmentInstance.normalize_rarity_id(str(slot.get("rarity", "common")))
-				badge.text = EquipmentInstance.get_rarity_short_tag(rarity_id)
-				badge.add_theme_color_override("font_color", EquipmentInstance.get_display_color(rarity_id, _ancient_anim_time, reduced_ancient_vfx))
-			else:
-				badge.text = ""
 
 func _on_hotbar_selected(_idx: int) -> void:
 	_refresh_all()
@@ -2911,7 +2969,6 @@ func _build_backpack(root: Control) -> void:
 		_bag_boxes.append(data.box)
 		_bag_icons.append(data.icon)
 		_bag_counts.append(data.count)
-		_bag_badges.append(data.badge)
 
 	var detail_col := VBoxContainer.new()
 	detail_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL

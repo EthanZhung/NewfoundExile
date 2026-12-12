@@ -6,8 +6,10 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-SRC_ROOT = Path(r"c:\Users\user\Desktop\dev\遊戲素材\角色\職業角色")
-OUT_ROOT = Path(r"c:\Users\user\Desktop\dev\NewfoundExile\assets\characters\v2")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from art_paths import art_dir  # noqa: E402
+
+OUT_ROOT = Path(__file__).resolve().parent.parent / "assets" / "characters" / "v2"
 
 OUT_W = 110
 OUT_H = 99
@@ -94,30 +96,43 @@ def build_sprite_frames_tres(job_id: str, gender_id: str) -> str:
 
 
 def main() -> None:
-    """Usage: python tools/import_v2_jobs.py [--src <職業角色 root>] [--out <assets/characters/v2>] [job ...]"""
-    global SRC_ROOT, OUT_ROOT
+    """Usage: python tools/import_v2_jobs.py [--src <職業角色 root>] [--out <assets/characters/v2>] [job ...]
+
+    --src defaults to 角色/職業角色 in the art library (tools/art_paths.py).
+    """
+    src_root, out_root = "角色/職業角色", OUT_ROOT
     argv = sys.argv[1:]
     while argv and argv[0] in ("--src", "--out"):
         if len(argv) < 2:
             raise SystemExit(main.__doc__)
         if argv[0] == "--src":
-            SRC_ROOT = Path(argv[1])
+            src_root = argv[1]
         else:
-            OUT_ROOT = Path(argv[1])
+            out_root = Path(argv[1])
         argv = argv[2:]
     requested = set(argv)
     jobs_to_run = [j for j in JOBS if not requested or j[0] in requested]
     if not jobs_to_run:
         raise SystemExit(f"No matching jobs for: {sorted(requested)}")
+    src_root = art_dir(src_root)
+    missing = [
+        folder
+        for _, job_cn in jobs_to_run
+        for _, gender_cn in GENDERS
+        for _, motion_cn, _, _ in MOTIONS
+        if not (folder := src_root / job_cn / "動作" / gender_cn / motion_cn).is_dir()
+    ]
+    if missing:  # stop before the first write, so a job is never half replaced
+        raise SystemExit("Nothing was imported. Missing art folders:\n" + "\n".join(map(str, missing)))
     total_pngs = 0
     for job_id, job_cn in jobs_to_run:
         for gender_id, gender_cn in GENDERS:
-            dst_dir = OUT_ROOT / job_id / gender_id
+            dst_dir = out_root / job_id / gender_id
             dst_dir.mkdir(parents=True, exist_ok=True)
             for motion_id, motion_cn, _, _ in MOTIONS:
                 for dir_id, dir_cn in DIRS:
                     for f in range(6):
-                        src_path = SRC_ROOT / job_cn / "動作" / gender_cn / motion_cn / dir_cn / f"{f + 1:02d}.png"
+                        src_path = src_root / job_cn / "動作" / gender_cn / motion_cn / dir_cn / f"{f + 1:02d}.png"
                         if not src_path.exists():
                             raise FileNotFoundError(f"Missing sprite frame: {src_path}")
                         dst_path = dst_dir / f"{motion_id}_{dir_id}_{f}.png"

@@ -1,8 +1,12 @@
 extends SceneTree
 
-const SRC_DIR := "D:/Gemini/遊戲製作/AI專案/遊戲素材"
-const OUT_ROOT := "D:/Gemini/遊戲製作/AI專案/NewfoundExile/assets"
-const SCRATCH_DIR := "C:/Users/User/.gemini/antigravity/brain/1ea838e9-f9b8-4212-95c8-edde07a700a7/scratch"
+# RETIRED: the source sheet (初心者.png) is no longer in the art library, so this stops
+# without changing anything. The novice sheet was replaced by assets/characters/v2, and the
+# dungeon tiles and props now come from import_all_assets.gd (-- --dungeon-only).
+
+const ArtPaths := preload("res://tools/art_paths.gd")
+
+const OUT_ROOT := "res://assets"
 
 const ROW_NAMES: Array[String] = [
 	"down_idle", "down_walk", "down_run", "down_attack", "down_hurt", "down_die",
@@ -10,12 +14,16 @@ const ROW_NAMES: Array[String] = [
 	"side_idle", "side_walk", "side_run", "side_attack", "side_hurt", "side_die"
 ]
 
+var _src_dir := ArtPaths.root()
+
 func _init() -> void:
+	if not ArtPaths.check(["初心者.png"]):
+		quit(1)
+		return
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/characters/novice_male")
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/characters/novice_female")
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/tiles")
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/props")
-	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
 
 	_slice_novice()
 	_process_tiles_and_props()
@@ -23,7 +31,7 @@ func _init() -> void:
 	quit()
 
 func _slice_novice() -> void:
-	var img := Image.load_from_file(SRC_DIR + "/初心者.png")
+	var img := Image.load_from_file(_src_dir + "/初心者.png")
 	if img == null:
 		push_error("Failed to load 初心者.png")
 		return
@@ -164,7 +172,7 @@ func _slice_novice() -> void:
 					prev.blend_rect(out_img, Rect2i(0, 0, canvas_w, canvas_h), Vector2i((col_off + fi) * canvas_w, r * canvas_h))
 		print("Sliced %s: %d frames" % [side["name"], total_frames])
 
-	prev.save_png(SCRATCH_DIR + "/preview_novice.png")
+	prev.save_png(ArtPaths.preview_dir() + "/preview_novice.png")
 	print("Saved preview_novice.png")
 
 func _trim_opaque_interior(img: Image, pad_in: int = 2) -> Image:
@@ -188,7 +196,7 @@ func _trim_opaque_interior(img: Image, pad_in: int = 2) -> Image:
 	return sub
 
 func _make_tile_32(src_file: String, dst_name: String, pad_in: int = 2) -> Image:
-	var img := Image.load_from_file(SRC_DIR + "/" + src_file)
+	var img := Image.load_from_file(_src_dir + "/" + src_file)
 	if img == null:
 		push_error("Missing tile: " + src_file)
 		return null
@@ -204,7 +212,7 @@ func _make_tile_32(src_file: String, dst_name: String, pad_in: int = 2) -> Image
 	return trimmed
 
 func _make_prop_scaled(src_file: String, dst_name: String, scale_f: float, canvas_size: Vector2i = Vector2i.ZERO) -> Image:
-	var img := Image.load_from_file(SRC_DIR + "/" + src_file)
+	var img := Image.load_from_file(_src_dir + "/" + src_file)
 	if img == null:
 		push_error("Missing prop: " + src_file)
 		return null
@@ -246,7 +254,7 @@ func _process_tiles_and_props() -> void:
 			tile_imgs.append(im)
 
 	# Special: wood floor tile cropped cleanly from inner wood planks (no bridge railings)
-	var bridge := Image.load_from_file(SRC_DIR + "/34_木橋_橫向.png")
+	var bridge := Image.load_from_file(_src_dir + "/34_木橋_橫向.png")
 	if bridge:
 		var bw := bridge.get_width()
 		var bh := bridge.get_height()
@@ -313,5 +321,5 @@ func _process_tiles_and_props() -> void:
 		prev.blend_rect(im, Rect2i(0, 0, im.get_width(), im.get_height()), Vector2i(cx, cy))
 		cx += im.get_width() + 14
 
-	prev.save_png(SCRATCH_DIR + "/preview_tiles_props.png")
+	prev.save_png(ArtPaths.preview_dir() + "/preview_tiles_props.png")
 	print("Saved preview_tiles_props.png (%d tiles, %d props)" % [tile_imgs.size(), prop_imgs.size()])

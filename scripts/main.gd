@@ -23,6 +23,8 @@ static var pending_account_slot: int = -1
 var _sky_gradient_rect: TextureRect = null
 var _scene_backgrounds: Dictionary[String, Texture2D] = {}
 var _is_transitioning := false
+## Boss maps: scene id -> time (ticks) from which the defeated boss may appear again.
+var _boss_back_at_ms: Dictionary = {}
 var tutorial_completed: bool:
 	get:
 		return is_instance_valid(world) and world.tutorial_completed
@@ -458,6 +460,17 @@ func _run_teleport(target_scene: String, banner_name: String) -> void:
 	await hud.play_teleport_fade("正在傳送至【%s】…" % banner_name, _change_scene.bind(target_scene))
 	player.transition_locked = false
 	_is_transitioning = false
+	if not Registry.wild(target_scene).is_empty():
+		var enc: Dictionary = WildSpawner.active_encounter(target_scene, player.level)
+		if not (enc.get("bosses", []) as Array).is_empty():
+			var here: bool = world.boss_container.get_child_count() > 0
+			hud.show_toast(("【%s】BOSS 領地 Lv.%d～%d，請準備好再靠近。" if here else "【%s】BOSS（Lv.%d～%d）剛被擊敗，稍後會重新出現。") \
+				% [banner_name, int(enc.get("level_min", 1)), int(enc.get("level_max", 1))])
+			return
+		if (enc.get("monsters", []) as Array).is_empty():
+			hud.show_toast("【%s】目前只開放場地，這裡的 BOSS 尚未登場。" % banner_name)
+			return
+		hud.show_toast("【%s】怪物 Lv.%d～%d，請準備好再深入。" % [banner_name, int(enc.get("level_min", 1)), int(enc.get("level_max", 1))])
 
 func switch_scene(target_scene: String) -> void:
 	if _is_transitioning or not _change_scene(target_scene):
@@ -470,6 +483,7 @@ func switch_scene(target_scene: String) -> void:
 func _change_scene(target_scene: String) -> bool:
 	if not Registry.is_valid_scene(target_scene) or target_scene == world.current_scene:
 		return false
+	var from_scene: String = world.current_scene
 	_clear_adventurers()
 	if is_instance_valid(player) and player.has_method("on_scene_changing"):
 		player.on_scene_changing()
@@ -480,11 +494,11 @@ func _change_scene(target_scene: String) -> bool:
 		world.tutorial_completed = true
 	if scene_meta.has_bots:
 		bot_roster.roll_scene_roster(target_scene)
-	_apply_scene_environment(target_scene, false)
+	_apply_scene_environment(target_scene, false, from_scene)
 	_schedule_save()
 	return true
 
-func _apply_scene_environment(scene_id: String, is_initial: bool) -> void:
+func _apply_scene_environment(scene_id: String, is_initial: bool, from_scene: String = "") -> void:
 	var meta := Registry.scene(scene_id)
 	if is_instance_valid(darkness):
 		darkness.color = meta.light_color
@@ -495,10 +509,11 @@ func _apply_scene_environment(scene_id: String, is_initial: bool) -> void:
 		_sky_gradient_rect.texture = _scene_backgrounds[scene_id]
 
 	if is_instance_valid(player):
+		var arrival: Vector2 = world.get_arrival_world_pos(from_scene)
 		if player.has_method("teleport_to"):
-			player.teleport_to(world.get_spawn_world_pos())
+			player.teleport_to(arrival)
 		else:
-			player.global_position = world.get_spawn_world_pos()
+			player.global_position = arrival
 		player.velocity = Vector2.ZERO
 		if player.has_method("reset_cell_tracking"):
 			player.reset_cell_tracking()
@@ -639,6 +654,10 @@ func _adjust_window_to_screen() -> void:
 func _spawn_enemies_for_scene(scene_id: String) -> void:
 	if not Registry.scene(scene_id).get("has_enemies", false):
 		return
+	if not Registry.wild(scene_id).is_empty():
+		WildSpawner.fill_zones(world, scene_id, player)
+		_fill_boss_territory(scene_id)
+		return
 	if scene_id == world.SCENE_SKY_CITY:
 		var outer_sky: Array[Vector2i] = world.get_open_spawn_cells(10.5, 20.0)
 		outer_sky.shuffle()
@@ -666,6 +685,10 @@ func _spawn_enemies_for_scene(scene_id: String) -> void:
 
 func _replenish_enemies() -> void:
 	if not Registry.scene(world.current_scene).get("has_enemies", false):
+		return
+	if not Registry.wild(world.current_scene).is_empty():
+		WildSpawner.fill_zones(world, world.current_scene, player)
+		_fill_boss_territory(world.current_scene)
 		return
 	var sky: bool = world.current_scene == world.SCENE_SKY_CITY
 	var vacancies: int = (10 if sky else 42) - world.enemy_container.get_child_count()
@@ -698,6 +721,18 @@ func _spawn_slime(kind: String, pos: Vector2) -> void:
 	slime.set_script(SlimeScript)
 	slime.setup(kind, pos, world)
 	world.enemy_container.add_child(slime)
+
+## A killed boss stays away for `boss_respawn_sec`, also when the player leaves and comes back.
+func _fill_boss_territory(scene_id: String) -> void:
+	if Time.get_ticks_msec() < int(_boss_back_at_ms.get(scene_id, 0)):
+		return
+	var boss := WildSpawner.spawn_territory_boss(world, scene_id, player)
+	if boss == null:
+		return
+	boss.boss_defeated.connect(func(bname: String) -> void:
+		var wait_sec := float(WildSpawner.active_encounter(scene_id, player.level).get("boss_respawn_sec", 120.0))
+		_boss_back_at_ms[scene_id] = Time.get_ticks_msec() + int(wait_sec * 1000.0)
+		_on_boss_defeated(bname))
 
 func _spawn_boss_for_scene(scene_id: String) -> void:
 	if not Registry.scene(scene_id).get("has_boss", false):

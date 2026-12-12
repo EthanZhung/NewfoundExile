@@ -55,7 +55,11 @@ $unitScripts = @(
     'tools/verify_skill_vfx.gd',
     'tools/verify_loot_and_auto.gd',
     'tools/verify_wild_monsters.gd',
-    'tools/verify_world_map_and_hub.gd'
+    'tools/verify_world_map_and_hub.gd',
+    'tools/verify_art_paths.gd',
+    'tools/verify_scene_art.gd',
+    'tools/verify_debug_tools.gd',
+    'tools/verify_wild_maps.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

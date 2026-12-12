@@ -1,0 +1,295 @@
+extends SceneTree
+## Wild maps (PR-19): data, the portals both ways, walls, monsters per zone, respawn and saving.
+## Optional pictures (real renderer): -- --out=C:/tmp/wild_maps
+
+const Registry = preload("res://scripts/world_registry.gd")
+const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
+const Saves = preload("res://scripts/save_manager.gd")
+const SWITCH_LIMIT_MS := 600.0
+
+var _checks := 0
+var _failures := 0
+var _out := ""
+var game: Node2D
+var world: Node2D
+var player: CharacterBody2D
+var hud: CanvasLayer
+
+func _initialize() -> void:
+	create_timer(240.0).timeout.connect(func():
+		printerr("[FAIL] verify_wild_maps timed out")
+		quit(1))
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			_out = arg.substr(6)
+			DirAccess.make_dir_recursive_absolute(_out)
+	_run.call_deferred()
+
+func _check(ok: bool, context: String) -> void:
+	_checks += 1
+	if not ok:
+		_failures += 1
+		printerr("[FAIL] %s" % context)
+
+func _run() -> void:
+	Saves.save_path = "user://verify_wild_maps_%d.json" % Time.get_ticks_usec()
+	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	world = game.get_node("World")
+	player = game.get_node("Player")
+	hud = game.get_node("HUD")
+	await process_frame
+	hud.close_panels()
+	for meta: Dictionary in Registry.WILD_MAPS:
+		_check_data(meta)
+		await _check_portals(meta)
+		await _check_walls(meta)
+		await _check_monsters(meta)
+		await _check_fight_and_death(meta)
+		_check_save_and_map(meta)
+		await _pictures(meta)
+	game.free()
+	Saves.delete_save()
+	print("VERIFY_WILD_MAPS %d checks, %d failures" % [_checks, _failures])
+	quit(0 if _failures == 0 else 1)
+
+func _cell(key: String) -> Vector2i:
+	return world.get_scene_landmark_cell(key)
+
+func _reachable(from: Vector2i) -> Dictionary:
+	var seen := {from: true}
+	var todo: Array[Vector2i] = [from]
+	while not todo.is_empty():
+		var cell: Vector2i = todo.pop_back()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next := cell + step
+			if not seen.has(next) and world.get_floor_type(next) != -1 and not world.has_wall(next) \
+					and not world.has_barrier(next) and not world.placed_props.has(next):
+				seen[next] = true
+				todo.append(next)
+	return seen
+
+func _next_to(seen: Dictionary, cell: Vector2i) -> bool:
+	return [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(d: Vector2i) -> bool: return seen.has(cell + d))
+
+func _wait_transition() -> void:
+	while game._is_transitioning:
+		await process_frame
+	await physics_frame
+
+func _check_data(meta: Dictionary) -> void:
+	var id: String = meta.scene_id
+	var planned := {}
+	var region_monsters: Array = []
+	for region: Dictionary in root.get_node("GameConfig").get_section("world")["regions"]:
+		for entry: Dictionary in region["wild_maps"]:
+			if entry["scene_id"] == id:
+				planned = entry
+				region_monsters = region["normal_monsters"]
+				_check(region["village_scene_id"] == meta.village, "Map belongs to the region's village: " + id)
+			if entry["scene_id"] == meta.get("next", ""):
+				_check(entry["name"] == meta.next_name, "Next map has the planned name: " + id)
+	_check(planned.get("name", "") == meta.name, "Map has the planned name: " + id)
+	var enc := EnemyDataScript.encounter(id)
+	_check(int(enc.get("level_min", 0)) == int(planned.get("recommended_level_min", -1))
+		and int(enc.get("level_max", 0)) == int(planned.get("recommended_level_max", -1)), "Monster levels match the plan: " + id)
+	for monster: String in enc.get("monsters", []):
+		_check(region_monsters.has(EnemyDataScript.definition(monster)["name"]), "%s belongs to %s" % [monster, id])
+	_check(planned.get("is_boss_map", false) != meta.has("next"), "Only boss maps are the end of the road: " + id)
+	_check(not Registry.is_safe_scene(id), "Wild map is not a safe scene: " + id)
+
+func _check_portals(meta: Dictionary) -> void:
+	var id: String = meta.scene_id
+	game._change_scene(Registry.SCENE_HUB)
+	game._change_scene(meta.previous)
+	var in_village := meta.has("gate")
+	var gate: Vector2i = world.CORE_TILE + (meta.gate as Vector2i) if in_village else _cell("next")
+	var seen := _reachable(world.get_spawn_tile())
+	_check(world.portal_cells.get(gate, "") == id and _next_to(seen, gate), "Gate can be reached in the village: " + id)
+	for key: String in ["instructor", "merchant", "return", "dungeon", "city"] if in_village else []:
+		_check(_next_to(seen, _cell(key)), "The gate does not block %s" % key)
+	await _picture("%s_gate" % id, gate)
+	_check(world.try_interact_prop(gate, player) and game._is_transitioning, "Gate starts the fade: " + id)
+	await _wait_transition()
+	_check(world.current_scene == id and not player.transition_locked, "Gate leads to " + id)
+	_check(world.world_to_tile(player.global_position) == _cell("spawn"), "Player arrives at the spawn")
+	var cam := player.get_node("Camera2D") as Camera2D
+	var ground: Rect2 = world.get_ground_rect()
+	_check(cam.limit_left == int(ground.position.x) and cam.limit_bottom == int(ground.end.y), "Camera stays inside the picture")
+	seen = _reachable(world.get_spawn_tile())
+	_check(_next_to(seen, _cell("return")), "Return portal can be reached: " + id)
+	_check(not meta.has("next") or _next_to(seen, _cell("next")), "The way on can be reached: " + id)
+	if meta.has("next") and not Registry.is_valid_scene(meta.next):
+		var hit: Dictionary = world.find_clickable_npc_at(world.tile_to_world(_cell("next")))
+		_check(hit.get("kind", "") == "wild_locked", "The closed way on can be clicked")
+		_check(world.try_interact_prop(_cell("next"), player) and not game._is_transitioning, "The closed way on does not teleport")
+	_check(world.try_interact_prop(_cell("return"), player), "Return portal reacts")
+	await _wait_transition()
+	_check(world.current_scene == meta.previous, "Return portal leads back")
+	var gap := Vector2(world.world_to_tile(player.global_position) - gate).length()
+	_check(gap <= 2.0 and gap > 0.0 and not player.test_move(player.global_transform, Vector2.ZERO), "Player comes back next to the gate (%.1f tiles)" % gap)
+	var t0 := Time.get_ticks_usec()
+	game._change_scene(id)
+	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	print("VERIFY_WILD_MAPS_PERF %s switch_ms=%.1f" % [id, ms])
+	_check(ms <= SWITCH_LIMIT_MS, "Scene switch within %.0f ms (%.1f)" % [SWITCH_LIMIT_MS, ms])
+
+func _check_walls(meta: Dictionary) -> void:
+	for enemy: Node in world.enemy_container.get_children():
+		enemy.free()
+	await physics_frame
+	var layout := Registry.get_map_layout(meta.scene_id)
+	var start: Vector2 = world.get_spawn_world_pos()
+	var zones: Array = layout["monster_spawns"]
+	if zones.is_empty():
+		zones = [{"center": [0, 0]}]
+	for zone: Dictionary in zones:
+		start = world.tile_to_world(world.CORE_TILE + Vector2i(int(zone["center"][0]), int(zone["center"][1])))
+		for i in range(16):
+			player.teleport_to(start)
+			for step in range(400):
+				if player.move_and_collide(Vector2.RIGHT.rotated(TAU * i / 16.0) * 6.0) != null:
+					break
+			_check(world.get_floor_type(world.world_to_tile(player.global_position)) != -1, "Walls stop the player (direction %d)" % i)
+	player.teleport_to(world.get_spawn_world_pos())
+
+func _check_monsters(meta: Dictionary) -> void:
+	var id: String = meta.scene_id
+	var enc := EnemyDataScript.encounter(id)
+	var in_village := meta.has("gate")
+	var zones: int = Registry.get_map_layout(id)["monster_spawns"].size()
+	if not (enc.get("bosses", []) as Array).is_empty():
+		await _check_boss_territory(meta, enc)
+		return
+	if (enc["monsters"] as Array).is_empty():
+		player.level = 60
+		game._change_scene(meta.previous)
+		game._change_scene(id)
+		game._replenish_enemies()
+		_check(world.enemy_container.get_child_count() == 0 and world.boss_container.get_child_count() == 0, "Nothing spawns before the boss is ready: " + id)
+		_check(hud._goal_lbl.text.contains("尚未登場"), "The HUD says the boss is not ready")
+		return
+	var want := zones * int(enc["count_per_zone"])
+	for level: int in [5, 18, 100]:
+		player.level = level
+		game._change_scene(meta.previous)
+		_check(not in_village or world.enemy_container.get_child_count() == 0, "No monsters in the village")
+		game._change_scene(id)
+		var enemies: Array = world.enemy_container.get_children()
+		_check(enemies.size() == want, "Lv.%d: %d monsters (%d)" % [level, want, enemies.size()])
+		_check(world.boss_container.get_child_count() == 0, "No boss in a field map")
+		var expected := clampi(level, int(enc["level_min"]), int(enc["level_max"]))
+		var ok := true
+		for enemy: Node2D in enemies:
+			ok = ok and absi(int(enemy.level) - expected) <= 1 and int(enemy.level) >= int(enc["level_min"]) and int(enemy.level) <= int(enc["level_max"])
+			ok = ok and enemy.global_position.distance_to(player.global_position) >= 7.0 * 32.0
+		_check(ok, "Lv.%d: monster levels and distance from the entrance" % level)
+	var gone: Node = world.enemy_container.get_child(0)
+	var zone: int = gone.get_meta("zone")
+	gone.free()
+	game._replenish_enemies()
+	var in_zone: int = world.enemy_container.get_children().filter(func(e: Node) -> bool: return e.get_meta("zone") == zone).size()
+	_check(world.enemy_container.get_child_count() == want and in_zone == int(enc["count_per_zone"]), "A killed monster comes back in its zone")
+	game._replenish_enemies()
+	_check(world.enemy_container.get_child_count() == want, "A full map gets no extra monsters")
+
+func _check_boss_territory(meta: Dictionary, enc: Dictionary) -> void:
+	var id: String = meta.scene_id
+	var bosses := func() -> Array: return world.boss_container.get_children().filter(func(b: Node) -> bool: return not b.is_queued_for_deletion())
+	for level: int in [5, 70, 100]:
+		player.level = level
+		game._change_scene(meta.previous)
+		_check(bosses.call().is_empty(), "The boss stays in its own map")
+		game._change_scene(id)
+		_check(bosses.call().size() == 1 and world.enemy_container.get_child_count() == 0, "Lv.%d: exactly one boss in %s" % [level, id])
+		var boss: Node2D = bosses.call()[0]
+		_check((enc["bosses"] as Array).has(boss.boss_id) and boss.level == clampi(level, int(enc["level_min"]), int(enc["level_max"])), "Lv.%d: boss and its level" % level)
+		_check(world.world_to_tile(boss.global_position) == _cell("boss"), "The boss stands on its landmark")
+		_check(boss.global_position.distance_to(player.global_position) > boss.aggro_range, "The boss does not attack at the entrance")
+	_check(hud._goal_lbl.text.contains("討伐"), "The HUD names the goal")
+	game._replenish_enemies()
+	_check(bosses.call().size() == 1, "No second boss")
+	var old: Node2D = bosses.call()[0]
+	player.teleport_to(old.global_position + Vector2(0, 45))
+	player.hp = player.max_hp
+	var anims := {}
+	for i in range(480):
+		player._invuln_timer = 1.0 # one hit of this boss kills the test player
+		await physics_frame
+		anims[old._sprite.frame / old._sprite.hframes] = true
+	_check(anims.has(int(old._clip["anims"]["attack"]["row"])) and anims.has(int(old._clip["anims"]["ultimate"]["row"])), "The boss attacks and uses its ultimate")
+	old.take_damage(old.max_hp * 10, Vector2.ZERO, false, player)
+	_check(not is_instance_valid(old) or old.is_queued_for_deletion(), "The boss can be defeated")
+	await process_frame
+	game._replenish_enemies()
+	_check(bosses.call().is_empty(), "A defeated boss does not come back at once")
+	game._change_scene(meta.previous)
+	game._change_scene(id)
+	_check(bosses.call().is_empty(), "Leaving and coming back does not bring the boss back early")
+	var left: int = int(game._boss_back_at_ms[id]) - Time.get_ticks_msec()
+	_check(left > 0 and left <= int(enc["boss_respawn_sec"]) * 1000, "Waiting time comes from the config")
+	player.teleport_to(world.tile_to_world(_cell("boss")))
+	game._boss_back_at_ms[id] = 0
+	game._replenish_enemies()
+	_check(bosses.call().size() == 1 and (bosses.call()[0] as Node2D).global_position.distance_to(player.global_position) >= 10.0 * 32.0, "The boss returns, but not on top of the player")
+
+func _check_fight_and_death(meta: Dictionary) -> void:
+	if world.enemy_container.get_child_count() > 0:
+		var enemy: CharacterBody2D = world.enemy_container.get_child(0)
+		var start: Vector2 = enemy.global_position
+		player.teleport_to(start + Vector2(120, 0))
+		var hp_before: int = player.hp
+		for i in range(150):
+			await physics_frame
+		_check(player.hp < hp_before or not is_instance_valid(enemy) or enemy.global_position.distance_to(start) > 8.0, "Monsters go for the player")
+	player._invuln_timer = 0.0
+	player._is_dead = false
+	player.call("_respawn_at_core")
+	_check(world.current_scene == meta.scene_id and world.world_to_tile(player.global_position) == _cell("spawn"), "After death the player is back at the entrance")
+
+func _check_save_and_map(meta: Dictionary) -> void:
+	_check(Saves.save_game(player, world, game.bot_roster), "Saves in the wild map")
+	_check(Saves.has_save() and Saves._read(Saves.save_path).get("current_scene", "") == meta.scene_id, "Save keeps the wild map")
+	game._change_scene(meta.previous)
+	_check(Saves.load_game(player, world, game.bot_roster) and world.current_scene == meta.scene_id, "Loading returns to the wild map")
+	hud.open_world_map()
+	_check(hud._world_map_panel.get_marked_scene() == meta.scene_id, "World map marks the player's place")
+	hud.close_panels()
+
+func _pictures(meta: Dictionary) -> void:
+	if _out == "":
+		return
+	game._change_scene(meta.previous)
+	game._change_scene(meta.scene_id)
+	await _picture(meta.scene_id + "_spawn", world.get_spawn_tile())
+	var layout := Registry.get_map_layout(meta.scene_id)
+	if not layout["monster_spawns"].is_empty():
+		var zone: Dictionary = layout["monster_spawns"][0]
+		await _picture(meta.scene_id + "_zone", world.CORE_TILE + Vector2i(int(zone["center"][0]), int(zone["center"][1])))
+	if meta.has("next"):
+		await _picture(meta.scene_id + "_next", _cell("next") + Vector2i(-2, 1))
+	if meta.scene_id == "wild_red_rock_1":
+		await _picture("wild_red_rock_1_tree", world.CORE_TILE + Vector2i(-15, 9))
+	if world.boss_container.get_child_count() > 0:
+		await _picture(meta.scene_id + "_boss", _cell("boss") + Vector2i(4, 1))
+	if meta.scene_id == "wild_emerald_1":
+		await _picture("wild_emerald_1_tree", world.CORE_TILE + Vector2i(-11, 9))
+	if meta.scene_id == "wild_starlight_1":
+		await _picture("wild_starlight_1_tree", world.CORE_TILE + Vector2i(0, -5))
+	var cam := player.get_node("Camera2D") as Camera2D
+	var zoom := cam.zoom
+	hud.visible = false
+	cam.zoom = Vector2.ONE * (root.get_visible_rect().size.x / world.get_ground_rect().size.x)
+	await _picture(meta.scene_id + "_overview", world.CORE_TILE + Vector2i(0, 7))
+	cam.zoom = zoom
+	hud.visible = true
+
+func _picture(name: String, cell: Vector2i) -> void:
+	if _out == "":
+		return
+	player.teleport_to(world.tile_to_world(cell + (Vector2i(0, 2) if name.ends_with("_gate") else Vector2i.ZERO)))
+	player.hp = player.max_hp
+	(player.get_node("Camera2D") as Camera2D).reset_smoothing()
+	await create_timer(0.8).timeout
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [_out, name])

@@ -27,7 +27,7 @@ pwsh tools/run_all_checks.ps1 -Suite unit
 ```
 - 新增 verify 腳本時要加進 `tools/run_all_checks.ps1` 的 `$unitScripts`。
 - 測試會讀寫 `user://` 存檔，務必隔離（腳本已處理 `APPDATA`；手動執行時自行注意）。
-- `tools/capture_*.gd`／`record_*.gd` 產生截圖／錄影證據（存於 `tools/evidence/`）；`tools/*.py` 是素材匯入/切圖工具（Pillow 等，含 Windows 絕對路徑，需使用者本機素材）；`tools/gen_hand_anchors.gd` 在更換角色圖後重產手部錨點。
+- `tools/capture_*.gd`／`record_*.gd` 產生截圖／錄影證據（存於 `tools/evidence/`）；`tools/*.py` 是素材匯入/切圖工具（Pillow 等，需使用者本機素材庫；位置由 `tools/art_library.json` 或環境變數 `NEWFOUND_ART_ROOT` 決定，一律經 `tools/art_paths.py`／`art_paths.gd` 取得，不要寫死絕對路徑）；`tools/gen_hand_anchors.gd` 在更換角色圖後重產手部錨點。
 
 ## 架構重點
 - **Autoload**（`project.godot`）：`GameConfig`（`scripts/core/game_config.gd`）載入並驗證 `data/config/` 下各領域 JSON（combat/jobs/equipment/skills/world/loot/enemies），驗證失敗時以內建預設 fallback 並 `push_warning`，用 `get_section(domain)` 取值；`PixelArt`（貼圖／SpriteFrames 快取與程式繪製）；`ItemDB`（物品定義、職業武器、舊職業 ID 對映）。`MCPRuntimeProbe` 與 `addons/godot_mcp` 為編輯器 MCP 外掛。

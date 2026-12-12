@@ -2421,5 +2421,7 @@
       -3
     ]
   ],
-  "bridge": []
+  "bridge": [],
+  "ground": {"origin": [1168, 688], "size": [2304, 1408]},
+  "overlays": [{"name": "pine", "rect": [937, 759, 277, 192], "foot_y": 1008}]
 }

@@ -193,12 +193,17 @@
     38,
     79
    ],
-   "cols": 1,
-   "rows": 1,
+   "cols": 10,
+   "rows": 2,
    "anims": {
     "idle": {
      "row": 0,
      "frames": 1
+    },
+    "move": {
+     "row": 1,
+     "frames": 10,
+     "fps": 10
     }
    }
   },
@@ -212,12 +217,17 @@
     25,
     60
    ],
-   "cols": 1,
-   "rows": 1,
+   "cols": 10,
+   "rows": 2,
    "anims": {
     "idle": {
      "row": 0,
      "frames": 1
+    },
+    "move": {
+     "row": 1,
+     "frames": 10,
+     "fps": 10
     }
    }
   },
@@ -308,7 +318,7 @@
     80,
     147
    ],
-   "cols": 4,
+   "cols": 10,
    "rows": 6,
    "anims": {
     "idle": {
@@ -317,7 +327,8 @@
     },
     "move": {
      "row": 1,
-     "frames": 4
+     "frames": 10,
+     "fps": 10
     },
     "attack": {
      "row": 2,

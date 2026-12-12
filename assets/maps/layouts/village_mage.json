@@ -3113,5 +3113,7 @@
       -3,
       "bridge_end"
     ]
-  ]
+  ],
+  "ground": {"origin": [1168, 688], "size": [2304, 1408]},
+  "overlays": [{"name": "spire", "rect": [957, 1034, 256, 220], "foot_y": 1370}]
 }

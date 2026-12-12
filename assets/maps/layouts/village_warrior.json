@@ -3252,5 +3252,7 @@
       10
     ]
   ],
-  "bridge": []
+  "bridge": [],
+  "ground": {"origin": [1168, 688], "size": [2304, 1408]},
+  "overlays": [{"name": "maple", "rect": [1361, 934, 170, 91], "foot_y": 1040}]
 }

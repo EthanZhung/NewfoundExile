@@ -1,8 +1,14 @@
 extends SceneTree
 
-const SRC_ROOT := "D:/Gemini/遊戲製作/AI專案/遊戲素材"
-const OUT_ROOT := "D:/Gemini/遊戲製作/AI專案/NewfoundExile/assets"
-const SCRATCH_DIR := "C:/Users/User/.gemini/antigravity/brain/e2f4405c-23b2-4d56-a1ec-2e8feecee401/scratch"
+# Modes (after --): --dungeon-only, --sky-only, --update-new, or none for everything.
+# --update-new and the full run also REMOVE the old novice folders. They need the old
+# one-gender character art; when any of it is missing nothing is changed.
+
+const ArtPaths := preload("res://tools/art_paths.gd")
+const CHARACTER_DIR := "角色/職業角色"
+const DUNGEON_DIR := "地圖/地下城/透明素材"
+const SKY_DIR := "地圖/天空之城/透明素材"
+const OUT_ROOT := "res://assets"
 
 # Unified canvas for ALL 4 RPG job classes (exact 10:9 ratio of 640x576):
 # Standing height ~70px (AnimatedSprite2D scale=(0.84,0.84), position=(0,-25) -> feet at y=+7 on Shadow(0,7))
@@ -35,7 +41,7 @@ const CANON_DIRS := [
 
 const CLASSES := [
 	{"src": "劍士", "dst": "swordsman", "attack_src": "揮劍", "needs_unarmed": true},
-	{"src": "斥候", "dst": "scout", "attack_src": "雙刃斬", "needs_unarmed": true},
+	{"src": "刺客", "dst": "scout", "attack_src": "雙刃斬", "needs_unarmed": true},
 	{"src": "風術師", "dst": "wind_mage", "attack_src": "法杖風擊", "needs_unarmed": true},
 	{"src": "初心者", "dst": "novice", "attack_src": "空手攻擊", "needs_unarmed": false},
 ]
@@ -43,19 +49,24 @@ const CLASSES := [
 var _magenta_cleaned: int = 0
 
 func _init() -> void:
+	if not ArtPaths.check(_needed_sources(OS.get_cmdline_user_args())):
+		quit(1)
+		return
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/tiles")
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/props")
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/icons")
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/sky_city/tiles")
 	DirAccess.make_dir_recursive_absolute(OUT_ROOT + "/sky_city/props")
-	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
 
 	var args := OS.get_cmdline_user_args()
 	var sky_only := args.has("--sky-only")
+	var dungeon_only := args.has("--dungeon-only")
 	var update_new := args.has("--update-new")
 
 	if sky_only:
 		_import_sky_city_assets()
+	elif dungeon_only:
+		_import_dungeon_assets()
 	elif update_new:
 		_cleanup_legacy_characters()
 		_import_single_class({"src": "初心者", "dst": "novice", "attack_src": "空手攻擊", "needs_unarmed": false}, true)
@@ -71,6 +82,17 @@ func _init() -> void:
 
 	print("ALL ASSETS IMPORTED & NORMALIZED SUCCESSFULLY! (magenta pixels cleaned: %d)" % _magenta_cleaned)
 	quit(0)
+
+func _needed_sources(args: PackedStringArray) -> Array:
+	if args.has("--sky-only"):
+		return [SKY_DIR]
+	if args.has("--dungeon-only"):
+		return [DUNGEON_DIR]
+	var needed := [] if args.has("--update-new") else [DUNGEON_DIR, SKY_DIR]
+	for cls: Dictionary in CLASSES:
+		for action: String in ["走路", "跳躍", "死亡", cls["attack_src"]]:
+			needed.append("%s/%s/%s" % [CHARACTER_DIR, cls["src"], action])
+	return needed
 
 # ---------------------------------------------------------------------------
 # Image Helpers (Premultiplied-Alpha Lanczos + Halo/Chroma-Key Prevention)
@@ -261,7 +283,7 @@ func _cleanup_legacy_characters() -> void:
 # ---------------------------------------------------------------------------
 
 func _import_single_class(cls: Dictionary, save_dedicated_preview: bool = false) -> int:
-	var src_cls_dir: String = SRC_ROOT + "/職業角色素材/" + cls["src"]
+	var src_cls_dir: String = ArtPaths.root().path_join(CHARACTER_DIR).path_join(cls["src"])
 	var dst_cls_dir: String = OUT_ROOT + "/characters/" + cls["dst"]
 	DirAccess.make_dir_recursive_absolute(dst_cls_dir)
 
@@ -317,7 +339,7 @@ func _import_single_class(cls: Dictionary, save_dedicated_preview: bool = false)
 						prev_img.blend_rect(dst_img, Rect2i(0, 0, CHAR_OUT_W, CHAR_OUT_H), Vector2i(di * CHAR_OUT_W, 4 * CHAR_OUT_H))
 
 	if prev_img != null:
-		prev_img.save_png("%s/preview_%s_new.png" % [SCRATCH_DIR, cls["dst"]])
+		prev_img.save_png("%s/preview_%s_new.png" % [ArtPaths.preview_dir(), cls["dst"]])
 	print("Imported class '%s' -> %s (%d frames + portrait, %dx%d, anchor 55,88)" % [cls["src"], cls["dst"], count, CHAR_OUT_W, CHAR_OUT_H])
 	return count
 
@@ -925,7 +947,7 @@ func _generate_all_unarmed_variants() -> void:
 
 	var unarmed_classes := [
 		{"src": "劍士", "dst": "swordsman_unarmed", "ci": 0},
-		{"src": "斥候", "dst": "scout_unarmed", "ci": 1},
+		{"src": "刺客", "dst": "scout_unarmed", "ci": 1},
 		{"src": "風術師", "dst": "wind_mage_unarmed", "ci": 2},
 	]
 	var actions := [
@@ -950,7 +972,7 @@ func _generate_all_unarmed_variants() -> void:
 				var d_dst: String = cd["dst"]
 				var m_dst: String = cd["mirror_dst"]
 				for f in range(6):
-					var src_path := "%s/職業角色素材/%s/%s/%s/%02d.png" % [SRC_ROOT, cls_cn, act_src, d_src, f + 1]
+					var src_path := "%s/%s/%s/%s/%02d.png" % [ArtPaths.root().path_join(CHARACTER_DIR), cls_cn, act_src, d_src, f + 1]
 					var raw := Image.load_from_file(src_path)
 					if raw == null:
 						push_error("Missing unarmed src: " + src_path)
@@ -1010,8 +1032,8 @@ func _generate_all_unarmed_variants() -> void:
 		total += cls_cnt
 		print("Generated unarmed '%s' (%d PNGs, 110x99, anchor 55,88)" % [cls["dst"], cls_cnt])
 
-	dark_prev.save_png(SCRATCH_DIR + "/preview_unarmed_dark.png")
-	sky_prev.save_png(SCRATCH_DIR + "/preview_unarmed_sky.png")
+	dark_prev.save_png(ArtPaths.preview_dir() + "/preview_unarmed_dark.png")
+	sky_prev.save_png(ArtPaths.preview_dir() + "/preview_unarmed_sky.png")
 	print("Total unarmed PNGs generated: %d" % total)
 
 # ---------------------------------------------------------------------------
@@ -1180,7 +1202,7 @@ func _generate_class_weapon_icons() -> void:
 		var im: Image = icons[i].duplicate() as Image
 		im.resize(96, 96, Image.INTERPOLATE_NEAREST)
 		prev.blend_rect(im, Rect2i(0, 0, 96, 96), Vector2i(i * 120 + 12, 12))
-	prev.save_png(SCRATCH_DIR + "/preview_class_icons.png")
+	prev.save_png(ArtPaths.preview_dir() + "/preview_class_icons.png")
 	print("Generated 4 crisp 32x32 class weapon icons in assets/icons/")
 
 # ---------------------------------------------------------------------------
@@ -1188,7 +1210,7 @@ func _generate_class_weapon_icons() -> void:
 # ---------------------------------------------------------------------------
 
 func _import_dungeon_assets() -> void:
-	var src_dir := SRC_ROOT + "/地下城/透明素材"
+	var src_dir := ArtPaths.root().path_join(DUNGEON_DIR)
 	var tiles_spec := [
 		["01_石地板_素面.png", "floor_stone_0.png", 2],
 		["02_石地板_角落青苔.png", "floor_stone_1.png", 2],
@@ -1275,7 +1297,7 @@ func _import_dungeon_assets() -> void:
 # ---------------------------------------------------------------------------
 
 func _import_sky_city_assets() -> void:
-	var src_dir := SRC_ROOT + "/天空之城/透明素材"
+	var src_dir := ArtPaths.root().path_join(SKY_DIR)
 	var tile_out := OUT_ROOT + "/sky_city/tiles"
 	var prop_out := OUT_ROOT + "/sky_city/props"
 

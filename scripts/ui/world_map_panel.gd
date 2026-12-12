@@ -7,6 +7,7 @@ extends PanelContainer
 signal close_requested
 
 const Registry = preload("res://scripts/world_registry.gd")
+const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const MAP_TEXTURE := "res://assets/ui/world_map.webp"
 const VIEW_WIDTH := 1400.0
 ## How far the player marker may move around a place while walking through its scene.
@@ -112,6 +113,8 @@ func _build_map() -> void:
 				text += "　BOSS：%s" % (region.get("wild_boss", {}) as Dictionary).get("name", "")
 			if not open:
 				text += "（尚未開放）"
+			elif boss and (EnemyDataScript.encounter(str(entry.scene_id)).get("bosses", []) as Array).is_empty():
+				text += "（尚未登場）"
 			_add_pin(str(entry.scene_id), _vec(wild[entry.scene_id]), str(entry.name), text,
 				Color("#f87171") if boss else Color("#fde68a"), 15, 7.0 if boss else 5.0, open)
 

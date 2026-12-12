@@ -7,6 +7,7 @@ const InputCfg = preload("res://scripts/core/input_config.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const MainScript = preload("res://scripts/main.gd")
 const WorldScript = preload("res://scripts/world.gd")
+const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 
 const JOB_DISPLAY_NAMES: Dictionary = {
@@ -753,7 +754,11 @@ func _apply_three_button_state(char_count: int) -> void:
 
 func _refresh_create_view() -> void:
 	_preview_portrait.texture = PixelArt.get_character_portrait("novice", _create_gender)
-	_preview_frames = PixelArt.get_character_sprite_frames("novice", _create_gender, false)
+	# Same choice as Player: the chosen starter weapon is drawn into the body art.
+	var armed := WeaponHoldStyles.armed_set_for("novice", str(ItemDB.get_item(_create_weapon_id).get("icon", "")))
+	_preview_frames = PixelArt.get_armed_sprite_frames(str(armed.get("frames", "")), _create_gender)
+	if _preview_frames == null:
+		_preview_frames = PixelArt.get_character_sprite_frames("novice", _create_gender, false)
 	_preview_frame_idx = 0
 	_preview_anim_timer = 0.0
 	if _preview_frames != null and _preview_frames.has_animation(&"idle_s") and _preview_frames.get_frame_count(&"idle_s") > 0:

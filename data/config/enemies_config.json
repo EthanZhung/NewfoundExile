@@ -66,6 +66,62 @@
         "rogue_robot", "masked_assassin", "masked_swordsman", "moving_statue", "blade_statue"],
       "bosses": ["boss_gorilla", "boss_corrupted_bear", "boss_cursed_samurai"],
       "boss_min_tiles_from_other_boss": 16
+    },
+    "wild_red_rock_1": {
+      "min_player_level": 1,
+      "level_min": 10,
+      "level_max": 25,
+      "level_spread": 1,
+      "monsters": ["smiling_monkey", "fierce_monkey"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_starlight_1": {
+      "min_player_level": 1,
+      "level_min": 10,
+      "level_max": 30,
+      "level_spread": 1,
+      "monsters": ["wild_spellbook", "angry_sprite"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_starlight_2": {
+      "min_player_level": 1,
+      "level_min": 31,
+      "level_max": 55,
+      "level_spread": 1,
+      "monsters": ["wild_spellbook", "angry_sprite"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_starlight_boss": {"min_player_level": 1, "level_min": 56, "level_max": 75, "monsters": [], "bosses": []},
+    "wild_emerald_1": {
+      "min_player_level": 1,
+      "level_min": 10,
+      "level_max": 35,
+      "level_spread": 1,
+      "monsters": ["corrupted_deer", "corrupted_cub"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_emerald_2": {
+      "min_player_level": 1,
+      "level_min": 36,
+      "level_max": 65,
+      "level_spread": 1,
+      "monsters": ["corrupted_deer", "corrupted_cub"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_emerald_boss": {
+      "min_player_level": 1,
+      "level_min": 66,
+      "level_max": 85,
+      "level_spread": 0,
+      "monsters": [],
+      "bosses": ["boss_corrupted_bear"],
+      "boss_respawn_sec": 120,
+      "spawn_min_tiles_from_player": 11
     }
   }
 }

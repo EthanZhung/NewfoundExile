@@ -107,7 +107,7 @@ func _check_patches() -> void:
 
 func _check_runtime() -> void:
 	var scene: PackedScene = load("res://scenes/player.tscn")
-	var cases := [["novice", "starter_lancer"], ["novice", "starter_ninja"], ["warrior", "battle_axe"]] # ninja / 劍士 / 槍騎兵 / 機械師 class weapons use armed sets (WP-004/005/006), see verify_armed_sets.gd
+	var cases := [["novice", "novice_club"], ["novice", "novice_dagger"], ["warrior", "battle_axe"]] # novice starter / ninja / 劍士 / 槍騎兵 / 機械師 class weapons use armed sets (WP-004/005/006), see verify_armed_sets.gd
 	for c in cases:
 		var p: CharacterBody2D = scene.instantiate()
 		root.add_child(p)

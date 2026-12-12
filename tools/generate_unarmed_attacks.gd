@@ -4,9 +4,9 @@ extends SceneTree
 # scout_unarmed, wind_mage_unarmed (144 PNGs) AND extracts per-frame fist grip +
 # swing angle metadata for all 4 classes into res://assets/characters/tool_swing_poses.json.
 
-const SRC_ROOT := "D:/Gemini/遊戲製作/AI專案/遊戲素材"
-const OUT_ROOT := "D:/Gemini/遊戲製作/AI專案/NewfoundExile/assets"
-const SCRATCH_DIR := "C:/Users/User/.gemini/antigravity/brain/1ea838e9-f9b8-4212-95c8-edde07a700a7/scratch"
+const ArtPaths := preload("res://tools/art_paths.gd")
+const CHARACTER_DIR := "角色/職業角色"
+const OUT_ROOT := "res://assets"
 
 const CHAR_OUT_W := 110
 const CHAR_OUT_H := 99
@@ -24,7 +24,11 @@ const CANON_DIRS := [
 ]
 
 func _init() -> void:
-	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+	# The armed 劍士/揮劍 set of the old one-gender swordsman is not in the library any more.
+	# Without it the run stops here and keeps the current tool_swing_poses.json.
+	if not ArtPaths.check([CHARACTER_DIR + "/劍士/揮劍", CHARACTER_DIR + "/刺客/雙刃斬", CHARACTER_DIR + "/風術師/法杖風擊"]):
+		quit(1)
+		return
 	_run_all()
 	quit(0)
 
@@ -980,7 +984,7 @@ func _make_checker(w: int, h: int, sky: bool = false) -> Image:
 func _run_all() -> void:
 	var specs: Array[Dictionary] = [
 		{"job": "swordsman", "cn": "劍士", "act": "揮劍", "dst": "swordsman_unarmed"},
-		{"job": "scout", "cn": "斥候", "act": "雙刃斬", "dst": "scout_unarmed"},
+		{"job": "scout", "cn": "刺客", "act": "雙刃斬", "dst": "scout_unarmed"},
 		{"job": "wind_mage", "cn": "風術師", "act": "法杖風擊", "dst": "wind_mage_unarmed"},
 	]
 
@@ -1014,7 +1018,7 @@ func _run_all() -> void:
 				flip_c = true # Swordsman's sword hand is viewer-left on S (viewer-right on N/E/SE/NE)
 
 			for f in range(6):
-				var src_path := "%s/職業角色素材/%s/%s/%s/%02d.png" % [SRC_ROOT, cn, act_cn, d_src, f + 1]
+				var src_path := "%s/%s/%s/%s/%02d.png" % [ArtPaths.root().path_join(CHARACTER_DIR), cn, act_cn, d_src, f + 1]
 				var raw := Image.load_from_file(src_path)
 				if raw == null:
 					push_error("Missing attack frame: " + src_path)
@@ -1084,8 +1088,8 @@ func _run_all() -> void:
 	jf.store_string(JSON.stringify(all_poses, "\t"))
 	jf.close()
 
-	prev_dark.save_png(SCRATCH_DIR + "/preview_unarmed_attack.png")
-	prev_sky.save_png(SCRATCH_DIR + "/preview_unarmed_attack_sky.png")
-	prev_vec.save_png(SCRATCH_DIR + "/preview_swing_vectors.png")
-	prev_diag.save_png(SCRATCH_DIR + "/preview_unarmed_attack_diag.png")
+	prev_dark.save_png(ArtPaths.preview_dir() + "/preview_unarmed_attack.png")
+	prev_sky.save_png(ArtPaths.preview_dir() + "/preview_unarmed_attack_sky.png")
+	prev_vec.save_png(ArtPaths.preview_dir() + "/preview_swing_vectors.png")
+	prev_diag.save_png(ArtPaths.preview_dir() + "/preview_unarmed_attack_diag.png")
 	print("DONE: %d unarmed attack PNGs + %s + preview sheets" % [total_png, json_path])

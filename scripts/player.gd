@@ -1888,7 +1888,7 @@ func _respawn_at_core() -> void:
 	_play_anim("idle_" + _facing)
 	_refresh_held_tool()
 	_refresh_offhand_sprite()
-	status_message.emit("你在冒險途中倒下了，已被傳送回安全廣場！")
+	status_message.emit("你在冒險途中倒下了，已回到此區域的入口！")
 
 func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
 	var diff := mouse_pos - global_position
@@ -2831,6 +2831,30 @@ func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 		status_message.emit("已完成一轉成為【%s】，獲得專屬武器：%s%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id)), unlocked_suffix])
 	else:
 		status_message.emit("【%s】%s成功%s！" % [get_character_display_name(), tier_label, unlocked_suffix])
+	return true
+
+## Test tool (debug builds only): raises the level to the fourth-job requirement and finishes
+## all four advancements of `target_job`, also from another job. Empty `target_job` = level only.
+func debug_max_out(target_job: String = "") -> bool:
+	if not OS.is_debug_build() or _is_dead:
+		return false
+	var target_level := mini(JobSystemScript.get_tier_required_level(JobSystemScript.MAX_TIER), get_max_level())
+	while level < target_level:
+		gain_exp(get_exp_to_next() - exp)
+	if target_job.is_empty():
+		return true
+	if not JobSystemScript.is_advanced_job(target_job):
+		return false
+	if job_id != "novice" and job_id != target_job:
+		# The old job's weapon cannot stay on; with a full bag the job is kept.
+		if not get_equipped_item("weapon").is_empty() and not bool(unequip_slot("weapon").get("ok", false)):
+			return false
+		job_id = "novice"
+		job_tier = 0
+		unlocked_skill_ids.clear()
+	while job_tier < JobSystemScript.MAX_TIER:
+		if not advance_job(target_job):
+			return false
 	return true
 
 func _insert_into(target: Array[Dictionary], item_id: String, amount: int, prefer_backpack: bool) -> bool:
