@@ -2833,6 +2833,30 @@ func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 		status_message.emit("【%s】%s成功%s！" % [get_character_display_name(), tier_label, unlocked_suffix])
 	return true
 
+## Test tool (debug builds only): raises the level to the fourth-job requirement and finishes
+## all four advancements of `target_job`, also from another job. Empty `target_job` = level only.
+func debug_max_out(target_job: String = "") -> bool:
+	if not OS.is_debug_build() or _is_dead:
+		return false
+	var target_level := mini(JobSystemScript.get_tier_required_level(JobSystemScript.MAX_TIER), get_max_level())
+	while level < target_level:
+		gain_exp(get_exp_to_next() - exp)
+	if target_job.is_empty():
+		return true
+	if not JobSystemScript.is_advanced_job(target_job):
+		return false
+	if job_id != "novice" and job_id != target_job:
+		# The old job's weapon cannot stay on; with a full bag the job is kept.
+		if not get_equipped_item("weapon").is_empty() and not bool(unequip_slot("weapon").get("ok", false)):
+			return false
+		job_id = "novice"
+		job_tier = 0
+		unlocked_skill_ids.clear()
+	while job_tier < JobSystemScript.MAX_TIER:
+		if not advance_job(target_job):
+			return false
+	return true
+
 func _insert_into(target: Array[Dictionary], item_id: String, amount: int, prefer_backpack: bool) -> bool:
 	var info := ItemDB.get_item(item_id)
 	if amount <= 0 or info.is_empty() or bool(info.get("class_default", false)):
