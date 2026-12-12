@@ -17,7 +17,9 @@ const SlotButton = preload("res://scripts/inventory_slot_button.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
+const WorldMapPanelScript = preload("res://scripts/ui/world_map_panel.gd")
 const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
+const AutoBattlePanelScript = preload("res://scripts/ui/auto_battle_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
@@ -181,7 +183,11 @@ var _keybind_status_lbl: Label
 var _keybind_buttons: Dictionary = {}
 var _rebinding_action: String = ""
 var _stash_panel: PanelContainer
+var _world_map_panel: PanelContainer
 var _stat_panel: PanelContainer
+var _auto_btn: Button
+var _auto_cfg_btn: Button
+var _auto_panel: PanelContainer
 
 func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_provider: Node = null) -> void:
 	player_ref = p_player
@@ -208,6 +214,12 @@ func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_prov
 	if player_ref.has_signal("equipment_changed"):
 		player_ref.equipment_changed.connect(_on_equipment_changed)
 	world_ref.status_message.connect(show_toast)
+	var ab: Variant = player_ref.get("auto_battle")
+	if ab != null:
+		ab.enabled_changed.connect(_on_auto_battle_enabled_changed)
+		if _auto_panel != null:
+			_auto_panel.call("setup", ab)
+		_on_auto_battle_enabled_changed(bool(ab.get("enabled")))
 	world_ref.core_activated.connect(_on_core_activated)
 	world_ref.map_revealed.connect(func(): _minimap_dirty = true)
 	if world_ref.has_signal("scene_loaded"):
@@ -288,6 +300,9 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("toggle_stats") and _stat_panel.visible:
 				close_panels()
 				get_viewport().set_input_as_handled()
+			elif event.is_action_pressed("toggle_world_map") and _world_map_panel.visible:
+				close_panels()
+				get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("toggle_backpack"):
 			_set_panel(_backpack_panel)
@@ -307,6 +322,21 @@ func _input(event: InputEvent) -> void:
 		else:
 			return
 		get_viewport().set_input_as_handled()
+
+func _on_auto_button_pressed() -> void:
+	var ab: Variant = player_ref.get("auto_battle") if is_instance_valid(player_ref) else null
+	if ab != null:
+		ab.call("toggle")
+
+func _on_auto_settings_pressed() -> void:
+	if _auto_panel != null:
+		_auto_panel.visible = not _auto_panel.visible
+
+func _on_auto_battle_enabled_changed(on: bool) -> void:
+	if _auto_btn == null:
+		return
+	_auto_btn.text = "自動戰鬥：開" if on else "自動戰鬥：關"
+	_style_button(_auto_btn, Color("#4a3410") if on else Color("#2a2113"), Color("#5c4214") if on else Color("#3d3019"), Color("#fbbf24") if on else Color("#f59e0b"))
 
 func _toggle_panel(panel: PanelContainer) -> void:
 	_set_panel(null if panel.visible else panel)
@@ -328,6 +358,12 @@ func open_return_portal_menu() -> void:
 
 func open_shop_panel() -> void:
 	_set_panel(_shop_panel)
+
+func open_world_map() -> void:
+	if _fade_overlay.visible or not is_instance_valid(world_ref):
+		return
+	_world_map_panel.setup(world_ref, player_ref, InputCfg.get_action_key_label("toggle_world_map"))
+	_set_panel(_world_map_panel)
 
 func open_stash_panel() -> void:
 	_set_panel(_stash_panel)
@@ -513,7 +549,7 @@ func _set_panel(panel: PanelContainer) -> void:
 	var leaving_dialogue := _dialogue_panel.visible and panel != _dialogue_panel
 	if panel != _keybind_panel:
 		_rebinding_action = ""
-	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel]:
+	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel, _world_map_panel]:
 		if entry != null:
 			entry.visible = entry == panel
 	_shade.visible = panel != null
@@ -564,7 +600,7 @@ func on_scene_changed(scene_id: String) -> void:
 	if _scene_badge_lbl:
 		_scene_badge_lbl.text = "場景：%s" % display_name
 		_scene_badge_lbl.add_theme_color_override("font_color", accent)
-	var is_safe_map := scene_id == Registry.SCENE_TUTORIAL or not Registry.village(scene_id).is_empty()
+	var is_safe_map := Registry.is_safe_scene(scene_id)
 	_controls_help_panel.visible = not is_safe_map
 	_update_scene_switch_texts(scene_id)
 	if _map_title_lbl:
@@ -1001,6 +1037,28 @@ func _build_ui() -> void:
 	_style_button(_party_button, Color("#152b29"), Color("#1b3c37"), PARTY_MARKER)
 	_party_button.hide()
 
+	# AUTO-004: auto-battle on/off + settings (non-modal panel on the right edge).
+	var auto_row := HBoxContainer.new()
+	auto_row.add_theme_constant_override("separation", 8)
+	tl_vb.add_child(auto_row)
+	_auto_btn = _action_button(auto_row, "自動戰鬥：關", _on_auto_button_pressed)
+	_auto_btn.name = "AutoBattleButton"
+	_auto_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_auto_btn.add_theme_font_size_override("font_size", 14)
+	_style_button(_auto_btn, Color("#2a2113"), Color("#3d3019"), Color("#f59e0b"))
+	_auto_cfg_btn = _action_button(auto_row, "掛機設定", _on_auto_settings_pressed)
+	_auto_cfg_btn.add_theme_font_size_override("font_size", 14)
+	_style_button(_auto_cfg_btn, Color("#1e1b2e"), Color("#2a2640"), Color("#a78bfa"))
+	_auto_panel = AutoBattlePanelScript.new()
+	root.add_child(_auto_panel)
+	_auto_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_auto_panel.offset_left = -420
+	_auto_panel.offset_right = -24
+	_auto_panel.offset_top = -230
+	_auto_panel.offset_bottom = 230
+	_auto_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_auto_panel.hide()
+
 	var help_panel := PanelContainer.new()
 	_controls_help_panel = help_panel
 	help_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -1262,6 +1320,13 @@ func _build_ui() -> void:
 	_build_shop_panel(root)
 	_build_party_panel(root)
 	_build_stash_panel(root)
+	_world_map_panel = WorldMapPanelScript.new()
+	root.add_child(_world_map_panel)
+	_world_map_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_world_map_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_world_map_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_world_map_panel.close_requested.connect(close_panels)
+	_world_map_panel.hide()
 	_build_stat_panel(root)
 
 	_pause_panel = PanelContainer.new()
@@ -1795,6 +1860,9 @@ func _add_travel_card(scene_id: String, title: String, subtitle: String, desc: S
 	, accent)
 	btn.name = "TravelTo_" + scene_id
 
+func _add_hub_travel_card() -> void:
+	_add_travel_card(Registry.SCENE_HUB, "星環城", "中央主城・倉庫與補給", "六座城門通往六座村莊，也有帳號共用倉庫。", Color("#7dd3fc"))
+
 func _populate_travel_panel(mode: String) -> void:
 	if _travel_grid == null:
 		return
@@ -1803,13 +1871,15 @@ func _populate_travel_panel(mode: String) -> void:
 	var current_scene: String = str(world_ref.current_scene) if (is_instance_valid(world_ref) and "current_scene" in world_ref) else ""
 	if mode == "return_portal":
 		_travel_title.text = "返回轉職區傳送門"
-		_travel_subtitle.text = "可返回星環原野，或直接傳送至六座職業村莊找教官轉職與補給。"
+		_travel_subtitle.text = "可前往星環城、返回星環原野，或直接傳送至六座職業村莊找教官轉職與補給。"
+		_add_hub_travel_card()
 		_add_travel_card(Registry.SCENE_TUTORIAL, "星環原野", "初始區域・星環引導者", "回到最初抵達的星環原野廣場。", Color("#8ab9fa"))
 		for meta: Dictionary in Registry.VILLAGES:
 			_add_travel_card(str(meta.scene_id), str(meta.village_name), "%s・%s" % [meta.region_name, meta.job_theme], str(meta.summary), meta.accent)
 	else:
 		_travel_title.text = "領域傳送師"
-		_travel_subtitle.text = "透過傳送陣前往天空之城、地下城或各職業庇護村莊。"
+		_travel_subtitle.text = "透過傳送陣前往天空之城、地下城、星環城或各職業庇護村莊。"
+		_add_hub_travel_card()
 		if current_scene != Registry.SCENE_SKY_CITY:
 			_add_travel_card(Registry.SCENE_SKY_CITY, "天空之城", "高空浮空聖殿", "漫步雲海浮空島嶼，挑戰天空史萊姆王。", Color("#7dd3fc"))
 		if current_scene != Registry.SCENE_DUNGEON:
@@ -2063,6 +2133,8 @@ func _refresh_all() -> void:
 		var village := Registry.village(scene_id)
 		if scene_id == Registry.SCENE_TUTORIAL:
 			_goal_lbl.text = "與星環引導者對話，選擇前往的村莊。"
+		elif scene_id == Registry.SCENE_HUB:
+			_goal_lbl.text = "六座城門通往六座村莊；廣場南側有倉庫與補給。"
 		elif not village.is_empty():
 			_goal_lbl.text = "向%s請教或轉職，或從傳送門前往地下城。" % village.instructor_name
 		elif world_ref.core_is_active:
@@ -2346,7 +2418,7 @@ func _mark_points_of_interest() -> void:
 		var prop: Dictionary = world_ref.placed_props[cell]
 		var kind: String = str(prop.get("kind", ""))
 		var portal_or_travel: bool = kind == "travel_npc" or kind == "portal_to_hub" or world_ref.portal_cells.has(cell)
-		var shop: bool = kind == "shop_npc"
+		var shop: bool = kind == "shop_npc" or kind == "stash_npc"
 		if not portal_or_travel and not shop and (kind != "chest" or prop.get("opened", false)):
 			continue
 		var pixel := cell
@@ -2688,10 +2760,15 @@ func _update_boss_minimap(is_sky: bool, grid_size: Vector2) -> void:
 func _find_active_boss() -> Node2D:
 	if not is_instance_valid(world_ref) or not ("boss_container" in world_ref) or not is_instance_valid(world_ref.boss_container):
 		return null
+	# A scene can hold several bosses: show the one closest to the player.
+	var nearest: Node2D = null
+	var origin: Vector2 = (player_ref as Node2D).global_position if is_instance_valid(player_ref) else Vector2.ZERO
 	for child in world_ref.boss_container.get_children():
 		if is_instance_valid(child) and not child.is_queued_for_deletion() and int(child.get("hp")) > 0:
-			return child as Node2D
-	return null
+			var boss := child as Node2D
+			if nearest == null or origin.distance_squared_to(boss.global_position) < origin.distance_squared_to(nearest.global_position):
+				nearest = boss
+	return nearest
 
 func _refresh_boss_bar() -> void:
 	if _boss_panel == null or not is_instance_valid(player_ref):

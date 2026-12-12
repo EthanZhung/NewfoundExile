@@ -2,6 +2,7 @@ extends Node2D
 
 const SlimeScript = preload("res://scripts/slime.gd")
 const SlimeKingScript = preload("res://scripts/slime_king.gd")
+const WildSpawner = preload("res://scripts/enemies/wild_spawner.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const BotRosterScript = preload("res://scripts/bot_roster.gd")
 const BotAdventurerScript = preload("res://scripts/bot_adventurer.gd")
@@ -62,6 +63,7 @@ func _ready() -> void:
 	world.star_guide_interacted.connect(hud.open_star_guide)
 	world.instructor_interacted.connect(hud.open_instructor_dialogue)
 	world.travel_npc_interacted.connect(hud.open_travel_npc_dialogue)
+	world.stash_npc_interacted.connect(hud.open_stash_panel)
 	world.return_portal_interacted.connect(hud.open_return_portal_menu)
 	hud.village_teleport_requested.connect(_on_village_teleport_requested)
 	hud.scene_teleport_requested.connect(_on_scene_teleport_requested)
@@ -370,7 +372,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.is_action_pressed("toggle_world_map"):
-			toggle_scene()
+			open_world_map()
 			get_viewport().set_input_as_handled()
 
 func _ensure_backdrop() -> void:
@@ -404,6 +406,14 @@ func _make_vertical_gradient(colors: PackedColorArray, offsets: PackedFloat32Arr
 	tex.fill_from = Vector2(0.5, 0.0)
 	tex.fill_to = Vector2(0.5, 1.0)
 	return tex
+
+func open_world_map() -> void:
+	if _is_transitioning:
+		return
+	if world.current_scene == Registry.SCENE_TUTORIAL and not tutorial_completed:
+		hud.show_toast("請先與星環引導者對話，選擇一座村莊出發。")
+		return
+	hud.open_world_map()
 
 func toggle_scene() -> void:
 	if _is_transitioning:
@@ -500,6 +510,7 @@ func _apply_scene_environment(scene_id: String, is_initial: bool) -> void:
 			(lantern as PointLight2D).shadow_enabled = meta.lantern_shadows
 		var cam: Node = player.get_node_or_null("Camera2D")
 		if is_instance_valid(cam) and cam is Camera2D:
+			_fit_camera(cam as Camera2D, world.get_ground_rect() if meta.get("fit_camera_to_ground", false) else Rect2())
 			(cam as Camera2D).reset_smoothing()
 
 	world.reveal_around(world.world_to_tile(player.global_position), meta.reveal_radius)
@@ -511,6 +522,14 @@ func _apply_scene_environment(scene_id: String, is_initial: bool) -> void:
 		hud.on_scene_changed(scene_id)
 	elif not is_initial and is_instance_valid(hud):
 		hud._minimap_dirty = true
+
+## Keeps the view inside a painted scene. An empty rect removes the limits.
+func _fit_camera(cam: Camera2D, bounds: Rect2) -> void:
+	var free := not bounds.has_area()
+	cam.limit_left = -10000000 if free else int(bounds.position.x)
+	cam.limit_top = -10000000 if free else int(bounds.position.y)
+	cam.limit_right = 10000000 if free else int(bounds.end.x)
+	cam.limit_bottom = 10000000 if free else int(bounds.end.y)
 
 func _clear_adventurers() -> void:
 	_hunt_timer.stop()
@@ -641,7 +660,9 @@ func _spawn_enemies_for_scene(scene_id: String) -> void:
 	outer_cells.shuffle()
 	var orange_count := mini(20, outer_cells.size())
 	for i in range(orange_count):
-		_spawn_slime("purple" if i % 7 == 6 else "orange", world.tile_to_world(outer_cells[i]))
+		var deep_pos: Vector2 = world.tile_to_world(outer_cells[i])
+		if not WildSpawner.try_spawn_monster(world, scene_id, player.level, deep_pos):
+			_spawn_slime("purple" if i % 7 == 6 else "orange", deep_pos)
 
 func _replenish_enemies() -> void:
 	if not Registry.scene(world.current_scene).get("has_enemies", false):
@@ -666,7 +687,8 @@ func _replenish_enemies() -> void:
 		var kind := "green"
 		if deep:
 			kind = "purple" if randi_range(0, 4) == 0 else "orange"
-		_spawn_slime(kind, world.tile_to_world(cell))
+		if not (deep and WildSpawner.try_spawn_monster(world, world.current_scene, player.level, world.tile_to_world(cell))):
+			_spawn_slime(kind, world.tile_to_world(cell))
 		vacancies -= 1
 		if vacancies == 0:
 			break
@@ -707,8 +729,12 @@ func _spawn_boss_for_scene(scene_id: String) -> void:
 	var boss := CharacterBody2D.new()
 	boss.set_script(SlimeKingScript)
 	boss.setup(boss_id, world.tile_to_world(spawn_cell), world)
-	boss.boss_defeated.connect(func(bname: String):
-		if is_instance_valid(hud):
-			hud.show_toast("【Boss 討伐成功】你擊敗了 %s！快拾取稀有戰利品！" % bname)
-	)
+	boss.boss_defeated.connect(_on_boss_defeated)
 	world.boss_container.add_child(boss)
+	var wild_boss := WildSpawner.try_spawn_boss(world, scene_id, player.level, world.get_open_spawn_cells(34.0, 58.0))
+	if wild_boss != null:
+		wild_boss.boss_defeated.connect(_on_boss_defeated)
+
+func _on_boss_defeated(bname: String) -> void:
+	if is_instance_valid(hud):
+		hud.show_toast("【Boss 討伐成功】你擊敗了 %s！快拾取稀有戰利品！" % bname)

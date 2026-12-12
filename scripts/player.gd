@@ -17,6 +17,7 @@ const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const SkillCasterScript = preload("res://scripts/skills/skill_caster.gd")
 const SkillExecutorScript = preload("res://scripts/skills/skill_executor.gd")
 const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
+const AutoBattleScript = preload("res://scripts/combat/auto_battle_controller.gd")
 
 signal inventory_changed
 signal equipment_changed(equipment_slots: Dictionary)
@@ -150,10 +151,15 @@ var skill_cd: float = 0.0
 var skill_cd_max: float = 0.0
 var skill_buff_timer: float = 0.0
 var _skill_speed_mult: float = 1.0
+## Slow from a boss skill: share of speed lost and time left.
+var enemy_slow_ratio := 0.0
+var enemy_slow_timer := 0.0
 var guaranteed_crit_timer: float = 0.0
 ## SK-CORE-01: data-driven job skills on the engine slots (W/E/R; Q keeps the legacy active skill).
 var skill_caster: SkillCasterScript = SkillCasterScript.new()
 var skill_executor: SkillExecutorScript = null
+## AUTO-001..004 player auto-battle (separate from the AI adventurer bots).
+var auto_battle: AutoBattleScript = AutoBattleScript.new()
 var skill_invincible_timer: float = 0.0
 ## Automation / test hooks: aim point used instead of the mouse, and a held channel key.
 var skill_aim_override: Vector2 = Vector2.INF
@@ -226,6 +232,8 @@ func _ready() -> void:
 	_shadow_clone.z_index = 3
 	add_child(_shadow_clone)
 	skill_executor = SkillExecutorScript.new(self, skill_caster)
+	auto_battle.player = self
+	add_child(auto_battle)
 
 	if has_node("LanternLight"):
 		_light = $LanternLight
@@ -531,6 +539,11 @@ func apply_account_character(ch: Dictionary) -> void:
 		"allocated_stats": ch.get("allocated_stats", {}),
 	})
 	equipment_changed.emit(equipment_slots.duplicate(true))
+	auto_battle.load_from_save(ch.get("auto_battle", null))
+
+## LOOT/AUTO: the ground-drop magnet asks before pulling a drop in (auto-pickup filters).
+func allows_loot_magnet(drop: Node) -> bool:
+	return auto_battle == null or auto_battle.allows_magnet(drop)
 
 func export_account_character(base_ch: Dictionary) -> Dictionary:
 	var out: Dictionary = base_ch.duplicate(true)
@@ -560,6 +573,7 @@ func export_account_character(base_ch: Dictionary) -> Dictionary:
 		else:
 			eq_out[slot_key] = null
 	out["equipment"] = eq_out
+	out["auto_battle"] = auto_battle.export_for_save()
 	if _account_job_to_runtime(account_job_id) == job_id and account_job_id in AccountSaveScript.VALID_JOBS:
 		out["job_id"] = account_job_id
 	else:
@@ -906,8 +920,20 @@ func _tick_engine_skills(delta: float) -> void:
 	skill_executor.physics_tick(delta, hold)
 	_update_shadow_clone()
 
+func apply_enemy_slow(ratio: float, sec: float) -> void:
+	if _is_dead or sec <= 0.0:
+		return
+	if skill_invincible_timer > 0.0:
+		_float_message("無敵", Color("#fde68a"), 15)
+		return
+	enemy_slow_ratio = clampf(ratio, 0.0, 0.9)
+	enemy_slow_timer = sec
+	_float_message("緩速", Color("#c084fc"), 15)
+
 ## Scene change (called by main before the new map loads): stop multi-frame skills, dismiss summons.
 func on_scene_changing() -> void:
+	auto_battle.on_scene_changing()
+	enemy_slow_timer = 0.0
 	if skill_executor != null:
 		skill_executor.interrupt("scene_change")
 
@@ -1007,6 +1033,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _try_click_npc(click_world):
 				get_viewport().set_input_as_handled()
 				return
+			auto_battle.notify_manual_input()
 			var clicked_enemy := find_clickable_enemy_at(click_world)
 			if clicked_enemy != null:
 				command_attack_target(clicked_enemy)
@@ -1042,18 +1069,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("skill_q") or event.is_action_pressed("use_active_skill"):
+			auto_battle.notify_manual_input()
 			try_use_skill_slot("q")
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("skill_w"):
+			auto_battle.notify_manual_input()
 			try_use_skill_slot("w")
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("skill_e"):
+			auto_battle.notify_manual_input()
 			try_use_skill_slot("e")
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("skill_r"):
+			auto_battle.notify_manual_input()
 			try_use_skill_slot("r")
 			get_viewport().set_input_as_handled()
 			return
@@ -1672,6 +1703,7 @@ func _physics_process(delta: float) -> void:
 	var move_dir := Vector2.ZERO
 	var arrive_dist := INF
 	if key_dir.length() > 0.01:
+		auto_battle.notify_manual_input()
 		clear_mouse_move_target()
 		move_dir = key_dir
 	else:
@@ -1715,6 +1747,9 @@ func _physics_process(delta: float) -> void:
 		recalculate_stats()
 	var is_sprinting := Input.is_action_pressed("sprint")
 	var cur_speed := (SPRINT_SPEED if is_sprinting else SPEED) * float(computed_stats.get("move_speed_mult", 1.0))
+	if enemy_slow_timer > 0.0:
+		enemy_slow_timer = maxf(0.0, enemy_slow_timer - delta)
+		cur_speed *= 1.0 - enemy_slow_ratio
 	if _jump_timer > 0.0:
 		_jump_timer = maxf(0.0, _jump_timer - delta)
 		cur_speed *= 1.15
@@ -2304,6 +2339,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
+		enemy_slow_timer = 0.0
 		if skill_executor != null:
 			skill_executor.interrupt("death")
 		skill_invincible_timer = 0.0
