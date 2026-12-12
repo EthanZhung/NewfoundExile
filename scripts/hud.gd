@@ -17,6 +17,7 @@ const SlotButton = preload("res://scripts/inventory_slot_button.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
+const WorldMapPanelScript = preload("res://scripts/ui/world_map_panel.gd")
 const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
 const AutoBattlePanelScript = preload("res://scripts/ui/auto_battle_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
@@ -182,6 +183,7 @@ var _keybind_status_lbl: Label
 var _keybind_buttons: Dictionary = {}
 var _rebinding_action: String = ""
 var _stash_panel: PanelContainer
+var _world_map_panel: PanelContainer
 var _stat_panel: PanelContainer
 var _auto_btn: Button
 var _auto_cfg_btn: Button
@@ -298,6 +300,9 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("toggle_stats") and _stat_panel.visible:
 				close_panels()
 				get_viewport().set_input_as_handled()
+			elif event.is_action_pressed("toggle_world_map") and _world_map_panel.visible:
+				close_panels()
+				get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("toggle_backpack"):
 			_set_panel(_backpack_panel)
@@ -353,6 +358,12 @@ func open_return_portal_menu() -> void:
 
 func open_shop_panel() -> void:
 	_set_panel(_shop_panel)
+
+func open_world_map() -> void:
+	if _fade_overlay.visible or not is_instance_valid(world_ref):
+		return
+	_world_map_panel.setup(world_ref, player_ref, InputCfg.get_action_key_label("toggle_world_map"))
+	_set_panel(_world_map_panel)
 
 func open_stash_panel() -> void:
 	_set_panel(_stash_panel)
@@ -538,7 +549,7 @@ func _set_panel(panel: PanelContainer) -> void:
 	var leaving_dialogue := _dialogue_panel.visible and panel != _dialogue_panel
 	if panel != _keybind_panel:
 		_rebinding_action = ""
-	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel]:
+	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel, _world_map_panel]:
 		if entry != null:
 			entry.visible = entry == panel
 	_shade.visible = panel != null
@@ -589,7 +600,7 @@ func on_scene_changed(scene_id: String) -> void:
 	if _scene_badge_lbl:
 		_scene_badge_lbl.text = "場景：%s" % display_name
 		_scene_badge_lbl.add_theme_color_override("font_color", accent)
-	var is_safe_map := scene_id == Registry.SCENE_TUTORIAL or not Registry.village(scene_id).is_empty()
+	var is_safe_map := Registry.is_safe_scene(scene_id)
 	_controls_help_panel.visible = not is_safe_map
 	_update_scene_switch_texts(scene_id)
 	if _map_title_lbl:
@@ -1309,6 +1320,13 @@ func _build_ui() -> void:
 	_build_shop_panel(root)
 	_build_party_panel(root)
 	_build_stash_panel(root)
+	_world_map_panel = WorldMapPanelScript.new()
+	root.add_child(_world_map_panel)
+	_world_map_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_world_map_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_world_map_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_world_map_panel.close_requested.connect(close_panels)
+	_world_map_panel.hide()
 	_build_stat_panel(root)
 
 	_pause_panel = PanelContainer.new()
@@ -1842,6 +1860,9 @@ func _add_travel_card(scene_id: String, title: String, subtitle: String, desc: S
 	, accent)
 	btn.name = "TravelTo_" + scene_id
 
+func _add_hub_travel_card() -> void:
+	_add_travel_card(Registry.SCENE_HUB, "星環城", "中央主城・倉庫與補給", "六座城門通往六座村莊，也有帳號共用倉庫。", Color("#7dd3fc"))
+
 func _populate_travel_panel(mode: String) -> void:
 	if _travel_grid == null:
 		return
@@ -1850,13 +1871,15 @@ func _populate_travel_panel(mode: String) -> void:
 	var current_scene: String = str(world_ref.current_scene) if (is_instance_valid(world_ref) and "current_scene" in world_ref) else ""
 	if mode == "return_portal":
 		_travel_title.text = "返回轉職區傳送門"
-		_travel_subtitle.text = "可返回星環原野，或直接傳送至六座職業村莊找教官轉職與補給。"
+		_travel_subtitle.text = "可前往星環城、返回星環原野，或直接傳送至六座職業村莊找教官轉職與補給。"
+		_add_hub_travel_card()
 		_add_travel_card(Registry.SCENE_TUTORIAL, "星環原野", "初始區域・星環引導者", "回到最初抵達的星環原野廣場。", Color("#8ab9fa"))
 		for meta: Dictionary in Registry.VILLAGES:
 			_add_travel_card(str(meta.scene_id), str(meta.village_name), "%s・%s" % [meta.region_name, meta.job_theme], str(meta.summary), meta.accent)
 	else:
 		_travel_title.text = "領域傳送師"
-		_travel_subtitle.text = "透過傳送陣前往天空之城、地下城或各職業庇護村莊。"
+		_travel_subtitle.text = "透過傳送陣前往天空之城、地下城、星環城或各職業庇護村莊。"
+		_add_hub_travel_card()
 		if current_scene != Registry.SCENE_SKY_CITY:
 			_add_travel_card(Registry.SCENE_SKY_CITY, "天空之城", "高空浮空聖殿", "漫步雲海浮空島嶼，挑戰天空史萊姆王。", Color("#7dd3fc"))
 		if current_scene != Registry.SCENE_DUNGEON:
@@ -2110,6 +2133,8 @@ func _refresh_all() -> void:
 		var village := Registry.village(scene_id)
 		if scene_id == Registry.SCENE_TUTORIAL:
 			_goal_lbl.text = "與星環引導者對話，選擇前往的村莊。"
+		elif scene_id == Registry.SCENE_HUB:
+			_goal_lbl.text = "六座城門通往六座村莊；廣場南側有倉庫與補給。"
 		elif not village.is_empty():
 			_goal_lbl.text = "向%s請教或轉職，或從傳送門前往地下城。" % village.instructor_name
 		elif world_ref.core_is_active:
@@ -2393,7 +2418,7 @@ func _mark_points_of_interest() -> void:
 		var prop: Dictionary = world_ref.placed_props[cell]
 		var kind: String = str(prop.get("kind", ""))
 		var portal_or_travel: bool = kind == "travel_npc" or kind == "portal_to_hub" or world_ref.portal_cells.has(cell)
-		var shop: bool = kind == "shop_npc"
+		var shop: bool = kind == "shop_npc" or kind == "stash_npc"
 		if not portal_or_travel and not shop and (kind != "chest" or prop.get("opened", false)):
 			continue
 		var pixel := cell

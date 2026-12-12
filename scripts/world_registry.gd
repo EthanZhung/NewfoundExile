@@ -4,6 +4,7 @@ extends RefCounted
 const SCENE_TUTORIAL := "star_ring_origin"
 const SCENE_DUNGEON := "dungeon"
 const SCENE_SKY_CITY := "sky_city"
+const SCENE_HUB := "star_ring_city"
 
 enum OnboardingPhase {
 	TUTORIAL_MOVE,
@@ -92,6 +93,10 @@ static func is_valid_scene(scene_id: String) -> bool:
 static func scene(scene_id: String) -> Dictionary:
 	return SCENES.get(scene_id, {})
 
+## Scenes without monsters: the tutorial field, the hub city and the six villages.
+static func is_safe_scene(scene_id: String) -> bool:
+	return scene_id == SCENE_TUTORIAL or scene_id == SCENE_HUB or not village(scene_id).is_empty()
+
 static func village(scene_id: String) -> Dictionary:
 	return scene(scene_id).get("village", {})
 
@@ -154,6 +159,8 @@ static func get_map_layout(scene_id: String) -> Dictionary:
 		"lights": lights,
 		"bridge": bridge,
 		"landmarks": landmarks,
+		"ground": raw.get("ground", {}),
+		"overlays": raw.get("overlays", []),
 	}
 	_layout_cache[scene_id] = layout
 	return layout
@@ -187,6 +194,12 @@ static func _build_scenes() -> Dictionary:
 		},
 		SCENE_TUTORIAL: _safe_scene("星環原野", Color("#8ab9fa"), _layout_spawn_offset(SCENE_TUTORIAL, Vector2i(-6, 1))),
 	}
+	var hub := _safe_scene("星環城", Color("#7dd3fc"), _layout_spawn_offset(SCENE_HUB, Vector2i(0, 3)))
+	# The city is one painting that already has its own light and shadow.
+	hub["light_color"] = Color.WHITE
+	hub["lantern_energy"] = 0.0
+	hub["fit_camera_to_ground"] = true
+	scenes[SCENE_HUB] = hub
 	for meta: Dictionary in VILLAGES:
 		var entry := _safe_scene(meta.village_name, meta.accent, _layout_spawn_offset(meta.scene_id, Vector2i(0, 2)))
 		entry["village"] = meta
