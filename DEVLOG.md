@@ -416,4 +416,4 @@
 - **目標**：把素材庫已完成的持武器動作接進遊戲，解決劍士走動變空手、槍騎兵與機械師看不到武器。
 - **主要異動檔案**：`assets/characters/v2/warrior/{male,female}_sword/`、新增 `assets/characters/v2/lancer/{male,female}_spear/` 與 `mechanist/{male,female}_gun/`；`data/config/weapon_hold_styles.json`、`tools/import_armed_sets.py`、`tools/capture_weapon_poses.gd`；測試 `verify_armed_sets.gd`、`verify_weapon_hold.gd`、`verify_fist_overlay.gd`。
 - **實作重點**：遊戲程式不需修改，只加設定與素材；匯入腳本支援持武器死亡圖與自選待機影格；缺圖的動作以測試固定其代用來源。
-- **驗證結果**：三支武器相關測試 262/262、147/147、38/38；全套 23 支功能測試全部 Exit 0。 詳見 PROGRESS_LOG LOG-029，規則見 DEC-325。
+- **驗證結果**：三支武器相關測試 262/262、147/147、38/38；全套 23 支功能測試全部 Exit 0。 詳見 PROGRESS_LOG LOG-029，規則見 DEC-325（共用規則已獲負責人核准）。
