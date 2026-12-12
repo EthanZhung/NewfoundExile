@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "runtime": {
+    "monster_base_stats": {"attack": 14, "defense": 12, "hit": 26, "evasion": 19},
+    "boss_base_stats": {"attack": 17, "defense": 20, "hit": 34, "evasion": 20},
+    "monster_aggro_px": 255.0,
+    "boss_aggro_px": 340.0,
+    "boss_knockback_mult": 0.35,
+    "monster_exp_per_level": 28.0,
+    "boss_exp_per_level": 58.0,
+    "monster_gold_per_level": [2.6, 4.2],
+    "boss_gold_per_level": [7.0, 10.0],
+    "rarity_weights": {"normal": 80.0, "magic": 16.0, "rare": 4.0},
+    "equipment_drop_chance": {"normal": 0.18, "magic": 0.35, "rare": 0.70},
+    "monster_drops": {"hp_potion": 0.30, "high_potion": 0.15, "core_shard": 0.20},
+    "boss_drops": {"core_shard": 2, "high_potion": 3},
+    "corpse_hold_sec": 0.9,
+    "corpse_fade_sec": 0.5
+  },
+  "monsters": {
+    "smiling_monkey": {"name": "戴微笑面具的野猴", "region": "red_rock_highland", "behavior": "melee", "motion": "hop",
+      "speed": 104.0, "hp_mult": 0.85, "attack_mult": 0.85, "attack_range": 34.0, "attack_interval": 0.95, "windup_sec": 0.26, "recover_sec": 0.24},
+    "fierce_monkey": {"name": "戴兇狠面具的持刀猴", "region": "red_rock_highland", "behavior": "melee", "motion": "hop",
+      "speed": 88.0, "hp_mult": 1.05, "attack_mult": 1.1, "attack_range": 42.0, "attack_interval": 1.25, "windup_sec": 0.36, "recover_sec": 0.28},
+    "wild_spellbook": {"name": "飛行失控的魔法書", "region": "starlight_peaks", "behavior": "ranged", "motion": "float",
+      "speed": 62.0, "hp_mult": 0.85, "attack_mult": 0.95, "attack_range": 190.0, "attack_interval": 2.0, "windup_sec": 0.45, "recover_sec": 0.3,
+      "projectile": {"speed": 165.0, "radius": 5.0, "color": "#7dd3fc"}},
+    "angry_sprite": {"name": "憤怒的小精靈", "region": "starlight_peaks", "behavior": "ranged", "motion": "float",
+      "speed": 84.0, "hp_mult": 0.75, "attack_mult": 0.8, "attack_range": 165.0, "attack_interval": 1.6, "windup_sec": 0.36, "recover_sec": 0.24,
+      "projectile": {"speed": 195.0, "radius": 4.0, "color": "#67e8f9"}},
+    "corrupted_deer": {"name": "受污染的梅花鹿", "region": "emerald_forest", "behavior": "melee", "motion": "hop",
+      "speed": 100.0, "hp_mult": 1.0, "attack_mult": 1.0, "attack_range": 44.0, "attack_interval": 1.4, "windup_sec": 0.4, "recover_sec": 0.3},
+    "corrupted_cub": {"name": "受污染的小熊", "region": "emerald_forest", "behavior": "melee", "motion": "hop",
+      "speed": 72.0, "hp_mult": 1.2, "attack_mult": 1.05, "attack_range": 36.0, "attack_interval": 1.3, "windup_sec": 0.38, "recover_sec": 0.3},
+    "rogue_robot": {"name": "不受控的機器人", "region": "gear_wasteland", "behavior": "ranged", "motion": "walk",
+      "speed": 54.0, "hp_mult": 1.2, "attack_mult": 1.0, "attack_range": 200.0, "attack_interval": 2.2, "windup_sec": 0.5, "recover_sec": 0.3,
+      "projectile": {"speed": 215.0, "radius": 4.5, "color": "#fb923c"}},
+    "masked_assassin": {"name": "蒙面的黑衣人", "region": "azure_wind_plains", "behavior": "melee", "motion": "walk",
+      "speed": 108.0, "hp_mult": 0.85, "attack_mult": 1.05, "attack_range": 40.0, "attack_interval": 1.1, "windup_sec": 0.3, "recover_sec": 0.24},
+    "masked_swordsman": {"name": "蒙面的刀客", "region": "azure_wind_plains", "behavior": "melee",
+      "speed": 86.0, "hp_mult": 1.0, "attack_mult": 1.1, "attack_range": 46.0, "attack_interval": 1.3, "windup_sec": 0.36, "recover_sec": 0.3},
+    "moving_statue": {"name": "會移動的雕像", "region": "shadow_woods", "behavior": "melee",
+      "speed": 58.0, "hp_mult": 1.35, "attack_mult": 1.1, "attack_range": 42.0, "attack_interval": 1.5, "windup_sec": 0.44, "recover_sec": 0.34},
+    "blade_statue": {"name": "會移動的持刀雕像", "region": "shadow_woods", "behavior": "melee",
+      "speed": 66.0, "hp_mult": 1.2, "attack_mult": 1.2, "attack_range": 48.0, "attack_interval": 1.5, "windup_sec": 0.42, "recover_sec": 0.32}
+  },
+  "bosses": {
+    "boss_gorilla": {"speed": 74.0, "hp_mult": 1.0, "attack_mult": 1.0, "attack_range": 66.0, "windup_sec": 0.5, "recover_sec": 0.4,
+      "body_radius": 20.0, "aura": "#f97316",
+      "ultimate": {"type": "slam", "damage_mult": 2.4, "knockback": 420.0, "start_range": 150.0, "release_sec": 0.7}},
+    "boss_corrupted_bear": {"speed": 80.0, "hp_mult": 1.1, "attack_mult": 1.0, "attack_range": 66.0, "windup_sec": 0.45, "recover_sec": 0.35,
+      "body_radius": 20.0, "aura": "#a855f7",
+      "ultimate": {"type": "roar", "damage_mult": 0.0, "knockback": 0.0, "start_range": 190.0, "radius_px": 220.0, "release_sec": 0.6}},
+    "boss_cursed_samurai": {"speed": 92.0, "hp_mult": 0.9, "attack_mult": 1.1, "attack_range": 72.0, "windup_sec": 0.55, "recover_sec": 0.4,
+      "body_radius": 16.0, "aura": "#ec4899",
+      "ultimate": {"type": "iaido", "damage_mult": 2.2, "knockback": 300.0, "start_range": 300.0, "release_sec": 0.6}}
+  },
+  "encounters": {
+    "dungeon": {
+      "min_player_level": 10,
+      "wild_share": 0.6,
+      "level_min": 10,
+      "level_max": 150,
+      "level_spread": 1,
+      "monsters": ["smiling_monkey", "fierce_monkey", "wild_spellbook", "angry_sprite", "corrupted_deer", "corrupted_cub",
+        "rogue_robot", "masked_assassin", "masked_swordsman", "moving_statue", "blade_statue"],
+      "bosses": ["boss_gorilla", "boss_corrupted_bear", "boss_cursed_samurai"],
+      "boss_min_tiles_from_other_boss": 16
+    }
+  }
+}

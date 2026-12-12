@@ -9,6 +9,7 @@ const DOMAIN_FILES := {
 	"skills": "skills_config.json",
 	"world": "world_config.json",
 	"loot": "loot_config.json",
+	"enemies": "enemies_config.json",
 }
 const REQUIRED_JOBS := ["novice", "warrior", "ninja", "lancer", "mechanist", "druid", "mage"]
 const REQUIRED_SLOTS := ["weapon", "armor", "pants", "boots", "gloves", "earring", "ring"]
@@ -113,8 +114,38 @@ func _validate_domain(domain: String, data: Dictionary) -> Array[String]:
 			return _validate_world(data)
 		"loot":
 			return _validate_loot(data)
+		"enemies":
+			return _validate_enemies(data)
 		_:
 			return ["unknown domain: %s" % domain]
+
+func _validate_enemies(data: Dictionary) -> Array[String]:
+	var errors: Array[String] = []
+	for key: String in ["runtime", "monsters", "bosses", "encounters"]:
+		if not (data.get(key, null) is Dictionary):
+			errors.append("enemies.%s must be an object" % key)
+	if not errors.is_empty():
+		return errors
+	for group: String in ["monsters", "bosses"]:
+		for id: String in data[group]:
+			var def: Variant = data[group][id]
+			if not (def is Dictionary):
+				errors.append("enemies.%s.%s must be an object" % [group, id])
+				continue
+			for key: String in ["speed", "hp_mult", "attack_mult", "attack_range", "windup_sec", "recover_sec"]:
+				var v: Variant = (def as Dictionary).get(key, null)
+				if not _SafeMath.is_finite_number(v) or float(v) <= 0.0:
+					errors.append("enemies.%s.%s.%s must be > 0" % [group, id, key])
+	for scene_id: String in data["encounters"]:
+		var enc: Variant = data["encounters"][scene_id]
+		if not (enc is Dictionary):
+			errors.append("enemies.encounters.%s must be an object" % scene_id)
+			continue
+		for group: String in ["monsters", "bosses"]:
+			for id: Variant in (enc as Dictionary).get(group, []):
+				if not (data[group] as Dictionary).has(id):
+					errors.append("enemies.encounters.%s refers to unknown %s '%s'" % [scene_id, group, id])
+	return errors
 
 func _validate_combat(data: Dictionary) -> Array[String]:
 	var errors: Array[String] = []

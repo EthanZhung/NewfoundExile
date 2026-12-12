@@ -150,6 +150,9 @@ var skill_cd: float = 0.0
 var skill_cd_max: float = 0.0
 var skill_buff_timer: float = 0.0
 var _skill_speed_mult: float = 1.0
+## Slow from a boss skill: share of speed lost and time left.
+var enemy_slow_ratio := 0.0
+var enemy_slow_timer := 0.0
 var guaranteed_crit_timer: float = 0.0
 ## SK-CORE-01: data-driven job skills on the engine slots (W/E/R; Q keeps the legacy active skill).
 var skill_caster: SkillCasterScript = SkillCasterScript.new()
@@ -907,7 +910,18 @@ func _tick_engine_skills(delta: float) -> void:
 	_update_shadow_clone()
 
 ## Scene change (called by main before the new map loads): stop multi-frame skills, dismiss summons.
+func apply_enemy_slow(ratio: float, sec: float) -> void:
+	if _is_dead or sec <= 0.0:
+		return
+	if skill_invincible_timer > 0.0:
+		_float_message("無敵", Color("#fde68a"), 15)
+		return
+	enemy_slow_ratio = clampf(ratio, 0.0, 0.9)
+	enemy_slow_timer = sec
+	_float_message("緩速", Color("#c084fc"), 15)
+
 func on_scene_changing() -> void:
+	enemy_slow_timer = 0.0
 	if skill_executor != null:
 		skill_executor.interrupt("scene_change")
 
@@ -1709,6 +1723,9 @@ func _physics_process(delta: float) -> void:
 		recalculate_stats()
 	var is_sprinting := Input.is_action_pressed("sprint")
 	var cur_speed := (SPRINT_SPEED if is_sprinting else SPEED) * float(computed_stats.get("move_speed_mult", 1.0))
+	if enemy_slow_timer > 0.0:
+		enemy_slow_timer = maxf(0.0, enemy_slow_timer - delta)
+		cur_speed *= 1.0 - enemy_slow_ratio
 	if _jump_timer > 0.0:
 		_jump_timer = maxf(0.0, _jump_timer - delta)
 		cur_speed *= 1.15
@@ -2284,6 +2301,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
+		enemy_slow_timer = 0.0
 		if skill_executor != null:
 			skill_executor.interrupt("death")
 		skill_invincible_timer = 0.0
