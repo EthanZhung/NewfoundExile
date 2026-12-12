@@ -194,6 +194,7 @@ static func _build_scenes() -> Dictionary:
 		},
 		SCENE_TUTORIAL: _safe_scene("星環原野", Color("#8ab9fa"), _layout_spawn_offset(SCENE_TUTORIAL, Vector2i(-6, 1))),
 	}
+	scenes[SCENE_TUTORIAL]["fit_camera_to_ground"] = true
 	var hub := _safe_scene("星環城", Color("#7dd3fc"), _layout_spawn_offset(SCENE_HUB, Vector2i(0, 3)))
 	# The city is one painting that already has its own light and shadow.
 	hub["light_color"] = Color.WHITE
@@ -203,6 +204,7 @@ static func _build_scenes() -> Dictionary:
 	for meta: Dictionary in VILLAGES:
 		var entry := _safe_scene(meta.village_name, meta.accent, _layout_spawn_offset(meta.scene_id, Vector2i(0, 2)))
 		entry["village"] = meta
+		entry["fit_camera_to_ground"] = true
 		scenes[meta.scene_id] = entry
 	return scenes
 

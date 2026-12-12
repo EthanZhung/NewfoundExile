@@ -2929,5 +2929,7 @@
       -5
     ]
   ],
-  "bridge": []
+  "bridge": [],
+  "ground": {"origin": [1168, 688], "size": [2304, 1408]},
+  "overlays": [{"name": "wisteria", "rect": [744, 958, 407, 206], "foot_y": 1242}]
 }

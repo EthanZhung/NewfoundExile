@@ -171,7 +171,9 @@ func _check_gates_and_back() -> void:
 		await _wait_transition()
 		_check(world.current_scene == meta.scene_id, "Gate leads to " + meta.scene_id)
 		var cam := player.get_node("Camera2D") as Camera2D
-		_check(cam.limit_right >= 10000000, "Camera limits are gone in " + meta.scene_id)
+		var ground: Rect2 = world.get_ground_rect()
+		_check(ground.has_area() and cam.limit_left == int(ground.position.x) and cam.limit_right == int(ground.end.x),
+			"Camera limits are the village's own in " + meta.scene_id)
 		var portal := _cell("city")
 		_check(_next_to(_reachable(_cell("spawn")), portal) and world.portal_cells.get(portal, "") == Registry.SCENE_HUB,
 			"City portal is reachable in " + meta.scene_id)
@@ -185,6 +187,9 @@ func _check_gates_and_back() -> void:
 		slowest = maxf(slowest, float(Time.get_ticks_usec() - t0) / 1000.0)
 		game._change_scene(Registry.SCENE_HUB)
 	print("VERIFY_WORLD_MAP_AND_HUB_PERF scene_switch_ms_max=%.2f" % slowest)
+	game._change_scene(Registry.SCENE_DUNGEON)
+	_check((player.get_node("Camera2D") as Camera2D).limit_right >= 10000000, "Camera limits are gone in the dungeon")
+	game._change_scene(Registry.SCENE_HUB)
 	world.try_interact_prop(_cell("origin"), player)
 	await _wait_transition()
 	_check(world.current_scene == Registry.SCENE_TUTORIAL and world.tutorial_completed, "City connects to Star Ring Origin")

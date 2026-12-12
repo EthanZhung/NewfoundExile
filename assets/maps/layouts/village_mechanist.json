@@ -2562,5 +2562,7 @@
       -6
     ]
   ],
-  "bridge": []
+  "bridge": [],
+  "ground": {"origin": [1168, 688], "size": [2304, 1408]},
+  "overlays": [{"name": "elm", "rect": [843, 931, 249, 164], "foot_y": 1171}]
 }

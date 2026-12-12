@@ -2645,5 +2645,7 @@
       3
     ]
   ],
-  "bridge": []
+  "bridge": [],
+  "ground": {"origin": [1168, 688], "size": [2304, 1408]},
+  "overlays": [{"name": "oak", "rect": [776, 815, 367, 211], "foot_y": 1120}, {"name": "bower", "rect": [1155, 814, 258, 156], "foot_y": 1072}]
 }

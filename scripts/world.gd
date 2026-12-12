@@ -461,6 +461,7 @@ func is_bridge_cell(cell: Vector2i) -> bool:
 
 func _build_layout_scene(scene_id: String, theme: Dictionary) -> void:
 	var layout := Registry.get_map_layout(scene_id)
+	_add_scene_backdrop(scene_id, layout)
 	var floor_idx: int = int(_onboarding_tile_ids.get(str(theme.get("floor_key", "origin_floor")), TileIdx.ORIGIN_FLOOR))
 	var fallback_wall_idx: int = int(_onboarding_tile_ids.get(str(theme.get("wall_key", "origin_wall")), TileIdx.ORIGIN_WALL))
 	var edge_prefix: String = str(theme.get("edge_prefix", ""))
@@ -521,29 +522,9 @@ func _build_hub_scene() -> void:
 	for offset: Vector2i in layout.get("outer_barriers", []):
 		barrier_layer.set_cell(CORE_TILE + offset, 0, Vector2i(TileIdx.SKY_BARRIER, 0))
 
-	var ground := get_ground_rect()
-	var ground_spr := Sprite2D.new()
-	ground_spr.name = "HubGround"
-	ground_spr.texture = PixelArt.get_tex("star_ring_city_ground")
-	ground_spr.centered = false
-	ground_spr.position = ground.position
-	props_container.add_child(ground_spr)
+	var ground_spr := _add_painting(props_container, "HubGround", PixelArt.get_tex("star_ring_city_ground"))
 	ground_spr.z_index = -2 # above the floor tiles, below every other prop
-
-	var tall_tex := PixelArt.get_tex("star_ring_city_tall")
-	for entry: Dictionary in layout.get("overlays", []):
-		var r: Array = entry["rect"]
-		var region := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
-		var part := Sprite2D.new()
-		part.texture = tall_tex
-		part.region_enabled = true
-		part.region_rect = region
-		part.centered = false
-		part.position = ground.position + region.position
-		part.z_index = 5 # with the container's z this covers the player and the held weapon
-		part.visible = false
-		props_container.add_child(part)
-		_tall_parts.append({"node": part, "foot_y": ground.position.y + float(entry["foot_y"])})
+	_add_tall_parts(layout, PixelArt.get_tex("star_ring_city_tall"))
 
 	var landmarks: Dictionary = layout.get("landmarks", {})
 	for key: String in landmarks:
@@ -567,7 +548,49 @@ func _build_hub_scene() -> void:
 
 	reveal_around(CORE_TILE, 30)
 
-## World rectangle covered by the painted ground of the current scene; empty for tiled scenes.
+## ART-BG-01: painted surroundings of a tiled scene. The three layers share one canvas whose
+## place is "ground" in the layout; tools/import_scene_backdrops.py makes them.
+func _add_scene_backdrop(scene_id: String, layout: Dictionary) -> void:
+	if (layout.get("ground", {}) as Dictionary).is_empty():
+		return
+	var textures := {}
+	for part: String in ["back", "trim", "front"]:
+		var path := "res://assets/villages/backdrops/%s_%s.webp" % [scene_id, part]
+		if not ResourceLoader.exists(path):
+			push_warning("Scene backdrop is missing: %s" % path)
+			return
+		textures[part] = load(path)
+	_add_painting(backdrop_container, "SceneBackdrop", textures["back"])
+	_add_painting(props_container, "SceneTrim", textures["trim"]) # first prop: above tiles and edges, below the rest
+	_add_tall_parts(layout, textures["front"])
+
+func _add_painting(parent: Node2D, node_name: String, tex: Texture2D) -> Sprite2D:
+	var spr := Sprite2D.new()
+	spr.name = node_name
+	spr.texture = tex
+	spr.centered = false
+	spr.position = get_ground_rect().position
+	parent.add_child(spr)
+	return spr
+
+## Pieces of the painting that cover a player who stands behind them.
+func _add_tall_parts(layout: Dictionary, tall_tex: Texture2D) -> void:
+	var ground := get_ground_rect()
+	for entry: Dictionary in layout.get("overlays", []):
+		var r: Array = entry["rect"]
+		var region := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+		var part := Sprite2D.new()
+		part.texture = tall_tex
+		part.region_enabled = true
+		part.region_rect = region
+		part.centered = false
+		part.position = ground.position + region.position
+		part.z_index = 5 # with the container's z this covers the player and the held weapon
+		part.visible = false
+		props_container.add_child(part)
+		_tall_parts.append({"node": part, "foot_y": ground.position.y + float(entry["foot_y"])})
+
+## World rectangle covered by the painting of the current scene; empty for scenes without one.
 func get_ground_rect() -> Rect2:
 	var ground: Dictionary = Registry.get_map_layout(current_scene).get("ground", {})
 	if ground.is_empty():
