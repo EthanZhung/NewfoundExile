@@ -124,7 +124,7 @@ func _capture_job(job: String) -> void:
 			await RenderingServer.frame_post_draw
 			var img := root.get_texture().get_image()
 			img.convert(Image.FORMAT_RGBA8)
-			var at: Vector2 = root.get_canvas_transform() * (player.global_position + _aim * 30.0)
+			var at: Vector2 = root.get_final_transform() * root.get_canvas_transform() * (player.global_position + _aim * 30.0)
 			var src := Rect2i(Vector2i(at) - CROP / 2, CROP)
 			var cell := img.get_region(src)
 			cell.resize(CELL.x, CELL.y, Image.INTERPOLATE_BILINEAR)

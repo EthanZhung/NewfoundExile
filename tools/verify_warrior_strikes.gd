@@ -30,6 +30,11 @@ const SPEC := {
 	"r": ["SK-WAR-04", 0.24, 0.50, 0.30, 12.0, 170.0, true],
 }
 
+## Body animation of each skill: only 橫掃 has its own clip (WP-008).
+const BODY := {"q": "attack_", "w": "sweep_", "r": "attack_"}
+const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
+const SWEEP_MS: Array[int] = [60, 60, 40, 40, 50, 50]
+
 var game: Node2D
 var world: Node2D
 var player: CharacterBody2D
@@ -95,6 +100,9 @@ func _run() -> void:
 	_test_shared_arc_unchanged()
 	await _test_hint_and_art()
 	await _test_auto_battle()
+	_test_sweep_frames()
+	await _test_sweep_body()
+	await _test_sweep_only()
 
 	_cleanup()
 	print("VERIFY_WARRIOR_STRIKES %d checks, %d failures" % [_checks, _failures])
@@ -262,7 +270,7 @@ func _test_no_manual_cancel(slot: String) -> void:
 	for other: String in SPEC:
 		_check(not _cast(other), "%s cannot be replaced by %s before the hit" % [s[0], other.to_upper()])
 	await _tick()
-	_check(anim.begins_with("attack_") and str(player.get("_sprite").animation) == anim and d.get("hits") == 0, "%s: jump, basic attack and hotbar keys do not break the swing" % s[0])
+	_check(anim.begins_with(BODY[slot]) and str(player.get("_sprite").animation) == anim and d.get("hits") == 0, "%s: jump, basic attack and hotbar keys do not break the swing" % s[0])
 	await _tick(_ticks(s[1]) - 2)
 	_check(d.get("hits") == 1, "%s still lands once after those inputs" % s[0])
 	player.call("select_slot", 0)
@@ -379,11 +387,143 @@ func _test_hint_and_art() -> void:
 		await _tick()
 		_check(bool(hint.call("has_struck")) and hint.global_position.distance_to(at) < 0.01 and art.global_position.distance_to(at) < 0.01, "%s hint and art flash at the hit centre" % s[0])
 		var sprite: AnimatedSprite2D = player.get("_sprite")
-		_check(String(sprite.animation).begins_with("attack_") and sprite.frame == int(SkillData.get_skill(s[0])["mechanics"]["anim_hit_frame"]), "%s: the sword-down body frame shows at the hit (frame %d)" % [s[0], sprite.frame])
+		_check(String(sprite.animation).begins_with(BODY[slot]) and sprite.frame == int(SkillData.get_skill(s[0])["mechanics"]["body_clip_hit_frame" if slot == "w" else "anim_hit_frame"]), "%s: the sword-down body frame shows at the hit (frame %d)" % [s[0], sprite.frame])
 		_move_key(false)
 		await _tick(_ticks(s[2]) - _ticks(s[1]) + 1)
-		_check(not String(sprite.animation).begins_with("attack_"), "%s: the body swing is over after %.2f s" % [s[0], s[2]])
+		_check(not String(sprite.animation).begins_with(BODY[slot]), "%s: the body swing is over after %.2f s" % [s[0], s[2]])
 	var quake := SkillVfx.get_layout("SK-WAR-04", "once")
 	var fx := SkillVfx.play(root, "SK-WAR-04", "once", Vector2.ZERO, {"size": 170.0, "hit_times": [0.24]})
 	_check(fx.frame_time(int(quake["burst"][0])) >= 0.2199, "震地 cracks do not show early (%.3f s)" % fx.frame_time(int(quake["burst"][0])))
 	fx.free()
+
+# -------------------------------------------------------------------------------------------
+# 橫掃 body clip (WP-008)
+# -------------------------------------------------------------------------------------------
+
+func _sweep_config() -> Dictionary:
+	return (load("res://scripts/equipment/weapon_hold_styles.gd") as GDScript).armed_set_for("warrior", "weapon_warrior_greatsword")
+
+## The armed set as it is on disk, without the sweep clips.
+func _plain_sword_frames(g: String) -> SpriteFrames:
+	return ResourceLoader.load(str(_sweep_config()["frames"]) % g, "", ResourceLoader.CACHE_MODE_IGNORE) as SpriteFrames
+
+func _test_sweep_frames() -> void:
+	var art: Node = root.get_node("PixelArt")
+	var cfg := _sweep_config()
+	for g: String in ["male", "female"]:
+		var sf: SpriteFrames = art.get_armed_sprite_frames(cfg["frames"], g, cfg["skill_frames"])
+		var plain := _plain_sword_frames(g)
+		var bad: Array = []
+		for d: String in DIRS8:
+			var anim := "sweep_" + d
+			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 6 or sf.get_animation_loop(anim):
+				bad.append(anim)
+				continue
+			for i in range(6):
+				var tex := sf.get_frame_texture(anim, i)
+				var ms := roundi(sf.get_frame_duration(anim, i) / sf.get_animation_speed(anim) * 1000.0)
+				if tex == null or tex.get_size() != Vector2(110, 99) or ms != SWEEP_MS[i] \
+						or tex.resource_path != "res://assets/characters/v2/warrior/%s_sword_sweep/%s_%d.png" % [g, anim, i]:
+					bad.append("%s_%d" % [anim, i])
+		_check(bad.is_empty(), "%s: 8 sweep directions x 6 frames, 110x99, 60/60/40/40/50/50 ms (bad: %s)" % [g, str(bad)])
+		var same := not plain.has_animation("sweep_e") and sf.get_animation_names().size() == plain.get_animation_names().size() + 8
+		for anim: StringName in plain.get_animation_names():
+			for i in range(plain.get_frame_count(anim)):
+				same = same and sf.get_frame_texture(anim, i) == plain.get_frame_texture(anim, i)
+		_check(same, "%s: every other armed animation is untouched" % g)
+		# The drawn boots, not the lowest pixel: a lowered sword tip reaches below them.
+		var off: Array = []
+		for d: String in DIRS8:
+			var rest := _boot_row(sf.get_frame_texture("attack_" + d, 0))
+			for i in range(6):
+				if absi(_boot_row(sf.get_frame_texture("sweep_" + d, i)) - rest) > 2:
+					off.append("%s_%d" % [d, i])
+		_check(off.is_empty(), "%s: boots stand on the same line as the normal swing (off: %s)" % [g, str(off)])
+
+## Lowest row with several boot-brown pixels.
+func _boot_row(tex: Texture2D) -> int:
+	var img := tex.get_image()
+	for y in range(img.get_height() - 1, 0, -1):
+		var n := 0
+		for x in range(img.get_width()):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.7 and c.r > c.b + 0.08 and c.r < 0.6:
+				n += 1
+		if n >= 4:
+			return y
+	return 0
+
+func _test_sweep_body() -> void:
+	for g: String in ["male", "female"]:
+		var bad: Array = []
+		for k in range(8):
+			await _setup()
+			player.call("set_character", "warrior", g)
+			player.job_tier = 4
+			player.unlocked_skill_ids = JobSystem.expected_unlocked_skills("warrior", 4)
+			player.call("recalculate_stats")
+			var d := _dummy(Vector2.RIGHT.rotated(TAU * k / 8.0) * 60.0)
+			var moving := k % 2 == 1 # odd directions are cast on the run, with another walk direction
+			if moving:
+				_move_key(true)
+				await _tick(5)
+				d.global_position = player.global_position + Vector2.RIGHT.rotated(TAU * k / 8.0) * 60.0
+			var sprite: AnimatedSprite2D = player.get("_sprite")
+			var want := "sweep_" + DIRS8[k]
+			_cast("w", Vector2.RIGHT.rotated(TAU * k / 8.0))
+			var seen: Array[int] = [sprite.frame]
+			var ok := sprite.animation == want and sprite.frame == 0
+			for i in range(1, 18):
+				await _tick()
+				var t := i * DT + 0.0005
+				var expect := 0
+				var acc := 0.0
+				for f in range(6):
+					if t >= acc:
+						expect = f
+					acc += SWEEP_MS[f] / 1000.0
+				ok = ok and sprite.animation == want and sprite.frame == expect and (sprite.frame >= 2) == (d.get("hits") == 1)
+				if not seen.has(sprite.frame):
+					seen.append(sprite.frame)
+			await _tick(2)
+			ok = ok and seen == [0, 1, 2, 3, 4, 5] and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
+			_move_key(false)
+			if not ok:
+				bad.append("%s %s" % [want, str(seen)])
+		_check(bad.is_empty(), "%s: all 8 sweeps play F1-F6 on time, F3 shows on the damage step, then idle / walk (bad: %s)" % [g, str(bad)])
+	await _setup()
+	player.call("set_character", "warrior", "male")
+
+func _test_sweep_only() -> void:
+	var sprite: AnimatedSprite2D = player.get("_sprite")
+	for slot: String in ["q", "r", "e", "basic"]:
+		await _setup()
+		var d := _dummy(_dir * 60.0)
+		if slot == "basic":
+			player.call("_do_primary_action", d.global_position)
+		else:
+			_check(_cast(slot), "%s casts" % slot.to_upper())
+		var used := false
+		for i in range(45):
+			await _tick()
+			used = used or String(sprite.animation).begins_with("sweep_")
+		_check(not used, "%s never plays the sweep clip" % slot)
+	var owners: Array = SkillData.get_all_skills().keys().filter(func(sid: Variant) -> bool:
+		return str(SkillData.get_mech(SkillData.get_skill(str(sid)), "body_clip", "")) != "")
+	_check(owners == ["SK-WAR-02"], "only 橫掃 asks for its own body clip (%s)" % str(owners))
+	# A basic attack right after the sweep starts from the first swing frame.
+	await _setup()
+	_cast("w")
+	await _tick(19)
+	player.call("_do_primary_action", player.global_position + _dir * 50.0)
+	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 0, "a basic attack after the sweep starts at its first frame")
+	# Missing art: the normal swing is used and the hit still lines up.
+	await _setup()
+	var full := sprite.sprite_frames
+	sprite.sprite_frames = _plain_sword_frames("male")
+	var d2 := _dummy(_dir * 60.0)
+	_cast("w")
+	await _tick(_ticks(0.12))
+	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 3 and d2.get("hits") == 1, "without sweep art 橫掃 falls back to the normal swing")
+	sprite.sprite_frames = full
+	_check(root.get_node("PixelArt").get_armed_sprite_frames(_sweep_config()["frames"], "male", "res://no_such/%s.tres") != null, "a missing clip file does not break the armed set")

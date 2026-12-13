@@ -18,6 +18,15 @@ Output:
     assets/characters/v2/<job>/<gender>_<set>/{idle,walk,jump,attack}_<dir>_<f>.png  (armed motions only)
     assets/characters/v2/<job>/<gender>_<set>/sprite_frames.tres
 
+WP-008: one skill's own body clip (e.g. the swordsman's 橫掃) is imported with ``--clip ID``.
+Source: <src_root>/<男|女>/<DIR>/01..06.png. It gets a folder of its own,
+<gender>_<set>_<clip>/, whose sprite_frames.tres only holds <clip>_<dir>, so importing it again
+never touches the walk / jump / attack / idle / die art. The game merges it into the armed set
+through ``skill_frames`` in data/config/weapon_hold_styles.json.
+
+Frames are scaled with their whole canvas, so the boots stay where the master puts them
+(y about 508-510). Never crop or align to the lowest pixel: a lowered sword tip can be below the boots.
+
 <src_root> is a folder of the art library (tools/art_paths.py) or an absolute path.
 
 Usage:
@@ -27,6 +36,8 @@ Usage:
     e.g. python tools/import_armed_sets.py "角色/職業角色/忍者/動作" ninja dagger 短劍
          python tools/import_armed_sets.py "角色/職業角色/劍士/動作" warrior sword \\
              --layout gender-first --motion attack=揮劍 --attack-durations 12,14,10,7,10,27 --idle-from-attack 0
+         python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword \\
+             --clip sweep --durations sweep=6,6,4,4,5,5
 """
 
 from __future__ import annotations
@@ -113,6 +124,42 @@ def build_tres(
     return f"{header}" + "\n".join(ext_lines) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
 
 
+def import_clip(src_root: Path, job_id: str, set_id: str, clip_id: str, durations: list[float], out_root: Path) -> int:
+    """Imports one 8-direction skill clip into its own folder. Returns the number of frames."""
+    sources: dict[str, list[tuple[Path, str]]] = {}
+    for gender_id, gender_cn in GENDERS:
+        sources[gender_id] = [
+            (src_root / gender_cn / dir_cn / f"{f + 1:02d}.png", f"{clip_id}_{dir_id}_{f}.png")
+            for dir_id, dir_cn in DIRS
+            for f in range(6)
+        ]
+    missing = [str(src) for items in sources.values() for src, _ in items if not src.exists()]
+    if missing:
+        raise FileNotFoundError("Missing clip frames:\n" + "\n".join(missing))
+    total = 0
+    for gender_id, items in sources.items():
+        folder = f"{gender_id}_{set_id}_{clip_id}"
+        dst_dir = out_root / job_id / folder
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        ext: list[str] = []
+        for n, (src, name) in enumerate(items, 1):
+            with Image.open(src) as im:
+                if im.size != (640, 576):
+                    raise SystemExit(f"{src}: expected a 640x576 master, got {im.size}")
+                resize_clean(im, OUT_W, OUT_H).save(dst_dir / name, "PNG")
+            ext.append(f'[ext_resource type="Texture2D" path="res://assets/characters/v2/{job_id}/{folder}/{name}" id="{n}"]')
+            total += 1
+        anims: list[str] = []
+        for d, (dir_id, _) in enumerate(DIRS):
+            frames = ", ".join(f'{{"duration": {durations[f]:.1f}, "texture": ExtResource("{d * 6 + f + 1}")}}' for f in range(6))
+            anims.append(f'{{"frames": [{frames}], "loop": false, "name": &"{clip_id}_{dir_id}", "speed": 100.0}}')
+        tres = f'[gd_resource type="SpriteFrames" load_steps={len(items) + 1} format=3]\n\n'
+        tres += "\n".join(ext) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
+        (dst_dir / "sprite_frames.tres").write_text(tres, encoding="utf-8")
+        print(f"Imported {job_id}/{folder}")
+    return total
+
+
 def _parse_durations(text: str) -> list[float]:
     vals = [float(v) for v in text.split(",") if v.strip() != ""]
     if len(vals) != 6:
@@ -151,10 +198,18 @@ def main() -> None:
     )
     ap.add_argument("--idle-from-attack", type=int, default=None, help="same as --idle-from attack:N")
     ap.add_argument("--idle-from", default="", metavar="MOTION:FRAME", help="hold this armed frame (0-5) as idle, e.g. jump:0")
+    ap.add_argument("--clip", default="", metavar="ID", help="import one skill clip (e.g. sweep) into its own folder; needs --durations ID=...")
     ap.add_argument("--out-root", type=Path, default=REPO_ROOT / "assets" / "characters" / "v2")
     args = ap.parse_args()
 
     motion_ids = [m[0] for m in MOTIONS]
+    if args.clip:
+        clip_durations = [s.partition("=")[2] for s in args.durations if s.startswith(args.clip + "=")]
+        if not args.clip.isalpha() or args.clip in motion_ids or args.motion or len(args.durations) != 1 or len(clip_durations) != 1:
+            raise SystemExit(f"--clip needs a new name (not {motion_ids}), exactly one --durations {args.clip}=D1,..,D6 and no --motion")
+        total = import_clip(args.src_root, args.job, args.set, args.clip, _parse_durations(clip_durations[0]), args.out_root)
+        print(f"DONE: {total} PNG frames")
+        return
     if args.motion:
         folders: dict[str, str] = {}
         for spec in args.motion:

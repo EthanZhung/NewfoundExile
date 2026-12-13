@@ -133,7 +133,9 @@
         "recover_sec": 0.3,
         "action_unlock_sec": 0.3,
         "root_until_hit": false,
-        "anim_hit_frame": 3
+        "anim_hit_frame": 3,
+        "body_clip": "sweep",
+        "body_clip_hit_frame": 2
       }
     },
     "SK-WAR-03": {

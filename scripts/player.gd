@@ -132,6 +132,9 @@ var _swing_arc_spawned: bool = false
 ## seconds (< 0 = normal animation speed).
 var _skill_swing_hit: float = -1.0
 var _skill_swing_frame: int = 3
+## The skill's own body clip ("sweep" plays sweep_<dir>) and its hit frame; "" = attack swing only.
+var _skill_swing_clip: String = ""
+var _skill_swing_clip_frame: int = 0
 var _swing_aim_dir: Vector2 = Vector2.DOWN
 var _swing_duration: float = TOOL_SWING_DURATION
 var _hold_style_name: String = "one_hand"
@@ -300,7 +303,7 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 	var meta: Dictionary = PixelArt.get_character_meta(job_id)
 	var new_frames: SpriteFrames = null
 	if not want_armed.is_empty():
-		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender)
+		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender, str(want_armed.get("skill_frames", "")))
 	if new_frames == null:
 		want_armed = {}
 		new_frames = PixelArt.get_character_sprite_frames(job_id, gender, want_unarmed)
@@ -961,8 +964,9 @@ func play_skill_pose(dir: Vector2, anim_speed: float = 1.3) -> void:
 	_play_anim("attack_" + _facing, anim_speed, true)
 
 ## Body swing of a wind-up skill: the strike frame `hit_frame` shows exactly at `hit_sec`, the rest
-## of the swing lasts until `end_sec`.
-func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int) -> void:
+## of the swing lasts until `end_sec`. `clip` is the skill's own animation; directions or weapons
+## without that art play the attack swing.
+func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0) -> void:
 	_attack_timer = 0.0
 	_jump_timer = 0.0
 	play_skill_pose(dir)
@@ -970,12 +974,21 @@ func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: i
 	_swing_timer = _swing_duration
 	_skill_swing_hit = hit_sec
 	_skill_swing_frame = hit_frame
+	_skill_swing_clip = clip
+	_skill_swing_clip_frame = clip_hit_frame
 	_show_skill_swing_frame()
 
 func _show_skill_swing_frame() -> void:
+	if _sprite == null or _sprite.sprite_frames == null:
+		return
+	var clip_anim := "%s_%s" % [_skill_swing_clip, _facing]
+	if _skill_swing_clip != "" and _sprite.sprite_frames.has_animation(clip_anim):
+		_play_anim(clip_anim, 0.0)
+		_sprite.set_frame_and_progress(_skill_clip_frame_at(clip_anim, _swing_duration - _swing_timer), 0.0)
+		return
 	var anim := "attack_" + _facing
 	_play_anim(anim, 0.0)
-	if _sprite == null or _sprite.animation != anim:
+	if _sprite.animation != anim:
 		return
 	var count := _sprite.sprite_frames.get_frame_count(anim)
 	var hit_frame := clampi(_skill_swing_frame, 0, count - 1)
@@ -988,6 +1001,26 @@ func _show_skill_swing_frame() -> void:
 		var k := (t - _skill_swing_hit) / maxf(0.01, _swing_duration - _skill_swing_hit)
 		f = mini(count - 1, hit_frame + int(k * float(count - hit_frame)))
 	_sprite.set_frame_and_progress(f, 0.0)
+
+## Frame of a skill clip at `t` seconds. The clip keeps its own frame times, stretched on each side
+## of the hit so that its hit frame always starts at `_skill_swing_hit` and it ends with the swing.
+func _skill_clip_frame_at(anim: String, t: float) -> int:
+	var sf := _sprite.sprite_frames
+	var count := sf.get_frame_count(anim)
+	var hit_frame := clampi(_skill_swing_clip_frame, 0, count - 1)
+	var after := t >= _skill_swing_hit - 0.0001
+	var first := hit_frame if after else 0
+	var last := count - 1 if after else maxi(0, hit_frame - 1)
+	var total := 0.0
+	for i in range(first, last + 1):
+		total += sf.get_frame_duration(anim, i)
+	var span := _swing_duration - _skill_swing_hit if after else _skill_swing_hit
+	var left := (t - (_skill_swing_hit if after else 0.0)) / maxf(0.001, span) * total + 0.001
+	for i in range(first, last):
+		left -= sf.get_frame_duration(anim, i)
+		if left < 0.0:
+			return i
+	return last
 
 func _end_skill_swing() -> void:
 	if _skill_swing_hit >= 0.0:

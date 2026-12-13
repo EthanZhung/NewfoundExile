@@ -386,7 +386,8 @@ func _cast_arc_front(skill: Dictionary, aim_world: Vector2, col: Color) -> Dicti
 ## Melee area skill whose damage lands at mechanics.hit_sec after the cast (0 = at once). The aim
 ## is locked here; the centre is wherever the player stands when it lands. Other mechanics keys:
 ## recover_sec (end of the swing), action_unlock_sec (next attack / skill allowed), root_until_hit,
-## anim_hit_frame (body frame shown at the hit).
+## anim_hit_frame (frame of the normal attack swing shown at the hit), body_clip and
+## body_clip_hit_frame (the skill's own body animation, used when the character art has it).
 func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float, col: Color) -> Dictionary:
 	_drop_strike()
 	var hit_sec := SkillDataScript.get_mech_float(skill, "hit_sec", 0.0)
@@ -412,7 +413,8 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 		"root": bool(SkillDataScript.get_mech(skill, "root_until_hit", false)),
 	}
 	if player.has_method("play_skill_swing"):
-		player.call("play_skill_swing", dir, hit_sec, recover, int(SkillDataScript.get_mech_float(skill, "anim_hit_frame", 3.0)))
+		player.call("play_skill_swing", dir, hit_sec, recover, int(SkillDataScript.get_mech_float(skill, "anim_hit_frame", 3.0)), \
+			str(SkillDataScript.get_mech(skill, "body_clip", "")), int(SkillDataScript.get_mech_float(skill, "body_clip_hit_frame", 0.0)))
 	var msg := _announce(skill, col, "！")
 	if hit_sec <= 0.0:
 		_land_strike()
