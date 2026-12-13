@@ -38,6 +38,7 @@
 | **WILD-001A — 赤岩峽谷 I** | 第一張野外地圖：從鐵誓營地東側傳送門進入，有兩種野猴、自動補怪、可存檔，大地圖標示為已開放 | REVIEW |
 | **WILD-002A — 星輝群峰** | 星霧林徑 I、浮空學院外廊 II、不死法師聖壇三張圖相連，從星塔村進入；前兩張有遠程怪物，聖壇的 BOSS 尚未登場 | REVIEW |
 | **WILD-003A — 翡翠森境** | 翡翠草原 I、暗蝕古林 II、狂暴巨熊秘境三張圖相連，從古木庇護所進入；鹿與熊有走動動畫，巨熊是第一隻有自己領地的 BOSS | REVIEW |
+| **SK-WAR-HIT-01／WP-008 — 劍士命中時機與橫掃動作** | 旋風斬、橫掃、震地改為劍揮到時才命中；橫掃改成前方 135 度，並換上男女八方向專用動作 | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -437,3 +438,8 @@
 - **主要異動檔案**：新增 `docs/ART_PROMPTS_WILD_MAPS.md`；更新 `docs/ART_PIPELINE.md`（A-045）。
 - **實作重點**：沿用星環城的整張地面圖做法；統一尺寸、鏡頭、格網格式與自我檢查；先做一張樣板。
 - **驗證結果**：場景 ID 與名稱和設定檔一致；尚未生圖。詳見 PROGRESS_LOG LOG-030，規則見 DEC-326。
+
+### 2026-12-13 — SK-WAR-HIT-01／WP-008：劍士命中時機與橫掃動作
+- **目標**：傷害與畫面同步，橫掃不再打到背後。
+- **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_effect.gd`、`skill_vfx.gd`、`scripts/player.gd`、`scripts/pixel_art.gd`；`data/config/skills_config.json`、`skill_vfx.json`、`weapon_hold_styles.json`；`tools/import_armed_sets.py`；新增 `assets/characters/v2/warrior/{male,female}_sword_sweep/` 與 `tools/verify_warrior_strikes.gd`。
+- **驗證結果**：全套 29 支全部通過。先前 6 支失敗是電腦降速造成：5 支只是計時超標；verify_bots 是切換場景超過測試等待的 3.5 秒，沒等切完就往下檢查。正常速度下切場約 1.3 秒，改動前後相同。 詳見 PROGRESS_LOG LOG-038、LOG-039，規則見 DEC-333。

@@ -128,6 +128,15 @@ var _action_cd: float = 0.0
 var _swing_timer: float = 0.0
 var _swing_uses_body_attack: bool = false
 var _swing_arc_spawned: bool = false
+## Wind-up skill swing: body frames are placed so `_skill_swing_frame` shows at `_skill_swing_hit`
+## seconds (< 0 = normal animation speed).
+var _skill_swing_hit: float = -1.0
+var _skill_swing_frame: int = 3
+## The skill's own body clip ("sweep" plays sweep_<dir>) and its hit frame; "" = attack swing only.
+var _skill_swing_clip: String = ""
+var _skill_swing_clip_frame: int = 0
+var _skill_swing_clip_hold: float = 0.0
+var _held_tool_stale: bool = false
 var _swing_aim_dir: Vector2 = Vector2.DOWN
 var _swing_duration: float = TOOL_SWING_DURATION
 var _hold_style_name: String = "one_hand"
@@ -281,6 +290,8 @@ func _is_using_default_weapon() -> bool:
 func _apply_character_frames(force_reload: bool = false) -> void:
 	if _sprite == null:
 		return
+	if not force_reload and is_skill_swinging():
+		return # the weapon in hand changes after the swing
 	var want_unarmed := not _is_using_default_weapon()
 	var want_armed: Dictionary = {} if want_unarmed else _armed_set_for_displayed_weapon()
 	var want_armed_name := str(want_armed.get("name", ""))
@@ -296,7 +307,7 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 	var meta: Dictionary = PixelArt.get_character_meta(job_id)
 	var new_frames: SpriteFrames = null
 	if not want_armed.is_empty():
-		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender)
+		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender, str(want_armed.get("skill_frames", "")))
 	if new_frames == null:
 		want_armed = {}
 		new_frames = PixelArt.get_character_sprite_frames(job_id, gender, want_unarmed)
@@ -634,6 +645,8 @@ func reset_cell_tracking() -> void:
 func trigger_jump() -> void:
 	if _is_dead or _jump_timer > 0.0:
 		return
+	if skill_executor != null and skill_executor.is_strike_pending():
+		return
 	_attack_timer = 0.0
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
@@ -849,6 +862,8 @@ func try_cast_engine_slot(slot_id: String) -> bool:
 		if msg != "":
 			status_message.emit(msg)
 		return false
+	if skill_executor.strike_locks_actions():
+		return false
 	var aim := get_skill_aim_point()
 	if aim == Vector2.INF:
 		aim = global_position + _facing_vector() * 80.0
@@ -913,6 +928,8 @@ func _tick_engine_skills(delta: float) -> void:
 		skill_invincible_timer = maxf(0.0, skill_invincible_timer - delta)
 	if skill_executor == null:
 		return
+	if ui_modal_open or transition_locked:
+		skill_executor.interrupt_strike() # before the tick, so it cannot land under an opened UI
 	var hold := false
 	var ch_slot := skill_executor.get_channel_slot()
 	if ch_slot != "":
@@ -949,6 +966,82 @@ func play_skill_pose(dir: Vector2, anim_speed: float = 1.3) -> void:
 	_swing_arc_spawned = false
 	_swing_aim_dir = dir if dir.length() > 0.01 else _facing_vector()
 	_play_anim("attack_" + _facing, anim_speed, true)
+
+## Body swing of a wind-up skill: the strike frame `hit_frame` shows exactly at `hit_sec`, the rest
+## of the swing lasts until `end_sec`. `clip` is the skill's own animation; directions or weapons
+## without that art play the attack swing.
+func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, clip_hit_hold: float = 0.0) -> void:
+	_attack_timer = 0.0
+	_jump_timer = 0.0
+	play_skill_pose(dir)
+	_swing_duration = maxf(0.05, end_sec)
+	_swing_timer = _swing_duration
+	_skill_swing_hit = hit_sec
+	_skill_swing_frame = hit_frame
+	_skill_swing_clip = clip
+	_skill_swing_clip_frame = clip_hit_frame
+	_skill_swing_clip_hold = clip_hit_hold
+	_show_skill_swing_frame()
+
+func _show_skill_swing_frame() -> void:
+	if _sprite == null or _sprite.sprite_frames == null:
+		return
+	var clip_anim := "%s_%s" % [_skill_swing_clip, _facing]
+	if _skill_swing_clip != "" and _sprite.sprite_frames.has_animation(clip_anim):
+		_play_anim(clip_anim, 0.0)
+		_sprite.set_frame_and_progress(_skill_clip_frame_at(clip_anim, _swing_duration - _swing_timer), 0.0)
+		return
+	var anim := "attack_" + _facing
+	_play_anim(anim, 0.0)
+	if _sprite.animation != anim:
+		return
+	var count := _sprite.sprite_frames.get_frame_count(anim)
+	var hit_frame := clampi(_skill_swing_frame, 0, count - 1)
+	var t := _swing_duration - _swing_timer
+	var f := hit_frame
+	if t < _skill_swing_hit - 0.0001:
+		# Frame 0 is the resting pose: start on the wind-up right away.
+		f = mini(hit_frame, 1 + int(t / _skill_swing_hit * float(hit_frame - 1)))
+	else:
+		var k := (t - _skill_swing_hit) / maxf(0.01, _swing_duration - _skill_swing_hit)
+		f = mini(count - 1, hit_frame + int(k * float(count - hit_frame)))
+	_sprite.set_frame_and_progress(f, 0.0)
+
+## Frame of a skill clip at `t` seconds. The clip keeps its own frame times, stretched on each side
+## of the hit so that its hit frame always starts at `_skill_swing_hit` and it ends with the swing.
+## `_skill_swing_clip_hold` > 0 keeps the hit frame that long and squeezes the frames after it.
+func _skill_clip_frame_at(anim: String, t: float) -> int:
+	var sf := _sprite.sprite_frames
+	var count := sf.get_frame_count(anim)
+	var hit_frame := clampi(_skill_swing_clip_frame, 0, count - 1)
+	var after := t >= _skill_swing_hit - 0.0001
+	var first := hit_frame if after else 0
+	var last := count - 1 if after else maxi(0, hit_frame - 1)
+	var from := _skill_swing_hit if after else 0.0
+	if after and _skill_swing_clip_hold > 0.0 and hit_frame < last:
+		if t < from + _skill_swing_clip_hold - 0.0001:
+			return hit_frame
+		first += 1
+		from += _skill_swing_clip_hold
+	var total := 0.0
+	for i in range(first, last + 1):
+		total += sf.get_frame_duration(anim, i)
+	var span := _swing_duration - from if after else _skill_swing_hit
+	var left := (t - from) / maxf(0.001, span) * total + 0.001
+	for i in range(first, last):
+		left -= sf.get_frame_duration(anim, i)
+		if left < 0.0:
+			return i
+	return last
+
+## True from the cast of a wind-up skill to the end of its recovery.
+func is_skill_swinging() -> bool:
+	return _skill_swing_hit >= 0.0 and _swing_timer > 0.0
+
+func _end_skill_swing() -> void:
+	if _skill_swing_hit >= 0.0:
+		_skill_swing_hit = -1.0
+		_sprite.stop() # rewinds, so a basic attack in the same direction starts at frame 0
 
 func _face_dir(dir: Vector2) -> void:
 	if dir.length() > 0.01:
@@ -1110,11 +1203,12 @@ func _try_click_npc(click_world: Vector2) -> bool:
 
 func select_slot(idx: int) -> void:
 	selected_slot = clampi(idx, 0, HOTBAR_SLOTS - 1)
-	if not _is_using_default_weapon():
-		_attack_timer = 0.0
-	_swing_timer = 0.0
-	_swing_uses_body_attack = false
-	_swing_arc_spawned = false
+	if not is_skill_swinging():
+		if not _is_using_default_weapon():
+			_attack_timer = 0.0
+		_swing_timer = 0.0
+		_swing_uses_body_attack = false
+		_swing_arc_spawned = false
 	_apply_character_frames(false)
 	_refresh_held_tool()
 	recalculate_stats()
@@ -1170,6 +1264,9 @@ func _should_show_held_tool() -> bool:
 
 func _refresh_held_tool() -> void:
 	if _tool_sprite == null:
+		return
+	_held_tool_stale = is_skill_swinging() # a slot picked during the swing shows after it
+	if _held_tool_stale:
 		return
 	if not _should_show_held_tool():
 		_tool_sprite.visible = false
@@ -1425,10 +1522,10 @@ func _fist_sprite_wanted() -> bool:
 func _update_held_tool_pose_inner(is_moving: bool) -> void:
 	if _tool_pivot == null or _tool_sprite == null:
 		return
-	if not _should_show_held_tool():
-		_tool_sprite.visible = false
+	if not _held_tool_stale:
+		_tool_sprite.visible = _should_show_held_tool()
+	if not _tool_sprite.visible:
 		return
-	_tool_sprite.visible = true
 
 	var item_id := _get_displayed_weapon_id()
 	var info := ItemDB.get_item(item_id)
@@ -1575,6 +1672,7 @@ func _apply_legacy_swing_pose(item_id: String) -> bool:
 ## Starts the visual weapon swing for the current hold style and returns the body attack
 ## animation speed to use.
 func _start_weapon_swing() -> float:
+	_end_skill_swing()
 	_swing_duration = float(_hold_style.get("duration", TOOL_SWING_DURATION))
 	_swing_timer = _swing_duration
 	return float(_hold_style.get("anim_speed", 1.25))
@@ -1821,6 +1919,8 @@ func _physics_process(delta: float) -> void:
 		_attack_timer = maxf(0.0, _attack_timer - delta)
 
 	_apply_character_frames(false)
+	if _held_tool_stale:
+		_refresh_held_tool()
 
 	# Update 8-direction facing & play matching character animation
 	if _jump_timer > 0.0:
@@ -1829,6 +1929,8 @@ func _physics_process(delta: float) -> void:
 		_play_anim("jump_" + _facing, 1.0)
 	elif _attack_timer > 0.0 and not _using_unarmed_frames:
 		_play_anim("attack_" + _facing, 1.0)
+	elif _swing_timer > 0.0 and _swing_uses_body_attack and _skill_swing_hit >= 0.0:
+		_show_skill_swing_frame()
 	elif _swing_timer > 0.0 and _swing_uses_body_attack:
 		_play_anim("attack_" + _facing, float(_hold_style.get("anim_speed", 1.25)))
 	elif _swing_timer > 0.0:
@@ -1900,8 +2002,12 @@ func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
 	return Vector2i.ZERO
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
-	if skill_executor != null and skill_executor.locks_movement():
+	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
 		return
+	_end_skill_swing()
+	if _held_tool_stale:
+		_apply_character_frames(false)
+		_refresh_held_tool()
 	var sync_basic := skill_executor != null and skill_executor.shadow_echoes("basic")
 	if sync_basic:
 		_shadow_sync_depth += 1
@@ -2382,8 +2488,13 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
 	return res
 
+## Attack values of this moment. Passed as extra_spec of a hit that lands later, so switching the
+## hotbar weapon in between does not change the damage.
+func snapshot_attack() -> Dictionary:
+	return {"attacker_stats": get_combat_stats(), "guaranteed_crit": guaranteed_crit_timer > 0.0}
+
 func resolve_attack_against(enemy: Node, skill_mult: float = 1.0, extra_spec: Dictionary = {}, rng_rolls: Dictionary = {}) -> Dictionary:
-	var attacker := get_combat_stats()
+	var attacker: Dictionary = extra_spec["attacker_stats"] if extra_spec.has("attacker_stats") else get_combat_stats()
 	var defender: Dictionary
 	if is_instance_valid(enemy) and enemy.has_method("get_combat_stats"):
 		defender = enemy.get_combat_stats(level)
@@ -2397,7 +2508,7 @@ func resolve_attack_against(enemy: Node, skill_mult: float = 1.0, extra_spec: Di
 		}
 	var spec := extra_spec.duplicate()
 	spec["skill_mult"] = skill_mult
-	if guaranteed_crit_timer > 0.0:
+	if not spec.erase("attacker_stats") and guaranteed_crit_timer > 0.0:
 		spec["guaranteed_crit"] = true
 	return CombatResolver.resolve_hit(attacker, defender, spec, rng_rolls, _get_combat_params())
 

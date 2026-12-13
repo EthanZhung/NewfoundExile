@@ -34,6 +34,10 @@ var _first := 0
 var _matrix := Transform2D.IDENTITY
 var _origin := Vector2.ZERO
 var _alpha := 1.0
+## Opacity until the strike lands, see pin().
+var _windup_alpha: float = 1.0
+## Node-space polygon the art is cut to (opts.clip_arc_deg), empty = uncut.
+var _clip := PackedVector2Array()
 ## Start time of each played frame, plus the end time as the last entry.
 var _starts := PackedFloat32Array()
 ## Seconds before the clip starts (layout.delay); nothing is drawn while it runs.
@@ -111,7 +115,8 @@ static func preload_skills(ids: Array) -> void:
 # ---------------------------------------------------------------------------------------------
 
 ## opts: dir (Vector2), size (world px mapped to layout.ref), follow (Node2D), duration (sec, loops
-## the clip), loop (bool), hit_times (Array of sec for layout.hits), fit (sec for the whole clip).
+## the clip), loop (bool), hit_times (Array of sec for layout.hits), fit (sec for the whole clip),
+## clip_arc_deg (cut the art to this fan around dir, so it never shows outside the hit area).
 static func play(parent: Node, p_skill_id: String, p_entry: String, pos: Vector2, opts: Dictionary = {}) -> Node2D:
 	if not is_instance_valid(parent) or not has_entry(p_skill_id, p_entry):
 		return null
@@ -132,6 +137,7 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 	_cell = _vec(clip.get("cell", [1, 1]))
 	_origin = _vec(clip.get("origin", [0, 0]))
 	_alpha = float(layout.get("alpha", 1.0))
+	_windup_alpha = clampf(float(layout.get("windup_alpha", 1.0)), 0.0, 1.0)
 	var total := maxi(1, int(clip.get("frames", 1)))
 	_first = clampi(int(layout.get("start", 0)), 0, total - 1)
 	var last := clampi(int(layout.get("end", total)), _first + 1, total)
@@ -161,6 +167,9 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 			m = Transform2D.IDENTITY.scaled(Vector2(1.0, -1.0)) * m
 		m = Transform2D(dir.angle(), Vector2.ZERO) * m
 	_matrix = m
+	var arc := float(opts.get("clip_arc_deg", 360.0))
+	if arc > 0.0 and arc < 360.0 and dir.length() > 0.01:
+		_clip = fan_polygon(dir, deg_to_rad(arc * 0.5), 4.0 * maxf(_cell.x, _cell.y) * s)
 	z_as_relative = false
 	z_index = int(_layout.get("front_z", 12)) if str(layout.get("layer", "ground")) == "front" else int(_layout.get("ground_z", 2))
 
@@ -176,6 +185,10 @@ func _build_schedule(count: int, frame_sec: float, layout: Dictionary, opts: Dic
 	var times: Array = opts.get("hit_times", [])
 	if hits.is_empty() or times.is_empty():
 		return
+	var burst: Array = layout.get("burst", [])
+	if burst.size() == 2 and hits.size() == 1:
+		hits = [burst[0], hits[0]]
+		times = [maxf(0.0, float(times[0]) - float(burst[1])), times[0]]
 	# Piecewise linear: frames between two hits share that time span, the tail keeps its own pace.
 	var prev_f := 0
 	var prev_t := 0.0
@@ -188,6 +201,13 @@ func _build_schedule(count: int, frame_sec: float, layout: Dictionary, opts: Dic
 		prev_t = at
 	for i in range(prev_f, count + 1):
 		_starts[i] = prev_t + frame_sec * float(i - prev_f)
+
+## Fan with its tip at the origin, shared by the art cut and the ground hint.
+static func fan_polygon(dir: Vector2, half_angle: float, radius: float, steps: int = 16) -> PackedVector2Array:
+	var pts := PackedVector2Array([Vector2.ZERO])
+	for i in range(steps + 1):
+		pts.append(Vector2.RIGHT.rotated(dir.angle() - half_angle + half_angle * 2.0 * float(i) / float(steps)) * radius)
+	return pts
 
 static func _vec(v: Variant) -> Vector2:
 	if v is Array and (v as Array).size() >= 2:
@@ -227,6 +247,15 @@ func release() -> void:
 		_delay = 0.0
 		duration = _t + FADE_SEC if duration <= 0.0 else minf(duration, _t + FADE_SEC)
 
+## Stops following and stays at `pos` (the art of a strike belongs to the spot it hit).
+func pin(pos: Vector2) -> void:
+	follow = null
+	set_physics_process(false)
+	global_position = pos
+	_windup_alpha = 1.0 # damage lands now: full brightness in the same frame
+	queue_redraw()
+	reset_physics_interpolation()
+
 func _follow_target() -> bool:
 	if follow == null:
 		return true
@@ -263,8 +292,21 @@ func _draw() -> void:
 		return
 	var idx := _first + _frame
 	var src := Rect2(Vector2(idx % _cols, idx / _cols) * _cell, _cell)
-	var a := _alpha
+	var a := _alpha * _windup_alpha
 	if looping and duration > 0.0:
 		a *= clampf((duration - _t) / FADE_SEC, 0.0, 1.0)
+	if not _clip.is_empty():
+		_draw_clipped(src, Color(1, 1, 1, a))
+		return
 	draw_set_transform_matrix(_matrix)
 	draw_texture_rect_region(_tex, Rect2(_origin, _cell), src, Color(1, 1, 1, a))
+
+func _draw_clipped(src: Rect2, tint: Color) -> void:
+	var end := _origin + _cell
+	var quad := _matrix * PackedVector2Array([_origin, Vector2(end.x, _origin.y), end, Vector2(_origin.x, end.y)])
+	var to_art := _matrix.affine_inverse()
+	for poly: PackedVector2Array in Geometry2D.intersect_polygons(quad, _clip):
+		var uvs := PackedVector2Array()
+		for p: Vector2 in poly:
+			uvs.append((to_art * p - _origin + src.position) / _tex.get_size())
+		draw_colored_polygon(poly, tint, uvs, _tex)

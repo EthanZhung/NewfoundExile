@@ -713,11 +713,13 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 	return sf
 
 ## WP-004: armed animation set (weapon drawn into the body art). path_fmt takes
-## the gender via %s. Returns null when the resource is missing.
-func get_armed_sprite_frames(path_fmt: String, gender: String = "male") -> SpriteFrames:
+## the gender via %s. Returns null when the resource is missing. WP-008: the clips of
+## skill_fmt (one skill's own body animation) are added when that art exists.
+func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmt: String = "") -> SpriteFrames:
 	var norm_gender := "female" if gender == "female" else "male"
 	var path := path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt
-	var key := "armed|" + path
+	var skill_path := skill_fmt % norm_gender if skill_fmt.contains("%s") else skill_fmt
+	var key := "armed|%s|%s" % [path, skill_path]
 	if _char_frames_cache.has(key):
 		return _char_frames_cache[key]
 	if not ResourceLoader.exists(path):
@@ -725,8 +727,23 @@ func get_armed_sprite_frames(path_fmt: String, gender: String = "male") -> Sprit
 	var loaded := load(path)
 	if not (loaded is SpriteFrames):
 		return null
+	if skill_path != "" and ResourceLoader.exists(skill_path):
+		var extra := load(skill_path) as SpriteFrames
+		if extra != null:
+			_add_sprite_clips(loaded as SpriteFrames, extra)
 	_char_frames_cache[key] = loaded
 	return loaded
+
+## Adds every animation of `extra` that `out` does not have yet (in memory only).
+func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames) -> void:
+	for anim: StringName in extra.get_animation_names():
+		if out.has_animation(anim):
+			continue
+		out.add_animation(anim)
+		out.set_animation_loop(anim, extra.get_animation_loop(anim))
+		out.set_animation_speed(anim, extra.get_animation_speed(anim))
+		for i in range(extra.get_frame_count(anim)):
+			out.add_frame(anim, extra.get_frame_texture(anim, i), extra.get_frame_duration(anim, i))
 
 func get_novice_sprite_frames(gender: String = "male") -> SpriteFrames:
 	return get_character_sprite_frames("novice", gender, false)
