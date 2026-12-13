@@ -98,6 +98,13 @@ const WILD_MAPS: Array[Dictionary] = [
 		"previous": "wild_emerald_1", "next": "wild_emerald_boss", "next_name": "狂暴巨熊秘境"},
 	{"scene_id": "wild_emerald_boss", "name": "狂暴巨熊秘境", "village": "village_druid",
 		"previous": "wild_emerald_2"},
+	{"scene_id": "wild_shadow_1", "name": "漆黑密林 I", "village": "village_ninja",
+		"previous": "village_ninja", "gate": Vector2i(6, -5),
+		"next": "wild_shadow_2", "next_name": "詭譎石像道 II"},
+	{"scene_id": "wild_shadow_2", "name": "詭譎石像道 II", "village": "village_ninja",
+		"previous": "wild_shadow_1", "next": "wild_shadow_boss", "next_name": "妖刀幽谷"},
+	{"scene_id": "wild_shadow_boss", "name": "妖刀幽谷", "village": "village_ninja",
+		"previous": "wild_shadow_2"},
 ]
 
 const STAR_GUIDE_PAGES: Array[Dictionary] = [

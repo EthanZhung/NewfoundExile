@@ -122,6 +122,34 @@
       "bosses": ["boss_corrupted_bear"],
       "boss_respawn_sec": 120,
       "spawn_min_tiles_from_player": 11
+    },
+    "wild_shadow_1": {
+      "min_player_level": 1,
+      "level_min": 60,
+      "level_max": 95,
+      "level_spread": 1,
+      "monsters": ["moving_statue", "blade_statue"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_shadow_2": {
+      "min_player_level": 1,
+      "level_min": 96,
+      "level_max": 125,
+      "level_spread": 1,
+      "monsters": ["moving_statue", "blade_statue"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_shadow_boss": {
+      "min_player_level": 1,
+      "level_min": 126,
+      "level_max": 150,
+      "level_spread": 0,
+      "monsters": [],
+      "bosses": ["boss_cursed_samurai"],
+      "boss_respawn_sec": 120,
+      "spawn_min_tiles_from_player": 11
     }
   }
 }
