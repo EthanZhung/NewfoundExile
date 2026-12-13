@@ -71,6 +71,12 @@ func _test_schedule() -> void:
 		for i in range(1, fx._starts.size()):
 			mono = mono and fx._starts[i] > fx._starts[i - 1]
 	_check(mono, "frame times always increase")
+	var spin := SkillVfx.play(host, "SK-WAR-01", "spin_front", Vector2.ZERO, {"loop": true})
+	spin.show_frame(-1)
+	var hidden: bool = not spin.visible
+	spin.show_frame(20)
+	spin._process(1.0)
+	_check(hidden and spin.visible and spin.get_frame() == 20, "art driven by a skill's own clock shows exactly the picture asked for")
 	var charge := SkillVfx.play(host, "SK-LAN-02", "charge", Vector2.ZERO, {"fit": 1.0})
 	_check(is_equal_approx(charge.clip_length(), 1.0), "charge art is stretched to the charge time")
 	# Directional: the point `ref` px right of the anchor must end up `size` px towards `dir`.
@@ -83,7 +89,7 @@ func _test_schedule() -> void:
 	_check(ok, "thrust art points along the aim and spans the skill length in every direction")
 	_check(SkillVfx.play(host, "SK-WAR-01", "no_such_clip", Vector2.ZERO) == null, "unknown clip returns null (vector fallback)")
 	SkillVfx.set_enabled(false)
-	_check(SkillVfx.play(host, "SK-WAR-01", "once", Vector2.ZERO) == null, "disabled art returns null (vector fallback)")
+	_check(SkillVfx.play(host, "SK-WAR-02", "once", Vector2.ZERO) == null, "disabled art returns null (vector fallback)")
 	SkillVfx.set_enabled(true)
 	host.free()
 
@@ -97,7 +103,7 @@ func _test_playback() -> void:
 	root.add_child(host)
 	var target := Node2D.new()
 	host.add_child(target)
-	var once := SkillVfx.play(host, "SK-WAR-01", "once", Vector2.ZERO, {"size": 108.0})
+	var once := SkillVfx.play(host, "SK-WAR-02", "once", Vector2.ZERO, {"size": 108.0})
 	var timed := SkillVfx.play(host, "SK-DRU-03", "loop", Vector2.ZERO, {"follow": target, "duration": 1.2})
 	var endless := SkillVfx.play(host, "SK-NIN-02", "loop", Vector2.ZERO, {"follow": target, "loop": true})
 	target.position = Vector2(120, 40)

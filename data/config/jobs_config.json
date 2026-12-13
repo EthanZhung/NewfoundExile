@@ -27,11 +27,12 @@
       "region_id": "red_rock_highland",
       "basic_skill_id": "",
       "tier_skills": {
-        "Q": "SK-WAR-01",
-        "W": "SK-WAR-02",
+        "Q": "SK-WAR-02",
+        "W": "SK-WAR-01",
         "E": "SK-WAR-03",
         "R": "SK-WAR-04"
-      }
+      },
+      "auto_skill_priority": ["R", "E", "Q", "W"]
     },
     "ninja": {
       "id": "ninja",

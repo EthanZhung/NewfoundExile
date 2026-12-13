@@ -217,13 +217,13 @@ func _test_live_instructor_flow_and_persistence() -> void:
 
 	_level_to(player, 10)
 	_check(bool(world.call("try_interact_prop", war_inst, player)) and not hud._instructor_advance_btn.disabled
-		and "一轉" in hud._instructor_advance_btn.text and "旋風斬" in hud._instructor_advance_btn.text,
-		"Warrior instructor enables tier 1 button at Lv.10 with SK-WAR-01 preview")
+		and "一轉" in hud._instructor_advance_btn.text and "橫掃" in hud._instructor_advance_btn.text,
+		"Warrior instructor enables tier 1 button at Lv.10 with SK-WAR-02 preview")
 	hud._instructor_advance_btn.pressed.emit()
 	await physics_frame
 	_check(str(player.job_id) == "warrior" and int(player.job_tier) == 1
-		and player.unlocked_skill_ids == ["SK-WAR-01"] and str(player.starter_weapon_id) == "",
-		"Clicking warrior instructor button advances to tier 1, unlocks SK-WAR-01, unequips starter weapon")
+		and player.unlocked_skill_ids == ["SK-WAR-02"] and str(player.starter_weapon_id) == "",
+		"Clicking warrior instructor button advances to tier 1, unlocks SK-WAR-02, unequips starter weapon")
 
 	var equip_res: Dictionary = player.call("can_equip_item", "starter_warrior")
 	_check(not bool(equip_res.get("ok", true)) and str(equip_res.get("message", "")) == "與目前職業不相符",
@@ -241,7 +241,7 @@ func _test_live_instructor_flow_and_persistence() -> void:
 	await physics_frame
 	war_inst = world.call("get_scene_landmark_cell", "instructor")
 
-	for step_spec: Array in [[29, 30, 2, "橫掃", "SK-WAR-02"], [59, 60, 3, "躍擊", "SK-WAR-03"], [99, 100, 4, "震地", "SK-WAR-04"]]:
+	for step_spec: Array in [[29, 30, 2, "旋風斬", "SK-WAR-01"], [59, 60, 3, "躍擊", "SK-WAR-03"], [99, 100, 4, "震地", "SK-WAR-04"]]:
 		var block_lv: int = int(step_spec[0])
 		var pass_lv: int = int(step_spec[1])
 		var exp_tier: int = int(step_spec[2])
@@ -277,7 +277,7 @@ func _test_live_instructor_flow_and_persistence() -> void:
 	player = _game.get_node("Player")
 	await physics_frame
 	_check(str(player.job_id) == "warrior" and int(player.job_tier) == 4
-		and player.unlocked_skill_ids == ["SK-WAR-01", "SK-WAR-02", "SK-WAR-03", "SK-WAR-04"]
+		and player.unlocked_skill_ids == ["SK-WAR-02", "SK-WAR-01", "SK-WAR-03", "SK-WAR-04"]
 		and str(player.starter_weapon_id) == ""
 		and not bool(player.call("can_equip_item", "starter_warrior").get("ok", true)),
 		"Reloading Account Save v3 preserves job_tier=4, all 4 unlocked skills, and starter weapon lock")

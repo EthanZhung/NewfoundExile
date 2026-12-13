@@ -52,8 +52,8 @@
 				"name": "sword",
 				"_doc": "WP-005/WP-006 (DEC-323, DEC-325): 劍士 sword-in-hand idle / walk / jump / swing (劍士/動作/<男|女>/{持劍待機,持劍走路,持劍跳躍,揮劍}). Death keeps the normal frames until 8-direction armed death art arrives (ART-WP006-01). Axe/hammer icons also show the sword art until dedicated sets exist (ART-WP006-04).",
 				"frames": "res://assets/characters/v2/warrior/%s_sword/sprite_frames.tres",
-				"_doc_skill_frames": "WP-008: extra clips for single skills (sweep_<dir> = 橫掃 SK-WAR-02, see body_clip in skills_config.json). Remove it to play the normal swing instead.",
-				"skill_frames": "res://assets/characters/v2/warrior/%s_sword_sweep/sprite_frames.tres",
+				"_doc_skill_frames": "WP-008: extra clips for single skills (sweep_<dir> = 橫掃 SK-WAR-02; whirlready_ / whirl_ / whirlend_<dir> = 旋風斬 SK-WAR-01; see body_clip in skills_config.json). A missing file or direction plays the normal swing instead.",
+				"skill_frames": ["res://assets/characters/v2/warrior/%s_sword_sweep/sprite_frames.tres", "res://assets/characters/v2/warrior/%s_sword_whirl/sprite_frames.tres"],
 				"icons": ["weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer", "class_sword", "copper_sword", "iron_sword", "scimitar"],
 				"swing_arc": true,
 				"swing_arc_scale": 1.0

@@ -10,6 +10,7 @@ extends Node2D
 ## null and callers fall back to the vector drawing in SkillEffect.
 
 const CLIPS_PATH := "res://data/config/skill_vfx_clips.json"
+const LAYERED_CLIPS_PATH := "res://data/config/skill_vfx_layered_clips.json"
 const LAYOUT_PATH := "res://data/config/skill_vfx.json"
 const SHEET_DIR := "res://assets/vfx/skills/"
 const FADE_SEC := 0.25
@@ -36,6 +37,8 @@ var _origin := Vector2.ZERO
 var _alpha := 1.0
 ## Opacity until the strike lands, see pin().
 var _windup_alpha: float = 1.0
+## True once a caller picks the frames itself, see show_frame().
+var _manual := false
 ## Node-space polygon the art is cut to (opts.clip_arc_deg), empty = uncut.
 var _clip := PackedVector2Array()
 ## Start time of each played frame, plus the end time as the last entry.
@@ -60,6 +63,9 @@ static func _ensure_loaded() -> void:
 		return
 	_loaded = true
 	_clips = _read_json(CLIPS_PATH).get("clips", {})
+	var layered: Dictionary = _read_json(LAYERED_CLIPS_PATH).get("clips", {})
+	for sid: String in layered: # tools/import_layered_vfx.py
+		(_clips.get_or_add(sid, {}) as Dictionary).merge(layered[sid], true)
 	_layout = _read_json(LAYOUT_PATH)
 
 static func is_enabled() -> bool:
@@ -247,6 +253,13 @@ func release() -> void:
 		_delay = 0.0
 		duration = _t + FADE_SEC if duration <= 0.0 else minf(duration, _t + FADE_SEC)
 
+## The caller's clock drives the art from now on: shows clip frame `f`, or nothing when negative.
+func show_frame(f: int) -> void:
+	_manual = true
+	visible = f >= 0
+	_frame = clampi(f - _first, 0, _starts.size() - 2)
+	queue_redraw()
+
 ## Stops following and stays at `pos` (the art of a strike belongs to the spot it hit).
 func pin(pos: Vector2) -> void:
 	follow = null
@@ -273,6 +286,8 @@ func _physics_process(_delta: float) -> void:
 		set_physics_process(false)
 
 func _process(delta: float) -> void:
+	if _manual:
+		return
 	if _delay > 0.0:
 		_delay -= delta
 		return
@@ -282,7 +297,9 @@ func _process(delta: float) -> void:
 	if done:
 		queue_free()
 		return
-	var local := fmod(_t, length) if looping else _t
+	_show_frame(fmod(_t, length) if looping else _t)
+
+func _show_frame(local: float) -> void:
 	var f := _starts.bsearch(local, false) - 1
 	_frame = clampi(f, 0, _starts.size() - 2)
 	queue_redraw()

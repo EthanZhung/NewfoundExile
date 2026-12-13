@@ -66,6 +66,9 @@
 | ART-WP008-01 | 劍士橫掃八方向動作（男女 8 方向 × 6 格） | WP-008 | 來源 `素材盤點/劍士橫掃_八方向_2026-12-13`，640×576，逐格 60／60／40／40／50／50 毫秒。匯入至 `assets/characters/v2/warrior/<性別>_sword_sweep/` | INTEGRATED |
 | ART-WP008-02 | 劍士橫掃修圖 | WP-008 | 交付清單註明、不影響使用：①東／西向第 3 格仍有前刺感；②北向第 2 格劍身部分被頭髮遮住，第 3 格較像直立舉劍；③東南／西南向第 3 到第 4 格轉身較快 | TODO |
 | ART-FX-HIT-01 | 命中火花（普通、暴擊各 6 格） | COMBAT-HIT-01 | 來源 `素材盤點/命中火花小樣_2026-12-13`，每格 30 毫秒。匯入至 `assets/vfx/hit/`；缺圖時只顯示數字與閃白 | INTEGRATED |
+| ART-FX-WAR01-01 | 旋風斬火焰特效（前後兩層；起手 16、循環 8、收尾 16 格） | SK-WAR-SPIN-01 | 來源 `素材盤點/劍士旋風斬火焰_循環版_2026-12-13/Q`，384×384，1:1 疊在角色上，錨點 (192,192)。以 `python tools/import_layered_vfx.py` 匯入至 `assets/vfx/skills/sk_war_01_spin_{back,front}.png` | INTEGRATED |
+| ART-WP008-03 | 旋風斬動作（男女 8 方向蓄勢、收劍，加共用的 8 格旋轉） | SK-WAR-SPIN-01 | 來源 `素材盤點/劍士旋風斬與震地_全方向_2026-12-13/Q`，640×576。以 `import_armed_sets.py ... --whirl` 匯入至 `assets/characters/v2/warrior/<性別>_sword_whirl/` | INTEGRATED |
+| ART-WP008-04 | 旋風斬修圖 | SK-WAR-SPIN-01 | 交付時註明、不影響使用：①北向收劍的劍尖跨過背後；②女角西、西南向收劍接回待機時站姿變窄；③旋轉由西南接回南時劍尖高度有落差 | TODO |
 | ART-BG01-01 | 場景交界處修圖 | ART-BG-01 | 目視發現，不影響使用：星環原野下緣草地、鐵誓營地左側與崖邊看得出 32 px 方塊（舊邊界地磚透出），交界裝飾需蓋過這些格子 | TODO |
 | A-030 | 地城地面/牆壁 tiles | ART-004 | 符合格尺寸、無縫、轉角一致，碰撞另由程式定義 | TODO |
 | A-031 | 地城裝飾/障礙物 | ART-004 | 分離圖層、正確 pivot、與地形區分 | TODO |
@@ -198,6 +201,12 @@ python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout g
 
 ```powershell
 python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword --clip sweep --durations sweep=6,6,4,4,5,5
+```
+
+持續旋轉的動作（每方向的蓄勢、收劍，加共用的一圈）以 `--whirl` 匯入：
+
+```powershell
+python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方向_2026-12-13/Q" warrior sword --whirl
 ```
 
 圖以整張畫布等比縮小，靴底位置與原稿一致。不要改成依最低像素對齊，因為東南、西南第 4 格的劍尖低於腳底。

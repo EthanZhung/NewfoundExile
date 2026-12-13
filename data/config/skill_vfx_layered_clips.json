@@ -1,0 +1,34 @@
+{
+ "schema_version": 1,
+ "generated_by": "tools/import_layered_vfx.py",
+ "clips": {
+  "SK-WAR-01": {
+   "spin_back": {
+    "frames": 40,
+    "cols": 4,
+    "cell": [
+     216,
+     55
+    ],
+    "origin": [
+     85,
+     103
+    ],
+    "frame_ms": 40
+   },
+   "spin_front": {
+    "frames": 40,
+    "cols": 4,
+    "cell": [
+     217,
+     56
+    ],
+    "origin": [
+     84,
+     156
+    ],
+    "frame_ms": 40
+   }
+  }
+ }
+}

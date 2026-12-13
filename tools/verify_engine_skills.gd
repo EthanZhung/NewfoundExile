@@ -321,9 +321,9 @@ func _test_gates() -> void:
 	player.selected_slot = 3
 	_check(_cast("w", _dir * 60.0), "W casts with the default job weapon even while another hotbar slot is selected")
 	player.selected_slot = 0
-	_check(_cast_signals.has("w:SK-WAR-02"), "engine_skill_cast reports slot and skill id")
+	_check(_cast_signals.has("w:SK-WAR-01"), "engine_skill_cast reports slot and skill id")
 	_check(not _cast("w", _dir * 60.0), "pressing W twice casts once")
-	await _wait(0.3)
+	await _wait(0.7)
 	_check(_events(d).size() == 1, "the double press dealt damage only once")
 	player.set("_is_dead", true)
 	player.skill_caster.reset_all()
@@ -339,7 +339,7 @@ func _test_warrior() -> void:
 	var atk := _atk()
 	var front := _dummy(_dir * 70.0)
 	var back := _dummy(-_dir * 70.0)
-	_check(_cast("w", _dir * 120.0), "SK-WAR-02 橫掃 casts")
+	_check(_cast("q", _dir * 120.0), "SK-WAR-02 橫掃 casts")
 	_check(_events(front).is_empty(), "橫掃 deals no damage on the key press")
 	await _wait(0.15)
 	_check(_events(front).size() == 1 and _events(back).is_empty(), "橫掃 hits the front only (front %d, back %d)" % [_events(front).size(), _events(back).size()])
@@ -639,23 +639,28 @@ func _test_mage() -> void:
 # -------------------------------------------------------------------------------------------
 
 func _test_q_skills() -> void:
-	# Warrior Q 旋風斬: all around, 108 px, 1.6x, CD 4 s.
+	# Warrior Q 橫掃 (the details are in _test_warrior and verify_warrior_strikes.gd).
 	await _setup_job("warrior", 1)
 	_check(bool(player.call("uses_engine_q")), "advanced jobs run Q through the skill engine")
+	_check(_cast("q", _dir * 80.0), "SK-WAR-02 橫掃 casts on Q")
+	_check(_cast_signals.has("q:SK-WAR-02"), "engine_skill_cast reports q:SK-WAR-02")
+	_check(float(player.get("skill_cd")) == 0.0, "the legacy Q cooldown is not used by engine Q")
+	_check(not _cast("q", _dir * 80.0), "pressing Q again during the cooldown does nothing")
+
+	# Warrior W 旋風斬, a tap: one lap all around, 108 px, 1.6x, CD 3 s from the stop.
+	await _setup_job("warrior", 2)
 	var atk := _atk()
 	var in_front := _dummy(_dir * 80.0)
 	var in_back := _dummy(-_dir * 80.0)
 	var outside := _dummy(_perp * 150.0)
-	_check(_cast("q", _dir * 80.0), "SK-WAR-01 旋風斬 casts on Q")
-	_check(_cast_signals.has("q:SK-WAR-01"), "engine_skill_cast reports q:SK-WAR-01")
-	_check(is_equal_approx(_cd_total("SK-WAR-01"), 4.0) and _cd("SK-WAR-01") > 3.9, "旋風斬 cooldown 4 s")
-	await _wait(0.1)
+	_check(_cast("w", _dir * 80.0), "SK-WAR-01 旋風斬 casts on W")
+	_check(_cd("SK-WAR-01") == 0.0, "旋風斬 has no cooldown while it turns")
+	await _wait(0.5)
+	_check(is_equal_approx(_cd_total("SK-WAR-01"), 3.0) and _cd("SK-WAR-01") > 2.5, "旋風斬 cooldown 3 s from the stop")
 	_check(_events(in_front).size() == 1 and _events(in_back).size() == 1 and _events(outside).is_empty(), "旋風斬 hits all around within 108 px only")
 	var amt := int((_events(in_front)[0] as Dictionary)["amount"]) if not _events(in_front).is_empty() else 0
 	var expect := int(floor(atk * 1.6))
 	_check(amt == expect or amt >= int(floor(expect * 1.5)), "旋風斬 deals 1.6x attack (%d vs %d)" % [amt, expect])
-	_check(float(player.get("skill_cd")) == 0.0, "the legacy Q cooldown is not used by engine Q")
-	_check(not _cast("q", _dir * 80.0) and _events(in_front).size() == 1, "pressing Q again during the cooldown does nothing")
 
 	# Ninja Q 雙重打擊: one target in 72 px, 2 strikes x 0.95, CD 2.5 s.
 	await _setup_job("ninja", 1)
@@ -903,7 +908,7 @@ func _test_interrupts_and_scene_change() -> void:
 	_pick_open_direction()
 
 	await _setup_job("warrior")
-	_cast("w", _dir * 60.0)
+	_cast("q", _dir * 60.0)
 	player.call("set_character", "warrior")
 	_check(_cd("SK-WAR-02") == 0.0, "changing character / job clears engine cooldowns")
 
@@ -922,11 +927,11 @@ func _test_hud() -> void:
 		return
 	var w_name := ((ui["w"] as Dictionary)["name"] as Label).text
 	var e_status := ((ui["e"] as Dictionary)["status"] as Label).text
-	_check(w_name == "橫掃", "HUD W slot shows the warrior's W skill name (%s)" % w_name)
+	_check(w_name == "旋風斬", "HUD W slot shows the warrior's W skill name (%s)" % w_name)
 	_check(e_status.contains("60") and e_status.contains("解鎖"), "HUD E slot shows its Lv.60 unlock requirement (%s)" % e_status)
 	_check(((ui["w"] as Dictionary)["icon"] as TextureRect).texture != null, "HUD W slot shows the imported skill icon")
 	_cast("w", _dir * 60.0)
-	await process_frame
+	await _wait(0.7) # one lap and the recovery
 	await process_frame
 	var w_status := ((ui["w"] as Dictionary)["status"] as Label).text
 	_check(w_status.contains("冷卻"), "HUD W slot shows the running cooldown (%s)" % w_status)
@@ -937,20 +942,19 @@ func _test_hud() -> void:
 
 	var q_name: Label = hud.get("_skill_name_lbl")
 	var q_status: Label = hud.get("_skill_status_lbl")
-	await _wait(0.32) # W recovery
 	player.skill_caster.reset_all()
 	await process_frame
-	_check(q_name.text == "旋風斬" and q_status.text.contains("就緒"), "HUD Q panel shows the engine Q skill (%s / %s)" % [q_name.text, q_status.text])
+	_check(q_name.text == "橫掃" and q_status.text.contains("就緒"), "HUD Q panel shows the engine Q skill (%s / %s)" % [q_name.text, q_status.text])
 	_cast("q", _dir * 60.0)
 	await process_frame
 	await process_frame
 	_check(q_status.text.contains("冷卻"), "HUD Q panel shows the engine Q cooldown (%s)" % q_status.text)
 	var q_btn: Button = hud.get("_skill_btn")
-	await _wait(0.3) # Q recovery
+	await _wait(0.35) # Q recovery
 	player.skill_caster.reset_all()
 	await process_frame
 	q_btn.emit_signal("pressed")
-	_check(_cd("SK-WAR-01") > 0.0, "clicking the HUD Q panel casts the engine Q skill")
+	_check(_cd("SK-WAR-02") > 0.0, "clicking the HUD Q panel casts the engine Q skill")
 	await _setup_job("novice", 0)
 	await process_frame
 	await process_frame

@@ -58,7 +58,7 @@ func _run() -> void:
 			player.skill_aim_override = player.global_position + Vector2.RIGHT.rotated(TAU * col / 8.0) * 80.0
 			Engine.time_scale = SLOW
 			var t0 := Time.get_ticks_msec()
-			if not bool(player.call("try_use_skill_slot", "w")):
+			if not bool(player.call("try_use_skill_slot", "q")):
 				printerr("[FAIL] cast refused")
 				quit(1)
 				return

@@ -1,6 +1,6 @@
 extends SceneTree
 
-## SK-WAR-01 / 02 / 04 hit timing (DEC-333): damage lands when the sword does, not on the key press.
+## SK-WAR-02 / 04 hit timing (DEC-333; the held spin SK-WAR-01 has verify_warrior_whirlwind.gd): damage lands when the sword does, not on the key press.
 ## The player is stepped by hand at 60 Hz, so every "before / at the hit" check is exact. Dummies
 ## have no evasion and damage amounts are not compared, so nothing here depends on a dice roll.
 
@@ -27,13 +27,12 @@ func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node
 """
 ## slot -> [skill id, hit_sec, recover_sec, action_unlock_sec, cooldown, radius, rooted]
 const SPEC := {
-	"q": ["SK-WAR-01", 0.08, 0.28, 0.28, 4.0, 108.0, false],
-	"w": ["SK-WAR-02", 0.12, 0.30, 0.30, 5.0, 125.0, false],
+	"q": ["SK-WAR-02", 0.12, 0.30, 0.30, 5.0, 125.0, false],
 	"r": ["SK-WAR-04", 0.24, 0.50, 0.30, 12.0, 170.0, true],
 }
 
 ## Body animation of each skill: only 橫掃 has its own clip (WP-008).
-const BODY := {"q": "attack_", "w": "sweep_", "r": "attack_"}
+const BODY := {"q": "sweep_", "r": "attack_"}
 const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const SWEEP_MS: Array[int] = [60, 60, 40, 40, 50, 50]
 ## Start of F1-F6 in the game: F3 stays 0.09 s (5 steps), F4-F6 share what is left of 0.30 s.
@@ -232,7 +231,7 @@ func _test_moving_centre(slot: String) -> void:
 	var moved := player.global_position.distance_to(start)
 	if s[6]:
 		_check(ahead.get("hits") == 0 and behind.get("hits") == 1, "%s stays centred on the rooted player" % s[0])
-	elif slot == "w":
+	elif slot == "q":
 		_check(moved > 6.0 and ahead.get("hits") == 1, "%s is centred where the player stands at the hit (moved %.1f px)" % [s[0], moved])
 	else:
 		_check(moved > 6.0 and ahead.get("hits") == 1 and behind.get("hits") == 0, "%s is centred where the player stands at the hit (moved %.1f px)" % [s[0], moved])
@@ -417,9 +416,9 @@ func _test_quake_root_and_followup() -> void:
 	await _tick(17)
 	d = _dummy(_dir * 40.0)
 	player.call("_do_primary_action", d.global_position)
-	_check(d.get("hits") == 0 and not _cast("w"), "no basic attack or skill before 0.30 s")
+	_check(d.get("hits") == 0 and not _cast("q"), "no basic attack or skill before 0.30 s")
 	await _tick(2)
-	_check(_cast("w"), "the next skill is allowed right after 0.30 s")
+	_check(_cast("q"), "the next skill is allowed right after 0.30 s")
 	await _tick(_ticks(0.12))
 	_check(d.get("hits") == 1, "the follow-up 橫掃 lands normally")
 
@@ -435,7 +434,7 @@ func _test_sweep_angles() -> void:
 		var back5 := _dummy(-aim * 5.0)
 		var back6 := _dummy(-aim * 6.0)
 		var same := _dummy(Vector2.ZERO)
-		_cast("w", aim)
+		_cast("q", aim)
 		# Turning the mouse after the key press must not turn the sweep.
 		player.skill_aim_override = player.global_position - aim * 80.0
 		await _tick(_ticks(0.12))
@@ -467,16 +466,18 @@ func _test_auto_battle() -> void:
 	player.status_message.connect(on_msg)
 	var ab: Object = player.get("auto_battle")
 	ab.call("set_filter", "skill_slots", "E", false)
+	ab.call("set_filter", "skill_slots", "W", false) # the held spin has its own test
 	ab.call("set_enabled", true)
 	await _tick(150)
 	ab.call("set_enabled", false)
 	ab.call("set_filter", "skill_slots", "E", true)
+	ab.call("set_filter", "skill_slots", "W", true)
 	player.engine_skill_cast.disconnect(on_cast)
 	player.status_message.disconnect(on_msg)
-	var ok := log.size() >= 6
+	var ok := log.size() >= 4
 	for i in range(log.size()):
 		ok = ok and log[i].begins_with("cast " if i % 2 == 0 else "land ")
-	_check(ok and d.get("hits") > 3, "auto-battle casts Q / W / R and each one lands before the next (%s)" % ", ".join(log))
+	_check(ok and d.get("hits") > 3, "auto-battle casts Q / R and each one lands before the next (%s)" % ", ".join(log))
 
 func _test_hint_and_art() -> void:
 	for slot: String in SPEC:
@@ -495,7 +496,7 @@ func _test_hint_and_art() -> void:
 		var layout := SkillVfx.get_layout(s[0], "once")
 		_check(is_equal_approx(art.frame_time(int(layout["hits"][0])), s[1]), "%s: the bright frame of the art is pinned to %.2f s" % [s[0], s[1]])
 		_check(is_equal_approx(hint.get("radius"), s[5]), "%s hint uses the hit radius" % s[0])
-		if slot == "w":
+		if slot == "q":
 			_check(hint.get("flash_shape") == "cone" and (hint.get("cone_dir") as Vector2).is_equal_approx(aim) and is_equal_approx(hint.get("cone_half_angle"), deg_to_rad(67.5)), "橫掃 hint is the same 135 degree fan as the hit test")
 			var inside := true
 			for p: Vector2 in art.get("_clip"):
@@ -504,7 +505,7 @@ func _test_hint_and_art() -> void:
 		else:
 			_check(hint.get("flash_shape") == "ring", "%s hint is a full circle" % s[0])
 		await _tick(_ticks(s[1]) - 1)
-		if slot == "w":
+		if slot == "q":
 			_check(art.get("_windup_alpha") <= 0.5, "橫掃 art stays faint until the hit")
 		elif slot == "r":
 			_check(hint.get("outline") > 0.8 and is_equal_approx(hint.get("radius"), 170.0), "震地 hint has a clear edge at the same radius")
@@ -514,7 +515,7 @@ func _test_hint_and_art() -> void:
 		_check(bool(hint.call("has_struck")) and hint.global_position.distance_to(at) < 0.01 and art.global_position.distance_to(at) < 0.01, "%s hint and art flash at the hit centre" % s[0])
 		_check(is_equal_approx(art.get("_windup_alpha"), 1.0), "%s art is at full brightness on the damage step" % s[0])
 		var sprite: AnimatedSprite2D = player.get("_sprite")
-		_check(String(sprite.animation).begins_with(BODY[slot]) and sprite.frame == int(SkillData.get_skill(s[0])["mechanics"]["body_clip_hit_frame" if slot == "w" else "anim_hit_frame"]), "%s: the sword-down body frame shows at the hit (frame %d)" % [s[0], sprite.frame])
+		_check(String(sprite.animation).begins_with(BODY[slot]) and sprite.frame == int(SkillData.get_skill(s[0])["mechanics"]["body_clip_hit_frame" if slot == "q" else "anim_hit_frame"]), "%s: the sword-down body frame shows at the hit (frame %d)" % [s[0], sprite.frame])
 		_move_key(false)
 		await _tick(_ticks(s[2]) - _ticks(s[1]) + 1)
 		_check(not String(sprite.animation).begins_with(BODY[slot]), "%s: the body swing is over after %.2f s" % [s[0], s[2]])
@@ -553,7 +554,7 @@ func _test_sweep_frames() -> void:
 						or tex.resource_path != "res://assets/characters/v2/warrior/%s_sword_sweep/%s_%d.png" % [g, anim, i]:
 					bad.append("%s_%d" % [anim, i])
 		_check(bad.is_empty(), "%s: 8 sweep directions x 6 frames, 110x99, 60/60/40/40/50/50 ms (bad: %s)" % [g, str(bad)])
-		var same := not plain.has_animation("sweep_e") and sf.get_animation_names().size() == plain.get_animation_names().size() + 8
+		var same := not plain.has_animation("sweep_e") and Array(sf.get_animation_names()).filter(func(n: String) -> bool: return not n.begins_with("whirl")).size() == plain.get_animation_names().size() + 8
 		for anim: StringName in plain.get_animation_names():
 			for i in range(plain.get_frame_count(anim)):
 				same = same and sf.get_frame_texture(anim, i) == plain.get_frame_texture(anim, i)
@@ -597,7 +598,7 @@ func _test_sweep_body() -> void:
 				d.global_position = player.global_position + Vector2.RIGHT.rotated(TAU * k / 8.0) * 60.0
 			var sprite: AnimatedSprite2D = player.get("_sprite")
 			var want := "sweep_" + DIRS8[k]
-			_cast("w", Vector2.RIGHT.rotated(TAU * k / 8.0))
+			_cast("q", Vector2.RIGHT.rotated(TAU * k / 8.0))
 			var seen: Array[int] = [sprite.frame]
 			var held := 0
 			var ok := sprite.animation == want and sprite.frame == 0
@@ -623,7 +624,7 @@ func _test_sweep_body() -> void:
 
 func _test_sweep_only() -> void:
 	var sprite: AnimatedSprite2D = player.get("_sprite")
-	for slot: String in ["q", "r", "e", "basic"]:
+	for slot: String in ["w", "r", "e", "basic"]:
 		await _setup()
 		var d := _dummy(_dir * 60.0)
 		if slot == "basic":
@@ -637,10 +638,11 @@ func _test_sweep_only() -> void:
 		_check(not used, "%s never plays the sweep clip" % slot)
 	var owners: Array = SkillData.get_all_skills().keys().filter(func(sid: Variant) -> bool:
 		return str(SkillData.get_mech(SkillData.get_skill(str(sid)), "body_clip", "")) != "")
-	_check(owners == ["SK-WAR-02"], "only 橫掃 asks for its own body clip (%s)" % str(owners))
+	owners.sort()
+	_check(owners == ["SK-WAR-01", "SK-WAR-02"], "only 旋風斬 and 橫掃 ask for their own body clip (%s)" % str(owners))
 	# A basic attack right after the sweep starts from the first swing frame.
 	await _setup()
-	_cast("w")
+	_cast("q")
 	await _tick(19)
 	player.call("_do_primary_action", player.global_position + _dir * 50.0)
 	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 1, "a basic attack after the sweep starts with its wind-up")
@@ -649,7 +651,7 @@ func _test_sweep_only() -> void:
 	var full := sprite.sprite_frames
 	sprite.sprite_frames = _plain_sword_frames("male")
 	var d2 := _dummy(_dir * 60.0)
-	_cast("w")
+	_cast("q")
 	await _tick(_ticks(0.12))
 	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 3 and d2.get("hits") == 1, "without sweep art 橫掃 falls back to the normal swing")
 	sprite.sprite_frames = full

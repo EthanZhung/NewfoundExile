@@ -23,7 +23,7 @@ const INT_FIELDS: Array[String] = ["hits", "chain_max_bounces", "summon_count", 
 ## is missing from this list is rejected by `validate_skill()` instead of failing mid-cast.
 const SUPPORTED_BEHAVIOURS: Array[String] = [
 	"circle_self", "arc_front", "leap_slam", "single_target", "shadow_buff", "projectile_chain",
-	"blink_strike", "line_pierce", "charged_single_target", "homing_tornado", "hold_channel_line",
+	"blink_strike", "line_pierce", "charged_single_target", "homing_tornado", "hold_channel_line", "hold_spin",
 	"ranged_projectile", "lob_aoe", "summon", "telegraph_barrage", "party_heal", "party_invincible",
 	"aoe_blast", "chain_lightning", "root_dot_aoe", "single_target_tri_element", "meteor_aoe",
 ]
@@ -159,7 +159,7 @@ static func validate_skill(skill: Dictionary, expected_job: String = "", expecte
 	if errors.is_empty():
 		if trigger == "on_all_summons_dead" and int(skill.get("summon_count", 0)) <= 0:
 			errors.append("%s: summon cooldown needs summon_count >= 1" % sid)
-		if behaviour == "hold_channel_line" and float(skill.get("tick_interval_sec", 0.0)) <= 0.0:
+		if behaviour in ["hold_channel_line", "hold_spin"] and float(skill.get("tick_interval_sec", 0.0)) <= 0.0:
 			errors.append("%s: channel needs tick_interval_sec > 0" % sid)
 		if behaviour in ["homing_tornado", "root_dot_aoe"] and float(skill.get("tick_interval_sec", 0.0)) <= 0.0:
 			errors.append("%s: periodic skill needs tick_interval_sec > 0" % sid)

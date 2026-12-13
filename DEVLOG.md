@@ -40,6 +40,7 @@
 | **WILD-003A — 翡翠森境** | 翡翠草原 I、暗蝕古林 II、狂暴巨熊秘境三張圖相連，從古木庇護所進入；鹿與熊有走動動畫，巨熊是第一隻有自己領地的 BOSS | REVIEW |
 | **SK-WAR-HIT-01／WP-008 — 劍士命中時機與橫掃動作** | 旋風斬、橫掃、震地改為劍揮到時才命中；橫掃改成前方 135 度，並換上男女八方向專用動作 | REVIEW |
 | **COMBAT-HIT-01 — 普攻命中與受擊回饋** | 近戰普攻改成武器碰到敵人才扣血；數字會彈出並往上疊，怪物短暫閃白，加上命中火花 | REVIEW |
+| **SK-WAR-SPIN-01 — 劍士 Q、W 對調與持續旋轉** | 橫掃改為 `Q`、旋風斬改為 `W`；旋風斬按住持續旋轉，最長 10 秒，停止後冷卻 3 秒，換上火焰特效與八方向動作 | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -449,3 +450,8 @@
 - **目標**：傷害、數字、閃白、火花與武器接觸同時出現。
 - **主要異動檔案**：新增 `scripts/combat/{delayed_hit,hit_feedback,hit_feedback_tuning,hit_numbers,hit_spark}.gd`、`assets/vfx/hit/`、`data/config/hit_spark_clips.json`、`tools/verify_basic_attacks.gd`、`tools/import_hit_sparks.py`；修改 `scripts/player.gd`、`bot_adventurer.gd`、`slime.gd`、`slime_king.gd`、`enemies/`、`floating_text.gd`、`data/config/combat_config.json`。
 - **驗證結果**：全套 30 支全部通過。 詳見 PROGRESS_LOG LOG-040，規則見 DEC-334。
+
+### 2026-12-13 — SK-WAR-SPIN-01：劍士 Q、W 對調，旋風斬改為按住持續旋轉
+- **目標**：按住 `W` 持續旋轉、放開停止，最長 10 秒，冷卻 3 秒。
+- **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_vfx.gd`、`scripts/player.gd`、`scripts/core/job_system.gd`、`scripts/combat/auto_battle_controller.gd`；`data/config/jobs_config.json`、`skills_config.json`、`skill_vfx.json`；新增 `tools/import_layered_vfx.py`、`tools/verify_warrior_whirlwind.gd`、`assets/characters/v2/warrior/{male,female}_sword_whirl/`。
+- **驗證結果**：全套 31 支全部通過。 詳見 PROGRESS_LOG LOG-041，規則見 DEC-335。

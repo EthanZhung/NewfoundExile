@@ -24,6 +24,7 @@ extends Node
 
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const JobSystemScript = preload("res://scripts/core/job_system.gd")
 
 signal enabled_changed(enabled: bool)
 signal settings_changed(settings: Dictionary)
@@ -391,11 +392,12 @@ func _skill_reach(skill: Dictionary) -> float:
 
 func _tick_skills(tgt: Node2D, delta: float) -> void:
 	var executor: Variant = player.get("skill_executor")
-	# Hold a channelled skill (lancer R) while the target lives, then let go.
+	# Hold a channelled skill (lancer R) while the target lives, then let go. A spin goes on as long
+	# as any enemy is in its range.
 	if executor != null and str(executor.call("get_channel_slot")) != "":
 		_channel_time += delta
 		player.set("skill_aim_override", tgt.global_position)
-		var keep := _channel_time < float(settings.get("channel_max_sec", 3.0))
+		var keep := bool(executor.call("has_spin_targets")) if bool(executor.call("is_spinning")) else _channel_time < float(settings.get("channel_max_sec", 3.0))
 		player.set("skill_hold_override", keep)
 		_holding_channel = keep
 		return
@@ -406,7 +408,12 @@ func _tick_skills(tgt: Node2D, delta: float) -> void:
 	if caster == null:
 		return
 	var slot_flags: Dictionary = settings.get("skill_slots", {}) as Dictionary
-	for slot_v: Variant in settings.get("skill_priority", SLOTS):
+	# A job may set its own order: the warrior's held spin blocks the rest, so it comes last.
+	var order: Array = settings.get("skill_priority", SLOTS)
+	var job_order: Variant = JobSystemScript.get_job_data(str(player.get("job_id"))).get("auto_skill_priority", null)
+	if job_order is Array and not (job_order as Array).is_empty():
+		order = job_order
+	for slot_v: Variant in order:
 		var slot := str(slot_v)
 		if not bool(slot_flags.get(slot, true)):
 			continue
