@@ -6,6 +6,8 @@ const IdGen = preload("res://scripts/core/id_generator.gd")
 const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 const StatCalculator = preload("res://scripts/combat/stat_calculator.gd")
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
+const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
+const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const SafeMath = preload("res://scripts/core/safe_math.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
@@ -134,6 +136,8 @@ var _skill_swing_hit: float = -1.0
 var _skill_swing_frame: int = 3
 ## The skill's own body clip ("sweep" plays sweep_<dir>) and its hit frame; "" = attack swing only.
 var _skill_swing_clip: String = ""
+## Clock of a basic attack swing (null for skills, which run on `_swing_timer`).
+var _swing_blow: DelayedHit = null
 var _skill_swing_clip_frame: int = 0
 var _skill_swing_clip_hold: float = 0.0
 var _held_tool_stale: bool = false
@@ -971,17 +975,25 @@ func play_skill_pose(dir: Vector2, anim_speed: float = 1.3) -> void:
 ## of the swing lasts until `end_sec`. `clip` is the skill's own animation; directions or weapons
 ## without that art play the attack swing.
 func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, clip_hit_hold: float = 0.0) -> void:
-	_attack_timer = 0.0
+	_skill_swing_clip_hold = clip_hit_hold
 	_jump_timer = 0.0
+	_begin_timed_swing(dir, hit_sec, end_sec, hit_frame, clip, clip_hit_frame)
+
+func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, blow: DelayedHit = null) -> void:
+	_attack_timer = 0.0
 	play_skill_pose(dir)
+	_swing_blow = blow
 	_swing_duration = maxf(0.05, end_sec)
 	_swing_timer = _swing_duration
 	_skill_swing_hit = hit_sec
 	_skill_swing_frame = hit_frame
 	_skill_swing_clip = clip
 	_skill_swing_clip_frame = clip_hit_frame
-	_skill_swing_clip_hold = clip_hit_hold
-	_show_skill_swing_frame()
+	if _jump_timer <= 0.0:
+		_show_skill_swing_frame()
+
+func _swing_elapsed() -> float:
+	return _swing_blow.t if _swing_blow != null else _swing_duration - _swing_timer
 
 func _show_skill_swing_frame() -> void:
 	if _sprite == null or _sprite.sprite_frames == null:
@@ -989,23 +1001,14 @@ func _show_skill_swing_frame() -> void:
 	var clip_anim := "%s_%s" % [_skill_swing_clip, _facing]
 	if _skill_swing_clip != "" and _sprite.sprite_frames.has_animation(clip_anim):
 		_play_anim(clip_anim, 0.0)
-		_sprite.set_frame_and_progress(_skill_clip_frame_at(clip_anim, _swing_duration - _swing_timer), 0.0)
+		_sprite.set_frame_and_progress(_skill_clip_frame_at(clip_anim, _swing_elapsed()), 0.0)
 		return
 	var anim := "attack_" + _facing
 	_play_anim(anim, 0.0)
 	if _sprite.animation != anim:
 		return
 	var count := _sprite.sprite_frames.get_frame_count(anim)
-	var hit_frame := clampi(_skill_swing_frame, 0, count - 1)
-	var t := _swing_duration - _swing_timer
-	var f := hit_frame
-	if t < _skill_swing_hit - 0.0001:
-		# Frame 0 is the resting pose: start on the wind-up right away.
-		f = mini(hit_frame, 1 + int(t / _skill_swing_hit * float(hit_frame - 1)))
-	else:
-		var k := (t - _skill_swing_hit) / maxf(0.01, _swing_duration - _skill_swing_hit)
-		f = mini(count - 1, hit_frame + int(k * float(count - hit_frame)))
-	_sprite.set_frame_and_progress(f, 0.0)
+	_sprite.set_frame_and_progress(DelayedHit.swing_frame(_swing_elapsed(), _skill_swing_hit, _swing_duration, _skill_swing_frame, count), 0.0)
 
 ## Frame of a skill clip at `t` seconds. The clip keeps its own frame times, stretched on each side
 ## of the hit so that its hit frame always starts at `_skill_swing_hit` and it ends with the swing.
@@ -1034,13 +1037,14 @@ func _skill_clip_frame_at(anim: String, t: float) -> int:
 			return i
 	return last
 
-## True from the cast of a wind-up skill to the end of its recovery.
+## True from the start of a wind-up skill or a melee basic attack to the end of its swing.
 func is_skill_swinging() -> bool:
 	return _skill_swing_hit >= 0.0 and _swing_timer > 0.0
 
 func _end_skill_swing() -> void:
 	if _skill_swing_hit >= 0.0:
 		_skill_swing_hit = -1.0
+		_swing_blow = null
 		_sprite.stop() # rewinds, so a basic attack in the same direction starts at frame 0
 
 func _face_dir(dir: Vector2) -> void:
@@ -1551,7 +1555,7 @@ func _update_held_tool_pose_inner(is_moving: bool) -> void:
 		_tool_pivot.scale = Vector2(-1.0 if flip_x else 1.0, 1.0)
 		var local_rot := 0.0
 		if _swing_timer > 0.0:
-			var t := 1.0 - (_swing_timer / 0.22)
+			var t := 1.0 - clampf(_swing_timer / maxf(0.01, _swing_duration), 0.0, 1.0)
 			local_rot = lerpf(-1.05, 1.35, ease(t, 0.55))
 		elif is_moving:
 			local_rot = sin(_hand_bob_time) * 0.11
@@ -1575,6 +1579,8 @@ func _update_held_tool_pose_inner(is_moving: bool) -> void:
 
 	if _swing_timer > 0.0 and _swing_duration > 0.0:
 		var t := clampf(1.0 - (_swing_timer / _swing_duration), 0.0, 1.0)
+		if _swing_blow != null:
+			t = _blow_pose_t(style)
 		var k := WeaponHoldStyles.sample(WeaponHoldStyles.keys_for(style, _facing), t)
 		var aim_vec := _swing_aim_dir if _swing_aim_dir.length() > 0.01 else facing_vec
 		fwd_dir = aim_vec.normalized()
@@ -1602,6 +1608,14 @@ func _update_held_tool_pose_inner(is_moving: bool) -> void:
 	_tool_pivot.rotation = -local_rot if flip_x else local_rot
 	var g := 1.0 + maxf(0.0, glow)
 	_tool_sprite.self_modulate = Color(g, g, g, 1.0)
+
+## Position in the hold-style keys during a basic attack: the strike key falls on the hit.
+func _blow_pose_t(style: Dictionary) -> float:
+	var strike_t := float(style.get("arc_t", 0.66))
+	var t := _swing_blow.t
+	if t < _swing_blow.hit_sec:
+		return t / _swing_blow.hit_sec * strike_t
+	return lerpf(strike_t, 1.0, clampf((t - _swing_blow.hit_sec) / maxf(0.01, _swing_duration - _swing_blow.hit_sec), 0.0, 1.0))
 
 ## Where the weapon fist is right now. Uses the per-frame anchors of the playing animation
 ## (blended towards the next frame) when the job has them, otherwise the legacy
@@ -1680,12 +1694,14 @@ func _start_weapon_swing() -> float:
 func get_weapon_hold_style() -> String:
 	return _hold_style_name
 
-func _spawn_swing_arc(item_id: String, scale_mult: float = 1.0, tint_override: Color = Color(0, 0, 0, 0)) -> void:
+func _spawn_swing_arc(item_id: String, scale_mult: float = 1.0, tint_override: Color = Color(0, 0, 0, 0), aim: Vector2 = Vector2.ZERO) -> void:
 	if not is_inside_tree():
 		return
 	var arc := Sprite2D.new()
 	arc.texture = PixelArt.get_tex("swing_arc")
-	var dir := _swing_aim_dir.normalized() if _swing_aim_dir.length() > 0.01 else Vector2.DOWN
+	if aim == Vector2.ZERO:
+		aim = _swing_aim_dir
+	var dir := aim.normalized() if aim.length() > 0.01 else Vector2.DOWN
 	if _facing in ["n", "ne", "nw"]:
 		arc.z_index = 3
 		arc.position = Vector2(0.0, -28.0) + dir * 18.0
@@ -2008,14 +2024,6 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 	if _held_tool_stale:
 		_apply_character_frames(false)
 		_refresh_held_tool()
-	var sync_basic := skill_executor != null and skill_executor.shadow_echoes("basic")
-	if sync_basic:
-		_shadow_sync_depth += 1
-	_do_primary_action_impl(mouse_pos)
-	if sync_basic:
-		_shadow_sync_depth -= 1
-
-func _do_primary_action_impl(mouse_pos: Vector2) -> void:
 	if computed_stats.is_empty():
 		recalculate_stats()
 	var item_id := _get_displayed_weapon_id()
@@ -2062,16 +2070,8 @@ func _do_primary_action_impl(mouse_pos: Vector2) -> void:
 				if SkillDataScript.get_mech_float(basic_skill, "freeze_chance", 0.0) > 0.0:
 					bolt.set("on_hit", _on_basic_skill_hit.bind(basic_skill))
 	else:
-		var reach: float = float(spec.get("reach", 62.0)) if using_default_wpn else float(info.get("attack_range", 66.0))
-		var dot_thresh: float = float(spec.get("dot_thresh", 0.15)) if using_default_wpn else 0.12
-		var kb_force: float = float(spec.get("knockback", 230.0)) if using_default_wpn else float(info.get("knockback", 230.0))
-		for enemy in get_tree().get_nodes_in_group("enemies"):
-			if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
-				continue
-			var to_e: Vector2 = enemy.global_position - global_position
-			if to_e.length() <= reach and (to_e.length() < 24.0 or to_e.normalized().dot(aim_dir) > dot_thresh):
-				var res := resolve_attack_against(enemy, 1.0)
-				apply_attack_result(enemy, res, aim_dir * kb_force)
+		_start_melee_attack(aim_dir, item_id, info, spec, using_default_wpn)
+		return
 
 	if overlay_weapon_swing:
 		_apply_character_frames(false)
@@ -2082,21 +2082,7 @@ func _do_primary_action_impl(mouse_pos: Vector2) -> void:
 		_swing_aim_dir = aim_dir
 		_play_anim("attack_" + _facing, swing_anim_speed, true)
 		_update_held_tool_pose(false)
-	elif using_default_wpn:
-		_apply_character_frames(false)
-		_attack_timer = minf(ATTACK_DURATION, _action_cd + 0.12)
-		_swing_timer = 0.0
-		_swing_uses_body_attack = false
-		_swing_arc_spawned = false
-		_swing_aim_dir = aim_dir
-		_play_anim("attack_" + _facing, 1.35 if job_id in ["scout", "ninja"] else 1.0, true)
-		if job_id in ["swordsman", "warrior"]:
-			_spawn_swing_arc("class_sword")
-		elif bool(_armed_set.get("swing_arc", false)):
-			_spawn_swing_arc(item_id, float(_armed_set.get("swing_arc_scale", 1.0)), _armed_swing_tint())
-	elif is_weapon or cat == "class_weapon":
-		# WP-005: a weapon on another hotbar slot with the overlay hidden. Play the body attack
-		# so the swing still reads, plus the weapon's slash arc for melee hold styles.
+	else:
 		_apply_character_frames(false)
 		_attack_timer = minf(ATTACK_DURATION, _action_cd + 0.12)
 		_swing_timer = 0.0
@@ -2104,15 +2090,55 @@ func _do_primary_action_impl(mouse_pos: Vector2) -> void:
 		_swing_arc_spawned = false
 		_swing_aim_dir = aim_dir
 		_play_anim("attack_" + _facing, 1.0, true)
-		var icon_key := str(info.get("icon", item_id))
-		var hold := WeaponHoldStyles.get_style(WeaponHoldStyles.style_name_for(icon_key, info, PixelArt.get_weapon_grip(icon_key)))
-		if bool(hold.get("swing_arc", false)) and not bool(info.get("ranged", false)):
-			_spawn_swing_arc(item_id)
-	else:
-		_attack_timer = 0.0
-		_swing_timer = 0.22
-		_swing_uses_body_attack = false
-		_swing_arc_spawned = false
+
+## Basic melee attack. Weapon and direction are fixed now; who is hit, the damage, the number, the
+## flash and the slash arc all happen together when the blade reaches the contact frame.
+func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, spec: Dictionary, using_default_wpn: bool) -> void:
+	var reach: float = float(spec.get("reach", 62.0)) if using_default_wpn else float(info.get("attack_range", 66.0))
+	var dot_thresh: float = float(spec.get("dot_thresh", 0.15)) if using_default_wpn else 0.12
+	var kb_force: float = float(spec.get("knockback", 230.0)) if using_default_wpn else float(info.get("knockback", 230.0))
+	var echoed := skill_executor != null and skill_executor.shadow_echoes("basic")
+	var arc := _melee_arc(item_id, info, using_default_wpn)
+	_apply_character_frames(false)
+	var hit_sec := DelayedHit.basic_hit_sec(job_id, _action_cd)
+	var attack := snapshot_attack()
+	var land := func() -> void:
+		if not arc.is_empty():
+			_spawn_swing_arc(str(arc["item"]), float(arc["scale"]), arc["tint"], aim_dir)
+		if echoed:
+			_shadow_sync_depth += 1
+		_land_melee_attack(aim_dir, reach, dot_thresh, kb_force, attack)
+		if echoed:
+			_shadow_sync_depth -= 1
+	var blow: DelayedHit = skill_executor.begin_basic_hit(hit_sec, land)
+	_begin_timed_swing(aim_dir, hit_sec, minf(ATTACK_DURATION, _action_cd + 0.12), DelayedHit.basic_contact_frame(), "", 0, blow)
+	_swing_arc_spawned = true # drawn by `land`, not by the weapon pose
+	_update_held_tool_pose(false)
+
+func _land_melee_attack(aim_dir: Vector2, reach: float, dot_thresh: float, kb_force: float, attack: Dictionary) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+			continue
+		var to_e: Vector2 = enemy.global_position - global_position
+		if to_e.length() <= reach and (to_e.length() < 24.0 or to_e.normalized().dot(aim_dir) > dot_thresh):
+			apply_attack_result(enemy, resolve_attack_against(enemy, 1.0, attack), aim_dir * kb_force)
+
+## Slash arc of the weapon in use ({} = none).
+func _melee_arc(item_id: String, info: Dictionary, using_default_wpn: bool) -> Dictionary:
+	if using_default_wpn and not _should_show_held_tool():
+		if job_id in ["swordsman", "warrior"]:
+			return {"item": "class_sword", "scale": 1.0, "tint": Color(0, 0, 0, 0)}
+		if bool(_armed_set.get("swing_arc", false)):
+			return {"item": item_id, "scale": float(_armed_set.get("swing_arc_scale", 1.0)), "tint": _armed_swing_tint()}
+		return {}
+	if not str(info.get("category", "")) in ["weapon", "class_weapon"] or bool(info.get("ranged", false)):
+		return {}
+	var icon_key := str(info.get("icon", item_id))
+	var hold := WeaponHoldStyles.get_style(WeaponHoldStyles.style_name_for(icon_key, info, PixelArt.get_weapon_grip(icon_key)))
+	if not bool(hold.get("swing_arc", false)):
+		return {}
+	var overlay_scale := float(hold.get("arc_scale", 1.0)) if _should_show_held_tool() else 1.0
+	return {"item": item_id, "scale": overlay_scale, "tint": Color(0, 0, 0, 0)}
 
 func _spawn_wind_projectile(aim_dir: Vector2, damage: int, is_crit: bool, spec: Dictionary, p_skill_mult: float = 1.0) -> Node2D:
 	if not is_inside_tree():
@@ -2516,12 +2542,10 @@ func apply_attack_result(enemy: Node, res: Dictionary, knockback: Vector2) -> vo
 	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 		return
 	if not bool(res.get("hit", false)):
-		if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):
-			world_ref.spawn_floating_text(enemy.global_position + Vector2(0, -28), "MISS", Color("#94a3b8"), 14)
+		HitFeedback.show_text(enemy, world_ref, "MISS", Color("#94a3b8"))
 		return
 	if bool(res.get("invincible_blocked", false)):
-		if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):
-			world_ref.spawn_floating_text(enemy.global_position + Vector2(0, -28), "無敵", Color("#38bdf8"), 14)
+		HitFeedback.show_text(enemy, world_ref, "無敵", Color("#38bdf8"))
 		return
 	record_combat_hit(enemy)
 	enemy.take_damage(int(res.get("total_damage", 1)), knockback, bool(res.get("is_crit", false)), self)

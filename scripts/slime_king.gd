@@ -3,6 +3,7 @@ extends CharacterBody2D
 const SlimeScript = preload("res://scripts/slime.gd")
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
@@ -79,7 +80,8 @@ var _attackers: Dictionary = {}
 var _damaged_by_player_side: bool = false
 var _is_dead: bool = false
 var _atk_cd: float = 0.0
-var _flash_timer: float = 0.0
+## Top edge of the name, relative to the boss: damage numbers stack above it.
+var nameplate_top := -58.0
 var _knock_vel: Vector2 = Vector2.ZERO
 var _hop_time: float = 0.0
 var _charge_cd: float = 3.5
@@ -180,7 +182,7 @@ func _ready() -> void:
 	_title_lbl.add_theme_color_override("font_color", Color("#fde047"))
 	_title_lbl.add_theme_color_override("font_outline_color", Color("#0f172a"))
 	_title_lbl.add_theme_constant_override("outline_size", 4)
-	_title_lbl.position = Vector2(-90, -58)
+	_title_lbl.position = Vector2(-90, nameplate_top)
 	_title_lbl.size.x = 180.0
 	_title_lbl.material = unshaded
 	_title_lbl.z_index = 6
@@ -193,6 +195,7 @@ func _ready() -> void:
 	aura.texture_scale = 2.5
 	add_child(aura)
 
+	get_body_box() # measured once per picture, so the first hit does not hitch
 	_player_ref = get_tree().get_first_node_in_group("player")
 	boss_hp_changed.emit(boss_name, hp, max_hp, is_enraged)
 
@@ -203,8 +206,6 @@ func _physics_process(delta: float) -> void:
 		_atk_cd -= delta
 	if _charge_cd > 0.0:
 		_charge_cd -= delta
-	if _flash_timer > 0.0:
-		_flash_timer -= delta
 
 	if not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("player")
@@ -275,9 +276,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	# Visual state modulation & hop squash-and-stretch
-	if _flash_timer > 0.0:
-		_sprite.modulate = Color(2.4, 0.75, 0.75, 1.0)
-	elif _telegraph_timer > 0.0:
+	if _telegraph_timer > 0.0:
 		var pulse := 1.0 + 0.5 * absf(sin(Time.get_ticks_msec() * 0.025))
 		_sprite.modulate = Color(1.6 * pulse, 0.85, 0.45, 1.0)
 	elif is_enraged:
@@ -340,12 +339,7 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 		_damaged_by_player_side = _damaged_by_player_side or _is_player_side(attacker)
 	hp = maxi(0, hp - amount)
 	_knock_vel = knockback * 0.35
-	_flash_timer = 0.12
-
-	var text := ("CRIT! " if is_crit else "") + str(amount)
-	if is_instance_valid(world_ref) and (_is_player_side(attacker) or _player_within(EFFECT_RADIUS)):
-		world_ref.spawn_floating_text(global_position + Vector2(0, -42), text,
-			Color("#ffbc43") if is_crit else Color.WHITE, 22 if is_crit else 15)
+	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS))
 
 	if not is_enraged and hp > 0 and hp * 2 <= max_hp:
 		_enter_enrage_phase()
@@ -353,6 +347,10 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 	boss_hp_changed.emit(boss_name, hp, max_hp, is_enraged)
 	if hp <= 0:
 		_die(attacker)
+
+## Drawn part of the standing picture around the boss's origin; places and sizes the hit spark.
+func get_body_box() -> Rect2:
+	return HitFeedback.sprite_box(_sprite, 2.0, _sprite.position)
 
 func _enter_enrage_phase() -> void:
 	is_enraged = true
@@ -447,4 +445,4 @@ func _award_exp(base_exp: int, killer: Node) -> void:
 		if actor == _player_ref:
 			player_exp = amount
 	if is_instance_valid(world_ref) and (player_exp > 0 or _player_within(EFFECT_RADIUS)):
-		world_ref.spawn_floating_text(global_position, "+%d EXP" % (player_exp if player_exp > 0 else share), Color("#84efd1"), 18)
+		world_ref.spawn_floating_text(global_position + HitFeedback.EXP_OFFSET, "+%d EXP" % (player_exp if player_exp > 0 else share), Color("#84efd1"), 18, true)

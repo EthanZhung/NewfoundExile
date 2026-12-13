@@ -21,7 +21,7 @@ const ENEMY_BODY_RADIUS := 12.0
 ## An enemy this close to the centre of an arc is hit whatever its side (skills may override it
 ## with mechanics.point_blank_px).
 const ARC_POINT_BLANK_PX := 6.0
-const TIME_EPS := 0.0001
+const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
 const SUMMON_KINDS := {"SK-MEC-03": "mechanist_bot", "SK-DRU-04": "druid_archangel"}
 
 var player: Node2D
@@ -33,6 +33,9 @@ var _charge: Dictionary = {}
 var _channel: Dictionary = {}
 ## Melee area skill between its cast and the end of its recovery, see _begin_strike().
 var _strike: Dictionary = {}
+## Basic melee attack that has not landed yet. Separate from `_strike`: a skill cast right after the
+## swing must not swallow it.
+var _basic_hit: DelayedHit = null
 ## skill_id -> Array of summon nodes (WeakRef)
 var _summons: Dictionary = {}
 ## Ring under the player while the shadow buff is up (respawned after a scene change).
@@ -221,11 +224,11 @@ func locks_movement() -> bool:
 
 ## True from the cast until the damage of a wind-up strike lands.
 func is_strike_pending() -> bool:
-	return not _strike.is_empty() and bool(_strike["pending"])
+	return not _strike.is_empty() and (_strike["blow"] as DelayedHit).is_pending()
 
 ## True while a strike does not allow the next basic attack or skill yet.
 func strike_locks_actions() -> bool:
-	return not _strike.is_empty() and float(_strike["t"]) < float(_strike["unlock_sec"]) - TIME_EPS
+	return not _strike.is_empty() and not (_strike["blow"] as DelayedHit).reached(float(_strike["unlock_sec"]))
 
 # ---------------------------------------------------------------------------------------------
 # Damage helpers
@@ -414,7 +417,7 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 	_strike = {
 		"attack": player.call("snapshot_attack"), # the hit uses the stats of the key press
 		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "hint": hint,
-		"t": 0.0, "pending": true, "hit_sec": hit_sec, "recover_sec": recover,
+		"blow": DelayedHit.start(hit_sec, _land_strike), "recover_sec": recover,
 		"unlock_sec": clampf(SkillDataScript.get_mech_float(skill, "action_unlock_sec", recover), hit_sec, recover),
 		"root": root,
 	}
@@ -424,20 +427,17 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 			SkillDataScript.get_mech_float(skill, "body_clip_hit_hold_sec", 0.0))
 	var msg := _announce(skill, col, "！")
 	if hit_sec <= 0.0:
-		_land_strike()
+		(_strike["blow"] as DelayedHit).settle()
 	return {"ok": true, "message": msg}
 
 func _tick_strike(delta: float) -> void:
-	_strike["t"] = float(_strike["t"]) + delta
-	if bool(_strike["pending"]) and float(_strike["t"]) >= float(_strike["hit_sec"]) - TIME_EPS:
-		_land_strike()
+	(_strike["blow"] as DelayedHit).tick(delta)
 	# The hit itself may end the strike (a kill that changes scene or resets the player).
-	if not _strike.is_empty() and float(_strike["t"]) >= float(_strike["recover_sec"]) - TIME_EPS:
+	if not _strike.is_empty() and (_strike["blow"] as DelayedHit).reached(float(_strike["recover_sec"])):
 		_strike = {}
 
 func _land_strike() -> void:
 	var st := _strike
-	st["pending"] = false # before any damage, so nothing can make it land twice
 	var skill: Dictionary = st["skill"]
 	var origin := player.global_position
 	if is_instance_valid(st["hint"]):
@@ -458,14 +458,30 @@ func _land_strike() -> void:
 func _drop_strike() -> bool:
 	var st := _strike
 	_strike = {}
-	if st.is_empty() or not bool(st["pending"]):
+	if st.is_empty() or not (st["blow"] as DelayedHit).cancel():
 		return false
 	for key: String in ["hint", "art"]:
 		if is_instance_valid(st[key]):
 			(st[key] as Node).queue_free()
 	return true
 
+## Basic melee attack: `land` deals the damage `hit_sec` after the swing started. A swing that starts
+## while the previous one is still in the air settles that one first, so none is lost.
+func begin_basic_hit(hit_sec: float, land: Callable) -> DelayedHit:
+	if _basic_hit != null:
+		_basic_hit.settle()
+	var blow: DelayedHit = DelayedHit.start(hit_sec, land)
+	_basic_hit = blow
+	if hit_sec <= 0.0:
+		blow.settle()
+	return blow
+
+func is_basic_hit_pending() -> bool:
+	return _basic_hit != null and _basic_hit.is_pending()
+
 func interrupt_strike() -> void:
+	if _basic_hit != null:
+		_basic_hit.cancel()
 	var st := _strike
 	if _drop_strike() and is_instance_valid(player):
 		player.emit_signal("status_message", "【%s】被中斷" % str((st["skill"] as Dictionary).get("name", "")))
@@ -1013,6 +1029,8 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 	if shadow_left > 0.0:
 		shadow_left = maxf(0.0, shadow_left - delta)
 	_update_shadow_art()
+	if _basic_hit != null:
+		_basic_hit.tick(delta) # keeps counting after the hit: the body swing follows this clock
 	if not _strike.is_empty():
 		_tick_strike(delta)
 	if not _leap.is_empty():

@@ -188,8 +188,11 @@ func _check_overlay_hidden_default() -> void:
 	w.call("_do_primary_action", w.global_position + Vector2.RIGHT * 40.0)
 	var spr: AnimatedSprite2D = w.get("_sprite")
 	_check(str(spr.animation) == "attack_e" and spr.is_playing(), "hotbar sword attack still plays the body attack (%s)" % str(spr.animation))
+	_check(_count_arcs(w) == arcs_before, "the slash arc waits for the contact frame")
+	w.call("_tick_engine_skills", 0.15)
 	_check(_count_arcs(w) - arcs_before == 1, "hotbar sword attack still spawns its slash arc")
 	_check(not (w.get("_tool_sprite") as Sprite2D).visible, "the sword stays hidden during the attack")
+	w.call("_end_skill_swing") # a slot picked during a swing shows only after it
 	w.slots[3] = {"id": "hp_potion", "count": 1}
 	w.call("select_slot", 3)
 	_check((w.get("_tool_sprite") as Sprite2D).visible, "non-weapon items (potion) are still shown in hand")

@@ -2369,13 +2369,14 @@ func interact_core(player: Node) -> bool:
 		status_message.emit("核心祭壇需要 %d 個「遠古核心碎片」啟動（目前 %d/%d）。請探索地下迷宮或天空外島寶箱！" % [CORE_SHARDS_REQUIRED, core_shards_inserted, CORE_SHARDS_REQUIRED])
 		return false
 
-func spawn_floating_text(pos: Vector2, text: String, col: Color, font_size: int = 16) -> void:
+## Moves out of the way of damage numbers: upwards, or downwards with `yield_down`.
+func spawn_floating_text(pos: Vector2, text: String, col: Color, font_size: int = 16, yield_down: bool = false) -> void:
 	if not is_instance_valid(props_container):
 		return
 	var floating := FloatingText.new()
 	props_container.add_child(floating)
 	floating.global_position = pos
-	floating.show_message(text, col, font_size)
+	floating.show_message(text, col, font_size, yield_down)
 
 func spawn_loot(item_id: String, amount: int, pos: Vector2, pickup_delay: float = 0.25, item_instance: Dictionary = {}) -> Area2D:
 	if not is_instance_valid(loot_container):

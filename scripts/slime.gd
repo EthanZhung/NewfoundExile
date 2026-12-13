@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
 
 const TIERS := {
@@ -33,7 +34,8 @@ var _is_dead := false
 var _wander_dir: Vector2 = Vector2.ZERO
 var _wander_timer: float = 0.0
 var _atk_cd: float = 0.0
-var _flash_timer: float = 0.0
+## Top edge of the name, relative to the monster: damage numbers stack above it.
+var nameplate_top := -36.0
 var _knock_vel: Vector2 = Vector2.ZERO
 var _hop_time: float = 0.0
 var _health_bar: ProgressBar
@@ -118,7 +120,7 @@ func _ready() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_constant_override("outline_size", 3)
-	title.set_position(Vector2(-35, -36))
+	title.set_position(Vector2(-35, nameplate_top))
 	title.size.x = 70
 	title.material = CanvasItemMaterial.new()
 	(title.material as CanvasItemMaterial).light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -136,6 +138,7 @@ func _ready() -> void:
 	_health_bar.hide()
 	add_child(_health_bar)
 
+	get_body_box() # measured once per picture, so the first hit does not hitch
 	_player_ref = get_tree().get_first_node_in_group("player")
 	_pick_wander()
 
@@ -151,11 +154,7 @@ func _physics_process(delta: float) -> void:
 	_health_bar.visible = _health_timer > 0.0
 	if _atk_cd > 0.0:
 		_atk_cd -= delta
-	if _flash_timer > 0.0:
-		_flash_timer -= delta
-		_sprite.modulate = Color(2.5, 0.7, 0.7, 1.0)
-	else:
-		_sprite.modulate = Color.WHITE
+	_sprite.modulate = Color.WHITE
 
 	if not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("player")
@@ -251,14 +250,14 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 	if is_instance_valid(_health_bar):
 		_health_bar.value = hp
 		_health_bar.show()
-	var text := ("CRIT! " if is_crit else "") + str(amount)
-	if is_instance_valid(world_ref) and (_is_player_side(attacker) or _player_within(EFFECT_RADIUS)):
-		world_ref.spawn_floating_text(global_position + Vector2(0, -28), text,
-			Color("#ffbc43") if is_crit else Color.WHITE, 20 if is_crit else 14)
+	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS))
 	_knock_vel = knockback
-	_flash_timer = 0.14
 	if hp <= 0:
 		_die(attacker)
+
+## Drawn part of the standing picture around the monster's origin; places and sizes the hit spark.
+func get_body_box() -> Rect2:
+	return HitFeedback.sprite_box(_sprite, _sprite.scale.y, _sprite.position)
 
 func _get_equipment_drop_chance() -> float:
 	var fallback := 0.35 if kind == "purple" else 0.18
@@ -329,4 +328,4 @@ func _award_exp(base_exp: int, killer: Node) -> void:
 		if actor == _player_ref:
 			player_exp = amount
 	if is_instance_valid(world_ref) and (player_exp > 0 or _player_within(EFFECT_RADIUS)):
-		world_ref.spawn_floating_text(global_position, "+%d EXP" % (player_exp if player_exp > 0 else share), Color("#84efd1"))
+		world_ref.spawn_floating_text(global_position + HitFeedback.EXP_OFFSET, "+%d EXP" % (player_exp if player_exp > 0 else share), Color("#84efd1"), 16, true)
