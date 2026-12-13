@@ -17,7 +17,7 @@
 - 實作最小可驗收功能，先功能正確再美化。缺圖時建立可辨識暫代素材，並登錄素材需求；不得阻塞可獨立測試的程式工作。
 - 執行專案可用測試與指定手動驗收；記錄命令、測試結果、失敗項、截圖或測試紀錄位置。不能執行的測試列為未驗證，不得報成功。
 - 檢查存檔相容性、UI、原本已通過項目與跨系統影響。保證交易/消耗/掉落等操作不會因連點或重試重複執行。
-- 每次有更新皆須更新 `docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`、`DEVLOG.md`、`docs/開發日誌/<民國年-月-日>_開發日誌.md` 與外部鏡像 `../開發日誌/<民國年-月-日>_開發日誌.md`；新決策更新 `docs/DECISIONS.md`，新增美術需求更新 `docs/ART_PIPELINE.md`。同時於獨立功能分支提交變更（不直接推上 `master`），推送至 `origin` 並透過 `gh pr create` 建立指向 `master` 的 GitHub PR，並回報差異、commit hash 與 PR 連結。
+- 每次有更新皆須更新 `docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`、`DEVLOG.md`、`docs/開發日誌/<民國年-月-日>_開發日誌.md` 與外部鏡像（寫完後執行 `python tools/sync_devlog_mirror.py` 複製，鏡像位置見 `tools/devlog_mirror.json`；不要手寫 `../開發日誌/`，在副本中會放錯位置）；新決策更新 `docs/DECISIONS.md`，新增美術需求更新 `docs/ART_PIPELINE.md`。同時於獨立功能分支提交變更（不直接推上 `master`），推送至 `origin` 並透過 `gh pr create` 建立指向 `master` 的 GitHub PR，並回報差異、commit hash 與 PR 連結。
 
 ## 3. 狀態與完成定義
 - `REPORTED_DONE`：專案負責人回報已完成，尚無本輪證據。
@@ -54,3 +54,14 @@ Git commit（如有）：
 ```
 使用者把重要的任務交給你，是因為他相信你。別辜負這份信任。別敷衍了事，也別貪圖省事。每一次交流、每一項任務，都是展現你能力的機會。你能把工作做得很好，那為什麼只求做到最低標準就好？
 ```
+
+## 7. 多個 AI 同時工作（Orca、Claude Code 等副本）
+專案負責人可能用 Orca 同時開多個副本（git worktree），每個副本有一個 AI 代理。這些副本視同本專案（`main_project`），以下規則優先於「一次只做一件事」以外的習慣做法：
+- **一個副本只做一個任務 ID**，分支從最新的 `origin/master` 開出，完成後各自開 PR。不要在別的副本或主目錄裡改檔案。
+- **開工前先避開衝突**：執行 `gh pr list --state open`，並看 `docs/TASK_BOARD.md`。若別的 PR 已在做同一任務，或會改到同一批核心檔案（例如 `scripts/world_registry.gd`、`data/config/enemies_config.json`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/main.gd`），先停下來回報，不要硬做。
+- **編號（`LOG-`、`DEC-`、`A-`、任務 ID）可能撞號**：開 PR 前先 `git fetch origin` 並把 `origin/master` 合進分支，同時查看其他開著的 PR 用掉的編號；撞號就改用下一個未使用的號碼。
+- **共用的紀錄檔一律只新增**：`DEVLOG.md`、`docs/PROGRESS_LOG.md`、`docs/TASK_BOARD.md`、`docs/DECISIONS.md` 只新增自己的列或段落，不改寫別人的內容；合併衝突時兩邊都保留。每日日誌檔名加上主題（例：`115-12-13_開發日誌_翡翠森境.md`），避免兩個副本寫同一檔。
+- **測試只用 `tools/run_all_checks.ps1`**（單支測試用 `-Only verify_xxx`）。它會隔離存檔，並保證整台電腦同時只有一組測試在跑；計時測試在兩組同時跑時會誤判失敗。
+- **新副本先跑一次 `python tools/worktree_setup.py`**（Orca 會自動執行，見 `orca.yaml`）。沒有匯入過的副本會缺貼圖，測試結果不可信。
+- **不要用 `git add -A` 或 `git add .`**：只加入自己改的檔案，避免把使用者未追蹤的素材（例如 `assets/characters/v2_grip/`）帶進 PR。
+- 素材庫（`tools/art_library.json`）與日誌鏡像（`tools/devlog_mirror.json`）在專案外，所有副本共用。不得刪除或覆寫其中的檔案。

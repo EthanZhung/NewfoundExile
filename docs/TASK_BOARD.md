@@ -204,6 +204,7 @@ SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前�
 | ART-UI-01 | P2 | 七品質外框與徽記接入背包、快捷欄、裝備欄 | EQ-003 | REVIEW | 12-08 交付、先前未接入。古代漸層色帶與遮罩未使用，沿用既有程式變色。見 LOG-032 |
 | ART-AUDIT-01 | P1 | 素材庫與遊戲內美術全面比對 | — | REVIEW | 重跑所有可用匯入腳本並逐像素比對；魔法師、德魯伊 768 格改用 PNG 原稿；未接入項目清單見 LOG-032 |
 | TOOL-002 | P2 | 測試工具：一鍵 Lv.100 與四轉 | PR-09 | REVIEW | 負責人要求。F10 或左上角「測試」按鈕開啟；只在測試版（debug build）出現。`verify_debug_tools.gd` 51/51，見 LOG-033 |
+| TOOL-003 | P2 | 讓專案可交給 Orca 多副本並行開發 | TOOL-001 | REVIEW | 負責人要求。`orca.yaml` 與 `.worktreeinclude` 讓新副本自動複製 Godot 快取並匯入；`run_all_checks.ps1` 全機同時只跑一組並支援 `-Only`；日誌鏡像改由 `sync_devlog_mirror.py` 複製；`AGENTS.md` §7 多代理規則；`.gitattributes` 消除約 3,900 個 `.import` 假修改。見 LOG-037、`DEC-332` |
 | WILD-001A | P1 | 赤岩峽谷 I 可進入並有怪物（`PR-19` 第 1 張野外圖） | ART-WILD-01, WILD-MON-01 | REVIEW | 鐵誓營地東側傳送門進出；三區共 12 隻野猴 Lv.10～25，擊倒後補回。`verify_wild_maps.gd` 91/91。待負責人實機試玩密度與難度，見 LOG-034、`DEC-329` |
 | WILD-002A | P1 | 星輝群峰三張野外圖（`PR-19` 第 2～4 張） | WILD-001A | REVIEW | 星塔村 → 星霧林徑 I → 浮空學院外廊 II → 不死法師聖壇，雙向傳送；前兩張有魔法書與小精靈。聖壇只開放場地，骷髏魔法師待動畫（`A-044`）與召喚技能。`verify_wild_maps.gd` 328/328，見 LOG-035、`DEC-330` |
 | WILD-003A | P1 | 翡翠森境三張野外圖、走動動畫與巨熊 BOSS（`PR-19` 第 5～7 張） | WILD-002A | REVIEW | 古木庇護所 → 翡翠草原 I → 暗蝕古林 II → 狂暴巨熊秘境，雙向傳送；梅花鹿、小熊與巨熊有 10 格走動動畫；巨熊 Lv.66～85，擊敗後 120 秒重生。`verify_wild_maps.gd` 583/583、`verify_wild_monsters.gd` 68/68，見 LOG-036、`DEC-331` |

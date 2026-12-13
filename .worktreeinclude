@@ -1,0 +1,5 @@
+# Copied from the main checkout into every new Orca worktree (each gets its own copy).
+# Godot's import cache: cuts the first import of ~7,000 pictures from about 8 to 5 minutes.
+.godot/imported
+.godot/uid_cache.bin
+.godot/global_script_class_cache.cfg

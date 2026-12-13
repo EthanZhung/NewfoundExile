@@ -1,0 +1,11 @@
+# Orca (https://onorca.dev) project settings. Each new workspace is a git worktree of this repo.
+# The setup runs in Windows .cmd syntax. tools/worktree_setup.py imports the Godot project so
+# textures are present, and checks the art library and devlog mirror paths.
+scripts:
+  setup: |
+    python tools\worktree_setup.py
+setupAgentStartupPolicy: wait-for-setup
+defaultTabs:
+  - title: Agent
+  - title: Git status
+    command: git status --short
