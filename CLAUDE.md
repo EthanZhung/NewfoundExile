@@ -9,7 +9,7 @@ NewfoundExile（原名 CoreKeeperGodot）：Godot 4.7（GDScript，Forward Plus�
 `AGENTS.md` 是本專案的 AI 開發規則，**每輪都必須遵守**，重點：
 - 每輪開始先讀 `README.md`、`DEVLOG.md`、`docs/GAME_SPEC_FINAL.md`（最終權威規格，優先於 `GAME_SPEC.md`／`GAME_SPEC_V2_ADDENDUM.md`）、`docs/TASK_BOARD.md`、`docs/DECISIONS.md`、`docs/PROGRESS_LOG.md` 最後一筆；涉及美術讀 `docs/ART_PIPELINE.md`。
 - 一輪只處理一個 READY 任務 ID（P0→P1→P2）；狀態定義 TODO/READY/IN_PROGRESS/REVIEW/BLOCKED/DONE/REPORTED_DONE。沒有實際測試證據不得標 DONE；無法執行的測試要列為「未驗證」。
-- 每次更新都要同步：`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`、`DEVLOG.md`、`docs/開發日誌/<民國年-月-日>_開發日誌.md`（例：`115-12-12_開發日誌.md`；2026 = 民國 115）與外部鏡像 `../開發日誌/` 同名檔；新決策寫入 `docs/DECISIONS.md`（`DEC-xxx`），新美術需求寫入 `docs/ART_PIPELINE.md`。
+- 每次更新都要同步：`docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`、`DEVLOG.md`、`docs/開發日誌/<民國年-月-日>_開發日誌.md`（例：`115-12-12_開發日誌.md`；2026 = 民國 115）與外部鏡像（`python tools/sync_devlog_mirror.py`，位置見 `tools/devlog_mirror.json`）；新決策寫入 `docs/DECISIONS.md`（`DEC-xxx`），新美術需求寫入 `docs/ART_PIPELINE.md`。
 - 數值（掉落率、屬性、成長、成本、距離、時間…）放進 `data/config/*.json`，不要寫死。缺圖用可辨識暫代素材並登錄需求，不可假裝已有素材。
 - 不擅自更換引擎／加重大依賴、清除存檔、改核心玩法或刪既有素材；交易／消耗／掉落須防連點與重試重複執行。
 - 結束時用 `AGENTS.md` §5 的固定格式回報。
@@ -22,11 +22,12 @@ NewfoundExile（原名 CoreKeeperGodot）：Godot 4.7（GDScript，Forward Plus�
 godot --headless --path . --script res://tools/verify_combat_math.gd
 ```
 ```powershell
-# 全套（隔離 APPDATA 避免污染真實存檔）；Suite: all | unit | bench
-pwsh tools/run_all_checks.ps1 -Suite unit
+# 全套（隔離 APPDATA 避免污染真實存檔）；Suite: all | unit | bench；-Only verify_xxx 只跑指定測試
+powershell -File tools/run_all_checks.ps1 -Suite unit
 ```
 - 新增 verify 腳本時要加進 `tools/run_all_checks.ps1` 的 `$unitScripts`。
-- 測試會讀寫 `user://` 存檔，務必隔離（腳本已處理 `APPDATA`；手動執行時自行注意）。
+- 測試會讀寫 `user://` 存檔，務必隔離（腳本已處理 `APPDATA`；手動執行時自行注意）。`run_all_checks.ps1` 同一時間只讓一組測試執行，其他副本的執行會排隊。
+- 新的 git worktree（Orca／Claude Code 副本）先跑 `python tools/worktree_setup.py` 匯入貼圖；多副本協作規則見 `AGENTS.md` §7。日誌鏡像用 `python tools/sync_devlog_mirror.py` 同步。
 - `tools/capture_*.gd`／`record_*.gd` 產生截圖／錄影證據（存於 `tools/evidence/`）；`tools/*.py` 是素材匯入/切圖工具（Pillow 等，需使用者本機素材庫；位置由 `tools/art_library.json` 或環境變數 `NEWFOUND_ART_ROOT` 決定，一律經 `tools/art_paths.py`／`art_paths.gd` 取得，不要寫死絕對路徑）；`tools/gen_hand_anchors.gd` 在更換角色圖後重產手部錨點。
 
 ## 架構重點

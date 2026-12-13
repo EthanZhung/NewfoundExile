@@ -2,7 +2,10 @@ param(
     [ValidateSet('all', 'unit', 'bench')]
     [string]$Suite = 'all',
     [string]$GodotExe = '',
-    [string]$ProjectPath = ''
+    [string]$ProjectPath = '',
+    # Run only these scripts, by name: -Only verify_wild_maps,verify_save_v3
+    [string[]]$Only = @(),
+    [int]$LockWaitMinutes = 60
 )
 
 Set-StrictMode -Version Latest
@@ -73,6 +76,44 @@ if ($Suite -eq 'all' -or $Suite -eq 'bench') {
     foreach ($s in $benchScripts) { $selected.Add($s) }
 }
 
+if ($Only.Count -gt 0) {
+    $wanted = @($Only | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim() -replace '\.gd$', '' } | Where-Object { $_ })
+    $all = @($unitScripts + $benchScripts)
+    $selected.Clear()
+    foreach ($name in $wanted) {
+        $match = @($all | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $name })
+        if ($match.Count -eq 0) {
+            Write-Error "Unknown check: $name"
+            exit 1
+        }
+        $selected.Add($match[0])
+    }
+}
+
+# Several worktrees (Orca, Claude Code) share this machine. Timing checks fail when two runs
+# compete for the CPU, so only one run goes at a time, across every checkout.
+$lock = New-Object System.Threading.Mutex($false, 'Global\NewfoundExile_run_all_checks')
+$haveLock = $false
+try {
+    $haveLock = $lock.WaitOne(0)
+}
+catch [System.Threading.AbandonedMutexException] {
+    $haveLock = $true
+}
+if (-not $haveLock) {
+    Write-Host ("Another check run is going on; waiting up to {0} min ..." -f $LockWaitMinutes)
+    try {
+        $haveLock = $lock.WaitOne([TimeSpan]::FromMinutes($LockWaitMinutes))
+    }
+    catch [System.Threading.AbandonedMutexException] {
+        $haveLock = $true
+    }
+    if (-not $haveLock) {
+        Write-Error "Gave up waiting for the other check run"
+        exit 1
+    }
+}
+
 $prevAppData = $env:APPDATA
 $tempAppData = Join-Path ([System.IO.Path]::GetTempPath()) ("NewfoundExile_checks_" + [System.Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempAppData -Force | Out-Null
@@ -132,6 +173,8 @@ try {
 finally {
     $totalWatch.Stop()
     $env:APPDATA = $prevAppData
+    $lock.ReleaseMutex()
+    $lock.Dispose()
     if (Test-Path -LiteralPath $tempAppData) {
         Remove-Item -LiteralPath $tempAppData -Recurse -Force -ErrorAction SilentlyContinue
     }

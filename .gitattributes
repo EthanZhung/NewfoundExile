@@ -1,0 +1,4 @@
+# Godot writes these files with LF line endings. Without this rule core.autocrlf=true marks
+# thousands of them as modified after every import, although nothing in them changed.
+*.import text eol=lf
+*.uid text eol=lf
