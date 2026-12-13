@@ -39,6 +39,7 @@
 | **WILD-002A — 星輝群峰** | 星霧林徑 I、浮空學院外廊 II、不死法師聖壇三張圖相連，從星塔村進入；前兩張有遠程怪物，聖壇的 BOSS 尚未登場 | REVIEW |
 | **WILD-003A — 翡翠森境** | 翡翠草原 I、暗蝕古林 II、狂暴巨熊秘境三張圖相連，從古木庇護所進入；鹿與熊有走動動畫，巨熊是第一隻有自己領地的 BOSS | REVIEW |
 | **SK-WAR-HIT-01／WP-008 — 劍士命中時機與橫掃動作** | 旋風斬、橫掃、震地改為劍揮到時才命中；橫掃改成前方 135 度，並換上男女八方向專用動作 | REVIEW |
+| **COMBAT-HIT-01 — 普攻命中與受擊回饋** | 近戰普攻改成武器碰到敵人才扣血；數字會彈出並往上疊，怪物短暫閃白，加上命中火花 | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -443,3 +444,8 @@
 - **目標**：傷害與畫面同步，橫掃不再打到背後。
 - **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_effect.gd`、`skill_vfx.gd`、`scripts/player.gd`、`scripts/pixel_art.gd`；`data/config/skills_config.json`、`skill_vfx.json`、`weapon_hold_styles.json`；`tools/import_armed_sets.py`；新增 `assets/characters/v2/warrior/{male,female}_sword_sweep/` 與 `tools/verify_warrior_strikes.gd`。
 - **驗證結果**：全套 29 支中 23 支通過；verify_bots（9 項功能檢查）與 5 支計時檢查失敗，改動前的 8c0e291 在同一台電腦上也以相同項目失敗，verify_bots 的原因尚未查明。 詳見 PROGRESS_LOG LOG-038、LOG-039，規則見 DEC-333。
+
+### 2026-12-13 — COMBAT-HIT-01：近戰普攻命中時機與受擊回饋
+- **目標**：傷害、數字、閃白、火花與武器接觸同時出現。
+- **主要異動檔案**：新增 `scripts/combat/{delayed_hit,hit_feedback,hit_feedback_tuning,hit_numbers,hit_spark}.gd`、`assets/vfx/hit/`、`data/config/hit_spark_clips.json`、`tools/verify_basic_attacks.gd`、`tools/import_hit_sparks.py`；修改 `scripts/player.gd`、`bot_adventurer.gd`、`slime.gd`、`slime_king.gd`、`enemies/`、`floating_text.gd`、`data/config/combat_config.json`。
+- **驗證結果**：全套 30 支中 29 支通過；verify_combat_math 只有計時一項超標（53.7 毫秒，上限 50 毫秒），單獨重跑通過。 詳見 PROGRESS_LOG LOG-040，規則見 DEC-334。
