@@ -63,6 +63,8 @@
 | ART-WP007-01 | 初心者持短刀死亡與待機（男女 8 方向 × 6 格） | WP-007 | 死亡仍是 12-04 空手版，倒下時短刀會消失；待機以跳躍第 1 格靜態代替。放 `初心者/動作/<性別>/{持刀死亡,持刀待機}/<方向>/` | TODO |
 | ART-WP007-02 | 女初心者持刀修圖 | WP-007 | 目視發現，不影響使用：①朝西的走路／跳躍，刀尖朝後（男版朝前），攻擊時才轉向前；②正面揮砍第 4 格刀柄兩側都有尖端 | TODO |
 | ART-WP007-03 | 初心者其他新手武器的持武器動作 | WP-007 | 大劍、長槍、手槍、法杖、法書目前都顯示短刀（`DEC-327`） | TODO |
+| ART-WP008-01 | 劍士橫掃八方向動作（男女 8 方向 × 6 格） | WP-008 | 來源 `素材盤點/劍士橫掃_八方向_2026-12-13`，640×576，逐格 60／60／40／40／50／50 毫秒。匯入至 `assets/characters/v2/warrior/<性別>_sword_sweep/` | INTEGRATED |
+| ART-WP008-02 | 劍士橫掃修圖 | WP-008 | 交付清單註明、不影響使用：①東／西向第 3 格仍有前刺感；②北向第 2 格劍身部分被頭髮遮住，第 3 格較像直立舉劍；③東南／西南向第 3 到第 4 格轉身較快 | TODO |
 | ART-BG01-01 | 場景交界處修圖 | ART-BG-01 | 目視發現，不影響使用：星環原野下緣草地、鐵誓營地左側與崖邊看得出 32 px 方塊（舊邊界地磚透出），交界裝飾需蓋過這些格子 | TODO |
 | A-030 | 地城地面/牆壁 tiles | ART-004 | 符合格尺寸、無縫、轉角一致，碰撞另由程式定義 | TODO |
 | A-031 | 地城裝飾/障礙物 | ART-004 | 分離圖層、正確 pivot、與地形區分 | TODO |
@@ -190,6 +192,14 @@ python tools/import_armed_sets.py "$L/劍士/動作" warrior sword --layout gend
 python tools/import_armed_sets.py "$L/槍騎兵/動作" lancer spear --layout gender-first --motion walk=持槍走路 --motion jump=持槍跳躍 --motion attack=長槍突刺 --motion die=持長槍死亡 --idle-from jump:0
 python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout gender-first --motion walk=持槍走路 --motion jump=持槍跳躍 --motion attack=槍械射擊 --motion die=持槍死亡 --idle-from attack:0
 ```
+
+單一技能的專用動作以 `--clip` 匯入到獨立資料夾，不會改動走路、跳躍、攻擊等其他圖（WP-008）：
+
+```powershell
+python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword --clip sweep --durations sweep=6,6,4,4,5,5
+```
+
+圖以整張畫布等比縮小，靴底位置與原稿一致。不要改成依最低像素對齊，因為東南、西南第 4 格的劍尖低於腳底。
 
 **注意**：素材庫在 2026-12-12 已把忍者、劍士、槍騎兵、機械師的預設 `走路`／`跳躍`／`攻擊`／`死亡` 資料夾換成持武器版（空手原稿在 `素材盤點/持武器檢查_2026-12-12/替換前空手版.zip`）。在這四職業上重跑 `import_v2_jobs.py` 會把專案內的空手圖蓋成持武器圖，使切換藥水、材料時仍拿著武器；重跑前須先改用空手原稿。
 
