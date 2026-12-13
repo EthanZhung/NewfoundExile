@@ -14,14 +14,16 @@ const DUMMY_SRC := """extends CharacterBody2D
 var hp: int = 1000000
 var max_hp: int = 1000000
 var hits: int = 0
+var last_damage: int = 0
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 0
 	collision_mask = 0
 func get_combat_stats(_lv: int = -1) -> Dictionary:
 	return {"level": 1, "defense": 0, "evasion": 0, "crit_resist": 0.0, "hp": hp}
-func take_damage(_amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node = null) -> void:
+func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node = null) -> void:
 	hits += 1
+	last_damage = amount
 """
 ## slot -> [skill id, hit_sec, recover_sec, action_unlock_sec, cooldown, radius, rooted]
 const SPEC := {
@@ -34,6 +36,8 @@ const SPEC := {
 const BODY := {"q": "attack_", "w": "sweep_", "r": "attack_"}
 const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const SWEEP_MS: Array[int] = [60, 60, 40, 40, 50, 50]
+## Start of F1-F6 in the game: F3 stays 0.09 s (5 steps), F4-F6 share what is left of 0.30 s.
+const SWEEP_AT: Array[float] = [0.0, 0.06, 0.12, 0.21, 0.2357, 0.2679]
 
 var game: Node2D
 var world: Node2D
@@ -95,6 +99,11 @@ func _run() -> void:
 		await _test_moving_centre(slot)
 		await _test_interrupts(slot)
 		await _test_no_manual_cancel(slot)
+		await _test_hotbar_switch(slot)
+		await _test_enemy_gone(slot)
+		await _test_job_change(slot)
+		await _test_kill_and_level_up(slot)
+	await _test_quake_waits_for_leap()
 	await _test_quake_root_and_followup()
 	await _test_sweep_angles()
 	_test_shared_arc_unchanged()
@@ -275,6 +284,109 @@ func _test_no_manual_cancel(slot: String) -> void:
 	_check(d.get("hits") == 1, "%s still lands once after those inputs" % s[0])
 	player.call("select_slot", 0)
 
+## Damage and body art of a strike belong to the weapon held at the key press (DEC-333).
+func _test_hotbar_switch(slot: String) -> void:
+	var s: Array = SPEC[slot]
+	var sprite: AnimatedSprite2D = player.get("_sprite")
+	# An empty slot means the default weapon, so only there attack and looks stay the same afterwards.
+	var items := {"nothing": {}, "another weapon": {"id": "starter_warrior", "count": 1}, "a potion": {"id": "hp_potion", "count": 1}, "an empty slot": {}}
+	var hotbar: Array = player.slots
+	var old: Dictionary = hotbar[2]
+	var want := 0
+	for what: String in items:
+		await _setup()
+		hotbar[2] = items[what]
+		player.call("select_slot", 0)
+		var attack: int = player.get_combat_stats()["attack"]
+		var d := _dummy(_dir * 60.0)
+		_cast(slot)
+		var frames := sprite.sprite_frames
+		var ok := true
+		for i in range(1, _ticks(s[2])):
+			if i == 3 and what != "nothing":
+				player.call("select_slot", 2)
+				ok = ok and (int(player.get_combat_stats()["attack"]) != attack) == (what != "an empty slot") # the switch itself is real
+			await physics_frame
+			seed(4242) # same rolls for every item, so equal stats give equal damage
+			player._physics_process(DT)
+			ok = ok and sprite.sprite_frames == frames and String(sprite.animation).begins_with(BODY[slot]) and not (player.get("_tool_sprite") as Node2D).visible
+		if what == "nothing":
+			want = d.get("last_damage")
+			_check(ok and d.get("hits") == 1 and want > 0, "%s reference damage %d" % [s[0], want])
+			continue
+		_check(d.get("hits") == 1 and d.get("last_damage") == want, "%s: switching to %s before the hit keeps the damage (%d, expected %d)" % [s[0], what, d.get("last_damage"), want])
+		_check(ok, "%s: switching to %s keeps the sword swing until it ends" % [s[0], what])
+		await _tick(2)
+		_check((sprite.sprite_frames != frames) == (what != "an empty slot") and (player.get("_tool_sprite") as Node2D).visible == (what == "a potion"), "%s: the look of %s appears after the swing" % [s[0], what])
+	hotbar[2] = old
+	player.call("select_slot", 0)
+	await _setup()
+
+func _test_enemy_gone(slot: String) -> void:
+	var s: Array = SPEC[slot]
+	await _setup()
+	var freed := _dummy(_dir * 50.0)
+	var leaving := _dummy(_dir * 55.0)
+	var dead := _dummy(_dir * 60.0)
+	var alive := _dummy(_dir * 65.0)
+	_cast(slot)
+	await _tick(_ticks(s[1]) - 1)
+	freed.free()
+	leaving.queue_free()
+	dead.set("hp", 0)
+	player._physics_process(DT) # no frame in between, so `leaving` is still in the tree
+	_check(dead.get("hits") == 0 and leaving.get("hits") == 0 and alive.get("hits") == 1, "%s skips enemies that died or were removed before the hit and still hits the others" % s[0])
+
+func _test_job_change(slot: String) -> void:
+	var s: Array = SPEC[slot]
+	await _setup()
+	var d := _dummy(_dir * 60.0)
+	_cast(slot)
+	await _tick(_ticks(s[1]) - 1)
+	player.call("set_character", "ninja")
+	await _tick(30)
+	var anim := String((player.get("_sprite") as AnimatedSprite2D).animation)
+	_check(d.get("hits") == 0 and _hints().is_empty() and _arts().is_empty(), "%s: a job change before the hit cancels damage, hint and art" % s[0])
+	_check(not bool(player.call("is_skill_swinging")) and anim.begins_with("idle_"), "%s: the new job stands normally (%s)" % [s[0], anim])
+
+func _test_kill_and_level_up(slot: String) -> void:
+	var s: Array = SPEC[slot]
+	await _setup()
+	player.level = 60
+	player.exp = int(player.call("get_exp_to_next")) - 1
+	player.call("recalculate_stats")
+	var slime := (load("res://scripts/slime.gd") as GDScript).new() as Node2D
+	(world.get("enemy_container") as Node).add_child(slime)
+	slime.call("setup", "green", player.global_position + _dir * 50.0, world)
+	slime.set_physics_process(false)
+	slime.set("hp", 1)
+	var d := _dummy(_dir * 60.0)
+	_cast(slot)
+	for i in range(_ticks(s[1]) - 1):
+		await _tick()
+	_check(player.level == 60 and int(slime.get("hp")) == 1, "%s: no kill before the hit" % s[0])
+	# Evasion is a real roll on a slime; pick rolls that hit.
+	seed(4242)
+	await _tick()
+	await _tick(40)
+	_check(player.level == 61 and (not is_instance_valid(slime) or int(slime.get("hp")) <= 0), "%s: the hit kills the enemy and levels the player up once (Lv.%d)" % [s[0], player.level])
+	_check(d.get("hits") == 1 and not bool(player.skill_executor.is_strike_pending()) and not bool(player.call("is_skill_swinging")), "%s: the level-up neither repeats nor breaks the strike" % s[0])
+
+## The leap moves the player, so 震地 could not root it.
+func _test_quake_waits_for_leap() -> void:
+	await _setup()
+	_dummy(_dir * 120.0)
+	_check(_cast("e"), "躍擊 casts")
+	await _tick(5)
+	_check(not _cast("r") and not bool(player.skill_executor.is_strike_pending()), "震地 cannot start during the leap")
+	_check(is_zero_approx(player.skill_caster.get_cooldown_remaining("SK-WAR-04")), "the refused 震地 costs no cooldown")
+	for i in range(60):
+		if not bool(player.skill_executor.is_leaping()):
+			break
+		await _tick()
+	_check(_cast("r"), "震地 is allowed as soon as the leap has landed")
+	await _tick(_ticks(0.24))
+
 func _test_quake_root_and_followup() -> void:
 	await _setup()
 	var d := _dummy(_dir * 40.0)
@@ -383,10 +495,15 @@ func _test_hint_and_art() -> void:
 		else:
 			_check(hint.get("flash_shape") == "ring", "%s hint is a full circle" % s[0])
 		await _tick(_ticks(s[1]) - 1)
+		if slot == "w":
+			_check(art.get("_windup_alpha") <= 0.5, "橫掃 art stays faint until the hit")
+		elif slot == "r":
+			_check(hint.get("outline") > 0.8 and is_equal_approx(hint.get("radius"), 170.0), "震地 hint has a clear edge at the same radius")
 		_check(not bool(hint.call("has_struck")), "%s hint has not flashed before the hit" % s[0])
 		var at := player.global_position # the next step lands the hit before it moves the player
 		await _tick()
 		_check(bool(hint.call("has_struck")) and hint.global_position.distance_to(at) < 0.01 and art.global_position.distance_to(at) < 0.01, "%s hint and art flash at the hit centre" % s[0])
+		_check(is_equal_approx(art.get("_windup_alpha"), 1.0), "%s art is at full brightness on the damage step" % s[0])
 		var sprite: AnimatedSprite2D = player.get("_sprite")
 		_check(String(sprite.animation).begins_with(BODY[slot]) and sprite.frame == int(SkillData.get_skill(s[0])["mechanics"]["body_clip_hit_frame" if slot == "w" else "anim_hit_frame"]), "%s: the sword-down body frame shows at the hit (frame %d)" % [s[0], sprite.frame])
 		_move_key(false)
@@ -473,25 +590,25 @@ func _test_sweep_body() -> void:
 			var want := "sweep_" + DIRS8[k]
 			_cast("w", Vector2.RIGHT.rotated(TAU * k / 8.0))
 			var seen: Array[int] = [sprite.frame]
+			var held := 0
 			var ok := sprite.animation == want and sprite.frame == 0
 			for i in range(1, 18):
 				await _tick()
 				var t := i * DT + 0.0005
 				var expect := 0
-				var acc := 0.0
 				for f in range(6):
-					if t >= acc:
+					if t >= SWEEP_AT[f]:
 						expect = f
-					acc += SWEEP_MS[f] / 1000.0
+				held += 1 if sprite.frame == 2 else 0
 				ok = ok and sprite.animation == want and sprite.frame == expect and (sprite.frame >= 2) == (d.get("hits") == 1)
 				if not seen.has(sprite.frame):
 					seen.append(sprite.frame)
 			await _tick(2)
-			ok = ok and seen == [0, 1, 2, 3, 4, 5] and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
+			ok = ok and held == 5 and seen == [0, 1, 2, 3, 4, 5] and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
 			_move_key(false)
 			if not ok:
 				bad.append("%s %s" % [want, str(seen)])
-		_check(bad.is_empty(), "%s: all 8 sweeps play F1-F6 on time, F3 shows on the damage step, then idle / walk (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: all 8 sweeps play F1-F6 on time, F3 shows on the damage step and stays 0.083 s, then idle / walk (bad: %s)" % [g, str(bad)])
 	await _setup()
 	player.call("set_character", "warrior", "male")
 

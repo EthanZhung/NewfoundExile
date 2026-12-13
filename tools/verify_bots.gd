@@ -8,6 +8,8 @@ var saves: GDScript
 var slime_script: GDScript
 var checks := 0
 var failures := 0
+const SWITCH_TIMEOUT_MS := 60000
+var _switch_timed_out := false
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -24,6 +26,11 @@ func _run() -> void:
 		quit(1)
 		return
 	await _check_roster_and_saves()
+	if _switch_timed_out:
+		saves.delete_save()
+		print("VERIFY_BOTS %d checks, %d failures (切場逾時，提前停止)" % [checks, failures])
+		quit(1)
+		return
 	await _check_battle()
 	await _check_navigation()
 	saves.delete_save()
@@ -76,9 +83,15 @@ func _check_roster_and_saves() -> void:
 	_check(sky_btn != null, "Travel NPC provides Sky City option")
 	if sky_btn != null:
 		sky_btn.pressed.emit()
-		var t_limit := Time.get_ticks_msec() + 3500
+		# The switch takes 1.1-1.5 s, but several times longer while Windows throttles the CPU. Going
+		# on before it ends would fail every later check, so wait for the real end.
+		var t_limit := Time.get_ticks_msec() + SWITCH_TIMEOUT_MS
 		while game._is_transitioning and Time.get_ticks_msec() < t_limit:
 			await process_frame
+		if game._is_transitioning:
+			_switch_timed_out = true
+			_check(false, "切場逾時：%d 秒內沒有切換完成，後面的檢查不執行" % (SWITCH_TIMEOUT_MS / 1000))
+			return
 		await process_frame
 	_check(world.current_scene == "sky_city", "Travel NPC uses the normal switch flow")
 	_check_roster()

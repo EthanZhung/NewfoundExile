@@ -17,6 +17,7 @@ const DUMMY_SRC := """extends CharacterBody2D
 var hp: int = 1000000
 var max_hp: int = 1000000
 var hits: int = 0
+var last_damage: int = 0
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 0
@@ -27,8 +28,9 @@ func is_engaged_with_player_side() -> bool:
 	return false
 func is_targeting(_a: Node) -> bool:
 	return false
-func take_damage(_amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node = null) -> void:
+func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node = null) -> void:
 	hits += 1
+	last_damage = amount
 """
 ## job -> [attack interval, contact time]; intervals are the ones from before this change.
 const MELEE := {"novice": [0.30, 0.10], "warrior": [0.30, 0.10], "ninja": [0.20, 0.08], "lancer": [0.27, 0.10]}
@@ -92,6 +94,7 @@ func _run() -> void:
 		await _test_rate(job)
 		await _test_interrupts(job)
 		await _test_bot(job)
+		await _test_hotbar_switch(job)
 	await _test_hotbar_weapon()
 	await _test_previous_swing_is_kept()
 	await _test_aim_and_positions()
@@ -280,6 +283,55 @@ func _test_hotbar_weapon() -> void:
 	for interval: float in [0.10, 0.18, 0.30, 0.60]:
 		_check(DelayedHit.basic_hit_sec("warrior", interval) <= interval * 0.5 + 0.0001, "contact stays in the first half of a %.2f s interval" % interval)
 	player.slots[2] = {}
+
+## Damage and body art of a swing belong to the weapon held when it started.
+func _test_hotbar_switch(job: String) -> void:
+	# The weapon of another class always has another attack value than the job's own one.
+	var other := "weapon_lancer_lance" if job != "lancer" else "weapon_warrior_greatsword"
+	var items := {"nothing": {}, "another weapon": {"id": other, "count": 1}, "a potion": {"id": "hp_potion", "count": 1}, "an empty slot": {}}
+	var want := 0
+	for what: String in items:
+		await _setup(job)
+		player.slots[2] = items[what]
+		var attack: int = player.get_combat_stats()["attack"]
+		var d := _dummy(Vector2.RIGHT * 40.0)
+		_swing()
+		var frames := _sprite().sprite_frames
+		var tool_shown: bool = (player.get("_tool_sprite") as Node2D).visible
+		var ok := true
+		var step := 0
+		while bool(player.call("is_skill_swinging")) and step < 60:
+			step += 1
+			if step == 3 and what != "nothing":
+				player.call("select_slot", 2)
+				# The switch itself is real (a novice without a weapon attacks like one holding a potion).
+				ok = ok and (int(player.get_combat_stats()["attack"]) != attack) == (what == "another weapon" or (what == "a potion" and job != "novice"))
+			await physics_frame
+			seed(4242) # same rolls for every item, so equal stats give equal damage
+			player._physics_process(DT)
+			if bool(player.call("is_skill_swinging")):
+				ok = ok and _sprite().sprite_frames == frames and String(_sprite().animation).begins_with("attack_") and (player.get("_tool_sprite") as Node2D).visible == tool_shown
+		if what == "nothing":
+			want = d.get("last_damage")
+			_check(ok and d.get("hits") == 1 and want > 0, "%s: reference damage %d" % [job, want])
+			continue
+		_check(d.get("hits") == 1 and d.get("last_damage") == want, "%s: switching to %s before the contact keeps the damage (%d, expected %d)" % [job, what, d.get("last_damage"), want])
+		_check(ok and step > 8, "%s: switching to %s keeps the swing until it ends" % [job, what])
+		await _tick(2)
+		_check(String(_sprite().animation).begins_with("idle_") and bool(player.call("_is_using_default_weapon")) == (what == "an empty slot") \
+			and bool(player.get("_using_unarmed_frames")) == (what != "an empty slot"), "%s: the look of %s appears after the swing" % [job, what])
+	# The next attack may start before the swing has faded out and must use the new weapon.
+	await _setup(job)
+	player.slots[2] = items["another weapon"]
+	_dummy(Vector2.RIGHT * 40.0)
+	_swing()
+	await _tick(3)
+	player.call("select_slot", 2)
+	await _tick(_ticks(MELEE[job][0]) - 3)
+	_swing()
+	_check(bool(player.get("_using_unarmed_frames")), "%s: the next attack already uses the new weapon" % job)
+	player.slots[2] = {}
+	player.call("select_slot", 0)
 
 func _test_previous_swing_is_kept() -> void:
 	await _setup("warrior")

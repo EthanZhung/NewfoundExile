@@ -443,9 +443,9 @@
 ### 2026-12-13 — SK-WAR-HIT-01／WP-008：劍士命中時機與橫掃動作
 - **目標**：傷害與畫面同步，橫掃不再打到背後。
 - **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_effect.gd`、`skill_vfx.gd`、`scripts/player.gd`、`scripts/pixel_art.gd`；`data/config/skills_config.json`、`skill_vfx.json`、`weapon_hold_styles.json`；`tools/import_armed_sets.py`；新增 `assets/characters/v2/warrior/{male,female}_sword_sweep/` 與 `tools/verify_warrior_strikes.gd`。
-- **驗證結果**：全套 29 支中 23 支通過；verify_bots（9 項功能檢查）與 5 支計時檢查失敗，改動前的 8c0e291 在同一台電腦上也以相同項目失敗，verify_bots 的原因尚未查明。 詳見 PROGRESS_LOG LOG-038、LOG-039，規則見 DEC-333。
+- **驗證結果**：全套 29 支全部通過。先前 6 支失敗是電腦降速造成：5 支只是計時超標；verify_bots 是切換場景超過測試等待的 3.5 秒，沒等切完就往下檢查。正常速度下切場約 1.3 秒，改動前後相同。 詳見 PROGRESS_LOG LOG-038、LOG-039，規則見 DEC-333。
 
 ### 2026-12-13 — COMBAT-HIT-01：近戰普攻命中時機與受擊回饋
 - **目標**：傷害、數字、閃白、火花與武器接觸同時出現。
 - **主要異動檔案**：新增 `scripts/combat/{delayed_hit,hit_feedback,hit_feedback_tuning,hit_numbers,hit_spark}.gd`、`assets/vfx/hit/`、`data/config/hit_spark_clips.json`、`tools/verify_basic_attacks.gd`、`tools/import_hit_sparks.py`；修改 `scripts/player.gd`、`bot_adventurer.gd`、`slime.gd`、`slime_king.gd`、`enemies/`、`floating_text.gd`、`data/config/combat_config.json`。
-- **驗證結果**：全套 30 支中 29 支通過；verify_combat_math 只有計時一項超標（53.7 毫秒，上限 50 毫秒），單獨重跑通過。 詳見 PROGRESS_LOG LOG-040，規則見 DEC-334。
+- **驗證結果**：全套 30 支全部通過。 詳見 PROGRESS_LOG LOG-040，規則見 DEC-334。

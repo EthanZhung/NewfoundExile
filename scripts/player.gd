@@ -139,6 +139,8 @@ var _skill_swing_clip: String = ""
 ## Clock of a basic attack swing (null for skills, which run on `_swing_timer`).
 var _swing_blow: DelayedHit = null
 var _skill_swing_clip_frame: int = 0
+var _skill_swing_clip_hold: float = 0.0
+var _held_tool_stale: bool = false
 var _swing_aim_dir: Vector2 = Vector2.DOWN
 var _swing_duration: float = TOOL_SWING_DURATION
 var _hold_style_name: String = "one_hand"
@@ -292,6 +294,8 @@ func _is_using_default_weapon() -> bool:
 func _apply_character_frames(force_reload: bool = false) -> void:
 	if _sprite == null:
 		return
+	if not force_reload and is_skill_swinging():
+		return # the weapon in hand changes after the swing
 	var want_unarmed := not _is_using_default_weapon()
 	var want_armed: Dictionary = {} if want_unarmed else _armed_set_for_displayed_weapon()
 	var want_armed_name := str(want_armed.get("name", ""))
@@ -970,7 +974,8 @@ func play_skill_pose(dir: Vector2, anim_speed: float = 1.3) -> void:
 ## Body swing of a wind-up skill: the strike frame `hit_frame` shows exactly at `hit_sec`, the rest
 ## of the swing lasts until `end_sec`. `clip` is the skill's own animation; directions or weapons
 ## without that art play the attack swing.
-func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0) -> void:
+func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, clip_hit_hold: float = 0.0) -> void:
+	_skill_swing_clip_hold = clip_hit_hold
 	_jump_timer = 0.0
 	_begin_timed_swing(dir, hit_sec, end_sec, hit_frame, clip, clip_hit_frame)
 
@@ -1007,6 +1012,7 @@ func _show_skill_swing_frame() -> void:
 
 ## Frame of a skill clip at `t` seconds. The clip keeps its own frame times, stretched on each side
 ## of the hit so that its hit frame always starts at `_skill_swing_hit` and it ends with the swing.
+## `_skill_swing_clip_hold` > 0 keeps the hit frame that long and squeezes the frames after it.
 func _skill_clip_frame_at(anim: String, t: float) -> int:
 	var sf := _sprite.sprite_frames
 	var count := sf.get_frame_count(anim)
@@ -1014,16 +1020,26 @@ func _skill_clip_frame_at(anim: String, t: float) -> int:
 	var after := t >= _skill_swing_hit - 0.0001
 	var first := hit_frame if after else 0
 	var last := count - 1 if after else maxi(0, hit_frame - 1)
+	var from := _skill_swing_hit if after else 0.0
+	if after and _skill_swing_clip_hold > 0.0 and hit_frame < last:
+		if t < from + _skill_swing_clip_hold - 0.0001:
+			return hit_frame
+		first += 1
+		from += _skill_swing_clip_hold
 	var total := 0.0
 	for i in range(first, last + 1):
 		total += sf.get_frame_duration(anim, i)
-	var span := _swing_duration - _skill_swing_hit if after else _skill_swing_hit
-	var left := (t - (_skill_swing_hit if after else 0.0)) / maxf(0.001, span) * total + 0.001
+	var span := _swing_duration - from if after else _skill_swing_hit
+	var left := (t - from) / maxf(0.001, span) * total + 0.001
 	for i in range(first, last):
 		left -= sf.get_frame_duration(anim, i)
 		if left < 0.0:
 			return i
 	return last
+
+## True from the start of a wind-up skill or a melee basic attack to the end of its swing.
+func is_skill_swinging() -> bool:
+	return _skill_swing_hit >= 0.0 and _swing_timer > 0.0
 
 func _end_skill_swing() -> void:
 	if _skill_swing_hit >= 0.0:
@@ -1191,7 +1207,7 @@ func _try_click_npc(click_world: Vector2) -> bool:
 
 func select_slot(idx: int) -> void:
 	selected_slot = clampi(idx, 0, HOTBAR_SLOTS - 1)
-	if skill_executor == null or not skill_executor.is_strike_pending():
+	if not is_skill_swinging():
 		if not _is_using_default_weapon():
 			_attack_timer = 0.0
 		_swing_timer = 0.0
@@ -1252,6 +1268,9 @@ func _should_show_held_tool() -> bool:
 
 func _refresh_held_tool() -> void:
 	if _tool_sprite == null:
+		return
+	_held_tool_stale = is_skill_swinging() # a slot picked during the swing shows after it
+	if _held_tool_stale:
 		return
 	if not _should_show_held_tool():
 		_tool_sprite.visible = false
@@ -1507,10 +1526,10 @@ func _fist_sprite_wanted() -> bool:
 func _update_held_tool_pose_inner(is_moving: bool) -> void:
 	if _tool_pivot == null or _tool_sprite == null:
 		return
-	if not _should_show_held_tool():
-		_tool_sprite.visible = false
+	if not _held_tool_stale:
+		_tool_sprite.visible = _should_show_held_tool()
+	if not _tool_sprite.visible:
 		return
-	_tool_sprite.visible = true
 
 	var item_id := _get_displayed_weapon_id()
 	var info := ItemDB.get_item(item_id)
@@ -1916,6 +1935,8 @@ func _physics_process(delta: float) -> void:
 		_attack_timer = maxf(0.0, _attack_timer - delta)
 
 	_apply_character_frames(false)
+	if _held_tool_stale:
+		_refresh_held_tool()
 
 	# Update 8-direction facing & play matching character animation
 	if _jump_timer > 0.0:
@@ -2000,6 +2021,9 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
 		return
 	_end_skill_swing()
+	if _held_tool_stale:
+		_apply_character_frames(false)
+		_refresh_held_tool()
 	if computed_stats.is_empty():
 		recalculate_stats()
 	var item_id := _get_displayed_weapon_id()
@@ -2077,12 +2101,13 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var arc := _melee_arc(item_id, info, using_default_wpn)
 	_apply_character_frames(false)
 	var hit_sec := DelayedHit.basic_hit_sec(job_id, _action_cd)
+	var attack := snapshot_attack()
 	var land := func() -> void:
 		if not arc.is_empty():
 			_spawn_swing_arc(str(arc["item"]), float(arc["scale"]), arc["tint"], aim_dir)
 		if echoed:
 			_shadow_sync_depth += 1
-		_land_melee_attack(aim_dir, reach, dot_thresh, kb_force)
+		_land_melee_attack(aim_dir, reach, dot_thresh, kb_force, attack)
 		if echoed:
 			_shadow_sync_depth -= 1
 	var blow: DelayedHit = skill_executor.begin_basic_hit(hit_sec, land)
@@ -2090,13 +2115,13 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	_swing_arc_spawned = true # drawn by `land`, not by the weapon pose
 	_update_held_tool_pose(false)
 
-func _land_melee_attack(aim_dir: Vector2, reach: float, dot_thresh: float, kb_force: float) -> void:
+func _land_melee_attack(aim_dir: Vector2, reach: float, dot_thresh: float, kb_force: float, attack: Dictionary) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 			continue
 		var to_e: Vector2 = enemy.global_position - global_position
 		if to_e.length() <= reach and (to_e.length() < 24.0 or to_e.normalized().dot(aim_dir) > dot_thresh):
-			apply_attack_result(enemy, resolve_attack_against(enemy, 1.0), aim_dir * kb_force)
+			apply_attack_result(enemy, resolve_attack_against(enemy, 1.0, attack), aim_dir * kb_force)
 
 ## Slash arc of the weapon in use ({} = none).
 func _melee_arc(item_id: String, info: Dictionary, using_default_wpn: bool) -> Dictionary:
@@ -2489,8 +2514,13 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
 	return res
 
+## Attack values of this moment. Passed as extra_spec of a hit that lands later, so switching the
+## hotbar weapon in between does not change the damage.
+func snapshot_attack() -> Dictionary:
+	return {"attacker_stats": get_combat_stats(), "guaranteed_crit": guaranteed_crit_timer > 0.0}
+
 func resolve_attack_against(enemy: Node, skill_mult: float = 1.0, extra_spec: Dictionary = {}, rng_rolls: Dictionary = {}) -> Dictionary:
-	var attacker := get_combat_stats()
+	var attacker: Dictionary = extra_spec["attacker_stats"] if extra_spec.has("attacker_stats") else get_combat_stats()
 	var defender: Dictionary
 	if is_instance_valid(enemy) and enemy.has_method("get_combat_stats"):
 		defender = enemy.get_combat_stats(level)
@@ -2504,7 +2534,7 @@ func resolve_attack_against(enemy: Node, skill_mult: float = 1.0, extra_spec: Di
 		}
 	var spec := extra_spec.duplicate()
 	spec["skill_mult"] = skill_mult
-	if guaranteed_crit_timer > 0.0:
+	if not spec.erase("attacker_stats") and guaranteed_crit_timer > 0.0:
 		spec["guaranteed_crit"] = true
 	return CombatResolver.resolve_hit(attacker, defender, spec, rng_rolls, _get_combat_params())
 
