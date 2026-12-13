@@ -2,3 +2,6 @@
 # thousands of them as modified after every import, although nothing in them changed.
 *.import text eol=lf
 *.uid text eol=lf
+# Orca reads these two files itself: keep them LF on every checkout.
+orca.yaml text eol=lf
+.worktreeinclude text eol=lf
