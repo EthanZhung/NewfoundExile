@@ -384,6 +384,10 @@ func _tick_combat(delta: float) -> void:
 		_tick_skills(tgt, delta)
 
 func _skill_reach(skill: Dictionary) -> float:
+	# A slow skill may ask for close targets, so that none can walk out of its radius in time.
+	var near := SkillDataScript.get_mech_float(skill, "auto_range_px", 0.0)
+	if near > 0.0:
+		return near / 0.95 # the caller keeps a 5 % margin
 	var rng := float(skill.get("range_px", 0.0))
 	if rng <= 0.0:
 		rng = float(skill.get("radius_px", 0.0))

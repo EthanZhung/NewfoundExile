@@ -16,6 +16,7 @@ const SHEET_DIR := "res://assets/vfx/skills/"
 const FADE_SEC := 0.25
 
 static var _clips: Dictionary = {}
+static var _fists: Dictionary = {}
 static var _layout: Dictionary = {}
 static var _loaded := false
 static var _textures: Dictionary = {}
@@ -39,6 +40,8 @@ var _alpha := 1.0
 var _windup_alpha: float = 1.0
 ## True once a caller picks the frames itself, see show_frame().
 var _manual := false
+## True until the first drawn frame after play_from(), so that one gets its full time.
+var _fresh := false
 ## Node-space polygon the art is cut to (opts.clip_arc_deg), empty = uncut.
 var _clip := PackedVector2Array()
 ## Start time of each played frame, plus the end time as the last entry.
@@ -63,7 +66,9 @@ static func _ensure_loaded() -> void:
 		return
 	_loaded = true
 	_clips = _read_json(CLIPS_PATH).get("clips", {})
-	var layered: Dictionary = _read_json(LAYERED_CLIPS_PATH).get("clips", {})
+	var layered_file := _read_json(LAYERED_CLIPS_PATH)
+	_fists = layered_file.get("fists", {})
+	var layered: Dictionary = layered_file.get("clips", {})
 	for sid: String in layered: # tools/import_layered_vfx.py
 		(_clips.get_or_add(sid, {}) as Dictionary).merge(layered[sid], true)
 	_layout = _read_json(LAYOUT_PATH)
@@ -79,6 +84,12 @@ static func set_enabled(on: bool) -> void:
 static func range_hint_alpha() -> float:
 	_ensure_loaded()
 	return clampf(float(_layout.get("range_hint_alpha", 0.35)), 0.0, 1.0)
+
+## Where the fist is in the body art of a slam, in world pixels from the feet:
+## {"hit": [x, y], "charge": one [x, y] per frame before the hit}. {} = unknown.
+static func get_fist_points(p_skill_id: String, p_gender: String, p_dir: String) -> Dictionary:
+	_ensure_loaded()
+	return ((_fists.get(p_skill_id, {}) as Dictionary).get(p_gender, {}) as Dictionary).get(p_dir, {})
 
 static func get_layout(p_skill_id: String, p_entry: String) -> Dictionary:
 	_ensure_loaded()
@@ -180,9 +191,10 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 	z_index = int(_layout.get("front_z", 12)) if str(layout.get("layer", "ground")) == "front" else int(_layout.get("ground_z", 2))
 
 func _build_schedule(count: int, frame_sec: float, layout: Dictionary, opts: Dictionary) -> void:
+	var own: Array = get_clip(skill_id, clip_name(entry_name, layout)).get("starts_ms", []) # unequal frame times
 	_starts.resize(count + 1)
 	for i in range(count + 1):
-		_starts[i] = frame_sec * i
+		_starts[i] = float(own[i]) / 1000.0 if own.size() == count + 1 else frame_sec * i
 	var fit := float(opts.get("fit", 0.0))
 	if fit > 0.0:
 		for i in range(count + 1):
@@ -260,6 +272,18 @@ func show_frame(f: int) -> void:
 	_frame = clampi(f - _first, 0, _starts.size() - 2)
 	queue_redraw()
 
+## Ends show_frame(): the clip plays on by itself from `sec` and frees itself at its end.
+func play_from(sec: float) -> void:
+	_manual = false
+	visible = true
+	_t = sec
+	_fresh = true
+	_show_frame(sec + 0.0001)
+
+## Frame at `sec` of the caller's clock, -1 once the clip is over.
+func frame_at(sec: float) -> int:
+	return -1 if sec >= clip_length() - 0.0001 else _first + _starts.bsearch(sec + 0.0001, false) - 1
+
 ## Stops following and stays at `pos` (the art of a strike belongs to the spot it hit).
 func pin(pos: Vector2) -> void:
 	follow = null
@@ -287,6 +311,9 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if _manual:
+		return
+	if _fresh:
+		_fresh = false
 		return
 	if _delay > 0.0:
 		_delay -= delta

@@ -232,7 +232,7 @@ func is_leaping() -> bool:
 
 func locks_movement() -> bool:
 	return is_charging() or (is_channeling() and not _channel.has("spin")) or is_leaping() \
-		or (is_strike_pending() and bool(_strike["root"]))
+		or is_strike_rooting()
 
 ## True from the cast until the damage of a wind-up strike lands.
 func is_strike_pending() -> bool:
@@ -244,7 +244,18 @@ func is_spinning() -> bool:
 
 ## True while a strike or spin does not allow the next basic attack or skill yet.
 func strike_locks_actions() -> bool:
-	return is_spinning() or not _strike.is_empty() and not (_strike["blow"] as DelayedHit).reached(float(_strike["unlock_sec"]))
+	return is_spinning() or not _strike.is_empty() and not _strike_unlocked()
+
+func _strike_unlocked() -> bool:
+	return (_strike["blow"] as DelayedHit).reached(float(_strike["unlock_sec"]))
+
+## True from the cast of a rooting strike until its unlock time.
+func is_strike_rooting() -> bool:
+	return not _strike.is_empty() and bool(_strike["root"]) and not _strike_unlocked()
+
+## True while a rooting strike only gets back up: walking away may cut the rest of the swing short.
+func is_strike_recovering() -> bool:
+	return not _strike.is_empty() and bool(_strike["root"]) and _strike_unlocked()
 
 # ---------------------------------------------------------------------------------------------
 # Damage helpers
@@ -406,12 +417,13 @@ func _cast_arc_front(skill: Dictionary, aim_world: Vector2, col: Color) -> Dicti
 
 ## Melee area skill whose damage lands at mechanics.hit_sec after the cast (0 = at once). The aim
 ## is locked here; the centre is wherever the player stands when it lands. Other mechanics keys:
-## recover_sec (end of the swing), action_unlock_sec (next attack / skill allowed), root_until_hit,
+## recover_sec (end of the swing), action_unlock_sec (next attack / skill allowed), root_until_unlock
+## (no walking before that either), quiet_windup (no range hint before the hit),
 ## anim_hit_frame (frame of the normal attack swing shown at the hit), body_clip and
 ## body_clip_hit_frame (the skill's own body animation, used when the character art has it),
 ## body_clip_hit_hold_sec (how long that hit frame stays, taken from the rest of the swing).
 func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float, col: Color) -> Dictionary:
-	var root := bool(SkillDataScript.get_mech(skill, "root_until_hit", false))
+	var root := bool(SkillDataScript.get_mech(skill, "root_until_unlock", false))
 	if root and is_leaping(): # the leap would carry the rooted player along
 		return {"ok": false, "reason": "leaping", "message": "【%s】落地後才能施放" % str(skill.get("name", ""))}
 	_drop_strike()
@@ -420,6 +432,11 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 	var r := float(skill.get("radius_px", 100.0))
 	var origin := player.global_position
 	var art := play_art(str(skill["id"]), "once", origin, {"size": r, "dir": dir, "follow": player, "hit_times": [hit_sec], "clip_arc_deg": arc})
+	var slam: Array[Node2D] = []
+	for layer: String in ["slam_back", "slam_front"]:
+		var part := play_art(str(skill["id"]), layer, origin, {"follow": player})
+		if part != null:
+			slam.append(part)
 	var hint := spawn_effect("strike", origin, {
 		"color": col,
 		"radius": r,
@@ -429,12 +446,12 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 		"cone_dir": dir,
 		"cone_half_angle": deg_to_rad(arc * 0.5),
 		"follow_ref": weakref(player),
-		"strength": _strength(art),
-		"outline": float(SkillVfxScript.get_layout(str(skill["id"]), "once").get("hint_outline", 0.0)),
+		"strength": _strength(art if slam.is_empty() else slam[0]),
+		"quiet": bool(SkillDataScript.get_mech(skill, "quiet_windup", false)),
 	})
 	_strike = {
 		"attack": player.call("snapshot_attack"), # the hit uses the stats of the key press
-		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "hint": hint,
+		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "slam": slam, "hint": hint, "fist": {},
 		"blow": DelayedHit.start(hit_sec, _land_strike), "recover_sec": recover,
 		"unlock_sec": clampf(SkillDataScript.get_mech_float(skill, "action_unlock_sec", recover), hit_sec, recover),
 		"root": root,
@@ -443,6 +460,9 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 		player.call("play_skill_swing", dir, hit_sec, recover, int(SkillDataScript.get_mech_float(skill, "anim_hit_frame", 3.0)), \
 			str(SkillDataScript.get_mech(skill, "body_clip", "")), int(SkillDataScript.get_mech_float(skill, "body_clip_hit_frame", 0.0)), \
 			SkillDataScript.get_mech_float(skill, "body_clip_hit_hold_sec", 0.0))
+	if not slam.is_empty():
+		_strike["fist"] = player.call("get_slam_fist", str(skill["id"])) if player.has_method("get_slam_fist") else {}
+		_show_slam()
 	var msg := _announce(skill, col, "！")
 	if hit_sec <= 0.0:
 		(_strike["blow"] as DelayedHit).settle()
@@ -450,9 +470,23 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 
 func _tick_strike(delta: float) -> void:
 	(_strike["blow"] as DelayedHit).tick(delta)
+	if is_strike_pending():
+		_show_slam()
 	# The hit itself may end the strike (a kill that changes scene or resets the player).
 	if not _strike.is_empty() and (_strike["blow"] as DelayedHit).reached(float(_strike["recover_sec"])):
 		_strike = {}
+
+## The two layers of a ground slam run on the clock of the strike while it charges, with the sparks
+## on the fist. At the hit _land_strike() pins them to the ground and they play on by themselves.
+func _show_slam() -> void:
+	var charge: Array = (_strike["fist"] as Dictionary).get("charge", [])
+	for art: Variant in _strike["slam"]:
+		if not is_instance_valid(art):
+			continue
+		var f := int(art.call("frame_at", (_strike["blow"] as DelayedHit).t))
+		art.set("follow_offset", SkillVfxScript._vec(charge[f]) if f < charge.size() else Vector2.ZERO)
+		art.call("_follow_target")
+		art.call("show_frame", f)
 
 func _land_strike() -> void:
 	var st := _strike
@@ -462,6 +496,10 @@ func _land_strike() -> void:
 		st["hint"].call("strike", origin)
 	if is_instance_valid(st["art"]):
 		st["art"].call("pin", origin)
+	for art: Variant in st["slam"]:
+		if is_instance_valid(art):
+			art.call("pin", origin + SkillVfxScript._vec((st["fist"] as Dictionary).get("hit", [0, 0])))
+			art.call("play_from", (st["blow"] as DelayedHit).hit_sec)
 	var r := float(skill.get("radius_px", 100.0))
 	var targets: Array[Node2D]
 	if float(st["arc"]) < 360.0:
@@ -478,9 +516,9 @@ func _drop_strike() -> bool:
 	_strike = {}
 	if st.is_empty() or not (st["blow"] as DelayedHit).cancel():
 		return false
-	for key: String in ["hint", "art"]:
-		if is_instance_valid(st[key]):
-			(st[key] as Node).queue_free()
+	for node: Variant in [st["hint"], st["art"]] + (st["slam"] as Array):
+		if is_instance_valid(node):
+			(node as Node).queue_free()
 	return true
 
 ## Basic melee attack: `land` deals the damage `hit_sec` after the swing started. A swing that starts

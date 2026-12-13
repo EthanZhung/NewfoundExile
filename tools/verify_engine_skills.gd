@@ -369,7 +369,7 @@ func _test_warrior() -> void:
 	var out := _dummy(_perp * 260.0)
 	_check(_cast("r", _dir * 50.0), "SK-WAR-04 震地 casts")
 	_check(_events(in1).is_empty(), "震地 deals no damage on the key press")
-	await _wait(0.27)
+	await _wait(1.05)
 	_check(_events(in1).size() == 1 and _events(in2).size() == 1 and _events(out).is_empty(), "震地 hits all around within 170 px only")
 	_check(is_equal_approx(_cd_total("SK-WAR-04"), 12.0), "震地 cooldown 12 s")
 

@@ -35,8 +35,8 @@ var line_to: Vector2 = Vector2.ZERO
 var line_width: float = 10.0
 ## strike
 var follow_ref: WeakRef = null
-## Opacity of a dark edge with a bright line that keeps the range readable on any ground (0 = off).
-var outline: float = 0.0
+## Nothing shows before strike().
+var quiet: bool = false
 var _struck_at: float = -1.0
 ## projectile
 var target_ref: WeakRef = null
@@ -253,6 +253,8 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(color, 0.6 * a3), 2.0)
 
 func _draw_strike() -> void:
+	if quiet and not has_struck():
+		return
 	var fill := 0.1 + 0.15 * clampf(_t / maxf(0.01, delay), 0.0, 1.0)
 	var line := color
 	var a := strength
@@ -267,9 +269,4 @@ func _draw_strike() -> void:
 		draw_polyline(pts, Color(line, a), 3.0)
 	else:
 		draw_circle(Vector2.ZERO, radius, Color(color, fill * a))
-		if outline > 0.0:
-			var o := outline * a / maxf(0.01, strength)
-			draw_arc(Vector2.ZERO, radius - 1.0, 0.0, TAU, 64, Color(0.16, 0.05, 0.02, o), 6.0)
-			draw_arc(Vector2.ZERO, radius - 1.0, 0.0, TAU, 64, Color(color.lerp(Color.WHITE, 0.45), o), 2.0)
-		else:
-			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(line, a), 3.0)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(line, a), 3.0)

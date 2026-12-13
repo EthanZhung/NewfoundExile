@@ -39,6 +39,7 @@ Usage:
          python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword \\
              --clip sweep --durations sweep=6,6,4,4,5,5
          python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方向_2026-12-13/Q" warrior sword --whirl
+         python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方向_2026-12-13/R/八方向" warrior sword --slam
 """
 
 from __future__ import annotations
@@ -184,6 +185,37 @@ def import_whirl(src_root: Path, job_id: str, set_id: str, out_root: Path) -> in
     return total
 
 
+# Ground slam: picture shown and time in 1/100 s of every step; the fist lands with picture 5.
+SLAM_STEPS = ((1, 18), (2, 18), (3, 18), (2, 18), (3, 18), (4, 10), (5, 6), (6, 18), (7, 7), (8, 8), (9, 7))
+
+
+def import_slam(src_root: Path, job_id: str, set_id: str, out_root: Path) -> int:
+    """Imports the ground slam: <src_root>/<男|女>/<DIR>/01..09.png. Returns the number of frames."""
+    total = 0
+    for gender_id, gender_cn in GENDERS:
+        folder = f"{gender_id}_{set_id}_slam"
+        dst_dir = out_root / job_id / folder
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        ext: list[str] = []
+        anims: list[str] = []
+        for d, (dir_id, dir_cn) in enumerate(DIRS):
+            for f in range(1, 10):
+                path = src_root / gender_cn / dir_cn / f"{f:02d}.png"
+                with Image.open(path) as im:
+                    if im.size != (640, 576):
+                        raise SystemExit(f"{path}: expected a 640x576 master, got {im.size}")
+                    resize_clean(im, OUT_W, OUT_H).save(dst_dir / f"slam_{dir_id}_{f}.png", "PNG")
+                ext.append(f'[ext_resource type="Texture2D" path="res://assets/characters/v2/{job_id}/{folder}/slam_{dir_id}_{f}.png" id="{d * 9 + f}"]')
+                total += 1
+            frames = ", ".join(f'{{"duration": {t:.1f}, "texture": ExtResource("{d * 9 + f}")}}' for f, t in SLAM_STEPS)
+            anims.append(f'{{"frames": [{frames}], "loop": false, "name": &"slam_{dir_id}", "speed": 100.0}}')
+        tres = f'[gd_resource type="SpriteFrames" load_steps={len(ext) + 1} format=3]\n\n'
+        tres += "\n".join(ext) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
+        (dst_dir / "sprite_frames.tres").write_text(tres, encoding="utf-8")
+        print(f"Imported {job_id}/{folder}")
+    return total
+
+
 def write_single_frame_clips(frames: list[tuple[str, Path]], dst_dir: Path, rel: str) -> None:
     """One animation of one picture per (name, master), with the sprite_frames.tres that holds them."""
     dst_dir.mkdir(parents=True, exist_ok=True)
@@ -242,12 +274,16 @@ def main() -> None:
     ap.add_argument("--idle-from", default="", metavar="MOTION:FRAME", help="hold this armed frame (0-5) as idle, e.g. jump:0")
     ap.add_argument("--clip", default="", metavar="ID", help="import one skill clip (e.g. sweep) into its own folder; needs --durations ID=...")
     ap.add_argument("--whirl", action="store_true", help="import a held spin (<男|女>/<DIR>/01..10.png)")
+    ap.add_argument("--slam", action="store_true", help="import a ground slam (<男|女>/<DIR>/01..09.png)")
     ap.add_argument("--out-root", type=Path, default=REPO_ROOT / "assets" / "characters" / "v2")
     args = ap.parse_args()
 
     motion_ids = [m[0] for m in MOTIONS]
     if args.whirl:
         print(f"DONE: {import_whirl(args.src_root, args.job, args.set, args.out_root)} PNG frames")
+        return
+    if args.slam:
+        print(f"DONE: {import_slam(args.src_root, args.job, args.set, args.out_root)} PNG frames")
         return
     if args.clip:
         clip_durations = [s.partition("=")[2] for s in args.durations if s.startswith(args.clip + "=")]

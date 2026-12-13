@@ -132,7 +132,6 @@
         "hit_sec": 0.12,
         "recover_sec": 0.3,
         "action_unlock_sec": 0.3,
-        "root_until_hit": false,
         "anim_hit_frame": 3,
         "body_clip": "sweep",
         "body_clip_hit_frame": 2,
@@ -195,11 +194,15 @@
       "fixed_spec": false,
       "mechanics": {
         "shape": "circle_self",
-        "hit_sec": 0.24,
-        "recover_sec": 0.5,
-        "action_unlock_sec": 0.3,
-        "root_until_hit": true,
-        "anim_hit_frame": 4
+        "hit_sec": 1.0,
+        "recover_sec": 1.46,
+        "action_unlock_sec": 1.24,
+        "root_until_unlock": true,
+        "quiet_windup": true,
+        "anim_hit_frame": 4,
+        "body_clip": "slam",
+        "body_clip_hit_frame": 6,
+        "auto_range_px": 72.0
       }
     },
     "SK-NIN-01": {

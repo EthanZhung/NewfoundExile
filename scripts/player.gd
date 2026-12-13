@@ -649,7 +649,7 @@ func reset_cell_tracking() -> void:
 func trigger_jump() -> void:
 	if _is_dead or _jump_timer > 0.0:
 		return
-	if skill_executor != null and (skill_executor.is_strike_pending() or skill_executor.is_spinning()):
+	if skill_executor != null and (skill_executor.is_strike_pending() or skill_executor.is_strike_rooting() or skill_executor.is_spinning()):
 		return
 	_attack_timer = 0.0
 	_swing_timer = 0.0
@@ -1012,6 +1012,13 @@ func begin_skill_spin() -> void:
 	_jump_timer = 0.0
 	_end_skill_swing()
 	_show_spin_pose(skill_executor.get_spin_pose())
+
+## Fist positions of the slam art shown now ({} when this direction or weapon has no such art).
+func get_slam_fist(skill_id: String) -> Dictionary:
+	if _sprite == null or _sprite.sprite_frames == null or _skill_swing_clip == "" \
+			or not _sprite.sprite_frames.has_animation("%s_%s" % [_skill_swing_clip, _facing]):
+		return {}
+	return SkillVfxScript.get_fist_points(skill_id, gender, _facing)
 
 ## Body of a held spin: <clip>ready_<dir> -> <clip>_<dir> for each of the 8 directions ->
 ## <clip>end_<dir>. A direction or gender without that art shows the matching moment of the normal
@@ -1968,6 +1975,9 @@ func _physics_process(delta: float) -> void:
 	_hand_bob_time += delta * (13.0 if is_sprinting else (9.5 if is_moving else 4.0))
 
 	if _swing_timer > 0.0:
+		if move_dir.length() > 0.1 and skill_executor != null and skill_executor.is_strike_recovering():
+			_end_skill_swing() # walk instead of sliding while getting up
+			_swing_timer = 0.0
 		_swing_timer = maxf(0.0, _swing_timer - delta)
 		if _swing_timer <= 0.0:
 			_swing_uses_body_attack = false

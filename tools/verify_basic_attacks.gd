@@ -382,9 +382,13 @@ func _test_moving() -> void:
 func _test_auto_battle() -> void:
 	await _setup("warrior")
 	var d := _dummy(Vector2(50, 0))
+	for slot: String in ["Q", "W", "E", "R"]: # a slow skill such as 震地 leaves no time for swings here
+		player.auto_battle.call("set_filter", "skill_slots", slot, false)
 	player.auto_battle.call("set_enabled", true)
 	await _tick(90)
 	player.auto_battle.call("set_enabled", false)
+	for slot: String in ["Q", "W", "E", "R"]:
+		player.auto_battle.call("set_filter", "skill_slots", slot, true)
 	_check(d.get("hits") >= 3, "auto-battle swings land (%d hits in 1.5 s)" % d.get("hits"))
 	player.call("clear_mouse_move_target")
 

@@ -41,6 +41,7 @@
 | **SK-WAR-HIT-01／WP-008 — 劍士命中時機與橫掃動作** | 旋風斬、橫掃、震地改為劍揮到時才命中；橫掃改成前方 135 度，並換上男女八方向專用動作 | REVIEW |
 | **COMBAT-HIT-01 — 普攻命中與受擊回饋** | 近戰普攻改成武器碰到敵人才扣血；數字會彈出並往上疊，怪物短暫閃白，加上命中火花 | REVIEW |
 | **SK-WAR-SPIN-01 — 劍士 Q、W 對調與持續旋轉** | 橫掃改為 `Q`、旋風斬改為 `W`；旋風斬按住持續旋轉，最長 10 秒，停止後冷卻 3 秒，換上火焰特效與八方向動作 | REVIEW |
+| **SK-WAR-QUAKE-01 — 震地蓄力砸地** | 震地改為蓄力 1 秒後拳頭砸地才命中，換上男女八方向動作與地裂特效，蓄力時不再顯示範圍圈 | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -455,3 +456,8 @@
 - **目標**：按住 `W` 持續旋轉、放開停止，最長 10 秒，冷卻 3 秒。
 - **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_vfx.gd`、`scripts/player.gd`、`scripts/core/job_system.gd`、`scripts/combat/auto_battle_controller.gd`；`data/config/jobs_config.json`、`skills_config.json`、`skill_vfx.json`；新增 `tools/import_layered_vfx.py`、`tools/verify_warrior_whirlwind.gd`、`assets/characters/v2/warrior/{male,female}_sword_whirl/`。
 - **驗證結果**：全套 31 支全部通過。 詳見 PROGRESS_LOG LOG-041，規則見 DEC-335。
+
+### 2026-12-13 — SK-WAR-QUAKE-01：震地改為蓄力 1 秒砸地
+- **目標**：蓄力 1 秒，拳頭碰地的那一格才出現地裂和傷害。
+- **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_vfx.gd`、`skill_effect.gd`、`scripts/player.gd`、`scripts/combat/auto_battle_controller.gd`；`data/config/skills_config.json`、`skill_vfx.json`、`skill_vfx_layered_clips.json`；新增 `assets/characters/v2/warrior/{male,female}_sword_slam/` 與試玩捷徑 `tools/play_warrior.cmd`。
+- **驗證結果**：全套 31 支全部通過。 詳見 PROGRESS_LOG LOG-042，規則見 DEC-336。
