@@ -379,6 +379,15 @@ func _test_quake_waits_for_leap() -> void:
 	_check(_cast("e"), "躍擊 casts")
 	await _tick(5)
 	_check(not _cast("r") and not bool(player.skill_executor.is_strike_pending()), "震地 cannot start during the leap")
+	# Up to here the 0.3 s cast lock blocks it too; from step 19 only the leap does.
+	var late := 0
+	var refused := 0
+	for step in range(6, 23):
+		await _tick()
+		if step >= 19 and bool(player.skill_executor.is_leaping()):
+			late += 1
+			refused += 0 if _cast("r") or bool(player.skill_executor.is_strike_pending()) else 1
+	_check(late == 4 and refused == 4, "震地 is still refused in steps 19-22, after the cast lock (%d of %d)" % [refused, late])
 	_check(is_zero_approx(player.skill_caster.get_cooldown_remaining("SK-WAR-04")), "the refused 震地 costs no cooldown")
 	for i in range(60):
 		if not bool(player.skill_executor.is_leaping()):
