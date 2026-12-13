@@ -453,6 +453,21 @@ func _test_bot(job: String) -> void:
 		bot.global_position = fell_at
 		await _bot_tick(bot)
 	_check(not bot.call("is_downed") and d.get("hits") == 1, "adventurer %s: after the revival the cancelled swing still deals nothing" % job)
+
+	# The teleport back to a leader who is too far away drops the swing as well.
+	bot.set("_rejoin_cooldown", 0.0)
+	bot.set("_next_attack", 0.0)
+	bot.call("_attack", d)
+	await _bot_tick(bot)
+	bot.global_position = player.global_position + Vector2(float(bot.get("FOLLOW_LIMIT")) + 200.0, 0)
+	await _bot_tick(bot)
+	var back := bot.global_position.distance_to(player.global_position) < 120.0
+	bot.set("_next_attack", 99.0)
+	bot.set("_rejoin_cooldown", 99.0)
+	for i in range(30): # back at the same place: only a forgotten blow could still land
+		bot.global_position = fell_at
+		await _bot_tick(bot)
+	_check(back and d.get("hits") == 1, "adventurer %s: the teleport back to the leader cancels the swing (%d hits)" % [job, d.get("hits")])
 	bot.free()
 
 func _bot_tick(bot: Node) -> void:
@@ -601,6 +616,18 @@ func _test_number_pile_up() -> void:
 		_check(ages.max() < life + 0.04 and born.is_empty(), "%s: no line outlives %.1f s (longest %.2f s)" % [case[1], life, ages.max()])
 		_check(highest > -230.0, "%s: the readable lines fit between the middle and the top of the screen, 225 px (%.0f px)" % [case[1], -highest])
 
+## Calls `look` at the end of every frame, when everything else has been updated.
+func _probe(look: Callable) -> Node:
+	var script := GDScript.new()
+	script.source_code = "extends Node\nvar look: Callable\nfunc _process(_delta: float) -> void:\n\tlook.call()\n"
+	script.reload()
+	var node := Node.new()
+	node.set_script(script)
+	node.set("look", look)
+	node.process_priority = 1000
+	root.add_child(node)
+	return node
+
 func _test_texts_step_aside() -> void:
 	await _setup("warrior")
 	for kind: String in ["masked_swordsman", "green"]:
@@ -612,22 +639,27 @@ func _test_texts_step_aside() -> void:
 			m.set_physics_process(false)
 		else:
 			m = _monster(Vector2(30, 0), kind)
+		m.set("max_hp", 1000000)
+		m.set("hp", 1000000)
 		m.call("take_damage", 5, Vector2.ZERO, true, player)
 		player.call("_float_message", "+精良回復藥水 ×1", Color.WHITE, 15)
-		m.call("take_damage", 10000000, Vector2.ZERO, false, player)
-		var exp_seen := false
-		var overlap := 0
-		for i in range(50):
-			await process_frame
-			var rects: Array[Rect2] = []
-			for st: Node in _stacks():
-				rects.append_array(st.call("get_rects"))
+		var seen := {"exp": false, "overlap": 0, "pairs": 0}
+		# Looks at what is about to be drawn: after the numbers (priority 0) and the texts (10) moved.
+		var probe := _probe(func() -> void:
 			for t: Node in _props("floating_text.gd"):
-				t.call("_avoid_numbers") # whichever of the two was drawn first this frame
-				exp_seen = exp_seen or str((t.get("label") as Label).text).contains("EXP")
-				for r: Rect2 in rects:
-					overlap += 1 if r.intersects(t.call("get_rect")) else 0
-		_check(exp_seen and overlap == 0, "%s: +EXP and loot text keep clear of the numbers (%d overlaps)" % [kind, overlap])
+				seen["exp"] = seen["exp"] or str((t.get("label") as Label).text).contains("EXP")
+				for st: Node in _stacks():
+					for r: Rect2 in st.call("get_rects"):
+						seen["pairs"] += 1
+						seen["overlap"] += 1 if r.intersects(t.call("get_rect")) else 0)
+		for i in range(60):
+			if i in [6, 12, 18]: # pushes the older numbers up into the text
+				m.call("take_damage", 5, Vector2.ZERO, false, player)
+			elif i == 24:
+				m.call("take_damage", 10000000, Vector2.ZERO, false, player)
+			await process_frame
+		probe.free()
+		_check(seen["exp"] and seen["pairs"] > 60 and seen["overlap"] == 0, "%s: +EXP and loot text keep clear of the numbers in every drawn frame (%d overlaps in %d pairs)" % [kind, seen["overlap"], seen["pairs"]])
 		for c in _stacks() + _props("floating_text.gd"):
 			c.free()
 
