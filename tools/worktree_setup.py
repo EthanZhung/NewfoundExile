@@ -4,7 +4,7 @@ A new worktree is a clean checkout: no Godot import cache, so every texture woul
 Godot imports the project once. This script, run from the worktree root (orca.yaml runs it for
 every new Orca workspace):
     1. finds the Godot 4.7.2 console executable
-    2. imports the project headless (fast when .worktreeinclude already copied .godot/imported)
+    2. imports the project headless (about 5 min with the cache .worktreeinclude copies, 8 without)
     3. checks that the art library and the devlog mirror can be found (warnings only)
     4. prints the rules every agent must read before starting
 
@@ -52,7 +52,7 @@ def find_godot() -> Path | None:
 
 def run_import(godot: Path) -> bool:
     cached = (REPO_ROOT / ".godot" / "imported").is_dir()
-    print(f"Importing the project ({'cache copied, quick' if cached else 'no cache, this takes a few minutes'}) ...")
+    print(f"Importing the project ({'cache copied, about 5 minutes' if cached else 'no cache, about 8 minutes'}) ...")
     start = time.monotonic()
     try:
         result = subprocess.run(

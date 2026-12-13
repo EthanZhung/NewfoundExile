@@ -695,3 +695,24 @@ Git commit 或差異位置（如有）：
 - 尚未驗證／風險：
   - 未實際試玩，巨熊的難度與獎勵未調整。
   - 梅花鹿與小熊仍沒有攻擊、受擊、死亡動畫。
+
+## 紀錄 LOG-037｜2026-12-13｜讓專案可交給 Orca 多副本並行開發（`TOOL-003`、`DEC-332`）
+
+- 任務 ID：`TOOL-003`（新增 → `REVIEW`），負責人要求。
+- 實作摘要：
+  - `orca.yaml`、`.worktreeinclude`：Orca 建立新副本時複製 Godot 匯入快取，等初始設定完成才啟動 AI。
+  - `tools/worktree_setup.py`：尋找 Godot、匯入專案，並檢查素材庫與日誌鏡像。
+  - `tools/run_all_checks.ps1`：全機同一時間只跑一組測試，其他執行會排隊；新增 `-Only`。
+  - `tools/sync_devlog_mirror.py`、`tools/devlog_mirror.json`：日誌鏡像改用固定設定；鏡像有手動修改的檔案不覆寫。
+  - `AGENTS.md` §7、`CLAUDE.md`：多個 AI 同時工作的規則；工作區上層 `AGENTS.md`（不在版本控制內）也註明副本視同主專案。
+  - `.gitattributes`：`.import`／`.uid`、`orca.yaml`、`.worktreeinclude` 固定 LF；主目錄約 3,900 個假修改已清除。補上漏掉的 `verify_loot_and_auto.gd.uid`。
+- 驗證結果（Windows 本機）：
+  - 全新副本模擬 Orca 流程：複製快取後初始設定成功，匯入 297 秒；未複製快取需 474 秒。兩次都沒有錯誤，副本也沒有多出任何修改。
+  - 在副本中執行 `verify_asset_integration`、`verify_scene_art`、`verify_wild_maps`、`verify_armed_sets`，全部通過。
+  - 同時啟動兩組測試時，第二組會等待第一組結束才執行；名稱錯誤時回傳 1。
+  - `sync_devlog_mirror.py`：以暫存資料夾測試新增與保護手改檔案，正常；找不到鏡像時跳過並回傳 0。
+- 回歸與存檔：遊戲程式與存檔未改。
+- 尚未驗證／風險：
+  - 未在 Orca 介面中實際建立副本；Orca 對 `.cmd` 的執行方式依官方文件模擬。
+  - Orca 第一次執行專案的初始設定時，可能要求使用者核准。
+
