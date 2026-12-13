@@ -1,22 +1,22 @@
 {
   "schema_version": 1,
-  "_notes": "Placement of each skill clip, tuned by hand. Coordinates are native pixels of the 192x192 source canvas. anchor: pixel that sits on the spawn point. ref: art pixels that should cover the skill's radius / length (scale = world size / ref); without ref the fixed `scale` is used. start/end: frame range. hits: frames that must land exactly on the damage waves. squash: vertical squash of the ground circle, undone before rotating. art_angle: tilt drawn into the art, in degrees. delay: seconds before a clip starts. ground_z / front_z are absolute z (characters are 3-5).",
+  "_notes": "Placement of each skill clip, tuned by hand. Coordinates are native pixels of the 192x192 source canvas. anchor: pixel that sits on the spawn point. ref: art pixels that should cover the skill's radius / length (scale = world size / ref); without ref the fixed `scale` is used. start/end: frame range. hits: frames that must land exactly on the damage waves. burst: [frame, sec] the frames from `frame` up to the hit all play within the last `sec` before it, so an impact never shows early. squash: vertical squash of the ground circle, undone before rotating. art_angle: tilt drawn into the art, in degrees. delay: seconds before a clip starts. ground_z / front_z are absolute z (characters are 3-5).",
   "enabled": true,
   "ground_z": 2,
   "front_z": 12,
   "range_hint_alpha": 0.35,
   "skills": {
     "SK-WAR-01": {
-      "once": {"anchor": [96, 102], "ref": 53, "start": 1}
+      "once": {"anchor": [96, 102], "ref": 53, "start": 1, "hits": [5], "speed": 1.5}
     },
     "SK-WAR-02": {
-      "once": {"anchor": [96, 104], "ref": 59, "start": 1, "squash": 0.76, "directional": true}
+      "once": {"anchor": [96, 104], "ref": 59, "start": 1, "squash": 0.76, "directional": true, "hits": [4], "speed": 1.5}
     },
     "SK-WAR-03": {
       "once": {"anchor": [96, 112], "ref": 58, "start": 6}
     },
     "SK-WAR-04": {
-      "once": {"anchor": [96, 112], "ref": 70, "start": 5}
+      "once": {"anchor": [96, 112], "ref": 70, "hits": [9], "burst": [6, 0.02], "speed": 2.0}
     },
     "SK-NIN-01": {
       "once": {"anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"}

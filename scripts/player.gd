@@ -128,6 +128,10 @@ var _action_cd: float = 0.0
 var _swing_timer: float = 0.0
 var _swing_uses_body_attack: bool = false
 var _swing_arc_spawned: bool = false
+## Wind-up skill swing: body frames are placed so `_skill_swing_frame` shows at `_skill_swing_hit`
+## seconds (< 0 = normal animation speed).
+var _skill_swing_hit: float = -1.0
+var _skill_swing_frame: int = 3
 var _swing_aim_dir: Vector2 = Vector2.DOWN
 var _swing_duration: float = TOOL_SWING_DURATION
 var _hold_style_name: String = "one_hand"
@@ -634,6 +638,8 @@ func reset_cell_tracking() -> void:
 func trigger_jump() -> void:
 	if _is_dead or _jump_timer > 0.0:
 		return
+	if skill_executor != null and skill_executor.is_strike_pending():
+		return
 	_attack_timer = 0.0
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
@@ -849,6 +855,8 @@ func try_cast_engine_slot(slot_id: String) -> bool:
 		if msg != "":
 			status_message.emit(msg)
 		return false
+	if skill_executor.strike_locks_actions():
+		return false
 	var aim := get_skill_aim_point()
 	if aim == Vector2.INF:
 		aim = global_position + _facing_vector() * 80.0
@@ -913,6 +921,8 @@ func _tick_engine_skills(delta: float) -> void:
 		skill_invincible_timer = maxf(0.0, skill_invincible_timer - delta)
 	if skill_executor == null:
 		return
+	if ui_modal_open or transition_locked:
+		skill_executor.interrupt_strike() # before the tick, so it cannot land under an opened UI
 	var hold := false
 	var ch_slot := skill_executor.get_channel_slot()
 	if ch_slot != "":
@@ -949,6 +959,40 @@ func play_skill_pose(dir: Vector2, anim_speed: float = 1.3) -> void:
 	_swing_arc_spawned = false
 	_swing_aim_dir = dir if dir.length() > 0.01 else _facing_vector()
 	_play_anim("attack_" + _facing, anim_speed, true)
+
+## Body swing of a wind-up skill: the strike frame `hit_frame` shows exactly at `hit_sec`, the rest
+## of the swing lasts until `end_sec`.
+func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int) -> void:
+	_attack_timer = 0.0
+	_jump_timer = 0.0
+	play_skill_pose(dir)
+	_swing_duration = maxf(0.05, end_sec)
+	_swing_timer = _swing_duration
+	_skill_swing_hit = hit_sec
+	_skill_swing_frame = hit_frame
+	_show_skill_swing_frame()
+
+func _show_skill_swing_frame() -> void:
+	var anim := "attack_" + _facing
+	_play_anim(anim, 0.0)
+	if _sprite == null or _sprite.animation != anim:
+		return
+	var count := _sprite.sprite_frames.get_frame_count(anim)
+	var hit_frame := clampi(_skill_swing_frame, 0, count - 1)
+	var t := _swing_duration - _swing_timer
+	var f := hit_frame
+	if t < _skill_swing_hit - 0.0001:
+		# Frame 0 is the resting pose: start on the wind-up right away.
+		f = mini(hit_frame, 1 + int(t / _skill_swing_hit * float(hit_frame - 1)))
+	else:
+		var k := (t - _skill_swing_hit) / maxf(0.01, _swing_duration - _skill_swing_hit)
+		f = mini(count - 1, hit_frame + int(k * float(count - hit_frame)))
+	_sprite.set_frame_and_progress(f, 0.0)
+
+func _end_skill_swing() -> void:
+	if _skill_swing_hit >= 0.0:
+		_skill_swing_hit = -1.0
+		_sprite.stop() # rewinds, so a basic attack in the same direction starts at frame 0
 
 func _face_dir(dir: Vector2) -> void:
 	if dir.length() > 0.01:
@@ -1110,11 +1154,12 @@ func _try_click_npc(click_world: Vector2) -> bool:
 
 func select_slot(idx: int) -> void:
 	selected_slot = clampi(idx, 0, HOTBAR_SLOTS - 1)
-	if not _is_using_default_weapon():
-		_attack_timer = 0.0
-	_swing_timer = 0.0
-	_swing_uses_body_attack = false
-	_swing_arc_spawned = false
+	if skill_executor == null or not skill_executor.is_strike_pending():
+		if not _is_using_default_weapon():
+			_attack_timer = 0.0
+		_swing_timer = 0.0
+		_swing_uses_body_attack = false
+		_swing_arc_spawned = false
 	_apply_character_frames(false)
 	_refresh_held_tool()
 	recalculate_stats()
@@ -1575,6 +1620,7 @@ func _apply_legacy_swing_pose(item_id: String) -> bool:
 ## Starts the visual weapon swing for the current hold style and returns the body attack
 ## animation speed to use.
 func _start_weapon_swing() -> float:
+	_end_skill_swing()
 	_swing_duration = float(_hold_style.get("duration", TOOL_SWING_DURATION))
 	_swing_timer = _swing_duration
 	return float(_hold_style.get("anim_speed", 1.25))
@@ -1829,6 +1875,8 @@ func _physics_process(delta: float) -> void:
 		_play_anim("jump_" + _facing, 1.0)
 	elif _attack_timer > 0.0 and not _using_unarmed_frames:
 		_play_anim("attack_" + _facing, 1.0)
+	elif _swing_timer > 0.0 and _swing_uses_body_attack and _skill_swing_hit >= 0.0:
+		_show_skill_swing_frame()
 	elif _swing_timer > 0.0 and _swing_uses_body_attack:
 		_play_anim("attack_" + _facing, float(_hold_style.get("anim_speed", 1.25)))
 	elif _swing_timer > 0.0:
@@ -1900,8 +1948,9 @@ func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
 	return Vector2i.ZERO
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
-	if skill_executor != null and skill_executor.locks_movement():
+	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
 		return
+	_end_skill_swing()
 	var sync_basic := skill_executor != null and skill_executor.shadow_echoes("basic")
 	if sync_basic:
 		_shadow_sync_depth += 1

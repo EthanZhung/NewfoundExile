@@ -18,6 +18,10 @@ const SkillSummonScript = preload("res://scripts/skills/skill_summon.gd")
 const EnemyStatusScript = preload("res://scripts/skills/enemy_skill_status.gd")
 
 const ENEMY_BODY_RADIUS := 12.0
+## An enemy this close to the centre of an arc is hit whatever its side (skills may override it
+## with mechanics.point_blank_px).
+const ARC_POINT_BLANK_PX := 6.0
+const TIME_EPS := 0.0001
 const SUMMON_KINDS := {"SK-MEC-03": "mechanist_bot", "SK-DRU-04": "druid_archangel"}
 
 var player: Node2D
@@ -27,6 +31,8 @@ var caster: RefCounted
 var _leap: Dictionary = {}
 var _charge: Dictionary = {}
 var _channel: Dictionary = {}
+## Melee area skill between its cast and the end of its recovery, see _begin_strike().
+var _strike: Dictionary = {}
 ## skill_id -> Array of summon nodes (WeakRef)
 var _summons: Dictionary = {}
 ## Ring under the player while the shadow buff is up (respawned after a scene change).
@@ -121,7 +127,7 @@ func enemies_in_circle(center: Vector2, radius: float) -> Array[Node2D]:
 			out.append(e)
 	return out
 
-func enemies_in_arc(center: Vector2, dir: Vector2, radius: float, arc_deg: float) -> Array[Node2D]:
+func enemies_in_arc(center: Vector2, dir: Vector2, radius: float, arc_deg: float, point_blank_px: float = ARC_POINT_BLANK_PX) -> Array[Node2D]:
 	var out: Array[Node2D] = []
 	var cos_half := cos(deg_to_rad(clampf(arc_deg, 0.0, 360.0) * 0.5))
 	for e: Node2D in get_enemies():
@@ -129,7 +135,7 @@ func enemies_in_arc(center: Vector2, dir: Vector2, radius: float, arc_deg: float
 		var dist := to_e.length()
 		if dist > radius + ENEMY_BODY_RADIUS:
 			continue
-		if dist < 6.0 or to_e.normalized().dot(dir) >= cos_half - 0.0001:
+		if dist < point_blank_px or to_e.normalized().dot(dir) >= cos_half - 0.0001:
 			out.append(e)
 	return out
 
@@ -210,7 +216,16 @@ func is_leaping() -> bool:
 	return not _leap.is_empty()
 
 func locks_movement() -> bool:
-	return is_charging() or is_channeling() or is_leaping()
+	return is_charging() or is_channeling() or is_leaping() \
+		or (is_strike_pending() and bool(_strike["root"]))
+
+## True from the cast until the damage of a wind-up strike lands.
+func is_strike_pending() -> bool:
+	return not _strike.is_empty() and bool(_strike["pending"])
+
+## True while a strike does not allow the next basic attack or skill yet.
+func strike_locks_actions() -> bool:
+	return not _strike.is_empty() and float(_strike["t"]) < float(_strike["unlock_sec"]) - TIME_EPS
 
 # ---------------------------------------------------------------------------------------------
 # Damage helpers
@@ -289,9 +304,6 @@ func _strength(art: Node2D) -> float:
 func flash_ring(pos: Vector2, radius: float, col: Color, dur: float = 0.3, strength: float = 1.0) -> void:
 	spawn_effect("flash", pos, {"radius": radius, "color": col, "duration": dur, "flash_shape": "ring", "strength": strength})
 
-func flash_cone(pos: Vector2, dir: Vector2, radius: float, arc_deg: float, col: Color, strength: float = 1.0) -> void:
-	spawn_effect("flash", pos, {"radius": radius, "color": col, "duration": 0.24, "flash_shape": "cone", "cone_dir": dir, "cone_half_angle": deg_to_rad(arc_deg * 0.5), "strength": strength})
-
 func flash_line(from: Vector2, to: Vector2, col: Color, width: float = 10.0, dur: float = 0.18) -> void:
 	spawn_effect("flash", from, {"color": col, "duration": dur, "flash_shape": "line", "line_to": to - from, "line_width": width})
 
@@ -365,25 +377,89 @@ static func _no_target(skill: Dictionary) -> Dictionary:
 # ---------------------------------------------------------------------------------------------
 
 func _cast_circle_self(skill: Dictionary, col: Color) -> Dictionary:
-	var r := float(skill.get("radius_px", 100.0))
-	var origin := player.global_position
-	var landed := hit_all(enemies_in_circle(origin, r), float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, origin, 320.0)
-	var art := play_art(str(skill["id"]), "once", origin, {"size": r})
-	flash_ring(origin, r, col, 0.32, _strength(art))
-	_pose(player.call("_facing_vector"), 1.35)
-	return {"ok": true, "hits": landed, "message": _announce(skill, col, "命中 %d 次！" % landed)}
+	return _begin_strike(skill, player.call("_facing_vector"), 360.0, 320.0, col)
 
 func _cast_arc_front(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
-	var r := float(skill.get("radius_px", 120.0))
 	var arc := SkillDataScript.get_mech_float(skill, "arc_degrees", 180.0)
-	var dir := aim_direction(aim_world)
+	return _begin_strike(skill, aim_direction(aim_world), arc, 300.0, col)
+
+## Melee area skill whose damage lands at mechanics.hit_sec after the cast (0 = at once). The aim
+## is locked here; the centre is wherever the player stands when it lands. Other mechanics keys:
+## recover_sec (end of the swing), action_unlock_sec (next attack / skill allowed), root_until_hit,
+## anim_hit_frame (body frame shown at the hit).
+func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float, col: Color) -> Dictionary:
+	_drop_strike()
+	var hit_sec := SkillDataScript.get_mech_float(skill, "hit_sec", 0.0)
+	var recover := maxf(hit_sec, SkillDataScript.get_mech_float(skill, "recover_sec", hit_sec))
+	var r := float(skill.get("radius_px", 100.0))
 	var origin := player.global_position
-	var targets := enemies_in_arc(origin, dir, r, arc)
-	var landed := hit_all(targets, float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, origin, 300.0)
-	var art := play_art(str(skill["id"]), "once", origin, {"size": r, "dir": dir})
-	flash_cone(origin + Vector2(0, -10), dir, r, arc, col, _strength(art))
-	_pose(dir, 1.35)
-	return {"ok": true, "hits": landed, "targets": targets, "message": _announce(skill, col, "命中 %d 個敵人！" % landed)}
+	var art := play_art(str(skill["id"]), "once", origin, {"size": r, "dir": dir, "follow": player, "hit_times": [hit_sec], "clip_arc_deg": arc})
+	var hint := spawn_effect("strike", origin, {
+		"color": col,
+		"radius": r,
+		"delay": hit_sec,
+		"duration": 0.24,
+		"flash_shape": "cone" if arc < 360.0 else "ring",
+		"cone_dir": dir,
+		"cone_half_angle": deg_to_rad(arc * 0.5),
+		"follow_ref": weakref(player),
+		"strength": _strength(art),
+	})
+	_strike = {
+		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "hint": hint,
+		"t": 0.0, "pending": true, "hit_sec": hit_sec, "recover_sec": recover,
+		"unlock_sec": clampf(SkillDataScript.get_mech_float(skill, "action_unlock_sec", recover), hit_sec, recover),
+		"root": bool(SkillDataScript.get_mech(skill, "root_until_hit", false)),
+	}
+	if player.has_method("play_skill_swing"):
+		player.call("play_skill_swing", dir, hit_sec, recover, int(SkillDataScript.get_mech_float(skill, "anim_hit_frame", 3.0)))
+	var msg := _announce(skill, col, "！")
+	if hit_sec <= 0.0:
+		_land_strike()
+	return {"ok": true, "message": msg}
+
+func _tick_strike(delta: float) -> void:
+	_strike["t"] = float(_strike["t"]) + delta
+	if bool(_strike["pending"]) and float(_strike["t"]) >= float(_strike["hit_sec"]) - TIME_EPS:
+		_land_strike()
+	# The hit itself may end the strike (a kill that changes scene or resets the player).
+	if not _strike.is_empty() and float(_strike["t"]) >= float(_strike["recover_sec"]) - TIME_EPS:
+		_strike = {}
+
+func _land_strike() -> void:
+	var st := _strike
+	st["pending"] = false # before any damage, so nothing can make it land twice
+	var skill: Dictionary = st["skill"]
+	var origin := player.global_position
+	if is_instance_valid(st["hint"]):
+		st["hint"].call("strike", origin)
+	if is_instance_valid(st["art"]):
+		st["art"].call("pin", origin)
+	var r := float(skill.get("radius_px", 100.0))
+	var targets: Array[Node2D]
+	if float(st["arc"]) < 360.0:
+		targets = enemies_in_arc(origin, st["dir"], r, float(st["arc"]), SkillDataScript.get_mech_float(skill, "point_blank_px", ARC_POINT_BLANK_PX))
+	else:
+		targets = enemies_in_circle(origin, r)
+	var landed := hit_all(targets, float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, origin, float(st["kb"]))
+	player.emit_signal("status_message", "【%s】命中 %d 次！" % [str(skill.get("name", "")), landed])
+
+## Forgets the current strike. Damage that has not landed yet is lost together with its ground hint
+## and art (the cooldown stays). Returns true when damage was cancelled.
+func _drop_strike() -> bool:
+	var st := _strike
+	_strike = {}
+	if st.is_empty() or not bool(st["pending"]):
+		return false
+	for key: String in ["hint", "art"]:
+		if is_instance_valid(st[key]):
+			(st[key] as Node).queue_free()
+	return true
+
+func interrupt_strike() -> void:
+	var st := _strike
+	if _drop_strike() and is_instance_valid(player):
+		player.emit_signal("status_message", "【%s】被中斷" % str((st["skill"] as Dictionary).get("name", "")))
 
 func _cast_single_target(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
 	var target := pick_target(aim_world, float(skill.get("range_px", 72.0)))
@@ -928,6 +1004,8 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 	if shadow_left > 0.0:
 		shadow_left = maxf(0.0, shadow_left - delta)
 	_update_shadow_art()
+	if not _strike.is_empty():
+		_tick_strike(delta)
 	if not _leap.is_empty():
 		_leap["t"] = float(_leap["t"]) + delta
 		var k := clampf(float(_leap["t"]) / float(_leap["dur"]), 0.0, 1.0)
@@ -998,9 +1076,11 @@ func get_channel_slot() -> String:
 	return str((_channel.get("skill", {}) as Dictionary).get("slot", "")) if not _channel.is_empty() else ""
 
 ## Death, scene change, opened UI: charge is refunded, channel ends (its cooldown starts),
-## an unfinished leap is dropped where the player stands. Summons are dismissed only on death /
+## an unfinished leap is dropped where the player stands, a strike that has not landed deals no
+## damage (its cooldown keeps running). Summons are dismissed only on death /
 ## scene change (they count as dead, so the summon cooldown starts).
 func interrupt(reason: String) -> void:
+	interrupt_strike()
 	if not _charge.is_empty():
 		var sk: Dictionary = _charge["skill"]
 		var art: Variant = _charge.get("art")

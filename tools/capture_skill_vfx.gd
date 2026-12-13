@@ -4,12 +4,13 @@ extends SceneTree
 ##
 ## Needs a real renderer (not --headless):
 ##   godot --path . --script res://tools/capture_skill_vfx.gd -- --out=C:/tmp/skill_vfx [--job=mage] [--aim=left]
+##   [--times=0.06,0.12,...] [--slow=0.1] (slow motion, for moments closer together than a screenshot takes)
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 
 const JOBS: Array[String] = ["warrior", "ninja", "lancer", "mechanist", "druid", "mage"]
-const TIMES: Array[float] = [0.06, 0.16, 0.3, 0.45, 0.65, 0.9, 1.2, 1.8]
+var _times: Array[float] = [0.06, 0.16, 0.3, 0.45, 0.65, 0.9, 1.2, 1.8]
 const CROP := Vector2i(880, 660)
 const CELL := Vector2i(440, 330)
 const DUMMY_SRC := """extends CharacterBody2D
@@ -31,6 +32,7 @@ func _draw() -> void:
 var _out := ""
 var _jobs: Array[String] = JOBS
 var _aim := Vector2.RIGHT
+var _slow := 1.0
 var world: Node2D
 var player: CharacterBody2D
 var _dummy_script: GDScript
@@ -42,7 +44,13 @@ func _initialize() -> void:
 		elif arg.begins_with("--job="):
 			_jobs = [arg.substr(6)]
 		elif arg.begins_with("--aim="):
-			_aim = {"left": Vector2.LEFT, "up": Vector2.UP, "down": Vector2.DOWN}.get(arg.substr(6), Vector2.RIGHT)
+			_aim = {"left": Vector2.LEFT, "up": Vector2.UP, "down": Vector2.DOWN, "upright": Vector2(1, -1).normalized(), "downleft": Vector2(-1, 1).normalized()}.get(arg.substr(6), Vector2.RIGHT)
+		elif arg.begins_with("--times="):
+			_times.clear()
+			for t in arg.substr(8).split_floats(","):
+				_times.append(t)
+		elif arg.begins_with("--slow="):
+			_slow = clampf(arg.substr(7).to_float(), 0.02, 1.0)
 	if _out == "":
 		printerr("capture_skill_vfx: pass --out=<absolute folder>")
 		quit(1)
@@ -85,7 +93,7 @@ func _capture_job(job: String) -> void:
 	var slots: Array[String] = ["Q", "W", "E", "R"]
 	if JobSystem.get_basic_skill_id(job) != "":
 		slots.push_front("basic")
-	var sheet := Image.create(CELL.x * TIMES.size(), CELL.y * slots.size(), false, Image.FORMAT_RGBA8)
+	var sheet := Image.create(CELL.x * _times.size(), CELL.y * slots.size(), false, Image.FORMAT_RGBA8)
 	for row in range(slots.size()):
 		_clear()
 		player.call("set_character", job)
@@ -104,13 +112,14 @@ func _capture_job(job: String) -> void:
 		await _wait(0.5)
 		player.skill_aim_override = player.global_position + _aim * 70.0
 		player.skill_hold_override = true
+		Engine.time_scale = _slow
 		var t0 := Time.get_ticks_msec()
 		if slots[row] == "basic":
 			_basic()
 		else:
 			player.call("try_use_skill_slot", slots[row])
-		for col in range(TIMES.size()):
-			while Time.get_ticks_msec() - t0 < int(TIMES[col] * 1000.0):
+		for col in range(_times.size()):
+			while Time.get_ticks_msec() - t0 < int(_times[col] * 1000.0 / _slow):
 				await process_frame
 			await RenderingServer.frame_post_draw
 			var img := root.get_texture().get_image()
@@ -121,6 +130,7 @@ func _capture_job(job: String) -> void:
 			cell.resize(CELL.x, CELL.y, Image.INTERPOLATE_BILINEAR)
 			sheet.blit_rect(cell, Rect2i(Vector2i.ZERO, CELL), Vector2i(col * CELL.x, row * CELL.y))
 		player.skill_hold_override = false
+		Engine.time_scale = 1.0
 	sheet.save_png("%s/%s.png" % [_out, job])
 	print("saved %s" % job)
 

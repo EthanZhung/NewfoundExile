@@ -9,6 +9,8 @@ extends Node2D
 ##   "projectile" - travels to a target node (homing) or a point, then calls on_arrive(target, pos).
 ##   "delayed"    - telegraph circle for `delay`, then calls on_wave(pos, wave_index) `waves` times.
 ##   "tornado"    - seeks the nearest enemy, calls on_tick(pos) every `interval`, `ticks` times.
+##   "strike"     - visual only: hit area of a wind-up skill (ring or cone). Sticks to `follow_ref`
+##                  until strike(pos) is called at the damage moment, then flashes there and fades.
 ##   "zone"       - visual only: a persistent area marker for `duration` seconds.
 ##
 ## SK-VFX-01: when the skill has sprite art, the art is drawn by SkillVfx nodes and this node only
@@ -31,6 +33,9 @@ var cone_dir: Vector2 = Vector2.RIGHT
 var cone_half_angle: float = PI * 0.5
 var line_to: Vector2 = Vector2.ZERO
 var line_width: float = 10.0
+## strike
+var follow_ref: WeakRef = null
+var _struck_at: float = -1.0
 ## projectile
 var target_ref: WeakRef = null
 var target_point: Vector2 = Vector2.ZERO
@@ -58,7 +63,12 @@ var _finished: bool = false
 func _ready() -> void:
 	z_index = 7
 	# Driven in _physics_process but redrawn manually; interpolation would only add lag here.
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# A strike hint sticks to its caster, so it is interpolated like the caster.
+	if mode == "strike":
+		process_physics_priority = 10
+		reset_physics_interpolation()
+	else:
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_start = global_position
 	_tick_timer = interval
 	if mode == "projectile" and not vfx_id.is_empty():
@@ -76,6 +86,8 @@ func _physics_process(delta: float) -> void:
 			_step_delayed()
 		"tornado":
 			_step_tornado(delta)
+		"strike":
+			_step_strike()
 		_:
 			if _t >= duration:
 				_finish()
@@ -84,6 +96,27 @@ func _physics_process(delta: float) -> void:
 func _finish() -> void:
 	_finished = true
 	queue_free()
+
+func _step_strike() -> void:
+	if _struck_at >= 0.0:
+		if _t - _struck_at >= duration:
+			_finish()
+		return
+	var caster: Variant = follow_ref.get_ref() if follow_ref != null else null
+	if caster is Node2D and (caster as Node2D).is_inside_tree():
+		global_position = (caster as Node2D).global_position
+	else:
+		_finish()
+
+## The damage lands now, centred on `pos`.
+func strike(pos: Vector2) -> void:
+	_struck_at = _t
+	global_position = pos
+	reset_physics_interpolation()
+	queue_redraw()
+
+func has_struck() -> bool:
+	return _struck_at >= 0.0
 
 func _step_projectile(delta: float) -> void:
 	var dest := target_point
@@ -180,6 +213,8 @@ func _draw() -> void:
 					var r2 := radius * (0.35 + 0.65 * k)
 					draw_circle(Vector2.ZERO, r2, Color(color, 0.22 * a))
 					draw_arc(Vector2.ZERO, r2, 0.0, TAU, 40, Color(color, 0.95 * a), 3.0)
+		"strike":
+			_draw_strike()
 		"projectile":
 			if lob_time > 0.0:
 				var k2 := clampf(_t / lob_time, 0.0, 1.0)
@@ -214,3 +249,20 @@ func _draw() -> void:
 			var a3 := clampf(1.0 - (_t - duration + 0.4) / 0.4, 0.0, 1.0) * strength
 			draw_circle(Vector2.ZERO, radius, Color(color, 0.14 * a3))
 			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(color, 0.6 * a3), 2.0)
+
+func _draw_strike() -> void:
+	var fill := 0.1 + 0.15 * clampf(_t / maxf(0.01, delay), 0.0, 1.0)
+	var line := color
+	var a := strength
+	if has_struck():
+		a *= clampf(1.0 - (_t - _struck_at) / maxf(0.01, duration), 0.0, 1.0)
+		fill = 0.42
+		line = color.lerp(Color.WHITE, 0.5)
+	if flash_shape == "cone":
+		var pts := SkillVfxScript.fan_polygon(cone_dir, cone_half_angle, radius)
+		draw_colored_polygon(pts, Color(color, fill * a))
+		pts.append(Vector2.ZERO)
+		draw_polyline(pts, Color(line, a), 3.0)
+	else:
+		draw_circle(Vector2.ZERO, radius, Color(color, fill * a))
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(line, a), 3.0)

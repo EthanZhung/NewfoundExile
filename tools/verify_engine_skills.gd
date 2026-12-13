@@ -323,6 +323,7 @@ func _test_gates() -> void:
 	player.selected_slot = 0
 	_check(_cast_signals.has("w:SK-WAR-02"), "engine_skill_cast reports slot and skill id")
 	_check(not _cast("w", _dir * 60.0), "pressing W twice casts once")
+	await _wait(0.3)
 	_check(_events(d).size() == 1, "the double press dealt damage only once")
 	player.set("_is_dead", true)
 	player.skill_caster.reset_all()
@@ -339,7 +340,9 @@ func _test_warrior() -> void:
 	var front := _dummy(_dir * 70.0)
 	var back := _dummy(-_dir * 70.0)
 	_check(_cast("w", _dir * 120.0), "SK-WAR-02 橫掃 casts")
-	_check(_events(front).size() == 1 and _events(back).is_empty(), "橫掃 hits the front half-circle only (front %d, back %d)" % [_events(front).size(), _events(back).size()])
+	_check(_events(front).is_empty(), "橫掃 deals no damage on the key press")
+	await _wait(0.15)
+	_check(_events(front).size() == 1 and _events(back).is_empty(), "橫掃 hits the front only (front %d, back %d)" % [_events(front).size(), _events(back).size()])
 	var first: Dictionary = _events(front)[0] if not _events(front).is_empty() else {}
 	var expect := int(floor(atk * 2.0))
 	_check(int(first.get("amount", 0)) == expect or int(first.get("amount", 0)) >= int(floor(expect * 1.5)), "橫掃 deals 2.0x attack (%d vs %d)" % [int(first.get("amount", 0)), expect])
@@ -365,6 +368,8 @@ func _test_warrior() -> void:
 	var in2 := _dummy(-_dir * 160.0)
 	var out := _dummy(_perp * 260.0)
 	_check(_cast("r", _dir * 50.0), "SK-WAR-04 震地 casts")
+	_check(_events(in1).is_empty(), "震地 deals no damage on the key press")
+	await _wait(0.27)
 	_check(_events(in1).size() == 1 and _events(in2).size() == 1 and _events(out).is_empty(), "震地 hits all around within 170 px only")
 	_check(is_equal_approx(_cd_total("SK-WAR-04"), 12.0), "震地 cooldown 12 s")
 
@@ -643,11 +648,12 @@ func _test_q_skills() -> void:
 	var outside := _dummy(_perp * 150.0)
 	_check(_cast("q", _dir * 80.0), "SK-WAR-01 旋風斬 casts on Q")
 	_check(_cast_signals.has("q:SK-WAR-01"), "engine_skill_cast reports q:SK-WAR-01")
+	_check(is_equal_approx(_cd_total("SK-WAR-01"), 4.0) and _cd("SK-WAR-01") > 3.9, "旋風斬 cooldown 4 s")
+	await _wait(0.1)
 	_check(_events(in_front).size() == 1 and _events(in_back).size() == 1 and _events(outside).is_empty(), "旋風斬 hits all around within 108 px only")
 	var amt := int((_events(in_front)[0] as Dictionary)["amount"]) if not _events(in_front).is_empty() else 0
 	var expect := int(floor(atk * 1.6))
 	_check(amt == expect or amt >= int(floor(expect * 1.5)), "旋風斬 deals 1.6x attack (%d vs %d)" % [amt, expect])
-	_check(is_equal_approx(_cd_total("SK-WAR-01"), 4.0) and _cd("SK-WAR-01") > 3.9, "旋風斬 cooldown 4 s")
 	_check(float(player.get("skill_cd")) == 0.0, "the legacy Q cooldown is not used by engine Q")
 	_check(not _cast("q", _dir * 80.0) and _events(in_front).size() == 1, "pressing Q again during the cooldown does nothing")
 
@@ -931,6 +937,7 @@ func _test_hud() -> void:
 
 	var q_name: Label = hud.get("_skill_name_lbl")
 	var q_status: Label = hud.get("_skill_status_lbl")
+	await _wait(0.32) # W recovery
 	player.skill_caster.reset_all()
 	await process_frame
 	_check(q_name.text == "旋風斬" and q_status.text.contains("就緒"), "HUD Q panel shows the engine Q skill (%s / %s)" % [q_name.text, q_status.text])
@@ -939,6 +946,7 @@ func _test_hud() -> void:
 	await process_frame
 	_check(q_status.text.contains("冷卻"), "HUD Q panel shows the engine Q cooldown (%s)" % q_status.text)
 	var q_btn: Button = hud.get("_skill_btn")
+	await _wait(0.3) # Q recovery
 	player.skill_caster.reset_all()
 	await process_frame
 	q_btn.emit_signal("pressed")

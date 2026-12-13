@@ -92,7 +92,12 @@
       "fixed_spec": false,
       "mechanics": {
         "shape": "circle_self",
-        "hits_all_around": true
+        "hits_all_around": true,
+        "hit_sec": 0.08,
+        "recover_sec": 0.28,
+        "action_unlock_sec": 0.28,
+        "root_until_hit": false,
+        "anim_hit_frame": 3
       }
     },
     "SK-WAR-02": {
@@ -121,8 +126,14 @@
       "fixed_spec": false,
       "mechanics": {
         "shape": "arc_front",
-        "arc_degrees": 180.0,
-        "hits_behind": false
+        "arc_degrees": 135.0,
+        "hits_behind": false,
+        "point_blank_px": 0.01,
+        "hit_sec": 0.12,
+        "recover_sec": 0.3,
+        "action_unlock_sec": 0.3,
+        "root_until_hit": false,
+        "anim_hit_frame": 3
       }
     },
     "SK-WAR-03": {
@@ -180,7 +191,12 @@
       "max_channel_sec": 0.0,
       "fixed_spec": false,
       "mechanics": {
-        "shape": "circle_self"
+        "shape": "circle_self",
+        "hit_sec": 0.24,
+        "recover_sec": 0.5,
+        "action_unlock_sec": 0.3,
+        "root_until_hit": true,
+        "anim_hit_frame": 4
       }
     },
     "SK-NIN-01": {

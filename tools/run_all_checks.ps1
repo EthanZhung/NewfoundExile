@@ -55,6 +55,7 @@ $unitScripts = @(
     'tools/verify_fist_overlay.gd',
     'tools/verify_armed_sets.gd',
     'tools/verify_engine_skills.gd',
+    'tools/verify_warrior_strikes.gd',
     'tools/verify_skill_vfx.gd',
     'tools/verify_loot_and_auto.gd',
     'tools/verify_wild_monsters.gd',
