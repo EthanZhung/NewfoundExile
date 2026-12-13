@@ -150,6 +150,25 @@
       "bosses": ["boss_cursed_samurai"],
       "boss_respawn_sec": 120,
       "spawn_min_tiles_from_player": 11
-    }
+    },
+    "wild_azure_1": {
+      "min_player_level": 1,
+      "level_min": 45,
+      "level_max": 75,
+      "level_spread": 1,
+      "monsters": ["masked_assassin", "masked_swordsman"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_azure_2": {
+      "min_player_level": 1,
+      "level_min": 76,
+      "level_max": 105,
+      "level_spread": 1,
+      "monsters": ["masked_assassin", "masked_swordsman"],
+      "count_per_zone": 4,
+      "spawn_min_tiles_from_player": 4
+    },
+    "wild_azure_boss": {"min_player_level": 1, "level_min": 106, "level_max": 125, "monsters": [], "bosses": []}
   }
 }

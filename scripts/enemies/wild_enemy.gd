@@ -269,8 +269,19 @@ func _set_frame(anim: String, index: int) -> void:
 	var a: Dictionary = (_clip["anims"] as Dictionary).get(anim, _clip["anims"]["idle"])
 	_sprite.frame = int(a["row"]) * int(_clip["cols"]) + index % int(a["frames"])
 
-func _set_move_frame() -> void:
-	_set_frame("move", int(_anim_time * float((_clip["anims"]["move"] as Dictionary).get("fps", MOVE_FPS))))
+## Looping animations: the clip's own frame times ("ms") or speed ("fps"), or else the default speed.
+func _set_loop_frame(anim: String, default_fps: float) -> void:
+	var a: Dictionary = (_clip["anims"] as Dictionary).get(anim, {})
+	var ms: Array = a.get("ms", [])
+	if ms.is_empty():
+		_set_frame(anim, int(_anim_time * float(a.get("fps", default_fps))))
+		return
+	var left := fmod(_anim_time * 1000.0, float(ms.reduce(func(sum: float, v: float) -> float: return sum + v, 0.0)))
+	var index := 0
+	while index < ms.size() - 1 and left >= float(ms[index]):
+		left -= float(ms[index])
+		index += 1
+	_set_frame(anim, index)
 
 func _has_anim(anim: String) -> bool:
 	return (_clip["anims"] as Dictionary).has(anim)
@@ -293,14 +304,14 @@ func _animate(delta: float) -> void:
 		elif _hit_pose > 0.0:
 			_set_frame("hit", int((1.0 - _hit_pose / HIT_POSE_SEC) * 3.0))
 		elif moving:
-			_set_move_frame()
+			_set_loop_frame("move", MOVE_FPS)
 		else:
-			_set_frame("idle", int(_anim_time * IDLE_FPS))
+			_set_loop_frame("idle", IDLE_FPS)
 	else:
 		# No attack frames: pull back, then lunge. Without a walk either: hop, waddle or float.
 		var walks := _has_anim("move")
 		if walks and moving and _attack_time < 0.0:
-			_set_move_frame()
+			_set_loop_frame("move", MOVE_FPS)
 		else:
 			_set_frame("idle", 0)
 		if _attack_time >= 0.0:

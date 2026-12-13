@@ -54,6 +54,7 @@ func _run() -> void:
 	await _test_melee()
 	await _test_ranged()
 	await _test_walk_frames()
+	_test_frame_groups()
 	await _test_control_and_knockback()
 	await _test_death()
 	await _test_gorilla()
@@ -269,6 +270,39 @@ func _test_walk_frames() -> void:
 		e.velocity = Vector2.ZERO
 		e._animate(0.0)
 		_check(e._sprite.frame < row, "%s stands still in its idle picture" % id)
+	_clear()
+
+## The five frame groups need no code per monster: whatever the clip data offers is played. The
+## masked assassin still has one picture, so it borrows the swordsman's groups for this check.
+func _test_frame_groups() -> void:
+	_clear()
+	var e := _monster("masked_assassin", Vector2.ZERO)
+	e._clip = EnemyDataScript.clip("masked_swordsman").duplicate(true)
+	e._clip["anims"]["move"]["ms"] = [160, 90, 160, 90]
+	e._sprite.texture = EnemyDataScript.sheet("masked_swordsman")
+	e._sprite.hframes = int(e._clip["cols"])
+	e._sprite.vframes = int(e._clip["rows"])
+	var row_of := func(anim: String) -> int: return int(e._clip["anims"][anim]["row"])
+	var shown := func() -> Vector2i: return Vector2i(e._sprite.frame % e._sprite.hframes, e._sprite.frame / e._sprite.hframes)
+	e._animate(0.0)
+	_check(shown.call().y == row_of.call("idle"), "standing still plays the idle group")
+	e.velocity = Vector2(50, 0)
+	var walked: Array[int] = []
+	for ms: float in [0.0, 159.0, 161.0, 251.0, 409.0, 411.0, 501.0]:
+		e._anim_time = ms / 1000.0
+		e._animate(0.0)
+		_check(shown.call().y == row_of.call("move"), "walking plays the walk group")
+		walked.append(shown.call().x)
+	_check(walked == [0, 0, 1, 2, 2, 3, 0], "walk frames last as long as the clip says %s" % str(walked))
+	e._hit_pose = 0.1
+	e._animate(0.0)
+	_check(shown.call().y == row_of.call("hit"), "a hit plays the hit group")
+	e._attack_time = e._windup
+	e._animate(0.0)
+	_check(shown.call() == Vector2i(2, row_of.call("attack")), "the strike pose shows when the attack lands")
+	e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
+	var corpses := get_nodes_in_group("enemy_corpses")
+	_check(corpses.size() == 1 and corpses[0].frame / corpses[0].hframes == row_of.call("die"), "dying plays the fall group")
 	_clear()
 
 func _test_control_and_knockback() -> void:
