@@ -62,7 +62,7 @@ def core(frame: np.ndarray, top_only: bool) -> tuple[int, int]:
     return int(round(float(np.median(xs)))), int(round(float(np.median(ys))))
 
 
-def pack(name: str, frames: list[np.ndarray]) -> dict:
+def pack(name: str, frames: list[np.ndarray], out_dir: Path = OUT_DIR) -> dict:
     alpha = np.max([f[..., 3] for f in frames], axis=0)
     ys, xs = np.nonzero(alpha)
     x0, x1, y0, y1 = int(xs.min()), int(xs.max()) + 1, int(ys.min()), int(ys.max()) + 1
@@ -74,7 +74,7 @@ def pack(name: str, frames: list[np.ndarray]) -> dict:
     for i, f in enumerate(frames):
         r, c = divmod(i, cols)
         sheet[r * h + 1 : r * h + h - 1, c * w + 1 : c * w + w - 1] = f[y0:y1, x0:x1]
-    Image.fromarray(sheet, "RGBA").save(OUT_DIR / f"{name}.png", optimize=True)
+    Image.fromarray(sheet, "RGBA").save(out_dir / f"{name}.png", optimize=True)
     return {"frames": len(frames), "cols": cols, "cell": [w, h], "origin": [x0 - 1, y0 - 1]}
 
 

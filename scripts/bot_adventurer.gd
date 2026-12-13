@@ -5,6 +5,7 @@ signal progression_changed
 enum State { PATROL, HUNT, FOLLOW, ASSIST, DOWNED }
 
 const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
+const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const DIRS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const BOT_LAYER := 32
@@ -50,6 +51,8 @@ var _knockback := Vector2.ZERO
 var _facing := "s"
 var _next_attack := 0.0
 var _attack_animation := 0.0
+## Melee blow of the current swing; its clock also drives the body frames.
+var _blow: DelayedHit = null
 var _combat_idle := 0.0
 var _heal_clock := 0.0
 var _revive_time := 0.0
@@ -211,6 +214,8 @@ func _physics_process(delta: float) -> void:
 		if _revive_time <= 0.0:
 			_respawn()
 		return
+	if _blow != null:
+		_blow.tick(delta)
 	_next_attack = maxf(0.0, _next_attack - delta)
 	skill_invincible_timer = maxf(0.0, skill_invincible_timer - delta)
 	_attack_animation = maxf(0.0, _attack_animation - delta)
@@ -351,18 +356,31 @@ func _attack(target: Node2D) -> void:
 	_next_attack = float(spec.get("atk_cd", 0.30))
 	_attack_animation = minf(0.44, _next_attack + 0.12)
 	_reset_combat_idle()
-	_sprite.stop()
-	_sprite.play("attack_" + _facing, 1.35 if job_id == "scout" else 1.0)
 	var weapon: Dictionary = ItemDB.get_item(str(spec.get("default_weapon", "class_unarmed")))
+	if not bool(spec.get("ranged", false)):
+		_start_melee(aim, spec, weapon)
+		return
+	_blow = null
+	_sprite.stop()
+	_sprite.play("attack_" + _facing)
 	var critical := randf() < float(spec.get("crit_chance", 0.05))
 	var damage := maxi(1, roundi((int(weapon.get("attack", 12)) + base_attack) * (float(spec.get("crit_mult", 1.5)) if critical else 1.0)))
 	var force := float(spec.get("knockback", 220.0))
-	if bool(spec.get("ranged", false)):
-		var bolt := Node2D.new()
-		bolt.set_script(WindProjectileScript)
-		bolt.setup(global_position + aim * 16.0, aim, damage, critical, _world, float(spec.get("projectile_speed", 430.0)), float(spec.get("projectile_range", 235.0)), force, self, false)
-		_world.projectile_container.add_child(bolt)
-		return
+	var bolt := Node2D.new()
+	bolt.set_script(WindProjectileScript)
+	bolt.setup(global_position + aim * 16.0, aim, damage, critical, _world, float(spec.get("projectile_speed", 430.0)), float(spec.get("projectile_range", 235.0)), force, self, false)
+	_world.projectile_container.add_child(bolt)
+
+## Same rule as the player: the aim is fixed now, the damage lands on the contact frame.
+func _start_melee(aim: Vector2, spec: Dictionary, weapon: Dictionary) -> void:
+	if _blow != null:
+		_blow.settle()
+	_blow = DelayedHit.start(DelayedHit.basic_hit_sec(job_id, _next_attack), _land_melee.bind(aim, spec, weapon))
+	_show_swing_frame()
+
+func _land_melee(aim: Vector2, spec: Dictionary, weapon: Dictionary) -> void:
+	var critical := randf() < float(spec.get("crit_chance", 0.05))
+	var damage := maxi(1, roundi((int(weapon.get("attack", 12)) + base_attack) * (float(spec.get("crit_mult", 1.5)) if critical else 1.0)))
 	var reach := float(spec.get("reach", 62.0))
 	var arc := float(spec.get("dot_thresh", 0.18))
 	for node in get_tree().get_nodes_in_group("enemies"):
@@ -373,7 +391,22 @@ func _attack(target: Node2D) -> void:
 		if offset.length_squared() > reach * reach:
 			continue
 		if (offset.length_squared() < 24.0 * 24.0 or offset.normalized().dot(aim) > arc) and _has_clear_strike(enemy.global_position):
-			enemy.take_damage(damage, aim * force, critical, self)
+			enemy.take_damage(damage, aim * float(spec.get("knockback", 220.0)), critical, self)
+
+func _show_swing_frame() -> void:
+	var anim := "attack_" + _facing
+	if _sprite.animation != anim or _sprite.is_playing():
+		_sprite.play(anim)
+		_sprite.pause()
+	var swing_sec := minf(0.44, float(_class_spec.get("atk_cd", 0.30)) + 0.12)
+	_sprite.set_frame_and_progress(DelayedHit.swing_frame(_blow.t, _blow.hit_sec, swing_sec, \
+		DelayedHit.basic_contact_frame(), _sprite.sprite_frames.get_frame_count(anim)), 0.0)
+
+func _cancel_blow() -> void:
+	if _blow != null:
+		_blow.cancel()
+		_blow = null
+		_attack_animation = 0.0
 
 func _patrol_direction() -> Vector2:
 	if global_position.distance_squared_to(_patrol_goal) <= 8.0 * 8.0 and _patrol_wait > 0.0:
@@ -477,6 +510,7 @@ func _try_rejoin() -> void:
 	var cell: Vector2i = _world.find_safe_bot_cell(_player.global_position, 2)
 	if cell == _world.INVALID_BOT_CELL:
 		return
+	_cancel_blow()
 	global_position = _world.tile_to_world(cell)
 	reset_physics_interpolation()
 	_knockback = Vector2.ZERO
@@ -494,6 +528,8 @@ func _set_facing(direction: Vector2) -> void:
 
 func _update_animation(move_direction: Vector2) -> void:
 	if _attack_animation > 0.0:
+		if _blow != null:
+			_show_swing_frame()
 		return
 	var moving := move_direction != Vector2.ZERO and get_real_velocity().length_squared() > 16.0
 	if moving:
@@ -513,6 +549,7 @@ func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null) ->
 	_flash_color = Color("#fca5a5")
 	if hp > 0:
 		return
+	_cancel_blow()
 	_state = State.DOWNED
 	_revive_time = RESPAWN_DELAY
 	_target = null

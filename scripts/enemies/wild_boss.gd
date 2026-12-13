@@ -177,8 +177,6 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 		boss_hp_changed.emit(boss_name, hp, max_hp, is_enraged)
 
 func _body_tint() -> Color:
-	if _flash_timer > 0.0:
-		return Color(2.0, 0.75, 0.75, 1.0)
 	if _charge_left > 0.0:
 		return Color(1.25 + 0.25 * sin(_anim_time * 18.0), 0.9, 0.8, 1.0)
 	return Color(1.25, 0.85, 1.1, 1.0) if is_enraged else Color.WHITE
@@ -190,7 +188,7 @@ func _animate(delta: float) -> void:
 	elif _release_left > 0.0:
 		_set_frame("ultimate", 2 if _release_left > float(_ult.get("release_sec", 0.6)) * 0.4 else 3)
 	elif _hit_pose > 0.0 and _attack_time < 0.0:
-		# Bosses do not flinch on every hit; the red flash already shows it.
+		# Bosses do not flinch on every hit; the white flash already shows it.
 		if velocity.length() > 8.0:
 			_set_move_frame()
 		else:

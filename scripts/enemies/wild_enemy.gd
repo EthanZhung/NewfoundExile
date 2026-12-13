@@ -103,6 +103,7 @@ func _ready() -> void:
 
 	var head_y := _feet - float(_clip["height"]) * _scale / EnemyDataScript.sprite_scale()
 	_build_labels(head_y)
+	get_body_box() # measured once per picture, so the first hit does not hitch
 	_player_ref = get_tree().get_first_node_in_group("player")
 	_pick_wander()
 	_animate(0.0)
@@ -141,6 +142,10 @@ func _place_title(title: Label, font_px: float, top_y: float) -> void:
 	title.scale = Vector2.ONE / LABEL_ZOOM
 	title.size.x = 220.0 * LABEL_ZOOM
 	title.position = Vector2(-110, top_y)
+	nameplate_top = top_y
+
+func get_body_box() -> Rect2:
+	return HitFeedback.sprite_box(_sprite, _scale, Vector2(0, _feet))
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -148,7 +153,6 @@ func _physics_process(delta: float) -> void:
 	_health_timer = maxf(0.0, _health_timer - delta)
 	_health_bar.visible = _health_timer > 0.0
 	_atk_cd = maxf(0.0, _atk_cd - delta)
-	_flash_timer = maxf(0.0, _flash_timer - delta)
 	_hit_pose = maxf(0.0, _hit_pose - delta)
 	if not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("player")
@@ -175,7 +179,7 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 func _body_tint() -> Color:
-	return Color(2.5, 0.7, 0.7, 1.0) if _flash_timer > 0.0 else Color.WHITE
+	return Color.WHITE
 
 ## Returns the wanted velocity for this step and runs attacks.
 func _think(delta: float) -> Vector2:

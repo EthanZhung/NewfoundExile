@@ -72,6 +72,37 @@
       "stat_mult": 1.4
     }
   },
+  "basic_attack": {
+    "_doc": "Basic melee attacks of every job and AI adventurer. hit_sec = seconds from the start of the swing to the contact frame, where damage, number, flash, spark and slash arc all happen. It never exceeds max_interval_part of the attack interval. contact_frame = 0-based frame of the attack animation that touches the enemy.",
+    "contact_frame": 3,
+    "max_interval_part": 0.5,
+    "hit_sec": {
+      "default": 0.1,
+      "novice": 0.1,
+      "warrior": 0.1,
+      "lancer": 0.1,
+      "ninja": 0.08
+    }
+  },
+  "hit_feedback": {
+    "_doc": "Looks of every landed hit. number_* : text above the monster (pop = start size as a multiple, then shrinks in number_pop_sec). spark_width_mult = width of the spark picture as a multiple of the monster's drawn width, at most spark_max_px. reduced_* apply with 減少特效靜態模式.",
+    "flash_sec": 0.07,
+    "flash_strength": 0.7,
+    "reduced_flash_strength": 0.3,
+    "number_size": 15,
+    "number_crit_size": 21,
+    "number_pop": 1.7,
+    "number_crit_pop": 1.9,
+    "number_pop_sec": 0.12,
+    "number_life_sec": 0.9,
+    "number_fade_sec": 0.35,
+    "number_rise_px": 24.0,
+    "number_color": "#ffffff",
+    "number_crit_color": "#ffd21f",
+    "spark_width_mult": 1.6,
+    "spark_max_px": 150.0,
+    "reduced_spark_frame": 2
+  },
   "exp_curve": {
     "base": 60,
     "linear_per_level": 35,

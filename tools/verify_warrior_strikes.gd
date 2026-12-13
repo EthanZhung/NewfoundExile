@@ -289,6 +289,7 @@ func _test_quake_root_and_followup() -> void:
 	_check(d.get("hits") == 1, "震地 hit once so far")
 	# 18 steps in total = 0.30 s.
 	player.call("_do_primary_action", d.global_position)
+	await _tick(_ticks(0.1))
 	_check(_ticks(0.24) + 3 == 18 and d.get("hits") == 2, "a basic attack is allowed from 0.30 s")
 	await _setup()
 	_cast("r")
@@ -516,7 +517,7 @@ func _test_sweep_only() -> void:
 	_cast("w")
 	await _tick(19)
 	player.call("_do_primary_action", player.global_position + _dir * 50.0)
-	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 0, "a basic attack after the sweep starts at its first frame")
+	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 1, "a basic attack after the sweep starts with its wind-up")
 	# Missing art: the normal swing is used and the hit still lines up.
 	await _setup()
 	var full := sprite.sprite_frames

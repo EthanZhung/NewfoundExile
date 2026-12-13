@@ -1,0 +1,36 @@
+{
+ "schema_version": 1,
+ "generated_by": "tools/import_hit_sparks.py",
+ "clips": {
+  "normal": {
+   "frames": 6,
+   "cols": 3,
+   "cell": [
+    74,
+    62
+   ],
+   "origin": [
+    59,
+    65
+   ],
+   "frame_ms": 30,
+   "canvas": 192,
+   "sheet": "res://assets/vfx/hit/normal.png"
+  },
+  "crit": {
+   "frames": 6,
+   "cols": 3,
+   "cell": [
+    146,
+    130
+   ],
+   "origin": [
+    23,
+    31
+   ],
+   "frame_ms": 30,
+   "canvas": 192,
+   "sheet": "res://assets/vfx/hit/crit.png"
+  }
+ }
+}

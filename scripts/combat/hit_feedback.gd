@@ -1,0 +1,80 @@
+extends RefCounted
+
+## What a hit looks like: white flash on the body, spark at the hit point and the damage number, all
+## started in the same step as the damage itself. Tuning lives in combat_config.json (`hit_feedback`).
+## With 減少特效靜態模式 the flash is faint, the spark is a still picture and the number does not pop.
+
+const HitNumbers = preload("res://scripts/combat/hit_numbers.gd")
+const HitSpark = preload("res://scripts/combat/hit_spark.gd")
+const Tuning = preload("res://scripts/combat/hit_feedback_tuning.gd")
+
+## "+EXP" starts under the monster and stays below its numbers.
+const EXP_OFFSET := Vector2(0.0, 16.0)
+const FLASH_CODE := "shader_type canvas_item;
+render_mode unshaded;
+uniform float strength = 0.7;
+void fragment() { COLOR.rgb = mix(COLOR.rgb, vec3(1.0), strength); }"
+
+static var _flash_materials: Dictionary = {}
+static var _boxes: Dictionary = {}
+
+## One landed hit. `body` is the monster's picture, `visible_hit` is false for fights far away that
+## only need the flash.
+static func show_hit(monster: Node2D, body: Sprite2D, world: Node, amount: int, is_crit: bool, visible_hit: bool) -> void:
+	flash(body)
+	if not visible_hit:
+		return
+	show_text(monster, world, str(amount) + ("!" if is_crit else ""),
+		Color(str(Tuning.value("number_crit_color" if is_crit else "number_color"))), is_crit, true)
+	var parent := _effects_parent(world)
+	if parent != null:
+		HitSpark.spawn(parent, monster, body_box(monster), is_crit)
+
+## A line in the monster's own stack of numbers, above its name.
+static func show_text(monster: Node2D, world: Node, text: String, color: Color, is_crit: bool = false, pops: bool = false) -> void:
+	var parent := _effects_parent(world)
+	if parent != null:
+		HitNumbers.of(parent, monster).add_line(text, color, is_crit, pops and not Tuning.is_reduced())
+
+static func _effects_parent(world: Node) -> Node:
+	var parent: Variant = world.get("props_container") if is_instance_valid(world) else null
+	return parent as Node if is_instance_valid(parent) else null
+
+static func flash(body: CanvasItem) -> void:
+	var strength := Tuning.num("reduced_flash_strength" if Tuning.is_reduced() else "flash_strength")
+	if not _flash_materials.has(strength):
+		var shader := Shader.new()
+		shader.code = FLASH_CODE
+		var made := ShaderMaterial.new()
+		made.shader = shader
+		made.set_shader_parameter("strength", strength)
+		_flash_materials[strength] = made
+	body.material = _flash_materials[strength]
+	if body.has_meta("flash_tween"):
+		(body.get_meta("flash_tween") as Tween).kill()
+	# Bound to the picture itself, so it also ends on a body that is left behind as a corpse.
+	var tween := body.create_tween()
+	tween.tween_interval(Tuning.num("flash_sec"))
+	tween.tween_callback(body.set.bind("material", null))
+	body.set_meta("flash_tween", tween)
+
+static func is_flashing(body: CanvasItem) -> bool:
+	return body.material != null and body.material in _flash_materials.values()
+
+## Drawn part of the monster's standing picture, in px around the monster's origin.
+static func body_box(monster: Node2D) -> Rect2:
+	return monster.call("get_body_box") if monster.has_method("get_body_box") else Rect2(-16, -32, 32, 32)
+
+## Same, for one sprite: the opaque part of sheet frame 0.
+static func sprite_box(sprite: Sprite2D, scale: float, offset: Vector2) -> Rect2:
+	var tex := sprite.texture
+	var cell := Vector2(tex.get_width() / float(sprite.hframes), tex.get_height() / float(sprite.vframes))
+	var key := tex.get_rid()
+	if not _boxes.has(key):
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		_boxes[key] = Rect2(img.get_region(Rect2i(Vector2i.ZERO, Vector2i(cell))).get_used_rect())
+	var used: Rect2 = _boxes[key]
+	var origin := sprite.offset - (cell * 0.5 if sprite.centered else Vector2.ZERO)
+	return Rect2((used.position + origin) * scale + offset, used.size * scale)
