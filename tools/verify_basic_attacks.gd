@@ -105,6 +105,7 @@ func _run() -> void:
 	await _test_ranged_number_on_contact()
 	await _test_feedback_same_step()
 	await _test_numbers()
+	await _test_number_pile_up()
 	await _test_texts_step_aside()
 	await _test_flash_and_spark()
 	await _test_reduced_effects()
@@ -434,9 +435,20 @@ func _test_bot(job: String) -> void:
 	bot.call("_attack", d)
 	await _bot_tick(bot)
 	bot.call("take_damage", 10000000, Vector2.ZERO)
-	for i in range(20):
+	_check(bot.call("is_downed"), "adventurer %s goes down during the swing" % job)
+	var fell_at := bot.global_position
+	for i in range(_ticks(8.0)):
 		await _bot_tick(bot)
-	_check(d.get("hits") == 1, "adventurer %s: going down cancels the swing" % job)
+		if not bot.call("is_downed"):
+			break
+	# Back at the same place and without a new swing: only a forgotten blow could still land.
+	bot.global_position = fell_at
+	bot.set("_next_attack", 99.0)
+	await _bot_tick(bot)
+	for i in range(30):
+		bot.global_position = fell_at
+		await _bot_tick(bot)
+	_check(not bot.call("is_downed") and d.get("hits") == 1, "adventurer %s: after the revival the cancelled swing still deals nothing" % job)
 	bot.free()
 
 func _bot_tick(bot: Node) -> void:
@@ -542,10 +554,48 @@ func _test_numbers() -> void:
 				under_name += 1 if (rects[i] as Rect2).end.y > mon.global_position.y + float(mon.get("nameplate_top")) else 0
 				for j in range(i):
 					overlap += 1 if (rects[i] as Rect2).intersects(rects[j]) else 0
-	_check(most >= 5 and overlap == 0, "up to %d numbers on one monster never overlap (%d overlaps)" % [most, overlap])
+	_check(most == int(Tuning.num("number_max_lines")) and overlap == 0, "up to %d numbers on one monster never overlap (%d overlaps)" % [most, overlap])
 	_check(under_name == 0 and s.z_index > 6, "numbers stay above the name and in front of it")
 	await _tick(3)
 	_check(_stacks().is_empty(), "finished stacks are removed")
+
+## Hits that come faster than the numbers fade: every line still lives 0.9 s and the stack is capped.
+func _test_number_pile_up() -> void:
+	var cap := int(Tuning.num("number_max_lines"))
+	var life := Tuning.num("number_life_sec")
+	for case: Array in [[12, "5 hits a second"], [3, "a hit every 3 frames"], [1, "a hit every frame"]]:
+		await _setup("warrior")
+		var m := _monster(Vector2(45, 0))
+		var most := 0
+		var highest := INF
+		var ages: Array[float] = []
+		var born := {}
+		for step in range(300 + _ticks(life) + 3):
+			if step < 300 and step % int(case[0]) == 0:
+				m.call("take_damage", 1000, Vector2.ZERO, step % 4 == 0, player)
+			if not is_instance_valid(m.get_meta("hit_numbers")) or (m.get_meta("hit_numbers") as Node).is_queued_for_deletion():
+				continue
+			var s := _stack_of(m)
+			for line: Dictionary in s.get("_lines"):
+				if not born.has(line["node"]):
+					born[line["node"]] = step
+			s.call("_process", DT)
+			var lines: Array = s.get("_lines")
+			most = maxi(most, lines.size())
+			var rects: Array = s.call("get_rects")
+			for i in range(rects.size()):
+				if (lines[i]["node"] as Node2D).modulate.a >= 0.5: # fainter ones may leave the screen
+					highest = minf(highest, (rects[i] as Rect2).position.y - m.global_position.y)
+			var now := lines.map(func(l: Dictionary) -> Variant: return l["node"])
+			for node: Variant in born.keys():
+				if not now.has(node):
+					ages.append((step - int(born[node])) * DT)
+					born.erase(node)
+		_check(most <= cap, "%s: at most %d lines on one monster (%d)" % [case[1], cap, most])
+		if int(case[0]) == 12:
+			_check(ages.size() == 25 and ages.all(func(a: float) -> bool: return absf(a - life) < 0.04), "%s: every line is gone after %.1f s (%.2f-%.2f s)" % [case[1], life, ages.min(), ages.max()])
+		_check(ages.max() < life + 0.04 and born.is_empty(), "%s: no line outlives %.1f s (longest %.2f s)" % [case[1], life, ages.max()])
+		_check(highest > -230.0, "%s: the readable lines fit between the middle and the top of the screen, 225 px (%.0f px)" % [case[1], -highest])
 
 func _test_texts_step_aside() -> void:
 	await _setup("warrior")

@@ -85,7 +85,7 @@
     }
   },
   "hit_feedback": {
-    "_doc": "Looks of every landed hit. number_* : text above the monster (pop = start size as a multiple, then shrinks in number_pop_sec). spark_width_mult = width of the spark picture as a multiple of the monster's drawn width, at most spark_max_px. reduced_* apply with 減少特效靜態模式.",
+    "_doc": "Looks of every landed hit. number_* : text above the monster (pop = start size as a multiple, then shrinks in number_pop_sec; number_max_lines = most lines on one monster, so the stack of a monster next to the player stays on the screen). spark_width_mult = width of the spark picture as a multiple of the monster's drawn width, at most spark_max_px. reduced_* apply with 減少特效靜態模式.",
     "flash_sec": 0.07,
     "flash_strength": 0.7,
     "reduced_flash_strength": 0.3,
@@ -97,6 +97,7 @@
     "number_life_sec": 0.9,
     "number_fade_sec": 0.35,
     "number_rise_px": 24.0,
+    "number_max_lines": 5,
     "number_color": "#ffffff",
     "number_crit_color": "#ffd21f",
     "spark_width_mult": 1.6,

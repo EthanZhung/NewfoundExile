@@ -1,7 +1,8 @@
 extends Node2D
 
 ## Damage numbers of ONE monster. The newest line appears right above the name and pops; older lines
-## are pushed up so two lines never touch. The stack follows the monster and outlives it.
+## are pushed up so two lines never touch. At most `number_max_lines` show at once; the oldest goes
+## first. The stack follows the monster and outlives it.
 
 const Tuning = preload("res://scripts/combat/hit_feedback_tuning.gd")
 const GROUP := "hit_numbers"
@@ -11,10 +12,9 @@ const DEFAULT_TOP := -30.0
 ## Text is drawn at the camera zoom and scaled back, so it stays sharp while it pops.
 const DRAW_ZOOM := 2.4
 
-## Oldest first: {node, size, t, y (bottom edge), pop}
+## Oldest first: {node, size, t, y (bottom edge), pop, fresh (not drawn yet)}
 var _lines: Array[Dictionary] = []
 var _monster: WeakRef
-var _fresh := true
 
 static func of(parent: Node, monster: Node2D) -> Node2D:
 	var old: Variant = monster.get_meta("hit_numbers") if monster.has_meta("hit_numbers") else null
@@ -57,9 +57,10 @@ func add_line(text: String, color: Color, is_crit: bool, pops: bool) -> void:
 	# Only the newest line pops: earlier ones finish growing at once and make room.
 	for line: Dictionary in _lines:
 		line["pop"] = 1.0
-	_lines.append({"node": holder, "size": shown, "t": 0.0, "y": _top(),
+	while _lines.size() >= maxi(1, int(Tuning.num("number_max_lines"))):
+		(_lines.pop_front()["node"] as Node).queue_free()
+	_lines.append({"node": holder, "size": shown, "t": 0.0, "y": _top(), "fresh": true,
 		"pop": Tuning.num("number_crit_pop" if is_crit else "number_pop") if pops else 1.0})
-	_fresh = true
 	_layout()
 
 func _top() -> float:
@@ -73,12 +74,12 @@ func _physics_process(_delta: float) -> void:
 		global_position = (monster as Node2D).global_position
 
 func _process(delta: float) -> void:
-	if _fresh:
-		_fresh = false # the first picture shows the full pop, whatever the frame rate
-		return
 	var life := Tuning.num("number_life_sec")
 	var speed := Tuning.num("number_rise_px") / maxf(0.01, life)
 	for line: Dictionary in _lines:
+		if line["fresh"]:
+			line["fresh"] = false # its first picture shows the full pop, whatever the frame rate
+			continue
 		line["t"] = float(line["t"]) + delta
 		line["y"] = float(line["y"]) - speed * delta
 	while not _lines.is_empty() and float(_lines[0]["t"]) >= life:
