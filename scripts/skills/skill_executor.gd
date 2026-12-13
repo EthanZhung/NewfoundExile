@@ -387,8 +387,12 @@ func _cast_arc_front(skill: Dictionary, aim_world: Vector2, col: Color) -> Dicti
 ## is locked here; the centre is wherever the player stands when it lands. Other mechanics keys:
 ## recover_sec (end of the swing), action_unlock_sec (next attack / skill allowed), root_until_hit,
 ## anim_hit_frame (frame of the normal attack swing shown at the hit), body_clip and
-## body_clip_hit_frame (the skill's own body animation, used when the character art has it).
+## body_clip_hit_frame (the skill's own body animation, used when the character art has it),
+## body_clip_hit_hold_sec (how long that hit frame stays, taken from the rest of the swing).
 func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float, col: Color) -> Dictionary:
+	var root := bool(SkillDataScript.get_mech(skill, "root_until_hit", false))
+	if root and is_leaping(): # the leap would carry the rooted player along
+		return {"ok": false, "reason": "leaping", "message": "【%s】落地後才能施放" % str(skill.get("name", ""))}
 	_drop_strike()
 	var hit_sec := SkillDataScript.get_mech_float(skill, "hit_sec", 0.0)
 	var recover := maxf(hit_sec, SkillDataScript.get_mech_float(skill, "recover_sec", hit_sec))
@@ -405,16 +409,19 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 		"cone_half_angle": deg_to_rad(arc * 0.5),
 		"follow_ref": weakref(player),
 		"strength": _strength(art),
+		"outline": float(SkillVfxScript.get_layout(str(skill["id"]), "once").get("hint_outline", 0.0)),
 	})
 	_strike = {
+		"attack": player.call("snapshot_attack"), # the hit uses the stats of the key press
 		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "hint": hint,
 		"t": 0.0, "pending": true, "hit_sec": hit_sec, "recover_sec": recover,
 		"unlock_sec": clampf(SkillDataScript.get_mech_float(skill, "action_unlock_sec", recover), hit_sec, recover),
-		"root": bool(SkillDataScript.get_mech(skill, "root_until_hit", false)),
+		"root": root,
 	}
 	if player.has_method("play_skill_swing"):
 		player.call("play_skill_swing", dir, hit_sec, recover, int(SkillDataScript.get_mech_float(skill, "anim_hit_frame", 3.0)), \
-			str(SkillDataScript.get_mech(skill, "body_clip", "")), int(SkillDataScript.get_mech_float(skill, "body_clip_hit_frame", 0.0)))
+			str(SkillDataScript.get_mech(skill, "body_clip", "")), int(SkillDataScript.get_mech_float(skill, "body_clip_hit_frame", 0.0)), \
+			SkillDataScript.get_mech_float(skill, "body_clip_hit_hold_sec", 0.0))
 	var msg := _announce(skill, col, "！")
 	if hit_sec <= 0.0:
 		_land_strike()
@@ -443,7 +450,7 @@ func _land_strike() -> void:
 		targets = enemies_in_arc(origin, st["dir"], r, float(st["arc"]), SkillDataScript.get_mech_float(skill, "point_blank_px", ARC_POINT_BLANK_PX))
 	else:
 		targets = enemies_in_circle(origin, r)
-	var landed := hit_all(targets, float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, origin, float(st["kb"]))
+	var landed := hit_all(targets, float(skill["damage_mult"]), int(skill.get("hits", 1)), st["attack"], origin, float(st["kb"]))
 	player.emit_signal("status_message", "【%s】命中 %d 次！" % [str(skill.get("name", "")), landed])
 
 ## Forgets the current strike. Damage that has not landed yet is lost together with its ground hint

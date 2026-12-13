@@ -34,6 +34,8 @@ var _first := 0
 var _matrix := Transform2D.IDENTITY
 var _origin := Vector2.ZERO
 var _alpha := 1.0
+## Opacity until the strike lands, see pin().
+var _windup_alpha: float = 1.0
 ## Node-space polygon the art is cut to (opts.clip_arc_deg), empty = uncut.
 var _clip := PackedVector2Array()
 ## Start time of each played frame, plus the end time as the last entry.
@@ -135,6 +137,7 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 	_cell = _vec(clip.get("cell", [1, 1]))
 	_origin = _vec(clip.get("origin", [0, 0]))
 	_alpha = float(layout.get("alpha", 1.0))
+	_windup_alpha = clampf(float(layout.get("windup_alpha", 1.0)), 0.0, 1.0)
 	var total := maxi(1, int(clip.get("frames", 1)))
 	_first = clampi(int(layout.get("start", 0)), 0, total - 1)
 	var last := clampi(int(layout.get("end", total)), _first + 1, total)
@@ -249,6 +252,8 @@ func pin(pos: Vector2) -> void:
 	follow = null
 	set_physics_process(false)
 	global_position = pos
+	_windup_alpha = 1.0 # damage lands now: full brightness in the same frame
+	queue_redraw()
 	reset_physics_interpolation()
 
 func _follow_target() -> bool:
@@ -287,7 +292,7 @@ func _draw() -> void:
 		return
 	var idx := _first + _frame
 	var src := Rect2(Vector2(idx % _cols, idx / _cols) * _cell, _cell)
-	var a := _alpha
+	var a := _alpha * _windup_alpha
 	if looping and duration > 0.0:
 		a *= clampf((duration - _t) / FADE_SEC, 0.0, 1.0)
 	if not _clip.is_empty():
