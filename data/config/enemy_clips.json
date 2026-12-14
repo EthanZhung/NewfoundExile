@@ -234,19 +234,47 @@
   "rogue_robot": {
    "height": 58,
    "cell": [
-    66,
-    70
+    76,
+    72
    ],
    "feet": [
-    33,
-    69
+    38,
+    71
    ],
-   "cols": 1,
-   "rows": 1,
+   "cols": 4,
+   "rows": 5,
    "anims": {
     "idle": {
      "row": 0,
-     "frames": 1
+     "frames": 4,
+     "ms": [
+      170,
+      170,
+      170,
+      170
+     ]
+    },
+    "move": {
+     "row": 1,
+     "frames": 4,
+     "ms": [
+      210,
+      190,
+      210,
+      190
+     ]
+    },
+    "attack": {
+     "row": 2,
+     "frames": 4
+    },
+    "hit": {
+     "row": 3,
+     "frames": 4
+    },
+    "die": {
+     "row": 4,
+     "frames": 4
     }
    }
   },

@@ -241,6 +241,8 @@ func _test_ranged() -> void:
 	await _simulate(e, 0.6)
 	var shots := get_nodes_in_group("projectiles")
 	_check(shots.size() == 1 and not _hits(1000000), "a ranged monster fires a visible shot")
+	var strike: int = int(e._clip["anims"]["attack"]["row"]) * int(e._clip["cols"]) + 2
+	_check(e._attack_landed and e._sprite.frame == strike, "the shot leaves on the robot's muzzle flash")
 	_check(e.global_position.distance_to(home) > 100.0, "it keeps its distance")
 	for i in range(60):
 		await physics_frame

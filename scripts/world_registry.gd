@@ -112,6 +112,13 @@ const WILD_MAPS: Array[Dictionary] = [
 		"previous": "wild_azure_1", "next": "wild_azure_boss", "next_name": "山賊頭目營寨"},
 	{"scene_id": "wild_azure_boss", "name": "山賊頭目營寨", "village": "village_lancer",
 		"previous": "wild_azure_2"},
+	{"scene_id": "wild_gear_1", "name": "蒸汽外區 I", "village": "village_mechanist",
+		"previous": "village_mechanist", "gate": Vector2i(6, 5),
+		"next": "wild_gear_2", "next_name": "鋼鐵廢廠 II"},
+	{"scene_id": "wild_gear_2", "name": "鋼鐵廢廠 II", "village": "village_mechanist",
+		"previous": "wild_gear_1", "next": "wild_gear_boss", "next_name": "機樞反應廣場"},
+	{"scene_id": "wild_gear_boss", "name": "機樞反應廣場", "village": "village_mechanist",
+		"previous": "wild_gear_2"},
 ]
 
 const STAR_GUIDE_PAGES: Array[Dictionary] = [

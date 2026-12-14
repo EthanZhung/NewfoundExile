@@ -52,7 +52,7 @@ MONSTERS = {
     "angry_sprite": ("single", "一般怪/monster_星輝群峰_憤怒小精靈.png", 48, True),
     "corrupted_deer": ("single", "一般怪/monster_翡翠森境_受污染梅花鹿.png", 66, True),
     "corrupted_cub": ("single", "一般怪/monster_翡翠森境_受污染小熊.png", 50, True),
-    "rogue_robot": ("single", "一般怪/monster_齒輪荒原_不受控機器人.png", 58, True),
+    "rogue_robot": ("seq", "一般怪/齒輪荒原/不受控機器人", 58, True),
     "masked_assassin": ("single", "一般怪/monster_蒼風草原_蒙面黑衣人.png", 54, True),
     "boss_gorilla": ("sheet", "BOSS動畫序列圖/boss_赤岩高原_巨大肌肉黑猩猩_動畫4x4.png", 112, False),
     "boss_corrupted_bear": ("sheet", "BOSS動畫序列圖/boss_翡翠森境_受污染的狂暴巨熊_動畫4x4.png", 100, False),
@@ -62,6 +62,7 @@ MONSTERS = {
 SEQ_WHEN_READY = {"masked_assassin": ("一般怪/蒼風草原/蒙面黑衣人", True)}
 # Milliseconds per frame where the artist's timing is not even; ignored while the group is missing.
 FRAME_MS = {
+    "rogue_robot": {"idle": [170, 170, 170, 170], "move": [210, 190, 210, 190]},
     "masked_assassin": {"move": [160, 90, 160, 90]},
 }
 MOVE_STRIPS = {
