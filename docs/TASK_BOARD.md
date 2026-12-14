@@ -218,6 +218,7 @@ SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前�
 | SK-WAR-QUAKE-01 | P1 | 劍士震地改為蓄力 1 秒砸地 | SK-WAR-SPIN-01 | REVIEW | 負責人核准（`DEC-336`）。男女 8 方向動作、兩層特效與拳頭接地點已匯入；測試在 `verify_warrior_strikes.gd`。待負責人實機驗收，見 LOG-042 |
 | SK-NIN-HIT-01 | P1 | 忍者四招改為揮到才命中 | SK-WAR-QUAKE-01 | REVIEW | 負責人核准（`DEC-338`），其中兩點待試玩確認。測試在 `verify_ninja_skills.gd`，試玩用 `tools/play_ninja.cmd`。其餘測試未跑，見 LOG-044 |
 | WILD-002B | P1 | 不死的骷髏魔法師進駐不死法師聖壇 | WILD-002A, WILD-006A | REVIEW | 魔法彈、魔力束、亡靈召喚三招；Lv.56～75，擊敗後 120 秒重生；子彈從手掌／砲口畫出。`verify_skeleton_mage.gd` 20/20，其他測試未跑；試玩用 `tools/play_skeleton_mage.cmd`。見 LOG-045、`DEC-339` |
+| WP-009 | P1 | 忍者手里劍投擲八方向專用動作（項目 36） | SK-NIN-HIT-01, WP-004 | REVIEW | 負責人核准的男女 8 向 × 6 格（96 格）已匯入並接上 `SK-NIN-03`（僅第 3、4 格新圖，第 5 格＝第 2 格，第 4 格 0.08 秒離手）；缺圖退回 `attack_<dir>`。`verify_ninja_shuriken_art.gd` 18/18，其他測試未跑；試玩用 `tools/play_ninja_shuriken.cmd`。見 LOG-046、`DEC-340` |
 
 ## 4. 星環新手教學
 

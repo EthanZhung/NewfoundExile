@@ -891,3 +891,21 @@ Git commit 或差異位置（如有）：
   - 依負責人指示，沒有跑全套、截圖或開啟試玩檔；畫面、手感與難度由負責人試玩。
   - 受擊圖已匯入，但沿用現有 BOSS 規則，被打時只閃白，目前不會播放。
   - 沒有測 15 隻小骷髏同場的效能。
+
+## 紀錄 LOG-046｜2026-12-14｜忍者手里劍投擲八方向專用動作匯入與接線（`WP-009`、`DEC-340`）
+
+- 任務 ID：`WP-009`（新增 → `REVIEW`，對應項目 36），依賴 `SK-NIN-HIT-01`、`WP-004`。
+- 修改前狀況：`SK-NIN-03`（`E` 連鎖手里劍）沿用短劍攻擊格 `attack_<dir>`，第 3、4 格沒有投擲姿勢，第 5 格仍帶出短劍前刺收尾。
+- 實作摘要：
+  - 以 `tools/import_armed_sets.py`（`--clip shuriken --durations shuriken=3,2.5,2.5,6,5,5`）自 `素材盤點/忍者手里劍投擲_2026-12-14` 匯入男女 8 方向 × 6 格（共 96 張 640×576 透明 PNG 縮為 110×99），輸出至 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`，不改動既有待機／走路／跳躍／攻擊／死亡圖。
+  - `data/config/weapon_hold_styles.json`：於 `armed_sets.ninja` 註冊 `skill_frames` 合併 `shuriken_<dir>` 動畫。
+  - `data/config/skills_config.json`：`SK-NIN-03` 新增 `"body_clip": "shuriken"`，保留既有的 `hit_times_sec: [0.08]`、`recover_sec: 0.24` 與 `body_frames`（第 4 格於 0.08 秒離手、每格 30/25/25/60/50/50 ms）。
+  - `scripts/skills/skill_executor.gd` 與 `scripts/player.gd`：`play_skill_frames` 支援選用 `body_clip`（缺圖時退回 `attack_<dir>`），`_end_skill_swing` 一併清理殘留狀態，不影響其他職業或技能。
+  - 新增試玩啟動檔 `tools/play_ninja_shuriken.cmd`（呼叫 `play_ninja.cmd`，使用獨立存檔 `playtest_ninja`；未實際雙擊開啟）。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - 依負責人指示僅跑新增短測試 `tools/run_all_checks.ps1 -Only verify_ninja_shuriken_art`：**18 checks, 0 failures**（exit=0），驗證男女 8 方向 96 張圖檔與 110×99 尺寸、影格時間 30/25/25/60/50/50 ms、第 5 格與第 2 格像素完全一致、僅第 3／4 格為新圖、8 方向 `E` 於第 4 格 0.08 秒離手、`Q`/`R` 不誤用、缺圖退回機制。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`：Exit 0，無腳本解析或載入錯誤。
+- 回歸與存檔：存檔格式未改；其他職業與無關技能未改。`tools/verify_warrior_strikes.gd` 的 `body_clip` 清單同步補入 `SK-NIN-03`，依指示未執行。
+- 尚未驗證／風險：
+  - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未實際雙擊開啟 `tools/play_ninja_shuriken.cmd`。
+  - 實際畫面節奏、男女八方向投擲姿勢觀感、移動中施放與裝備非匕首武器時的退回表現留待負責人實機試玩確認。

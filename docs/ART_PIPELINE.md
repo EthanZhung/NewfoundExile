@@ -203,6 +203,7 @@ python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout g
 
 ```powershell
 python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword --clip sweep --durations sweep=6,6,4,4,5,5
+python tools/import_armed_sets.py "素材盤點/忍者手里劍投擲_2026-12-14" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
 ```
 
 持續旋轉的動作（每方向的蓄勢、收劍，加共用的一圈）以 `--whirl` 匯入，震地以 `--slam` 匯入：

@@ -992,13 +992,11 @@ func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: i
 	_begin_timed_swing(dir, hit_sec, end_sec, hit_frame, clip, clip_hit_frame)
 
 ## Body swing of a skill that names the frame for every moment: `keys` = [[sec, frame], ...], played
-## on `clock` until `end_sec`.
-func play_skill_frames(dir: Vector2, end_sec: float, keys: Array, clock: DelayedHit) -> void:
+## on `clock` until `end_sec`. `clip` is the skill's own body animation (falls back to attack_<dir>).
+func play_skill_frames(dir: Vector2, end_sec: float, keys: Array, clock: DelayedHit, clip: String = "") -> void:
 	_jump_timer = 0.0
-	_begin_timed_swing(dir, clock.hit_sec, end_sec, DelayedHit.basic_contact_frame(), "", 0, clock)
+	_begin_timed_swing(dir, clock.hit_sec, end_sec, DelayedHit.basic_contact_frame(), clip, 0, clock, keys)
 	_swing_arc_spawned = true # the skill draws its own slash
-	_skill_swing_keys = keys
-	_show_skill_swing_frame()
 
 ## Fading copy of the body where it stands now.
 func leave_afterimage(tint: Color) -> void:
@@ -1019,7 +1017,7 @@ func leave_afterimage(tint: Color) -> void:
 	tw.tween_property(ghost, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(ghost.queue_free)
 
-func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, blow: DelayedHit = null) -> void:
+func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, blow: DelayedHit = null, keys: Array = []) -> void:
 	_attack_timer = 0.0
 	play_skill_pose(dir)
 	_swing_blow = blow
@@ -1029,7 +1027,7 @@ func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame:
 	_skill_swing_frame = hit_frame
 	_skill_swing_clip = clip
 	_skill_swing_clip_frame = clip_hit_frame
-	_skill_swing_keys = []
+	_skill_swing_keys = keys
 	if _jump_timer <= 0.0:
 		_show_skill_swing_frame()
 
@@ -1076,7 +1074,20 @@ func _show_skill_swing_frame() -> void:
 	if _sprite == null or _sprite.sprite_frames == null:
 		return
 	var clip_anim := "%s_%s" % [_skill_swing_clip, _facing]
-	if _skill_swing_clip != "" and _sprite.sprite_frames.has_animation(clip_anim):
+	var has_clip := _skill_swing_clip != "" and _sprite.sprite_frames.has_animation(clip_anim)
+	if not _skill_swing_keys.is_empty():
+		var key_anim := clip_anim if has_clip else "attack_" + _facing
+		_play_anim(key_anim, 0.0)
+		if _sprite.animation != key_anim:
+			return
+		var key_count := _sprite.sprite_frames.get_frame_count(key_anim)
+		var shown := 0
+		for key: Array in _skill_swing_keys:
+			if _swing_elapsed() >= float(key[0]) - DelayedHit.TIME_EPS:
+				shown = int(key[1])
+		_sprite.set_frame_and_progress(mini(shown, key_count - 1), 0.0)
+		return
+	if has_clip:
 		_play_anim(clip_anim, 0.0)
 		_sprite.set_frame_and_progress(_skill_clip_frame_at(clip_anim, _swing_elapsed()), 0.0)
 		return
@@ -1085,13 +1096,6 @@ func _show_skill_swing_frame() -> void:
 	if _sprite.animation != anim:
 		return
 	var count := _sprite.sprite_frames.get_frame_count(anim)
-	if not _skill_swing_keys.is_empty():
-		var shown := 0
-		for key: Array in _skill_swing_keys:
-			if _swing_elapsed() >= float(key[0]) - DelayedHit.TIME_EPS:
-				shown = int(key[1])
-		_sprite.set_frame_and_progress(mini(shown, count - 1), 0.0)
-		return
 	_sprite.set_frame_and_progress(DelayedHit.swing_frame(_swing_elapsed(), _skill_swing_hit, _swing_duration, _skill_swing_frame, count), 0.0)
 
 ## Frame of a skill clip at `t` seconds. The clip keeps its own frame times, stretched on each side
@@ -1129,6 +1133,9 @@ func _end_skill_swing() -> void:
 	if _skill_swing_hit >= 0.0:
 		_skill_swing_hit = -1.0
 		_swing_blow = null
+		_skill_swing_clip = ""
+		_skill_swing_keys = []
+		_skill_swing_clip_hold = 0.0
 		_sprite.stop() # rewinds, so a basic attack in the same direction starts at frame 0
 
 func _face_dir(dir: Vector2) -> void:

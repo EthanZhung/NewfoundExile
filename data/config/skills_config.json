@@ -300,6 +300,7 @@
         "shape": "projectile_chain",
         "hit_times_sec": [0.08],
         "recover_sec": 0.24,
+        "body_clip": "shuriken",
         "body_frames": [[0.0, 0], [0.03, 1], [0.055, 2], [0.08, 3], [0.14, 4], [0.19, 5]],
         "max_distinct_targets": 2,
         "allow_repeat_target": false
