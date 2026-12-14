@@ -126,8 +126,8 @@ func _validate_enemies(data: Dictionary) -> Array[String]:
 			errors.append("enemies.%s must be an object" % key)
 	if not errors.is_empty():
 		return errors
-	for group: String in ["monsters", "bosses"]:
-		for id: String in data[group]:
+	for group: String in ["monsters", "bosses", "summons"]:
+		for id: String in data.get(group, {}):
 			var def: Variant = data[group][id]
 			if not (def is Dictionary):
 				errors.append("enemies.%s.%s must be an object" % [group, id])

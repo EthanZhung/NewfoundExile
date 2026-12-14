@@ -7,6 +7,7 @@ const Registry = preload("res://scripts/world_registry.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const WildEnemyScript = preload("res://scripts/enemies/wild_enemy.gd")
 const WildBossScript = preload("res://scripts/enemies/wild_boss.gd")
+const SkeletonMageScript = preload("res://scripts/enemies/skeleton_mage.gd")
 
 static func active_encounter(scene_id: String, player_level: int) -> Dictionary:
 	var enc := EnemyDataScript.encounter(scene_id)
@@ -23,7 +24,7 @@ static func spawn_monster(world: Node2D, id: String, level: int, rarity: String,
 	return enemy
 
 static func spawn_boss(world: Node2D, id: String, level: int, pos: Vector2) -> CharacterBody2D:
-	var boss: CharacterBody2D = WildBossScript.new()
+	var boss: CharacterBody2D = (SkeletonMageScript if id == SkeletonMageScript.ID else WildBossScript).new()
 	boss.setup_boss(id, level, pos, world)
 	world.boss_container.add_child(boss)
 	return boss

@@ -62,6 +62,7 @@ $unitScripts = @(
     'tools/verify_skill_vfx.gd',
     'tools/verify_loot_and_auto.gd',
     'tools/verify_wild_monsters.gd',
+    'tools/verify_skeleton_mage.gd',
     'tools/verify_world_map_and_hub.gd',
     'tools/verify_art_paths.gd',
     'tools/verify_scene_art.gd',
