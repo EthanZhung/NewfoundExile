@@ -67,13 +67,13 @@ const ACTIVE_SKILLS: Dictionary = {
 		"desc": "向四周 360° 釋放 6 道穿透風刃法球，壓制包圍的敵人。"
 	},
 	"warrior": {
-		"name": "旋風斬",
-		"cooldown": 4.0,
-		"radius": 108.0,
-		"damage_mult": 1.6,
-		"knockback": 320.0,
-		"accent": "#fb927d",
-		"desc": "揮舞雙手武器施展 360° 迴旋斬擊，對周圍敵人造成 1.6 倍傷害。"
+		"name": "橫掃",
+		"cooldown": 5.0,
+		"radius": 125.0,
+		"damage_mult": 2.0,
+		"knockback": 300.0,
+		"accent": "#f59e0b",
+		"desc": "揮舞雙手武器斬擊前方 135 度，對範圍內敵人造成 2.0 倍傷害。"
 	},
 	"ninja": {
 		"name": "雙重打擊",

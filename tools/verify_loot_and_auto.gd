@@ -407,7 +407,7 @@ func _test_save_roundtrip() -> void:
 	ab.call("set_enabled", true)
 	var saved: Dictionary = player.call("export_account_character", {"name": "t", "job_id": "warrior"})
 	var abs: Dictionary = saved.get("auto_battle", {})
-	_check(not bool(abs.get("enabled", true)) and int(abs.get("settings_version", 0)) == 1, "save stores settings with enabled=false")
+	_check(not bool(abs.get("enabled", true)) and int(abs.get("settings_version", 0)) == 2, "save stores settings with enabled=false")
 	ab.call("load_from_save", abs)
 	_check(is_equal_approx(float(ab.call("get_setting", "auto_potion_hp_threshold")), 0.55) and not bool((ab.get("settings")["rarity_filters"] as Dictionary)["common"]), "settings survive save/load")
 	_check(not bool(ab.get("enabled")), "auto-battle is off after loading")
