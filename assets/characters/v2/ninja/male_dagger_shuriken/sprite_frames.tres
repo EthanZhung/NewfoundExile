@@ -1,0 +1,62 @@
+[gd_resource type="SpriteFrames" load_steps=49 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_s_0.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_s_1.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_s_2.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_s_3.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_s_4.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_s_5.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_se_0.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_se_1.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_se_2.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_se_3.png" id="10"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_se_4.png" id="11"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_se_5.png" id="12"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_e_0.png" id="13"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_e_1.png" id="14"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_e_2.png" id="15"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_e_3.png" id="16"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_e_4.png" id="17"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_e_5.png" id="18"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_ne_0.png" id="19"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_ne_1.png" id="20"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_ne_2.png" id="21"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_ne_3.png" id="22"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_ne_4.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_ne_5.png" id="24"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_n_0.png" id="25"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_n_1.png" id="26"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_n_2.png" id="27"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_n_3.png" id="28"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_n_4.png" id="29"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_n_5.png" id="30"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_nw_0.png" id="31"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_nw_1.png" id="32"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_nw_2.png" id="33"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_nw_3.png" id="34"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_nw_4.png" id="35"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_nw_5.png" id="36"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_w_0.png" id="37"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_w_1.png" id="38"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_w_2.png" id="39"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_w_3.png" id="40"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_w_4.png" id="41"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_w_5.png" id="42"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_sw_0.png" id="43"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_sw_1.png" id="44"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_sw_2.png" id="45"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_sw_3.png" id="46"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_sw_4.png" id="47"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_shuriken/shuriken_sw_5.png" id="48"]
+
+[resource]
+animations = [
+{"frames": [{"duration": 3.0, "texture": ExtResource("1")}, {"duration": 2.5, "texture": ExtResource("2")}, {"duration": 2.5, "texture": ExtResource("3")}, {"duration": 6.0, "texture": ExtResource("4")}, {"duration": 5.0, "texture": ExtResource("5")}, {"duration": 5.0, "texture": ExtResource("6")}], "loop": false, "name": &"shuriken_s", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("7")}, {"duration": 2.5, "texture": ExtResource("8")}, {"duration": 2.5, "texture": ExtResource("9")}, {"duration": 6.0, "texture": ExtResource("10")}, {"duration": 5.0, "texture": ExtResource("11")}, {"duration": 5.0, "texture": ExtResource("12")}], "loop": false, "name": &"shuriken_se", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("13")}, {"duration": 2.5, "texture": ExtResource("14")}, {"duration": 2.5, "texture": ExtResource("15")}, {"duration": 6.0, "texture": ExtResource("16")}, {"duration": 5.0, "texture": ExtResource("17")}, {"duration": 5.0, "texture": ExtResource("18")}], "loop": false, "name": &"shuriken_e", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("19")}, {"duration": 2.5, "texture": ExtResource("20")}, {"duration": 2.5, "texture": ExtResource("21")}, {"duration": 6.0, "texture": ExtResource("22")}, {"duration": 5.0, "texture": ExtResource("23")}, {"duration": 5.0, "texture": ExtResource("24")}], "loop": false, "name": &"shuriken_ne", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("25")}, {"duration": 2.5, "texture": ExtResource("26")}, {"duration": 2.5, "texture": ExtResource("27")}, {"duration": 6.0, "texture": ExtResource("28")}, {"duration": 5.0, "texture": ExtResource("29")}, {"duration": 5.0, "texture": ExtResource("30")}], "loop": false, "name": &"shuriken_n", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("31")}, {"duration": 2.5, "texture": ExtResource("32")}, {"duration": 2.5, "texture": ExtResource("33")}, {"duration": 6.0, "texture": ExtResource("34")}, {"duration": 5.0, "texture": ExtResource("35")}, {"duration": 5.0, "texture": ExtResource("36")}], "loop": false, "name": &"shuriken_nw", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("37")}, {"duration": 2.5, "texture": ExtResource("38")}, {"duration": 2.5, "texture": ExtResource("39")}, {"duration": 6.0, "texture": ExtResource("40")}, {"duration": 5.0, "texture": ExtResource("41")}, {"duration": 5.0, "texture": ExtResource("42")}], "loop": false, "name": &"shuriken_w", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("43")}, {"duration": 2.5, "texture": ExtResource("44")}, {"duration": 2.5, "texture": ExtResource("45")}, {"duration": 6.0, "texture": ExtResource("46")}, {"duration": 5.0, "texture": ExtResource("47")}, {"duration": 5.0, "texture": ExtResource("48")}], "loop": false, "name": &"shuriken_sw", "speed": 100.0}
+]

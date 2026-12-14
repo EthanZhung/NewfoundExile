@@ -593,7 +593,8 @@ func _begin_combo(skill: Dictionary, target: Node2D, dir: Vector2, land: Callabl
 	}
 	var frames: Array = SkillDataScript.get_mech(skill, "body_frames", [])
 	if not frames.is_empty() and player.has_method("play_skill_frames"):
-		player.call("play_skill_frames", dir, recover, frames, clock)
+		var clip := str(SkillDataScript.get_mech(skill, "body_clip", ""))
+		player.call("play_skill_frames", dir, recover, frames, clock, clip)
 
 func _tick_combo(delta: float) -> void:
 	var cb := _combo

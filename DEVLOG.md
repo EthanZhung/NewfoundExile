@@ -44,6 +44,7 @@
 | **COMBAT-HIT-01 — 普攻命中與受擊回饋** | 近戰普攻改成武器碰到敵人才扣血；數字會彈出並往上疊，怪物短暫閃白，加上命中火花 | REVIEW |
 | **SK-WAR-SPIN-01 — 劍士 Q、W 對調與持續旋轉** | 橫掃改為 `Q`、旋風斬改為 `W`；旋風斬按住持續旋轉，最長 10 秒，停止後冷卻 3 秒，換上火焰特效與八方向動作 | REVIEW |
 | **SK-WAR-QUAKE-01 — 震地蓄力砸地** | 震地改為蓄力 1 秒後拳頭砸地才命中，換上男女八方向動作與地裂特效，蓄力時不再顯示範圍圈 | REVIEW |
+| **WP-009 — 忍者手里劍投擲八方向專用動作** | 匯入男女 8 方向 × 6 格（96 格）手里劍投擲圖（僅第 3、4 格為新圖，第 5 格同第 2 格），接上 `E` 連鎖手里劍並於第 4 格 0.08 秒離手 | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -478,3 +479,8 @@
 - **目標**：BOSS 進駐不死法師聖壇，三招各自可辨識、可閃避，死亡或離場後不留任何東西。
 - **主要異動檔案**：新增 `scripts/enemies/{skeleton_mage,skeleton_apprentice,enemy_beam}.gd`、`tools/verify_skeleton_mage.gd`、`tools/play_skeleton_mage.cmd`、兩張怪物圖；修改 `wild_boss.gd`、`wild_enemy.gd`、`enemy_projectile.gd`、`telegraph_overlay.gd`、`enemy_data.gd`、`wild_spawner.gd`、`data/config/enemies_config.json`、`enemy_clips.json`、`tools/import_wild_monsters.py`。
 - **驗證結果**：只跑 `verify_skeleton_mage.gd`，20 項通過；全套與畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-045，規則見 DEC-339。
+
+### 2026-12-14 — WP-009：忍者手里劍投擲八方向專用動作（對應項目 36）
+- **目標**：將負責人核准的男女 8 方向忍者手里劍投擲動作匯入並接上 `SK-NIN-03`（`E` 連鎖手里劍），維持第 4 格於 0.08 秒離手，其他招式與職業不動。
+- **主要異動檔案**：新增 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`（96 張 110×99 PNG 與 `sprite_frames.tres`）、`tools/verify_ninja_shuriken_art.gd`、`tools/play_ninja_shuriken.cmd`；修改 `data/config/weapon_hold_styles.json`、`data/config/skills_config.json`、`scripts/skills/skill_executor.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`、`tools/verify_warrior_strikes.gd`。
+- **驗證結果**：依審查修正後執行 `verify_ninja_shuriken_art.gd`（19/19）與 `verify_warrior_strikes.gd`（181/181）皆通過，Godot 專案載入無腳本錯誤；其餘舊測試與實機畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-046，規則見 DEC-340。
