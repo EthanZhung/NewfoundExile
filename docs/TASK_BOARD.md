@@ -217,6 +217,7 @@ SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前�
 | SK-WAR-SPIN-01 | P1 | 劍士 `Q`、`W` 對調，旋風斬改為按住持續旋轉 | COMBAT-HIT-01 | REVIEW | 負責人核准（`DEC-335`）。火焰特效與男女 8 方向動作已匯入；新增 `verify_warrior_whirlwind.gd`。待負責人實機驗收畫面與手感，見 LOG-041 |
 | SK-WAR-QUAKE-01 | P1 | 劍士震地改為蓄力 1 秒砸地 | SK-WAR-SPIN-01 | REVIEW | 負責人核准（`DEC-336`）。男女 8 方向動作、兩層特效與拳頭接地點已匯入；測試在 `verify_warrior_strikes.gd`。待負責人實機驗收，見 LOG-042 |
 | SK-NIN-HIT-01 | P1 | 忍者四招改為揮到才命中 | SK-WAR-QUAKE-01 | REVIEW | 負責人核准（`DEC-338`），其中兩點待試玩確認。測試在 `verify_ninja_skills.gd`，試玩用 `tools/play_ninja.cmd`。其餘測試未跑，見 LOG-044 |
+| WILD-002B | P1 | 不死的骷髏魔法師進駐不死法師聖壇 | WILD-002A, WILD-006A | REVIEW | 魔法彈、魔力束、亡靈召喚三招；Lv.56～75，擊敗後 120 秒重生；子彈從手掌／砲口畫出。`verify_skeleton_mage.gd` 20/20，其他測試未跑；試玩用 `tools/play_skeleton_mage.cmd`。見 LOG-045、`DEC-339` |
 
 ## 4. 星環新手教學
 

@@ -39,6 +39,7 @@
 | **WILD-002A — 星輝群峰** | 星霧林徑 I、浮空學院外廊 II、不死法師聖壇三張圖相連，從星塔村進入；前兩張有遠程怪物，聖壇的 BOSS 尚未登場 | REVIEW |
 | **WILD-003A — 翡翠森境** | 翡翠草原 I、暗蝕古林 II、狂暴巨熊秘境三張圖相連，從古木庇護所進入；鹿與熊有走動動畫，巨熊是第一隻有自己領地的 BOSS | REVIEW |
 | **WILD-004A～006A — 幽影林地、蒼風草原、齒輪荒原** | 九張野外圖從暮影聚落、風矛前哨、銅輪工坊進入；妖刀幽谷有持妖刀的蒙面刀客，另外兩個 BOSS 場地先開放空場；機器人與黑衣人換上五組動作 | REVIEW |
+| **WILD-002B — 不死的骷髏魔法師** | 不死法師聖壇的 BOSS 登場：空手魔法彈、可閃避的法杖魔力束、亡靈召喚；小骷髏最多 15 隻；怪物子彈改從手掌或砲口畫出 | REVIEW |
 | **SK-WAR-HIT-01／WP-008 — 劍士命中時機與橫掃動作** | 旋風斬、橫掃、震地改為劍揮到時才命中；橫掃改成前方 135 度，並換上男女八方向專用動作 | REVIEW |
 | **COMBAT-HIT-01 — 普攻命中與受擊回饋** | 近戰普攻改成武器碰到敵人才扣血；數字會彈出並往上疊，怪物短暫閃白，加上命中火花 | REVIEW |
 | **SK-WAR-SPIN-01 — 劍士 Q、W 對調與持續旋轉** | 橫掃改為 `Q`、旋風斬改為 `W`；旋風斬按住持續旋轉，最長 10 秒，停止後冷卻 3 秒，換上火焰特效與八方向動作 | REVIEW |
@@ -472,3 +473,8 @@
 - **目標**：`Q`、`E`、`R` 的傷害與動作接觸同步，分身追擊跟著每一段命中。
 - **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_effect.gd`、`scripts/player.gd`、`scripts/combat/hit_feedback.gd`、`hit_numbers.gd`；`data/config/skills_config.json`、`skill_vfx.json`；新增 `tools/verify_ninja_skills.gd`、`tools/play_ninja.{gd,cmd}`。
 - **驗證結果**：只跑 `verify_ninja_skills.gd`，26 項通過；全套與畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-044，規則見 DEC-338。
+
+### 2026-12-14 — WILD-002B：不死的骷髏魔法師
+- **目標**：BOSS 進駐不死法師聖壇，三招各自可辨識、可閃避，死亡或離場後不留任何東西。
+- **主要異動檔案**：新增 `scripts/enemies/{skeleton_mage,skeleton_apprentice,enemy_beam}.gd`、`tools/verify_skeleton_mage.gd`、`tools/play_skeleton_mage.cmd`、兩張怪物圖；修改 `wild_boss.gd`、`wild_enemy.gd`、`enemy_projectile.gd`、`telegraph_overlay.gd`、`enemy_data.gd`、`wild_spawner.gd`、`data/config/enemies_config.json`、`enemy_clips.json`、`tools/import_wild_monsters.py`。
+- **驗證結果**：只跑 `verify_skeleton_mage.gd`，20 項通過；全套與畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-045，規則見 DEC-339。

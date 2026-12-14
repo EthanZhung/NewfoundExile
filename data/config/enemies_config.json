@@ -14,6 +14,7 @@
     "equipment_drop_chance": {"normal": 0.18, "magic": 0.35, "rare": 0.70},
     "monster_drops": {"hp_potion": 0.30, "high_potion": 0.15, "core_shard": 0.20},
     "boss_drops": {"core_shard": 2, "high_potion": 3},
+    "muzzle_settle_px": 90.0,
     "corpse_hold_sec": 0.9,
     "corpse_fade_sec": 0.5
   },
@@ -53,7 +54,19 @@
       "ultimate": {"type": "roar", "damage_mult": 0.0, "knockback": 0.0, "start_range": 190.0, "radius_px": 220.0, "release_sec": 0.6}},
     "boss_cursed_samurai": {"speed": 92.0, "hp_mult": 0.9, "attack_mult": 1.1, "attack_range": 72.0, "windup_sec": 0.55, "recover_sec": 0.4,
       "body_radius": 16.0, "aura": "#ec4899",
-      "ultimate": {"type": "iaido", "damage_mult": 2.2, "knockback": 300.0, "start_range": 300.0, "release_sec": 0.6}}
+      "ultimate": {"type": "iaido", "damage_mult": 2.2, "knockback": 300.0, "start_range": 300.0, "release_sec": 0.6}},
+    "boss_skeleton_mage": {"speed": 74.0, "hp_mult": 1.0, "attack_mult": 1.0, "behavior": "ranged", "attack_range": 230.0, "windup_sec": 0.32, "recover_sec": 0.22,
+      "body_radius": 18.0, "aura": "#38bdf8",
+      "projectile": {"speed": 200.0, "radius": 7.0, "color": "#67e8f9", "damage_mult": 1.0},
+      "beam": {"name": "法杖魔力束", "interval_sec": 8.0, "charge_sec": 1.0, "damage_mult": 2.2, "start_range": 260.0, "length_px": 340.0, "half_width_px": 20.0,
+        "knockback": 300.0, "release_sec": 0.32, "show_sec": 0.28, "color": "#67e8f9"},
+      "ultimate": {"type": "summon", "start_range": 340.0, "release_sec": 0.6, "monster": "apprentice_skeleton", "ring_px": 78.0, "marker_px": 16.0, "marker_color": "#a78bfa",
+        "explosion_mult": 1.0, "explosion_knockback": 220.0}}
+  },
+  "summons": {
+    "apprentice_skeleton": {"name": "學徒小骷髏", "region": "starlight_peaks", "behavior": "ranged", "motion": "walk",
+      "speed": 70.0, "hp_mult": 1.0, "attack_mult": 1.0, "attack_range": 180.0, "attack_interval": 2.4, "windup_sec": 0.45, "recover_sec": 0.3,
+      "projectile": {"speed": 165.0, "radius": 4.5, "color": "#a5b4fc"}}
   },
   "encounters": {
     "dungeon": {
@@ -94,7 +107,16 @@
       "count_per_zone": 4,
       "spawn_min_tiles_from_player": 4
     },
-    "wild_starlight_boss": {"min_player_level": 1, "level_min": 56, "level_max": 75, "monsters": [], "bosses": []},
+    "wild_starlight_boss": {
+      "min_player_level": 1,
+      "level_min": 56,
+      "level_max": 75,
+      "level_spread": 0,
+      "monsters": [],
+      "bosses": ["boss_skeleton_mage"],
+      "boss_respawn_sec": 120,
+      "spawn_min_tiles_from_player": 11
+    },
     "wild_emerald_1": {
       "min_player_level": 1,
       "level_min": 10,

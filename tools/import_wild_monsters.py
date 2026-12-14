@@ -1,15 +1,17 @@
 """Import the wild monsters and bosses from the art library as sprite sheets (WILD-MON-01).
 
-Three kinds of source art:
+Four kinds of source art:
     seq     一般怪/<區域>/<名稱>/<待機|移動|攻擊|受擊|倒下>/01..04.png   640x576, feet at (320, 510)
     sheet   BOSS動畫序列圖/*_動畫4x4.png   rows: move, attack, ultimate, hit + fall
+    caster  <待機與移動|空手魔法彈|法杖魔力束|亡靈召喚|受擊|倒下>/01...png   512x512, robe hem at (256, 457)
     single  one 2048x2048 picture; the game adds hops / lunges in code
 MOVE_STRIPS replaces or adds the walk of a monster: one row of finished frames facing right, with
 the cell size, feet and fps in 走動配置.json next to it.
 
 Output (every monster faces RIGHT; the game mirrors it for the left):
     assets/enemies/wild/<id>.png          grid sheet, one row per animation
-    data/config/enemy_clips.json          GENERATED: cell size, feet position and frames per animation
+    data/config/enemy_clips.json          GENERATED: cell size, feet position and frames per animation;
+                                          "muzzle" = where a shot leaves the picture, in sheet pixels from the feet
 
 HEIGHTS is the idle body height in world pixels (the player is about 59). The sheets are stored at
 the player's own pixel density, so a monster next to the player has pixels of the same size.
@@ -53,6 +55,9 @@ MONSTERS = {
     "rogue_robot": ("seq", "一般怪/齒輪荒原/不受控機器人", 58, True),
     # At 58 px one stride covers exactly what the monster walks at its speed of 108 px/s.
     "masked_assassin": ("seq", "../素材盤點/蒙面黑衣人動畫小樣_2026-12-13_v2", 58, True),
+    # Summoned by the skeleton mage; the wand points left in the source.
+    "apprentice_skeleton": ("single", "一般怪/monster_星輝群峰_學徒小骷髏.png", 46, True),
+    "boss_skeleton_mage": ("caster", "../素材盤點/骷髏魔法師全套動作_2026-12-14", 100, False),
     "boss_gorilla": ("sheet", "BOSS動畫序列圖/boss_赤岩高原_巨大肌肉黑猩猩_動畫4x4.png", 112, False),
     "boss_corrupted_bear": ("sheet", "BOSS動畫序列圖/boss_翡翠森境_受污染的狂暴巨熊_動畫4x4.png", 100, False),
     "boss_cursed_samurai": ("sheet", "BOSS動畫序列圖/boss_幽影林地_持妖刀的蒙面刀客_動畫4x4.png", 92, False),
@@ -64,6 +69,16 @@ FRAME_MS = {
     "rogue_robot": {"idle": [170] * 4, "move": [210, 190, 210, 190], "attack": [250, 250, 80, 180], "hit": HIT_MS, "die": DIE_MS},
     "masked_assassin": {"idle": [170] * 4, "move": [160, 90, 160, 90], "attack": [150, 150, 80, 160], "hit": HIT_MS, "die": DIE_MS},
 }
+FRAME_MS["boss_skeleton_mage"] = {"idle": [220] * 4, "move": [150] * 4, "attack": [140, 180, 80, 140],
+                                  "beam": [220, 300, 120, 200], "die": [160, 200, 550]}
+# Glowing muzzle, palm or crystal at the moment of the shot: source pixels of the third attack frame.
+MUZZLES = {
+    "rogue_robot": {"attack": (149, 343)},
+    "apprentice_skeleton": {"idle": (368, 804)},
+    "boss_skeleton_mage": {"attack": (392, 369), "beam": (387, 371)},
+}
+CASTER_ANIMS = [("idle", "待機與移動", 4), ("move", "待機與移動", 4), ("attack", "空手魔法彈", 4), ("beam", "法杖魔力束", 4),
+                ("ultimate", "亡靈召喚", 4), ("hit", "受擊", 1), ("die", "倒下", 3)]
 MOVE_STRIPS = {
     "corrupted_deer": "走動動畫/翡翠森境/10幀版",
     "corrupted_cub": "走動動畫/翡翠森境/10幀版",
@@ -103,6 +118,10 @@ def top(a: np.ndarray) -> int:
 
 def load_seq(folder: Path) -> dict[str, list[Frame]]:
     return {anim: [(load(folder / name / f"{i:02d}.png"), 320, 510) for i in range(1, 5)] for anim, name in SEQ_ANIMS}
+
+
+def load_caster(folder: Path) -> dict[str, list[Frame]]:
+    return {anim: [(load(folder / name / f"{i:02d}.png"), 256, 457) for i in range(1, n + 1)] for anim, name, n in CASTER_ANIMS}
 
 
 def load_sheet(path: Path) -> dict[str, list[Frame]]:
@@ -186,7 +205,7 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     clips = {}
     for mid, (kind, rel, height, mirror) in MONSTERS.items():
-        anims = {"seq": load_seq, "sheet": load_sheet, "single": load_single}[kind](src / rel)
+        anims = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single}[kind](src / rel)
         idle, _, feet_y = anims["idle"][0]
         scale = height / SPRITE_SCALE / (feet_y - top(idle))
         small = {name: [shrink(f, scale, mirror) for f in fs] for name, fs in anims.items()}
@@ -198,6 +217,9 @@ def main() -> None:
             meta["anims"]["move"]["fps"] = fps
         for name, ms in FRAME_MS.get(mid, {}).items():
             meta["anims"][name]["ms"] = ms
+        for name, (x, y) in MUZZLES.get(mid, {}).items():
+            _, fx, fy = anims[name][0]
+            meta["anims"][name]["muzzle"] = [round((fx - x if mirror else x - fx) * scale, 1), round((y - fy) * scale, 1)]
         sheet.save(OUT_DIR / f"{mid}.png", optimize=True)
         clips[mid] = {"height": height, **meta}
         print(f"{mid:22s} {sheet.size} cell={meta['cell']} feet={meta['feet']}")

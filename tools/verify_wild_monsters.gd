@@ -72,7 +72,7 @@ func _run() -> void:
 func _test_data() -> void:
 	var gc := root.get_node("GameConfig")
 	_check(not gc.is_using_fallback("enemies"), "enemies_config.json loads and validates")
-	_check(EnemyDataScript.monsters().size() == 11 and EnemyDataScript.bosses().size() == 3, "11 monsters and 3 bosses are defined")
+	_check(EnemyDataScript.monsters().size() == 11 and EnemyDataScript.bosses().size() == 4, "11 monsters and 4 bosses are defined")
 	var names := {}
 	for region: Dictionary in gc.get_section("world")["regions"]:
 		for n: String in region["normal_monsters"]:

@@ -234,12 +234,26 @@ func _land_attack() -> void:
 		return
 	var offset := _target.global_position - global_position
 	if is_ranged():
-		var shot := EnemyProjectile.new()
-		var aim := offset.normalized() if offset.length() > 0.1 else _attack_dir
-		shot.setup(self, global_position, aim, definition.get("projectile", {}), _reach * 1.4, world_ref)
-		world_ref.projectile_container.add_child(shot)
+		_shoot(offset)
 	elif offset.length() <= _reach * REACH_SLACK:
 		strike(_target, 1.0, offset.normalized() * 260.0)
+
+func _shoot(offset: Vector2) -> void:
+	var shot := EnemyProjectile.new()
+	var aim := offset.normalized() if offset.length() > 0.1 else _attack_dir
+	if absf(aim.x) > 0.05:
+		_facing_x = signf(aim.x)
+	shot.setup(self, global_position, aim, definition.get("projectile", {}), _reach * 1.4, world_ref,
+		muzzle_offset("attack" if _has_anim("attack") else "idle"))
+	world_ref.projectile_container.add_child(shot)
+
+## Where a shot leaves the picture, relative to the monster: follows its facing and size.
+## The points come from enemy_clips.json ("muzzle"); without one, shots start at the body.
+func muzzle_offset(anim: String) -> Vector2:
+	var point: Array = ((_clip["anims"] as Dictionary).get(anim, {}) as Dictionary).get("muzzle", [])
+	if point.is_empty():
+		return Vector2.ZERO
+	return Vector2(float(point[0]) * _facing_x, float(point[1])) * _scale + Vector2(0, _feet)
 
 func _cancel_actions() -> void:
 	_attack_time = -1.0
@@ -290,6 +304,10 @@ static func _timed_index(ms: Array, sec: float) -> int:
 		index += 1
 	return index
 
+## Share of the wind-up that shows its first frame.
+static func _first_share(ms: Array, fallback: float) -> float:
+	return fallback if ms.is_empty() else float(ms[0]) / (float(ms[0]) + float(ms[1]))
+
 func _hit_pose_sec() -> float:
 	var ms := _frame_ms("hit")
 	return HIT_POSE_SEC if ms.is_empty() else _total_sec(ms)
@@ -307,9 +325,9 @@ func _has_anim(anim: String) -> bool:
 
 ## The strike pose is the third of four frames; it starts exactly when the hit lands.
 func _attack_frame() -> int:
-	if _attack_time < _windup:
-		return 0 if _attack_time < _windup * 0.5 else 1
 	var ms := _frame_ms("attack")
+	if _attack_time < _windup:
+		return 0 if _attack_time < _windup * _first_share(ms, 0.5) else 1
 	var strike := _recover * 0.6 if ms.is_empty() else float(ms[2]) / 1000.0
 	return 2 if _attack_time < _windup + strike else 3
 

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Opens the real game as a Lv.100 fourth-job warrior next to wild monsters, for trying out the skills
 ## by hand. Uses its own save files, so real saves are never touched. Started by play_warrior.cmd.
+## play_skeleton_mage.cmd starts the same thing in the arena of the skeleton mage.
 ##   godot --path . --script res://tools/play_warrior.gd [-- --gender=female --scene=wild_red_rock_1]
 ## Extra keys: F6 = 16 monsters around the player, F7 = male / female, F8 = cannot die (on at the start).
 
@@ -48,7 +49,7 @@ func _run() -> void:
 	await create_timer(1.6).timeout
 	(game.get_node("HUD") as Node).call("close_panels")
 	var open: Vector2 = _player.global_position + Vector2(176, 0) # away from the portal and the panels
-	if bool(_world.call("is_cell_walkable_for_bot", _world.call("world_to_tile", open))):
+	if not _scene.ends_with("_boss") and bool(_world.call("is_cell_walkable_for_bot", _world.call("world_to_tile", open))):
 		_player.call("teleport_to", open)
 	_say(_hint + "　F6 召喚怪物　F7 換性別")
 	print("PLAY ready: %s %s tier %d, scene %s" % [_player.job_id, _player.gender, _player.job_tier, _scene])

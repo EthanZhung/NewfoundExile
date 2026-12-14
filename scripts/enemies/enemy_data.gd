@@ -27,6 +27,10 @@ static func monsters() -> Dictionary:
 static func bosses() -> Dictionary:
 	return _dict(_section("enemies"), "bosses")
 
+## Monsters that only appear when a boss calls them.
+static func summons() -> Dictionary:
+	return _dict(_section("enemies"), "summons")
+
 static func runtime() -> Dictionary:
 	return _dict(_section("enemies"), "runtime")
 
@@ -40,7 +44,7 @@ static func is_boss(id: String) -> bool:
 	return bosses().has(id)
 
 static func definition(id: String) -> Dictionary:
-	return _dict(bosses() if is_boss(id) else monsters(), id)
+	return _dict(bosses() if is_boss(id) else summons() if summons().has(id) else monsters(), id)
 
 ## Boss name, intervals, cooldowns and telegraph times from world_config.json.
 static func boss_spec(id: String) -> Dictionary:
