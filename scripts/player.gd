@@ -311,7 +311,7 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 	var meta: Dictionary = PixelArt.get_character_meta(job_id)
 	var new_frames: SpriteFrames = null
 	if not want_armed.is_empty():
-		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender, str(want_armed.get("skill_frames", "")))
+		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender, want_armed.get("skill_frames", ""))
 	if new_frames == null:
 		want_armed = {}
 		new_frames = PixelArt.get_character_sprite_frames(job_id, gender, want_unarmed)
@@ -554,7 +554,7 @@ func apply_account_character(ch: Dictionary) -> void:
 		"allocated_stats": ch.get("allocated_stats", {}),
 	})
 	equipment_changed.emit(equipment_slots.duplicate(true))
-	auto_battle.load_from_save(ch.get("auto_battle", null))
+	auto_battle.load_from_save(ch.get("auto_battle", null), job_id)
 
 ## LOOT/AUTO: the ground-drop magnet asks before pulling a drop in (auto-pickup filters).
 func allows_loot_magnet(drop: Node) -> bool:
@@ -649,7 +649,7 @@ func reset_cell_tracking() -> void:
 func trigger_jump() -> void:
 	if _is_dead or _jump_timer > 0.0:
 		return
-	if skill_executor != null and skill_executor.is_strike_pending():
+	if skill_executor != null and (skill_executor.is_strike_pending() or skill_executor.is_strike_rooting() or skill_executor.is_spinning()):
 		return
 	_attack_timer = 0.0
 	_swing_timer = 0.0
@@ -794,7 +794,10 @@ func try_use_skill_slot(slot_id: String) -> bool:
 func _reset_engine_skills() -> void:
 	skill_caster.reset_all()
 	if skill_executor != null:
+		var held: Dictionary = skill_executor.get_channel_skill()
 		skill_executor.reset()
+		if not held.is_empty():
+			skill_caster.start_cooldown(held) # a job change stops a held skill like any interruption
 	skill_invincible_timer = 0.0
 	_skill_leaping = false
 
@@ -934,6 +937,8 @@ func _tick_engine_skills(delta: float) -> void:
 		return
 	if ui_modal_open or transition_locked:
 		skill_executor.interrupt_strike() # before the tick, so it cannot land under an opened UI
+		if skill_executor.is_spinning():
+			skill_executor.interrupt("ui")
 	var hold := false
 	var ch_slot := skill_executor.get_channel_slot()
 	if ch_slot != "":
@@ -950,6 +955,13 @@ func apply_enemy_slow(ratio: float, sec: float) -> void:
 	enemy_slow_ratio = clampf(ratio, 0.0, 0.9)
 	enemy_slow_timer = sec
 	_float_message("緩速", Color("#c084fc"), 15)
+
+## A window without focus gets no key release, so a held skill would never stop. Auto-battle holds by
+## itself and goes on.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if skill_executor != null and not skill_hold_override:
+			skill_executor.release_channel()
 
 ## Scene change (called by main before the new map loads): stop multi-frame skills, dismiss summons.
 func on_scene_changing() -> void:
@@ -991,6 +1003,42 @@ func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame:
 	_skill_swing_clip_frame = clip_hit_frame
 	if _jump_timer <= 0.0:
 		_show_skill_swing_frame()
+
+func begin_skill_spin() -> void:
+	_attack_timer = 0.0
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	_jump_timer = 0.0
+	_end_skill_swing()
+	_show_spin_pose(skill_executor.get_spin_pose())
+
+## Fist positions of the slam art shown now ({} when this direction or weapon has no such art).
+func get_slam_fist(skill_id: String) -> Dictionary:
+	if _sprite == null or _sprite.sprite_frames == null or _skill_swing_clip == "" \
+			or not _sprite.sprite_frames.has_animation("%s_%s" % [_skill_swing_clip, _facing]):
+		return {}
+	return SkillVfxScript.get_fist_points(skill_id, gender, _facing)
+
+## Body of a held spin: <clip>ready_<dir> -> <clip>_<dir> for each of the 8 directions ->
+## <clip>end_<dir>. A direction or gender without that art shows the matching moment of the normal
+## sword swing.
+func _show_spin_pose(pose: Dictionary) -> void:
+	if pose.is_empty() or _sprite == null or _sprite.sprite_frames == null:
+		return
+	_facing = str(pose["dir"])
+	var phase := str(pose["phase"])
+	var anim := "%s%s_%s" % [pose["clip"], "" if phase == "spin" else phase, _facing]
+	if _sprite.sprite_frames.has_animation(anim):
+		var n := _sprite.sprite_frames.get_frame_count(anim)
+		_play_anim(anim, 0.0)
+		_sprite.set_frame_and_progress(mini(n - 1, int(float(pose["k"]) * n)), 0.0)
+		return
+	anim = "attack_" + _facing
+	_play_anim(anim, 0.0)
+	if _sprite.animation == anim:
+		var last := _sprite.sprite_frames.get_frame_count(anim) - 1
+		_sprite.set_frame_and_progress(mini(last, {"ready": 1, "spin": DelayedHit.basic_contact_frame(), "end": last}[phase]), 0.0)
 
 func _swing_elapsed() -> float:
 	return _swing_blow.t if _swing_blow != null else _swing_duration - _swing_timer
@@ -1037,9 +1085,9 @@ func _skill_clip_frame_at(anim: String, t: float) -> int:
 			return i
 	return last
 
-## True from the start of a wind-up skill or a melee basic attack to the end of its swing.
+## True from the start of a wind-up skill, held spin or melee basic attack to the end of its swing.
 func is_skill_swinging() -> bool:
-	return _skill_swing_hit >= 0.0 and _swing_timer > 0.0
+	return (skill_executor != null and skill_executor.is_spinning()) or _skill_swing_hit >= 0.0 and _swing_timer > 0.0
 
 func _end_skill_swing() -> void:
 	if _skill_swing_hit >= 0.0:
@@ -1927,6 +1975,9 @@ func _physics_process(delta: float) -> void:
 	_hand_bob_time += delta * (13.0 if is_sprinting else (9.5 if is_moving else 4.0))
 
 	if _swing_timer > 0.0:
+		if move_dir.length() > 0.1 and skill_executor != null and skill_executor.is_strike_recovering():
+			_end_skill_swing() # walk instead of sliding while getting up
+			_swing_timer = 0.0
 		_swing_timer = maxf(0.0, _swing_timer - delta)
 		if _swing_timer <= 0.0:
 			_swing_uses_body_attack = false
@@ -1939,7 +1990,9 @@ func _physics_process(delta: float) -> void:
 		_refresh_held_tool()
 
 	# Update 8-direction facing & play matching character animation
-	if _jump_timer > 0.0:
+	if skill_executor != null and skill_executor.is_spinning():
+		_show_spin_pose(skill_executor.get_spin_pose())
+	elif _jump_timer > 0.0:
 		if is_moving:
 			_facing = _vec_to_dir8_sticky(facing_vec, _facing)
 		_play_anim("jump_" + _facing, 1.0)

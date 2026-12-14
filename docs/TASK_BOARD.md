@@ -211,6 +211,8 @@ SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前�
 | SK-WAR-HIT-01 | P1 | 劍士旋風斬、橫掃、震地改為揮到時命中，橫掃改 135 度 | SK-WER-01, SK-QB-01 | REVIEW | 負責人核准（`DEC-333`）。三招分別於 0.08／0.12／0.24 秒命中；地面提示、特效亮峰與傷害同一時刻、同一中心；中斷不補傷害。新增 `verify_warrior_strikes.gd`。待負責人實機手感驗收，見 LOG-038 |
 | WP-008 | P1 | 劍士橫掃八方向專用動作 | SK-WAR-HIT-01 | REVIEW | 負責人核准的男女 8 向 × 6 格已匯入，只有橫掃使用；缺圖時退回揮劍動作。待負責人實機目視，見 LOG-039 |
 | COMBAT-HIT-01 | P1 | 近戰普攻改為碰到才命中，並加強受擊回饋（數字、閃白、命中火花） | SK-WAR-HIT-01 | REVIEW | 負責人核准（`DEC-334`）。玩家與 AI 隊友的近戰普攻在接觸影格結算；新增 `verify_basic_attacks.gd`。待負責人實機手感驗收，見 LOG-040 |
+| SK-WAR-SPIN-01 | P1 | 劍士 `Q`、`W` 對調，旋風斬改為按住持續旋轉 | COMBAT-HIT-01 | REVIEW | 負責人核准（`DEC-335`）。火焰特效與男女 8 方向動作已匯入；新增 `verify_warrior_whirlwind.gd`。待負責人實機驗收畫面與手感，見 LOG-041 |
+| SK-WAR-QUAKE-01 | P1 | 劍士震地改為蓄力 1 秒砸地 | SK-WAR-SPIN-01 | REVIEW | 負責人核准（`DEC-336`）。男女 8 方向動作、兩層特效與拳頭接地點已匯入；測試在 `verify_warrior_strikes.gd`。待負責人實機驗收，見 LOG-042 |
 
 ## 4. 星環新手教學
 

@@ -157,8 +157,13 @@ static func sanitize_job_state(job_id: String, job_tier: int, unlocked_skills: A
 		}
 	var clamped_tier := clampi(job_tier if job_tier > 0 else 1, 1, MAX_TIER)
 	var merged := expected_unlocked_skills(norm, clamped_tier, override_cfg)
+	# A saved skill that now belongs to a later advancement of this job is dropped (DEC-335 swapped
+	# two warrior skills); it comes back with that advancement.
+	var later: Array[String] = []
+	for t in range(clamped_tier + 1, MAX_TIER + 1):
+		later.append(get_skill_for_tier(norm, t, override_cfg))
 	for entry in unlocked_skills:
-		if entry is String:
+		if entry is String and not later.has(str(entry).strip_edges()):
 			_append_unique(merged, str(entry))
 	return {
 		"job_id": norm,

@@ -24,11 +24,12 @@ extends Node
 
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const JobSystemScript = preload("res://scripts/core/job_system.gd")
 
 signal enabled_changed(enabled: bool)
 signal settings_changed(settings: Dictionary)
 
-const SETTINGS_VERSION := 1
+const SETTINGS_VERSION := 2 # 2: the warrior skills on Q and W changed places (DEC-335)
 const SLOTS: Array[String] = ["Q", "W", "E", "R"]
 const NON_EQUIPMENT_KEYS: Array[String] = ["gold", "potion", "enhancement_stone", "reforge_stone", "magnifier", "atlas", "other"]
 
@@ -131,10 +132,17 @@ static func merge_settings(base: Dictionary, src: Dictionary) -> Dictionary:
 
 ## Saved character data -> settings. Saves written before AUTO existed carry the old all-off
 ## placeholder without settings_version; those fall back to the config defaults.
-func load_from_save(raw: Variant) -> void:
+## In a version 1 warrior save the Q / W checkboxes move along with their skills, once.
+func load_from_save(raw: Variant, job_id: String = "") -> void:
 	var base := default_settings()
-	if raw is Dictionary and int((raw as Dictionary).get("settings_version", 0)) >= 1:
+	var version := int((raw as Dictionary).get("settings_version", 0)) if raw is Dictionary else 0
+	if version >= 1:
 		settings = merge_settings(base, raw as Dictionary)
+		if version < 2 and job_id == "warrior":
+			var flags: Dictionary = settings["skill_slots"]
+			var old_q: bool = flags["Q"]
+			flags["Q"] = flags["W"]
+			flags["W"] = old_q
 	else:
 		settings = base
 	settings["enabled"] = false
@@ -381,8 +389,14 @@ func _tick_combat(delta: float) -> void:
 			player.call("command_attack_target", tgt)
 	if bool(settings.get("auto_skill_enabled", true)):
 		_tick_skills(tgt, delta)
+	else:
+		_stop_channel_hold() # switched off during a held skill: let go of it
 
 func _skill_reach(skill: Dictionary) -> float:
+	# A slow skill may ask for close targets, so that none can walk out of its radius in time.
+	var near := SkillDataScript.get_mech_float(skill, "auto_range_px", 0.0)
+	if near > 0.0:
+		return near / 0.95 # the caller keeps a 5 % margin
 	var rng := float(skill.get("range_px", 0.0))
 	if rng <= 0.0:
 		rng = float(skill.get("radius_px", 0.0))
@@ -395,7 +409,7 @@ func _tick_skills(tgt: Node2D, delta: float) -> void:
 	if executor != null and str(executor.call("get_channel_slot")) != "":
 		_channel_time += delta
 		player.set("skill_aim_override", tgt.global_position)
-		var keep := _channel_time < float(settings.get("channel_max_sec", 3.0))
+		var keep := _keep_spinning(executor, tgt) if bool(executor.call("is_spinning")) else _channel_time < float(settings.get("channel_max_sec", 3.0))
 		player.set("skill_hold_override", keep)
 		_holding_channel = keep
 		return
@@ -405,18 +419,15 @@ func _tick_skills(tgt: Node2D, delta: float) -> void:
 	var caster: Variant = player.get("skill_caster")
 	if caster == null:
 		return
-	var slot_flags: Dictionary = settings.get("skill_slots", {}) as Dictionary
-	for slot_v: Variant in settings.get("skill_priority", SLOTS):
+	# A job may set its own order: the warrior's held spin blocks the rest, so it comes last.
+	var order: Array = settings.get("skill_priority", SLOTS)
+	var job_order: Variant = JobSystemScript.get_job_data(str(player.get("job_id"))).get("auto_skill_priority", null)
+	if job_order is Array and not (job_order as Array).is_empty():
+		order = job_order
+	for slot_v: Variant in order:
 		var slot := str(slot_v)
-		if not bool(slot_flags.get(slot, true)):
-			continue
-		if slot == "Q" and player.has_method("uses_engine_q") and not bool(player.call("uses_engine_q")):
-			continue
-		var sid := str(player.call("get_engine_skill_id", slot))
-		if sid.is_empty():
-			continue
-		var skill := SkillDataScript.get_skill(sid)
-		if skill.is_empty() or dist > _skill_reach(skill) * 0.95:
+		var skill := _usable_skill(slot, dist)
+		if skill.is_empty():
 			continue
 		var chk: Dictionary = caster.call("check_cast", skill, player.call("get_skill_cast_context", skill))
 		if not bool(chk.get("ok", false)):
@@ -431,6 +442,43 @@ func _tick_skills(tgt: Node2D, delta: float) -> void:
 			player.set("skill_aim_override", Vector2.INF)
 		if ok:
 			return # one skill per frame; the shared cast lock spaces the rest
+
+## Skill of `slot` if it is ticked in the settings and reaches a target at `dist`, else {}.
+func _usable_skill(slot: String, dist: float) -> Dictionary:
+	if not bool((settings.get("skill_slots", {}) as Dictionary).get(slot, true)):
+		return {}
+	if slot == "Q" and player.has_method("uses_engine_q") and not bool(player.call("uses_engine_q")):
+		return {}
+	var sid := str(player.call("get_engine_skill_id", slot))
+	if sid.is_empty():
+		return {}
+	var skill := SkillDataScript.get_skill(sid)
+	return {} if skill.is_empty() or dist > _skill_reach(skill) * 0.95 else skill
+
+## Turning on costs all other attacks, so the key is held only against a group of normal monsters and
+## until a stronger skill is ready. Letting go during the first lap still finishes that lap.
+func _keep_spinning(executor: Object, tgt: Node2D) -> bool:
+	var spin: Dictionary = executor.call("get_channel_skill")
+	if spin.is_empty() or tgt.is_in_group("bosses"):
+		return false
+	if int(executor.call("count_spin_targets")) < int(SkillDataScript.get_mech_float(spin, "auto_hold_min_targets", 3.0)):
+		return false
+	var caster: Object = player.get("skill_caster")
+	var own_slot := str(executor.call("get_channel_slot"))
+	var dist := player.global_position.distance_to(tgt.global_position)
+	for slot: String in SLOTS:
+		var skill := _usable_skill(slot, dist)
+		if slot == own_slot:
+			if skill.is_empty(): # unticked meanwhile
+				return false
+			continue
+		if skill.is_empty() or float(caster.call("get_cooldown_remaining", str(skill["id"]))) > 0.0:
+			continue
+		# "busy" is the spin itself; unlock and weapon were checked before it.
+		var chk: Dictionary = caster.call("check_cast", skill, player.call("get_skill_cast_context", skill))
+		if bool(chk.get("ok", false)) or str(chk.get("reason", "")) == "busy":
+			return false
+	return true
 
 # --- pickup ----------------------------------------------------------------------------------
 

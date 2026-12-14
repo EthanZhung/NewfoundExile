@@ -715,11 +715,13 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 ## WP-004: armed animation set (weapon drawn into the body art). path_fmt takes
 ## the gender via %s. Returns null when the resource is missing. WP-008: the clips of
 ## skill_fmt (one skill's own body animation) are added when that art exists.
-func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmt: String = "") -> SpriteFrames:
+func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmts: Variant = "") -> SpriteFrames:
 	var norm_gender := "female" if gender == "female" else "male"
 	var path := path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt
-	var skill_path := skill_fmt % norm_gender if skill_fmt.contains("%s") else skill_fmt
-	var key := "armed|%s|%s" % [path, skill_path]
+	var skill_paths := PackedStringArray()
+	for fmt: Variant in (skill_fmts if skill_fmts is Array else [skill_fmts]):
+		skill_paths.append(str(fmt) % norm_gender if str(fmt).contains("%s") else str(fmt))
+	var key := "armed|%s|%s" % [path, ",".join(skill_paths)]
 	if _char_frames_cache.has(key):
 		return _char_frames_cache[key]
 	if not ResourceLoader.exists(path):
@@ -727,10 +729,11 @@ func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fm
 	var loaded := load(path)
 	if not (loaded is SpriteFrames):
 		return null
-	if skill_path != "" and ResourceLoader.exists(skill_path):
-		var extra := load(skill_path) as SpriteFrames
-		if extra != null:
-			_add_sprite_clips(loaded as SpriteFrames, extra)
+	for skill_path: String in skill_paths:
+		if skill_path != "" and ResourceLoader.exists(skill_path):
+			var extra := load(skill_path) as SpriteFrames
+			if extra != null:
+				_add_sprite_clips(loaded as SpriteFrames, extra)
 	_char_frames_cache[key] = loaded
 	return loaded
 

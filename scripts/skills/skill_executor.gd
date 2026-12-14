@@ -22,6 +22,15 @@ const ENEMY_BODY_RADIUS := 12.0
 ## with mechanics.point_blank_px).
 const ARC_POINT_BLANK_PX := 6.0
 const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
+const TIME_EPS := 0.0001
+## Turning order of a held spin, as drawn: counter-clockwise on screen.
+const SPIN_DIRS: Array[String] = ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
+## First frames of the parts of a spin clip (tools/import_layered_vfx.py); start and tail hold two
+## frames per direction.
+const SPIN_ART_START := 0
+const SPIN_ART_LOOP := 16
+const SPIN_ART_TAIL := 24
+const SPIN_TAIL_FRAME_SEC := 0.04
 const SUMMON_KINDS := {"SK-MEC-03": "mechanist_bot", "SK-DRU-04": "druid_archangel"}
 
 var player: Node2D
@@ -31,6 +40,9 @@ var caster: RefCounted
 var _leap: Dictionary = {}
 var _charge: Dictionary = {}
 var _channel: Dictionary = {}
+## Recovery after a held spin: {"t", "dur", "dir", "skill", "arts"} ({} = none).
+var _spin_end: Dictionary = {}
+var _spin_overshoot: float = 0.0
 ## Melee area skill between its cast and the end of its recovery, see _begin_strike().
 var _strike: Dictionary = {}
 ## Basic melee attack that has not landed yet. Separate from `_strike`: a skill cast right after the
@@ -219,16 +231,31 @@ func is_leaping() -> bool:
 	return not _leap.is_empty()
 
 func locks_movement() -> bool:
-	return is_charging() or is_channeling() or is_leaping() \
-		or (is_strike_pending() and bool(_strike["root"]))
+	return is_charging() or (is_channeling() and not _channel.has("spin")) or is_leaping() \
+		or is_strike_rooting()
 
 ## True from the cast until the damage of a wind-up strike lands.
 func is_strike_pending() -> bool:
 	return not _strike.is_empty() and (_strike["blow"] as DelayedHit).is_pending()
 
-## True while a strike does not allow the next basic attack or skill yet.
+## True from the cast of a held spin to the end of its recovery. The player can walk meanwhile.
+func is_spinning() -> bool:
+	return _channel.has("spin") or not _spin_end.is_empty()
+
+## True while a strike or spin does not allow the next basic attack or skill yet.
 func strike_locks_actions() -> bool:
-	return not _strike.is_empty() and not (_strike["blow"] as DelayedHit).reached(float(_strike["unlock_sec"]))
+	return is_spinning() or not _strike.is_empty() and not _strike_unlocked()
+
+func _strike_unlocked() -> bool:
+	return (_strike["blow"] as DelayedHit).reached(float(_strike["unlock_sec"]))
+
+## True from the cast of a rooting strike until its unlock time.
+func is_strike_rooting() -> bool:
+	return not _strike.is_empty() and bool(_strike["root"]) and not _strike_unlocked()
+
+## True while a rooting strike only gets back up: walking away may cut the rest of the swing short.
+func is_strike_recovering() -> bool:
+	return not _strike.is_empty() and bool(_strike["root"]) and _strike_unlocked()
 
 # ---------------------------------------------------------------------------------------------
 # Damage helpers
@@ -352,6 +379,8 @@ func execute(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 			return _cast_tornado(skill, aim_world, col)
 		"hold_channel_line":
 			return _cast_channel(skill, aim_world, col)
+		"hold_spin":
+			return _cast_spin(skill, col)
 		"ranged_projectile":
 			return _cast_ranged(skill, aim_world, col)
 		"lob_aoe":
@@ -388,12 +417,13 @@ func _cast_arc_front(skill: Dictionary, aim_world: Vector2, col: Color) -> Dicti
 
 ## Melee area skill whose damage lands at mechanics.hit_sec after the cast (0 = at once). The aim
 ## is locked here; the centre is wherever the player stands when it lands. Other mechanics keys:
-## recover_sec (end of the swing), action_unlock_sec (next attack / skill allowed), root_until_hit,
+## recover_sec (end of the swing), action_unlock_sec (next attack / skill allowed), root_until_unlock
+## (no walking before that either), quiet_windup (no range hint before the hit),
 ## anim_hit_frame (frame of the normal attack swing shown at the hit), body_clip and
 ## body_clip_hit_frame (the skill's own body animation, used when the character art has it),
 ## body_clip_hit_hold_sec (how long that hit frame stays, taken from the rest of the swing).
 func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float, col: Color) -> Dictionary:
-	var root := bool(SkillDataScript.get_mech(skill, "root_until_hit", false))
+	var root := bool(SkillDataScript.get_mech(skill, "root_until_unlock", false))
 	if root and is_leaping(): # the leap would carry the rooted player along
 		return {"ok": false, "reason": "leaping", "message": "【%s】落地後才能施放" % str(skill.get("name", ""))}
 	_drop_strike()
@@ -402,6 +432,11 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 	var r := float(skill.get("radius_px", 100.0))
 	var origin := player.global_position
 	var art := play_art(str(skill["id"]), "once", origin, {"size": r, "dir": dir, "follow": player, "hit_times": [hit_sec], "clip_arc_deg": arc})
+	var slam: Array[Node2D] = []
+	for layer: String in ["slam_back", "slam_front"]:
+		var part := play_art(str(skill["id"]), layer, origin, {"follow": player})
+		if part != null:
+			slam.append(part)
 	var hint := spawn_effect("strike", origin, {
 		"color": col,
 		"radius": r,
@@ -411,12 +446,12 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 		"cone_dir": dir,
 		"cone_half_angle": deg_to_rad(arc * 0.5),
 		"follow_ref": weakref(player),
-		"strength": _strength(art),
-		"outline": float(SkillVfxScript.get_layout(str(skill["id"]), "once").get("hint_outline", 0.0)),
+		"strength": _strength(art if slam.is_empty() else slam[0]),
+		"quiet": bool(SkillDataScript.get_mech(skill, "quiet_windup", false)),
 	})
 	_strike = {
 		"attack": player.call("snapshot_attack"), # the hit uses the stats of the key press
-		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "hint": hint,
+		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "slam": slam, "hint": hint, "fist": {},
 		"blow": DelayedHit.start(hit_sec, _land_strike), "recover_sec": recover,
 		"unlock_sec": clampf(SkillDataScript.get_mech_float(skill, "action_unlock_sec", recover), hit_sec, recover),
 		"root": root,
@@ -425,6 +460,9 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 		player.call("play_skill_swing", dir, hit_sec, recover, int(SkillDataScript.get_mech_float(skill, "anim_hit_frame", 3.0)), \
 			str(SkillDataScript.get_mech(skill, "body_clip", "")), int(SkillDataScript.get_mech_float(skill, "body_clip_hit_frame", 0.0)), \
 			SkillDataScript.get_mech_float(skill, "body_clip_hit_hold_sec", 0.0))
+	if not slam.is_empty():
+		_strike["fist"] = player.call("get_slam_fist", str(skill["id"])) if player.has_method("get_slam_fist") else {}
+		_show_slam()
 	var msg := _announce(skill, col, "！")
 	if hit_sec <= 0.0:
 		(_strike["blow"] as DelayedHit).settle()
@@ -432,9 +470,23 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 
 func _tick_strike(delta: float) -> void:
 	(_strike["blow"] as DelayedHit).tick(delta)
+	if is_strike_pending():
+		_show_slam()
 	# The hit itself may end the strike (a kill that changes scene or resets the player).
 	if not _strike.is_empty() and (_strike["blow"] as DelayedHit).reached(float(_strike["recover_sec"])):
 		_strike = {}
+
+## The two layers of a ground slam run on the clock of the strike while it charges, with the sparks
+## on the fist. At the hit _land_strike() pins them to the ground and they play on by themselves.
+func _show_slam() -> void:
+	var charge: Array = (_strike["fist"] as Dictionary).get("charge", [])
+	for art: Variant in _strike["slam"]:
+		if not is_instance_valid(art):
+			continue
+		var f := int(art.call("frame_at", (_strike["blow"] as DelayedHit).t))
+		art.set("follow_offset", SkillVfxScript._vec(charge[f]) if f < charge.size() else Vector2.ZERO)
+		art.call("_follow_target")
+		art.call("show_frame", f)
 
 func _land_strike() -> void:
 	var st := _strike
@@ -444,6 +496,10 @@ func _land_strike() -> void:
 		st["hint"].call("strike", origin)
 	if is_instance_valid(st["art"]):
 		st["art"].call("pin", origin)
+	for art: Variant in st["slam"]:
+		if is_instance_valid(art):
+			art.call("pin", origin + SkillVfxScript._vec((st["fist"] as Dictionary).get("hit", [0, 0])))
+			art.call("play_from", (st["blow"] as DelayedHit).hit_sec)
 	var r := float(skill.get("radius_px", 100.0))
 	var targets: Array[Node2D]
 	if float(st["arc"]) < 360.0:
@@ -460,9 +516,9 @@ func _drop_strike() -> bool:
 	_strike = {}
 	if st.is_empty() or not (st["blow"] as DelayedHit).cancel():
 		return false
-	for key: String in ["hint", "art"]:
-		if is_instance_valid(st[key]):
-			(st[key] as Node).queue_free()
+	for node: Variant in [st["hint"], st["art"]] + (st["slam"] as Array):
+		if is_instance_valid(node):
+			(node as Node).queue_free()
 	return true
 
 ## Basic melee attack: `land` deals the damage `hit_sec` after the swing started. A swing that starts
@@ -769,12 +825,191 @@ func stop_channel(reason: String = "release") -> void:
 	if _channel.is_empty():
 		return
 	var skill: Dictionary = _channel["skill"]
+	if _channel.has("spin"):
+		_stop_spin(reason)
+		return
 	var stabs := int(_channel["stabs"])
 	_channel = {}
 	caster.call("end_busy")
 	caster.call("resolve_pending", skill, "release")
 	if reason == "release" or reason == "max":
 		player.emit_signal("status_message", "【%s】結束，共刺擊 %d 次" % [str(skill.get("name", "")), stabs])
+
+## The key counts as released from now on, even if it is still held (window lost its focus).
+func release_channel() -> void:
+	if not _channel.is_empty():
+		_channel["released"] = true
+
+# ---------------------------------------------------------------------------------------------
+# Warrior W: hold to keep spinning (DEC-335). Same hold / release / cooldown path as the channel
+# above. Every time below is derived from one clock, so laps never drift with the frame rate.
+#   tick_interval_sec = one lap, max_channel_sec = longest hold (wind-up included)
+#   mechanics: windup_sec, recover_sec, repeat_damage_mult / repeat_knockback_px (from lap 2 on)
+# ---------------------------------------------------------------------------------------------
+
+func _cast_spin(skill: Dictionary, col: Color) -> Dictionary:
+	if is_leaping(): # the leap moves the player and ends in its own hit
+		return {"ok": false, "reason": "leaping", "message": "【%s】落地後才能施放" % str(skill.get("name", ""))}
+	var v: Vector2 = player.call("_facing_vector")
+	var sid := str(skill["id"])
+	var r := float(skill.get("radius_px", 108.0))
+	var lap := maxf(0.08, float(skill.get("tick_interval_sec", 0.32)))
+	var arts: Array[Node2D] = []
+	for layer: String in ["spin_back", "spin_front"]:
+		var art := play_art(sid, layer, player.global_position, {"follow": player, "loop": true})
+		if art != null:
+			art.call("show_frame", -1) # from the first lap on
+			arts.append(art)
+	var hint := spawn_effect("strike", player.global_position, {
+		"color": col, "radius": r, "delay": 0.1, "flash_shape": "ring", "follow_ref": weakref(player),
+		"strength": _strength(null if arts.is_empty() else arts[0]),
+	})
+	_drop_spin_end()
+	_channel = {
+		"skill": skill, "spin": true, "t": 0.0, "end": -1.0, "released": false,
+		"windup": SkillDataScript.get_mech_float(skill, "windup_sec", 0.1), "lap_sec": lap,
+		"start": posmod(roundi((90.0 - rad_to_deg(v.angle())) / 45.0), 8), # index in SPIN_DIRS
+		"attack": player.call("snapshot_attack"), # the whole spin uses the stats of the key press
+		"lap": 0, "lap_hits": {}, "landed": 0, "arts": arts, "hint": hint,
+	}
+	caster.call("begin_busy", sid, "channeling")
+	if player.has_method("begin_skill_spin"):
+		player.call("begin_skill_spin")
+	return {"ok": true, "message": _announce(skill, col, "按住持續旋轉，放開停止")}
+
+func _tick_spin(delta: float, hold_pressed: bool) -> void:
+	var ch := _channel
+	var windup := float(ch["windup"])
+	var lap_sec := float(ch["lap_sec"])
+	var longest := float((ch["skill"] as Dictionary).get("max_channel_sec", 10.0))
+	var from := float(ch["t"])
+	if not hold_pressed:
+		ch["released"] = true
+	if bool(ch["released"]) and float(ch["end"]) < 0.0:
+		# Finish the turn to the next of the 8 directions, but at least one full lap.
+		var step := lap_sec / SPIN_DIRS.size()
+		ch["end"] = windup + maxf(lap_sec, ceilf((from - windup) / step - TIME_EPS) * step)
+	var end := minf(float(ch["end"]), longest) if float(ch["end"]) >= 0.0 else longest
+	var to := minf(from + delta, end)
+	ch["t"] = to
+	var s := maxf(0.0, from - windup)
+	var s_end := to - windup
+	while s < s_end - 0.000001:
+		if s >= (int(ch["lap"]) + 1) * lap_sec - 0.000001:
+			ch["lap"] = int(ch["lap"]) + 1
+			(ch["lap_hits"] as Dictionary).clear()
+		var lap_start := int(ch["lap"]) * lap_sec
+		var upto := minf(s_end, lap_start + lap_sec)
+		_spin_hits(ch, (s - lap_start) / lap_sec * 360.0, (upto - lap_start) / lap_sec * 360.0)
+		if _channel != ch: # a hit ended the spin (a kill that changed scene or reset the player)
+			return
+		s = upto
+	if s_end > -TIME_EPS:
+		var step := int(maxf(0.0, s_end) / lap_sec * SPIN_DIRS.size() + 0.001)
+		var dir := (int(ch["start"]) + step) % SPIN_DIRS.size()
+		_show_spin_art(ch["arts"], SPIN_ART_START + dir * 2 + step if step < 2 else SPIN_ART_LOOP + dir)
+	if from + delta >= end - TIME_EPS:
+		_spin_overshoot = maxf(0.0, from + delta - end)
+		stop_channel("release" if bool(ch["released"]) else "max")
+
+static func _show_spin_art(arts: Array, frame: int) -> void:
+	for art: Variant in arts:
+		if is_instance_valid(art):
+			art.call("show_frame", frame)
+
+static func _free_spin_art(arts: Array) -> void:
+	for art: Variant in arts:
+		if is_instance_valid(art):
+			(art as Node).queue_free()
+	arts.clear()
+
+func _tick_spin_end(delta: float) -> void:
+	_spin_end["t"] = float(_spin_end["t"]) + delta
+	if float(_spin_end["t"]) >= float(_spin_end["dur"]) - TIME_EPS:
+		_drop_spin_end()
+	else:
+		_show_spin_tail()
+
+## The flame dies down at the last direction: two frames, then nothing for the rest of the recovery.
+func _show_spin_tail() -> void:
+	var k := int(float(_spin_end["t"]) / SPIN_TAIL_FRAME_SEC + 0.001)
+	_show_spin_art(_spin_end["arts"], SPIN_ART_TAIL + SPIN_DIRS.find(str(_spin_end["dir"])) * 2 + k if k < 2 else -1)
+
+func _drop_spin_end() -> void:
+	if not _spin_end.is_empty():
+		_free_spin_art(_spin_end["arts"])
+	_spin_end = {}
+
+## Hits every enemy the sword passed while turning from `a0` to `a1` degrees of this lap. The drawn
+## frame covers 22.5 degrees on both sides of its direction, so the lap starts half a frame early.
+func _spin_hits(ch: Dictionary, a0: float, a1: float) -> void:
+	var skill: Dictionary = ch["skill"]
+	var first := int(ch["lap"]) == 0
+	var mult := float(skill["damage_mult"])
+	var force := SkillDataScript.get_mech_float(skill, "knockback_px", 320.0)
+	if not first:
+		mult = SkillDataScript.get_mech_float(skill, "repeat_damage_mult", mult)
+		force = SkillDataScript.get_mech_float(skill, "repeat_knockback_px", force)
+	var done: Dictionary = ch["lap_hits"]
+	var origin := player.global_position
+	for e: Node2D in enemies_in_circle(origin, float(skill.get("radius_px", 108.0))):
+		var id := e.get_instance_id()
+		if done.has(id) or not is_valid_enemy(e):
+			continue
+		var to_e := e.global_position - origin
+		var at := fposmod(90.0 - rad_to_deg(to_e.angle()) - int(ch["start"]) * 45.0 + 22.5, 360.0) if to_e.length() > 1.0 else 0.0
+		# One drawn frame of slack catches an enemy that slipped past the sword between two steps.
+		if at > a1 or at < a0 - 45.0:
+			continue
+		done[id] = true # before the damage, so one lap can never count twice
+		if _landed(hit(e, mult, ch["attack"], to_e.normalized() if to_e.length() > 1.0 else Vector2.ZERO, force)):
+			ch["landed"] = int(ch["landed"]) + 1
+		if _channel != ch:
+			return
+
+func _stop_spin(reason: String) -> void:
+	var ch := _channel
+	var skill: Dictionary = ch["skill"]
+	_channel = {}
+	if is_instance_valid(ch["hint"]):
+		(ch["hint"] as Node).queue_free()
+	caster.call("end_busy")
+	caster.call("resolve_pending", skill, "release")
+	if reason == "release" or reason == "max":
+		_spin_end = {"t": _spin_overshoot, "dur": SkillDataScript.get_mech_float(skill, "recover_sec", 0.14), "dir": _spin_dir(ch), "skill": skill, "arts": ch["arts"]}
+		_show_spin_tail()
+		player.emit_signal("status_message", "【%s】結束，命中 %d 次" % [str(skill.get("name", "")), int(ch["landed"])])
+		return
+	_free_spin_art(ch["arts"])
+	if is_instance_valid(player):
+		player.emit_signal("status_message", "【%s】被中斷" % str(skill.get("name", "")))
+
+static func _spin_dir(ch: Dictionary) -> String:
+	var turned := maxf(0.0, float(ch["t"]) - float(ch["windup"])) / float(ch["lap_sec"]) * SPIN_DIRS.size()
+	return SPIN_DIRS[(int(ch["start"]) + int(turned + 0.001)) % SPIN_DIRS.size()]
+
+## What the body shows during a spin ({} = no spin): phase "ready" | "spin" | "end", the direction,
+## progress 0..1 of the phase and the skill's body clip.
+func get_spin_pose() -> Dictionary:
+	if _channel.has("spin"):
+		var t := float(_channel["t"])
+		var windup := float(_channel["windup"])
+		var clip := str(SkillDataScript.get_mech(_channel["skill"], "body_clip", ""))
+		if t < windup - TIME_EPS:
+			return {"phase": "ready", "dir": _spin_dir(_channel), "k": t / windup, "clip": clip}
+		return {"phase": "spin", "dir": _spin_dir(_channel), "k": 0.0, "clip": clip}
+	if not _spin_end.is_empty():
+		return {"phase": "end", "dir": _spin_end["dir"], "k": clampf(float(_spin_end["t"]) / maxf(0.01, float(_spin_end["dur"])), 0.0, 1.0),
+			"clip": str(SkillDataScript.get_mech(_spin_end["skill"], "body_clip", ""))}
+	return {}
+
+## Enemies in range of the running spin (auto-battle decides by it how long to hold the key).
+func count_spin_targets() -> int:
+	return enemies_in_circle(player.global_position, float((_channel["skill"] as Dictionary).get("radius_px", 0.0))).size() if _channel.has("spin") else 0
+
+## Skill of the running hold ({} = none).
+func get_channel_skill() -> Dictionary:
+	return _channel.get("skill", {})
 
 # ---------------------------------------------------------------------------------------------
 # Mechanist: ranged shots, grenade, summons, barrage
@@ -1045,10 +1280,15 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 		var sk: Dictionary = _charge["skill"]
 		if float(_charge["t"]) >= float(sk.get("charge_sec", 1.0)):
 			_release_charge()
+	if not _spin_end.is_empty():
+		_tick_spin_end(delta)
+	if _channel.has("spin"):
+		_tick_spin(delta, hold_pressed)
+		return
 	if not _channel.is_empty():
 		var sk2: Dictionary = _channel["skill"]
 		_channel["t"] = float(_channel["t"]) + delta
-		if not hold_pressed:
+		if not hold_pressed or bool(_channel.get("released", false)):
 			stop_channel("release")
 			return
 		if float(_channel["t"]) >= float(sk2.get("max_channel_sec", 5.0)):
@@ -1108,6 +1348,7 @@ func get_channel_slot() -> String:
 ## scene change (they count as dead, so the summon cooldown starts).
 func interrupt(reason: String) -> void:
 	interrupt_strike()
+	_drop_spin_end()
 	if not _charge.is_empty():
 		var sk: Dictionary = _charge["skill"]
 		var art: Variant = _charge.get("art")
