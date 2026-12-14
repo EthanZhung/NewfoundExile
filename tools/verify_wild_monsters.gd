@@ -54,7 +54,7 @@ func _run() -> void:
 	await _test_melee()
 	await _test_ranged()
 	await _test_walk_frames()
-	_test_frame_groups()
+	await _test_frame_groups()
 	await _test_control_and_knockback()
 	await _test_death()
 	await _test_gorilla()
@@ -241,8 +241,6 @@ func _test_ranged() -> void:
 	await _simulate(e, 0.6)
 	var shots := get_nodes_in_group("projectiles")
 	_check(shots.size() == 1 and not _hits(1000000), "a ranged monster fires a visible shot")
-	var strike: int = int(e._clip["anims"]["attack"]["row"]) * int(e._clip["cols"]) + 2
-	_check(e._attack_landed and e._sprite.frame == strike, "the shot leaves on the robot's muzzle flash")
 	_check(e.global_position.distance_to(home) > 100.0, "it keeps its distance")
 	for i in range(60):
 		await physics_frame
@@ -274,38 +272,69 @@ func _test_walk_frames() -> void:
 		_check(e._sprite.frame < row, "%s stands still in its idle picture" % id)
 	_clear()
 
-## The five frame groups need no code per monster: whatever the clip data offers is played. The
-## masked assassin still has one picture, so it borrows the swordsman's groups for this check.
+## Monsters with five delivered frame groups: every group plays with the times of the delivery notes,
+## and the hit lands exactly on the strike pose (the third attack frame).
 func _test_frame_groups() -> void:
+	var notes := {
+		"rogue_robot": {"idle": [170, 170, 170, 170], "move": [210, 190, 210, 190], "attack": [250, 250, 80, 180]},
+		"masked_assassin": {"idle": [170, 170, 170, 170], "move": [160, 90, 160, 90], "attack": [150, 150, 80, 160]},
+	}
+	for id: String in notes:
+		_clear()
+		var e := _monster(id, Vector2.ZERO)
+		for anim: String in ["idle", "move", "attack", "hit", "die"]:
+			var want: Array = notes[id].get(anim, {"hit": [50, 80, 110, 120], "die": [90, 110, 120, 550]}.get(anim))
+			var clip: Dictionary = e._clip["anims"].get(anim, {})
+			_check(int(clip.get("frames", 0)) == 4 and clip.get("ms", []).map(func(v: float) -> int: return int(v)) == want, "%s has four %s frames with the delivered times" % [id, anim])
+		_check(is_equal_approx(e._windup, (notes[id]["attack"][0] + notes[id]["attack"][1]) / 1000.0), "%s strikes when the third attack frame starts" % id)
+		_check(_play(e, "idle", func(_t: float) -> void: pass) == notes[id]["idle"], "%s plays the idle group in time" % id)
+		e.velocity = Vector2(e.move_speed, 0)
+		_check(_play(e, "move", func(_t: float) -> void: pass) == notes[id]["move"], "%s plays the walk group in time at full speed" % id)
+		e.velocity *= 0.5
+		_check(_play(e, "move", func(_t: float) -> void: pass) == notes[id]["move"].map(func(v: int) -> int: return v * 2), "%s takes slower steps at half speed" % id)
+		e.velocity = Vector2.ZERO
+		_check(_play(e, "attack", func(t: float) -> void: e._attack_time = t) == notes[id]["attack"], "%s plays the attack group in time" % id)
+		e._attack_time = -1.0
+		e.take_damage(1, Vector2.ZERO, false, player)
+		var flinch: float = e._hit_pose
+		_check(_play(e, "hit", func(t: float) -> void: e._hit_pose = maxf(0.0001, flinch - t)) == [50, 80, 110, 120], "%s plays the hit group in time" % id)
+		# In a real fight the damage (or the shot) comes in the very step that shows the strike pose.
+		_clear()
+		e = _monster(id, Vector2(36, 0))
+		_force_hit_stats(e)
+		var struck := -1
+		for i in range(90):
+			await physics_frame
+			e._physics_process(STEP)
+			if e._attack_landed:
+				struck = e._sprite.frame - int(e._clip["anims"]["attack"]["row"]) * int(e._clip["cols"])
+				break
+		_check(struck == 2 and (_hits(1000000) or e.is_ranged()), "%s hits on the strike pose in a fight" % id)
+		e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
+		var corpse: Sprite2D = get_nodes_in_group("enemy_corpses")[0]
+		var die_row := corpse.frame / corpse.hframes
+		_check(corpse.frame % corpse.hframes == 0 and die_row == int(e._clip["anims"]["die"]["row"]), "%s starts its fall" % id)
+		await create_timer(0.6).timeout
+		_check(is_instance_valid(corpse) and corpse.frame == die_row * corpse.hframes + 3, "%s ends lying down" % id)
 	_clear()
-	var e := _monster("masked_assassin", Vector2.ZERO)
-	e._clip = EnemyDataScript.clip("masked_swordsman").duplicate(true)
-	e._clip["anims"]["move"]["ms"] = [160, 90, 160, 90]
-	e._sprite.texture = EnemyDataScript.sheet("masked_swordsman")
-	e._sprite.hframes = int(e._clip["cols"])
-	e._sprite.vframes = int(e._clip["rows"])
-	var row_of := func(anim: String) -> int: return int(e._clip["anims"][anim]["row"])
-	var shown := func() -> Vector2i: return Vector2i(e._sprite.frame % e._sprite.hframes, e._sprite.frame / e._sprite.hframes)
-	e._animate(0.0)
-	_check(shown.call().y == row_of.call("idle"), "standing still plays the idle group")
-	e.velocity = Vector2(50, 0)
-	var walked: Array[int] = []
-	for ms: float in [0.0, 159.0, 161.0, 251.0, 409.0, 411.0, 501.0]:
-		e._anim_time = ms / 1000.0
-		e._animate(0.0)
-		_check(shown.call().y == row_of.call("move"), "walking plays the walk group")
-		walked.append(shown.call().x)
-	_check(walked == [0, 0, 1, 2, 2, 3, 0], "walk frames last as long as the clip says %s" % str(walked))
-	e._hit_pose = 0.1
-	e._animate(0.0)
-	_check(shown.call().y == row_of.call("hit"), "a hit plays the hit group")
-	e._attack_time = e._windup
-	e._animate(0.0)
-	_check(shown.call() == Vector2i(2, row_of.call("attack")), "the strike pose shows when the attack lands")
-	e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
-	var corpses := get_nodes_in_group("enemy_corpses")
-	_check(corpses.size() == 1 and corpses[0].frame / corpses[0].hframes == row_of.call("die"), "dying plays the fall group")
-	_clear()
+
+## Runs one round of a group in 5 ms steps and returns how many ms each frame was shown.
+func _play(e: CharacterBody2D, anim: String, set_time: Callable) -> Array:
+	var row := int(e._clip["anims"][anim]["row"])
+	var shown := [0, 0, 0, 0]
+	e._anim_time = -0.0025
+	e._walk_time = -0.0025 * e.velocity.length() / e.move_speed
+	var total := 0
+	for v: float in e._clip["anims"][anim]["ms"]:
+		total += int(v)
+	if anim == "move":
+		total = roundi(total * e.move_speed / e.velocity.length())
+	for i in range(total / 5):
+		set_time.call(i * 0.005 + 0.0025)
+		e._animate(0.005)
+		if e._sprite.frame / e._sprite.hframes == row:
+			shown[e._sprite.frame % e._sprite.hframes] += 5
+	return shown
 
 func _test_control_and_knockback() -> void:
 	_clear()

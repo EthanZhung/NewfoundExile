@@ -376,6 +376,8 @@ func _pictures(meta: Dictionary) -> void:
 		await _picture("wild_red_rock_1_tree", world.CORE_TILE + Vector2i(-15, 9))
 	if world.boss_container.get_child_count() > 0:
 		await _picture(meta.scene_id + "_boss", _cell("boss") + Vector2i(4, 1))
+	if meta.scene_id == "wild_azure_1":
+		await _groups_picture()
 	if meta.scene_id == "wild_emerald_1":
 		await _picture("wild_emerald_1_tree", world.CORE_TILE + Vector2i(-11, 9))
 	if meta.scene_id == "wild_starlight_1":
@@ -387,6 +389,20 @@ func _pictures(meta: Dictionary) -> void:
 	await _picture(meta.scene_id + "_overview", world.CORE_TILE + Vector2i(0, 7))
 	cam.zoom = zoom
 	hud.visible = true
+
+## The masked assassin in all five groups next to each other, at the game's own zoom.
+func _groups_picture() -> void:
+	var spot: Vector2i = world.CORE_TILE + Vector2i(0, 5)
+	for enemy: Node in world.enemy_container.get_children():
+		enemy.free()
+	for i in range(5):
+		var e: CharacterBody2D = load("res://scripts/enemies/wild_spawner.gd").spawn_monster(world, "masked_assassin", 75, "normal", world.tile_to_world(spot + Vector2i(i * 3 - 6, 0)))
+		e.set_physics_process(false)
+		if i == 4:
+			e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
+		else:
+			e._set_frame(["idle", "move", "attack", "hit"][i], 2 if i == 2 else 1)
+	await _picture("wild_azure_1_assassin", spot + Vector2i(0, 3))
 
 func _picture(name: String, cell: Vector2i) -> void:
 	if _out == "":

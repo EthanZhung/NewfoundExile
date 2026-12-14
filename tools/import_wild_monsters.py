@@ -4,8 +4,6 @@ Three kinds of source art:
     seq     一般怪/<區域>/<名稱>/<待機|移動|攻擊|受擊|倒下>/01..04.png   640x576, feet at (320, 510)
     sheet   BOSS動畫序列圖/*_動畫4x4.png   rows: move, attack, ultimate, hit + fall
     single  one 2048x2048 picture; the game adds hops / lunges in code
-SEQ_WHEN_READY monsters use their five groups as soon as the folder is complete, and the single
-picture until then; no other change is needed when the art arrives.
 MOVE_STRIPS replaces or adds the walk of a monster: one row of finished frames facing right, with
 the cell size, feet and fps in 走動配置.json next to it.
 
@@ -53,17 +51,18 @@ MONSTERS = {
     "corrupted_deer": ("single", "一般怪/monster_翡翠森境_受污染梅花鹿.png", 66, True),
     "corrupted_cub": ("single", "一般怪/monster_翡翠森境_受污染小熊.png", 50, True),
     "rogue_robot": ("seq", "一般怪/齒輪荒原/不受控機器人", 58, True),
-    "masked_assassin": ("single", "一般怪/monster_蒼風草原_蒙面黑衣人.png", 54, True),
+    # At 58 px one stride covers exactly what the monster walks at its speed of 108 px/s.
+    "masked_assassin": ("seq", "../素材盤點/蒙面黑衣人動畫小樣_2026-12-13_v2", 58, True),
     "boss_gorilla": ("sheet", "BOSS動畫序列圖/boss_赤岩高原_巨大肌肉黑猩猩_動畫4x4.png", 112, False),
     "boss_corrupted_bear": ("sheet", "BOSS動畫序列圖/boss_翡翠森境_受污染的狂暴巨熊_動畫4x4.png", 100, False),
     "boss_cursed_samurai": ("sheet", "BOSS動畫序列圖/boss_幽影林地_持妖刀的蒙面刀客_動畫4x4.png", 92, False),
 }
-# id: (folder of the five groups, mirror) once approved and delivered
-SEQ_WHEN_READY = {"masked_assassin": ("一般怪/蒼風草原/蒙面黑衣人", True)}
-# Milliseconds per frame where the artist's timing is not even; ignored while the group is missing.
+# Milliseconds per frame from the artist's delivery notes. The third attack frame is the moment of the
+# hit, so the first two have to add up to windup_sec in enemies_config.json.
+HIT_MS, DIE_MS = [50, 80, 110, 120], [90, 110, 120, 550]
 FRAME_MS = {
-    "rogue_robot": {"idle": [170, 170, 170, 170], "move": [210, 190, 210, 190]},
-    "masked_assassin": {"move": [160, 90, 160, 90]},
+    "rogue_robot": {"idle": [170] * 4, "move": [210, 190, 210, 190], "attack": [250, 250, 80, 180], "hit": HIT_MS, "die": DIE_MS},
+    "masked_assassin": {"idle": [170] * 4, "move": [160, 90, 160, 90], "attack": [150, 150, 80, 160], "hit": HIT_MS, "die": DIE_MS},
 }
 MOVE_STRIPS = {
     "corrupted_deer": "走動動畫/翡翠森境/10幀版",
@@ -104,10 +103,6 @@ def top(a: np.ndarray) -> int:
 
 def load_seq(folder: Path) -> dict[str, list[Frame]]:
     return {anim: [(load(folder / name / f"{i:02d}.png"), 320, 510) for i in range(1, 5)] for anim, name in SEQ_ANIMS}
-
-
-def seq_ready(folder: Path) -> bool:
-    return all((folder / name / f"{i:02d}.png").is_file() for _, name in SEQ_ANIMS for i in range(1, 5))
 
 
 def load_sheet(path: Path) -> dict[str, list[Frame]]:
@@ -191,8 +186,6 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     clips = {}
     for mid, (kind, rel, height, mirror) in MONSTERS.items():
-        if mid in SEQ_WHEN_READY and seq_ready(src / SEQ_WHEN_READY[mid][0]):
-            kind, (rel, mirror) = "seq", SEQ_WHEN_READY[mid]
         anims = {"seq": load_seq, "sheet": load_sheet, "single": load_single}[kind](src / rel)
         idle, _, feet_y = anims["idle"][0]
         scale = height / SPRITE_SCALE / (feet_y - top(idle))
@@ -204,8 +197,7 @@ def main() -> None:
         if fps:
             meta["anims"]["move"]["fps"] = fps
         for name, ms in FRAME_MS.get(mid, {}).items():
-            if name in meta["anims"]:
-                meta["anims"][name]["ms"] = ms
+            meta["anims"][name]["ms"] = ms
         sheet.save(OUT_DIR / f"{mid}.png", optimize=True)
         clips[mid] = {"height": height, **meta}
         print(f"{mid:22s} {sheet.size} cell={meta['cell']} feet={meta['feet']}")
