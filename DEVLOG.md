@@ -38,6 +38,7 @@
 | **WILD-001A — 赤岩峽谷 I** | 第一張野外地圖：從鐵誓營地東側傳送門進入，有兩種野猴、自動補怪、可存檔，大地圖標示為已開放 | REVIEW |
 | **WILD-002A — 星輝群峰** | 星霧林徑 I、浮空學院外廊 II、不死法師聖壇三張圖相連，從星塔村進入；前兩張有遠程怪物，聖壇的 BOSS 尚未登場 | REVIEW |
 | **WILD-003A — 翡翠森境** | 翡翠草原 I、暗蝕古林 II、狂暴巨熊秘境三張圖相連，從古木庇護所進入；鹿與熊有走動動畫，巨熊是第一隻有自己領地的 BOSS | REVIEW |
+| **WILD-004A～006A — 幽影林地、蒼風草原、齒輪荒原** | 九張野外圖從暮影聚落、風矛前哨、銅輪工坊進入；妖刀幽谷有持妖刀的蒙面刀客，另外兩個 BOSS 場地先開放空場；機器人與黑衣人換上五組動作 | REVIEW |
 | **SK-WAR-HIT-01／WP-008 — 劍士命中時機與橫掃動作** | 旋風斬、橫掃、震地改為劍揮到時才命中；橫掃改成前方 135 度，並換上男女八方向專用動作 | REVIEW |
 | **COMBAT-HIT-01 — 普攻命中與受擊回饋** | 近戰普攻改成武器碰到敵人才扣血；數字會彈出並往上疊，怪物短暫閃白，加上命中火花 | REVIEW |
 | **SK-WAR-SPIN-01 — 劍士 Q、W 對調與持續旋轉** | 橫掃改為 `Q`、旋風斬改為 `W`；旋風斬按住持續旋轉，最長 10 秒，停止後冷卻 3 秒，換上火焰特效與八方向動作 | REVIEW |
@@ -461,6 +462,11 @@
 - **目標**：蓄力 1 秒，拳頭碰地的那一格才出現地裂和傷害。
 - **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_vfx.gd`、`skill_effect.gd`、`scripts/player.gd`、`scripts/combat/auto_battle_controller.gd`；`data/config/skills_config.json`、`skill_vfx.json`、`skill_vfx_layered_clips.json`；新增 `assets/characters/v2/warrior/{male,female}_sword_slam/` 與試玩捷徑 `tools/play_warrior.cmd`。
 - **驗證結果**：全套 31 支中 29 支通過；另外 2 支只有計時項目超標，master 在同一台電腦上也超標。 詳見 PROGRESS_LOG LOG-042，規則見 DEC-336。
+
+### 2026-12-14 — WILD-004A～006A：幽影林地、蒼風草原、齒輪荒原
+- **目標**：九張新野外地圖可以從村莊一路走到 BOSS 場地，再走回來。
+- **主要異動檔案**：`scripts/world_registry.gd`、`scripts/enemies/wild_enemy.gd`、`wild_boss.gd`；`data/config/enemies_config.json`、`enemy_clips.json`；`tools/import_wild_monsters.py`、`verify_wild_maps.gd`、`verify_wild_monsters.gd`；新增 `assets/maps/{layouts,wild}/wild_{shadow,azure,gear}_*`，更新 `assets/enemies/wild/{rogue_robot,masked_assassin}.png`。
+- **驗證結果**：全套 30 支跑過兩輪：第一輪 26 支通過，4 支只超過計時標準；第二輪另有 `verify_wild_maps.gd` 1 項誤判，已修正測試。同一台電腦跑舊版 master 也一樣慢，原因是電腦降速。黑衣人動畫加入後沒有再跑全套，依負責人指示改由負責人試玩。 詳見 PROGRESS_LOG LOG-043，規則見 DEC-337。
 
 ### 2026-12-14 — SK-NIN-HIT-01：忍者四招改為揮到才命中
 - **目標**：`Q`、`E`、`R` 的傷害與動作接觸同步，分身追擊跟著每一段命中。

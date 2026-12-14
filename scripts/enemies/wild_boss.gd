@@ -190,7 +190,7 @@ func _animate(delta: float) -> void:
 	elif _hit_pose > 0.0 and _attack_time < 0.0:
 		# Bosses do not flinch on every hit; the white flash already shows it.
 		if velocity.length() > 8.0:
-			_set_move_frame()
+			_set_loop_frame("move", MOVE_FPS)
 		else:
 			_set_frame("idle", int(_anim_time * IDLE_FPS))
 
