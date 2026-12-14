@@ -139,6 +139,8 @@ var _skill_swing_clip: String = ""
 ## Clock of a basic attack swing (null for skills, which run on `_swing_timer`).
 var _swing_blow: DelayedHit = null
 var _skill_swing_clip_frame: int = 0
+## [sec, frame] pairs of a skill that times every body frame itself ([] = one hit frame, see above).
+var _skill_swing_keys: Array = []
 var _skill_swing_clip_hold: float = 0.0
 var _held_tool_stale: bool = false
 var _swing_aim_dir: Vector2 = Vector2.DOWN
@@ -179,6 +181,9 @@ var skill_aim_override: Vector2 = Vector2.INF
 var skill_hold_override: bool = false
 var _shadow_sync_depth: int = 0
 var _shadow_clone: AnimatedSprite2D = null
+## Recent body poses [time, animation, frame], so the shadow swings as late as its blows land.
+var _shadow_trail: Array = []
+var _shadow_clock: float = 0.0
 var _skill_leaping: bool = false
 var _move_target: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
@@ -649,7 +654,7 @@ func reset_cell_tracking() -> void:
 func trigger_jump() -> void:
 	if _is_dead or _jump_timer > 0.0:
 		return
-	if skill_executor != null and (skill_executor.is_strike_pending() or skill_executor.is_strike_rooting() or skill_executor.is_spinning()):
+	if skill_executor != null and (skill_executor.is_strike_pending() or skill_executor.is_strike_rooting() or skill_executor.is_spinning() or skill_executor.is_combo_active()):
 		return
 	_attack_timer = 0.0
 	_swing_timer = 0.0
@@ -874,12 +879,7 @@ func try_cast_engine_slot(slot_id: String) -> bool:
 	var aim := get_skill_aim_point()
 	if aim == Vector2.INF:
 		aim = global_position + _facing_vector() * 80.0
-	var sync_shadow := skill_executor.shadow_echoes(slot)
-	if sync_shadow:
-		_shadow_sync_depth += 1
 	var res: Dictionary = skill_executor.execute(skill, aim)
-	if sync_shadow:
-		_shadow_sync_depth -= 1
 	if not bool(res.get("ok", false)):
 		var fail_msg := str(res.get("message", ""))
 		if fail_msg != "":
@@ -944,7 +944,7 @@ func _tick_engine_skills(delta: float) -> void:
 	if ch_slot != "":
 		hold = skill_hold_override or Input.is_action_pressed("skill_" + ch_slot.to_lower())
 	skill_executor.physics_tick(delta, hold)
-	_update_shadow_clone()
+	_update_shadow_clone(delta)
 
 func apply_enemy_slow(ratio: float, sec: float) -> void:
 	if _is_dead or sec <= 0.0:
@@ -991,6 +991,34 @@ func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: i
 	_jump_timer = 0.0
 	_begin_timed_swing(dir, hit_sec, end_sec, hit_frame, clip, clip_hit_frame)
 
+## Body swing of a skill that names the frame for every moment: `keys` = [[sec, frame], ...], played
+## on `clock` until `end_sec`.
+func play_skill_frames(dir: Vector2, end_sec: float, keys: Array, clock: DelayedHit) -> void:
+	_jump_timer = 0.0
+	_begin_timed_swing(dir, clock.hit_sec, end_sec, DelayedHit.basic_contact_frame(), "", 0, clock)
+	_swing_arc_spawned = true # the skill draws its own slash
+	_skill_swing_keys = keys
+	_show_skill_swing_frame()
+
+## Fading copy of the body where it stands now.
+func leave_afterimage(tint: Color) -> void:
+	if _sprite == null or _sprite.sprite_frames == null or not is_instance_valid(get_parent()):
+		return
+	var ghost := Sprite2D.new()
+	ghost.texture = _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame)
+	ghost.flip_h = _sprite.flip_h
+	ghost.offset = _sprite.offset
+	ghost.centered = _sprite.centered
+	ghost.scale = _sprite.scale
+	ghost.z_index = 3
+	ghost.modulate = Color(tint, 0.6)
+	ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_parent().add_child(ghost)
+	ghost.global_position = _sprite.global_position
+	var tw := ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(ghost.queue_free)
+
 func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, blow: DelayedHit = null) -> void:
 	_attack_timer = 0.0
 	play_skill_pose(dir)
@@ -1001,6 +1029,7 @@ func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame:
 	_skill_swing_frame = hit_frame
 	_skill_swing_clip = clip
 	_skill_swing_clip_frame = clip_hit_frame
+	_skill_swing_keys = []
 	if _jump_timer <= 0.0:
 		_show_skill_swing_frame()
 
@@ -1056,6 +1085,13 @@ func _show_skill_swing_frame() -> void:
 	if _sprite.animation != anim:
 		return
 	var count := _sprite.sprite_frames.get_frame_count(anim)
+	if not _skill_swing_keys.is_empty():
+		var shown := 0
+		for key: Array in _skill_swing_keys:
+			if _swing_elapsed() >= float(key[0]) - DelayedHit.TIME_EPS:
+				shown = int(key[1])
+		_sprite.set_frame_and_progress(mini(shown, count - 1), 0.0)
+		return
 	_sprite.set_frame_and_progress(DelayedHit.swing_frame(_swing_elapsed(), _skill_swing_hit, _swing_duration, _skill_swing_frame, count), 0.0)
 
 ## Frame of a skill clip at `t` seconds. The clip keeps its own frame times, stretched on each side
@@ -1131,23 +1167,46 @@ func receive_skill_heal(amount: int) -> int:
 func get_shadow_buff_left() -> float:
 	return skill_executor.shadow_left if skill_executor != null else 0.0
 
-func _update_shadow_clone() -> void:
+func _update_shadow_clone(delta: float) -> void:
 	if _shadow_clone == null:
 		return
 	var active := skill_executor != null and skill_executor.shadow_left > 0.0 and not _is_dead and _sprite != null and _sprite.sprite_frames != null
 	_shadow_clone.visible = active
 	if not active:
+		_shadow_trail.clear()
 		return
 	if _shadow_clone.sprite_frames != _sprite.sprite_frames:
 		_shadow_clone.sprite_frames = _sprite.sprite_frames
-	if _shadow_clone.animation != _sprite.animation:
-		_shadow_clone.animation = _sprite.animation
-	_shadow_clone.frame = _sprite.frame
+		_shadow_trail.clear()
+	if ui_modal_open or transition_locked:
+		_shadow_trail.clear() # its blows are gone too
+	_shadow_clock += delta
+	_shadow_trail.append([_shadow_clock, _sprite.animation, _sprite.frame])
+	var since := _shadow_clock - SkillDataScript.rt_float("shadow.hit_delay_sec", 0.1) + DelayedHit.TIME_EPS
+	while _shadow_trail.size() > 1 and float(_shadow_trail[1][0]) <= since:
+		_shadow_trail.pop_front()
+	# Follows the body at once, except for attacks: those it repeats a moment later.
+	var pose: Array = _shadow_trail.back()
+	if String(pose[1]).begins_with("attack_") or String(_shadow_trail[0][1]).begins_with("attack_"):
+		pose = _shadow_trail[0]
+	if _shadow_clone.animation != pose[1]:
+		_shadow_clone.animation = pose[1]
+	_shadow_clone.frame = int(pose[2])
 	_shadow_clone.flip_h = _sprite.flip_h
 	_shadow_clone.scale = _sprite.scale
 	var back := -_facing_vector() * SkillDataScript.rt_float("shadow.offset_px", 22.0)
 	_shadow_clone.position = _sprite.position + Vector2(back.x, back.y * 0.6)
-	_shadow_clone.modulate = Color(0.22, 0.18, 0.42, SkillDataScript.rt_float("shadow.alpha", 0.55))
+	var shown := clampf(skill_executor.shadow_age / maxf(0.01, SkillDataScript.rt_float("shadow.fade_in_sec", 0.12)), 0.0, 1.0)
+	_shadow_clone.modulate = Color(0.22, 0.18, 0.42, SkillDataScript.rt_float("shadow.alpha", 0.55) * shown)
+
+## Runs `act`, whose hits the shadow repeats if the buff is up right now and covers `slot`.
+func with_shadow_echo(slot: String, act: Callable) -> void:
+	var echoed := skill_executor != null and skill_executor.shadow_echoes(slot)
+	if echoed:
+		_shadow_sync_depth += 1
+	act.call()
+	if echoed:
+		_shadow_sync_depth -= 1
 
 ## SK-NIN-02: while the shadow buff is up, basic attacks and Q are echoed by the shadow for
 ## `shadow_damage_ratio` of the damage that actually landed.
@@ -1161,13 +1220,18 @@ func _queue_shadow_hit(enemy: Node, landed_damage: int, is_crit: bool, knockback
 		var e: Variant = enemy_ref.get_ref()
 		if e == null or not is_instance_valid(e) or (e as Node).is_queued_for_deletion() or int((e as Node).get("hp")) <= 0:
 			return
-		if not is_instance_valid(self) or _is_dead:
+		if _is_dead:
 			return
+		if (e as Node).has_method("get_combat_stats") and bool((e as Node).get_combat_stats(level).get("invincible", false)):
+			HitFeedback.show_text(e as Node2D, world_ref, "無敵", Color("#38bdf8"))
+			return
+		HitFeedback.echo_look = true
 		(e as Node).take_damage(dmg, knockback * 0.3, is_crit, self)
+		HitFeedback.echo_look = false
 	if delay <= 0.0:
 		apply.call()
 	else:
-		get_tree().create_timer(delay, false, true).timeout.connect(apply)
+		skill_executor.queue_shadow_hit(delay, apply)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_dead or ui_modal_open or transition_locked or InputCfg.is_text_input_focused(get_viewport()):
@@ -1254,6 +1318,8 @@ func _try_click_npc(click_world: Vector2) -> bool:
 	return true
 
 func select_slot(idx: int) -> void:
+	if skill_executor != null and skill_executor.is_combo_active() and idx != selected_slot:
+		return
 	selected_slot = clampi(idx, 0, HOTBAR_SLOTS - 1)
 	if not is_skill_swinging():
 		if not _is_using_default_weapon():
@@ -2150,7 +2216,6 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var reach: float = float(spec.get("reach", 62.0)) if using_default_wpn else float(info.get("attack_range", 66.0))
 	var dot_thresh: float = float(spec.get("dot_thresh", 0.15)) if using_default_wpn else 0.12
 	var kb_force: float = float(spec.get("knockback", 230.0)) if using_default_wpn else float(info.get("knockback", 230.0))
-	var echoed := skill_executor != null and skill_executor.shadow_echoes("basic")
 	var arc := _melee_arc(item_id, info, using_default_wpn)
 	_apply_character_frames(false)
 	var hit_sec := DelayedHit.basic_hit_sec(job_id, _action_cd)
@@ -2158,11 +2223,7 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var land := func() -> void:
 		if not arc.is_empty():
 			_spawn_swing_arc(str(arc["item"]), float(arc["scale"]), arc["tint"], aim_dir)
-		if echoed:
-			_shadow_sync_depth += 1
-		_land_melee_attack(aim_dir, reach, dot_thresh, kb_force, attack)
-		if echoed:
-			_shadow_sync_depth -= 1
+		with_shadow_echo("basic", _land_melee_attack.bind(aim_dir, reach, dot_thresh, kb_force, attack))
 	var blow: DelayedHit = skill_executor.begin_basic_hit(hit_sec, land)
 	_begin_timed_swing(aim_dir, hit_sec, minf(ATTACK_DURATION, _action_cd + 0.12), DelayedHit.basic_contact_frame(), "", 0, blow)
 	_swing_arc_spawned = true # drawn by `land`, not by the weapon pose

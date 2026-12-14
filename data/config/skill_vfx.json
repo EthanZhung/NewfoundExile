@@ -21,7 +21,9 @@
       "slam_front": {"anchor": [192, 192], "layer": "front"}
     },
     "SK-NIN-01": {
-      "once": {"anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"}
+      "once": {"anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"},
+      "cut_1": {"clip": "once", "start": 1, "end": 4, "anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"},
+      "cut_2": {"clip": "once", "start": 4, "anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"}
     },
     "SK-NIN-02": {
       "once": {"anchor": [96, 106], "scale": 0.9, "layer": "front", "directional": true}, 

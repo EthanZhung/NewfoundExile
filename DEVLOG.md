@@ -461,3 +461,8 @@
 - **目標**：蓄力 1 秒，拳頭碰地的那一格才出現地裂和傷害。
 - **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_vfx.gd`、`skill_effect.gd`、`scripts/player.gd`、`scripts/combat/auto_battle_controller.gd`；`data/config/skills_config.json`、`skill_vfx.json`、`skill_vfx_layered_clips.json`；新增 `assets/characters/v2/warrior/{male,female}_sword_slam/` 與試玩捷徑 `tools/play_warrior.cmd`。
 - **驗證結果**：全套 31 支中 29 支通過；另外 2 支只有計時項目超標，master 在同一台電腦上也超標。 詳見 PROGRESS_LOG LOG-042，規則見 DEC-336。
+
+### 2026-12-14 — SK-NIN-HIT-01：忍者四招改為揮到才命中
+- **目標**：`Q`、`E`、`R` 的傷害與動作接觸同步，分身追擊跟著每一段命中。
+- **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_effect.gd`、`scripts/player.gd`、`scripts/combat/hit_feedback.gd`、`hit_numbers.gd`；`data/config/skills_config.json`、`skill_vfx.json`；新增 `tools/verify_ninja_skills.gd`、`tools/play_ninja.{gd,cmd}`。
+- **驗證結果**：只跑 `verify_ninja_skills.gd`，26 項通過；全套與畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-044，規則見 DEC-338。

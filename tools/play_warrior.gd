@@ -7,6 +7,9 @@ extends SceneTree
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 
+## Overridden by the launchers of the other jobs (play_ninja.gd).
+var _job := "warrior"
+var _hint := "按住 W 旋風斬　Q 橫掃　R 震地"
 var _gender := "male"
 var _scene := "wild_red_rock_1"
 var _safe := true
@@ -27,8 +30,8 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	Saves.save_path = "user://playtest_warrior.json"
-	Saves.account_path = "user://playtest_warrior_account.json"
+	Saves.save_path = "user://playtest_%s.json" % _job
+	Saves.account_path = "user://playtest_%s_account.json" % _job
 	Saves.delete_save()
 	Saves.delete_account_save()
 	var game: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -38,8 +41,8 @@ func _run() -> void:
 	_player = game.get_node("Player")
 	for i in range(5):
 		await process_frame
-	_player.call("debug_max_out", "warrior")
-	_player.call("set_character", "warrior", _gender)
+	_player.call("debug_max_out", _job)
+	_player.call("set_character", _job, _gender)
 	_give_skills()
 	game.call("switch_scene", _scene)
 	await create_timer(1.6).timeout
@@ -47,7 +50,7 @@ func _run() -> void:
 	var open: Vector2 = _player.global_position + Vector2(176, 0) # away from the portal and the panels
 	if bool(_world.call("is_cell_walkable_for_bot", _world.call("world_to_tile", open))):
 		_player.call("teleport_to", open)
-	_say("按住 W 旋風斬　Q 橫掃　R 震地　F6 召喚怪物　F7 換性別")
+	_say(_hint + "　F6 召喚怪物　F7 換性別")
 	print("PLAY ready: %s %s tier %d, scene %s" % [_player.job_id, _player.gender, _player.job_tier, _scene])
 	if _shot != "":
 		_spawn_ring()
@@ -61,7 +64,7 @@ func _run() -> void:
 func _give_skills() -> void:
 	_player.level = 100
 	_player.job_tier = 4
-	_player.unlocked_skill_ids = JobSystem.expected_unlocked_skills("warrior", 4)
+	_player.unlocked_skill_ids = JobSystem.expected_unlocked_skills(_job, 4)
 	_player.call("recalculate_stats")
 	_player.hp = _player.max_hp
 
@@ -74,7 +77,7 @@ func _process(_delta: float) -> bool:
 		_spawn_ring()
 	if _pressed(KEY_F7):
 		_gender = "female" if _gender == "male" else "male"
-		_player.call("set_character", "warrior", _gender)
+		_player.call("set_character", _job, _gender)
 		_give_skills()
 	if _pressed(KEY_F8):
 		_safe = not _safe

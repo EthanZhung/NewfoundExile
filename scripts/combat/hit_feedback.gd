@@ -15,6 +15,13 @@ render_mode unshaded;
 uniform float strength = 0.7;
 void fragment() { COLOR.rgb = mix(COLOR.rgb, vec3(1.0), strength); }"
 
+## The ninja's shadow: its number stands to the right and its spark is small and purple.
+const ECHO_NUMBER_SHIFT_PX := 12.0
+const ECHO_SPARK_SCALE := 0.6
+const ECHO_SPARK_COLOR := Color("#b18cff")
+## True while the damage being dealt comes from the shadow.
+static var echo_look := false
+
 static var _flash_materials: Dictionary = {}
 static var _boxes: Dictionary = {}
 
@@ -27,14 +34,19 @@ static func show_hit(monster: Node2D, body: Sprite2D, world: Node, amount: int, 
 	show_text(monster, world, str(amount) + ("!" if is_crit else ""),
 		Color(str(Tuning.value("number_crit_color" if is_crit else "number_color"))), is_crit, true)
 	var parent := _effects_parent(world)
-	if parent != null:
-		HitSpark.spawn(parent, monster, body_box(monster), is_crit)
+	if parent == null:
+		return
+	var old: Variant = monster.get_meta("hit_spark") if monster.has_meta("hit_spark") else null
+	var spark := HitSpark.spawn(parent, monster, body_box(monster), is_crit)
+	if echo_look and not is_same(spark, old): # not a spark shared with the ninja's own hit
+		spark.scale = Vector2.ONE * ECHO_SPARK_SCALE
+		spark.modulate = ECHO_SPARK_COLOR
 
 ## A line in the monster's own stack of numbers, above its name.
 static func show_text(monster: Node2D, world: Node, text: String, color: Color, is_crit: bool = false, pops: bool = false) -> void:
 	var parent := _effects_parent(world)
 	if parent != null:
-		HitNumbers.of(parent, monster).add_line(text, color, is_crit, pops and not Tuning.is_reduced())
+		HitNumbers.of(parent, monster).add_line(text, color, is_crit, pops and not Tuning.is_reduced(), ECHO_NUMBER_SHIFT_PX if echo_look else 0.0)
 
 static func _effects_parent(world: Node) -> Node:
 	var parent: Variant = world.get("props_container") if is_instance_valid(world) else null

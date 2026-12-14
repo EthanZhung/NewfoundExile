@@ -48,12 +48,20 @@ var _strike: Dictionary = {}
 ## Basic melee attack that has not landed yet. Separate from `_strike`: a skill cast right after the
 ## swing must not swallow it.
 var _basic_hit: DelayedHit = null
+## Ninja skill between its cast and the end of its recovery, see _begin_combo().
+var _combo: Dictionary = {}
+## Shadow blows on their way, and shurikens in the air. Both belong to the caster, so whatever
+## interrupts a strike takes them back too.
+var _shadow_hits: Array[DelayedHit] = []
+var _shurikens: Array = []
 ## skill_id -> Array of summon nodes (WeakRef)
 var _summons: Dictionary = {}
 ## Ring under the player while the shadow buff is up (respawned after a scene change).
 var _shadow_fx: Node2D = null
 var shadow_left: float = 0.0
 var shadow_ratio: float = 0.5
+## Seconds since the shadow appeared (a refresh does not restart it).
+var shadow_age: float = 0.0
 var shadow_skill_id: String = ""
 ## Slots the shadow echoes (mechanics.sync_slots of the shadow skill), upper case.
 var shadow_sync_slots: Array[String] = ["BASIC", "Q"]
@@ -188,10 +196,11 @@ func is_walkable_point(p: Vector2) -> bool:
 
 ## Nearest walkable spot between `target_pos` and the player, at least `offset` px away from the
 ## target. Returns Vector2.INF when every sample is inside a wall / off the map.
-func find_landing(target_pos: Vector2, offset: float) -> Vector2:
+## `max_dist` limits how far from the target the spot may be.
+func find_landing(target_pos: Vector2, offset: float, max_dist: float = INF) -> Vector2:
 	var back := player.global_position - target_pos
 	var dir := back.normalized() if back.length() > 1.0 else -(player.call("_facing_vector") as Vector2)
-	var span := maxf(offset, back.length())
+	var span := minf(maxf(offset, back.length()), max_dist)
 	var d := offset
 	while d <= span + 0.01:
 		var p := target_pos + dir * d
@@ -232,7 +241,7 @@ func is_leaping() -> bool:
 
 func locks_movement() -> bool:
 	return is_charging() or (is_channeling() and not _channel.has("spin")) or is_leaping() \
-		or is_strike_rooting()
+		or is_strike_rooting() or is_combo_rooting()
 
 ## True from the cast until the damage of a wind-up strike lands.
 func is_strike_pending() -> bool:
@@ -244,7 +253,14 @@ func is_spinning() -> bool:
 
 ## True while a strike or spin does not allow the next basic attack or skill yet.
 func strike_locks_actions() -> bool:
-	return is_spinning() or not _strike.is_empty() and not _strike_unlocked()
+	return is_spinning() or is_combo_active() or not _strike.is_empty() and not _strike_unlocked()
+
+## True from the cast of a ninja skill to the end of its recovery.
+func is_combo_active() -> bool:
+	return not _combo.is_empty()
+
+func is_combo_rooting() -> bool:
+	return is_combo_active() and not (_combo["clock"] as DelayedHit).reached(float(_combo["root_sec"]))
 
 func _strike_unlocked() -> bool:
 	return (_strike["blow"] as DelayedHit).reached(float(_strike["unlock_sec"]))
@@ -364,10 +380,14 @@ func execute(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		"leap_slam":
 			return _cast_leap(skill, aim_world, col)
 		"single_target":
+			if SkillDataScript.get_mech(skill, "hit_times_sec", null) is Array:
+				return _cast_stabs(skill, aim_world, col)
 			return _cast_single_target(skill, aim_world, col)
 		"shadow_buff":
 			return _cast_shadow(skill, col)
 		"projectile_chain", "chain_lightning":
+			if SkillDataScript.get_mech(skill, "hit_times_sec", null) is Array:
+				return _cast_shuriken(skill, aim_world, col)
 			return _cast_chain(skill, aim_world, col, behaviour == "chain_lightning")
 		"blink_strike":
 			return _cast_blink(skill, aim_world, col)
@@ -538,9 +558,160 @@ func is_basic_hit_pending() -> bool:
 func interrupt_strike() -> void:
 	if _basic_hit != null:
 		_basic_hit.cancel()
+	_shadow_hits.clear()
+	for shot: Variant in _shurikens:
+		if is_instance_valid(shot):
+			shot.call("_finish")
+	_shurikens.clear()
+	var combo := _combo
+	if _drop_combo() and is_instance_valid(player):
+		player.emit_signal("status_message", "【%s】被中斷" % str((combo["skill"] as Dictionary).get("name", "")))
 	var st := _strike
 	if _drop_strike() and is_instance_valid(player):
 		player.emit_signal("status_message", "【%s】被中斷" % str((st["skill"] as Dictionary).get("name", "")))
+
+# ---------------------------------------------------------------------------------------------
+# Ninja: skills whose hits land at fixed moments of the motion (DEC-338). mechanics keys:
+#   hit_times_sec (moments of the hits / the throw), recover_sec (end of the motion: no jump, slot
+#   change, attack or skill before it), root_sec (no walking before it), body_frames ([sec, frame of
+#   the attack animation] pairs), strike_range_px (reach checked at the hit; default range_px)
+# ---------------------------------------------------------------------------------------------
+
+## Starts the motion. `land` is called with the index of each entry of hit_times_sec.
+func _begin_combo(skill: Dictionary, target: Node2D, dir: Vector2, land: Callable) -> void:
+	_drop_combo()
+	var times: Array = SkillDataScript.get_mech(skill, "hit_times_sec", [])
+	var blows: Array[DelayedHit] = []
+	for i in range(times.size()):
+		blows.append(DelayedHit.start(float(times[i]), land.bind(i)))
+	var recover := SkillDataScript.get_mech_float(skill, "recover_sec", 0.0)
+	var clock: DelayedHit = DelayedHit.start(float(times[0]) if not times.is_empty() else 0.0, Callable())
+	_combo = {
+		"skill": skill, "target": weakref(target), "dir": dir, "clock": clock, "blows": blows,
+		"attack": player.call("snapshot_attack"), # the hits use the stats of the key press
+		"recover_sec": recover, "root_sec": SkillDataScript.get_mech_float(skill, "root_sec", 0.0),
+	}
+	var frames: Array = SkillDataScript.get_mech(skill, "body_frames", [])
+	if not frames.is_empty() and player.has_method("play_skill_frames"):
+		player.call("play_skill_frames", dir, recover, frames, clock)
+
+func _tick_combo(delta: float) -> void:
+	var cb := _combo
+	(cb["clock"] as DelayedHit).tick(delta)
+	for blow: DelayedHit in cb["blows"]:
+		blow.tick(delta)
+		if not is_same(_combo, cb): # the hit interrupted it (a kill that changes scene)
+			return
+	if (cb["clock"] as DelayedHit).reached(float(cb["recover_sec"])):
+		_combo = {}
+
+## Returns true when hits that had not landed yet were dropped.
+func _drop_combo() -> bool:
+	var dropped := false
+	for blow: DelayedHit in _combo.get("blows", []):
+		dropped = blow.cancel() or dropped
+	_combo = {}
+	return dropped
+
+## The enemy this motion was started on, or null once it is dead. It never switches to another one.
+func _combo_target() -> Node2D:
+	var t: Variant = (_combo["target"] as WeakRef).get_ref()
+	return t as Node2D if is_valid_enemy(t) else null
+
+func _in_reach(target: Node2D, reach: float) -> bool:
+	return player.global_position.distance_to(target.global_position) <= reach + ENEMY_BODY_RADIUS
+
+func _miss(skill: Dictionary) -> void:
+	player.emit_signal("status_message", "【%s】落空！" % str(skill.get("name", "")))
+
+func _strike_range(skill: Dictionary) -> float:
+	return SkillDataScript.get_mech_float(skill, "strike_range_px", float(skill.get("range_px", 72.0)))
+
+## Q 雙重打擊: every stab checks life, distance, evasion and crit by itself.
+func _cast_stabs(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var target := pick_target(aim_world, float(skill.get("range_px", 72.0)))
+	if target == null:
+		return _no_target(skill)
+	_begin_combo(skill, target, (target.global_position - player.global_position).normalized(), _land_stab)
+	return {"ok": true, "target": target, "message": _announce(skill, col, "！")}
+
+func _land_stab(index: int) -> void:
+	var skill: Dictionary = _combo["skill"]
+	var target := _combo_target()
+	if target == null:
+		return
+	# The first stab pushes the enemy away, so later ones reach a little further.
+	var reach := _strike_range(skill) + (SkillDataScript.get_mech_float(skill, "follow_up_bonus_px", 0.0) if index > 0 else 0.0)
+	var to_target := target.global_position - player.global_position
+	var dir := to_target.normalized() if to_target.length() > 1.0 else _combo["dir"] as Vector2
+	var entry := "cut_%d" % (index + 1)
+	if not _in_reach(target, reach):
+		play_art(str(skill["id"]), entry, player.global_position + (_combo["dir"] as Vector2) * 40.0 + Vector2(0, -12), {"dir": _combo["dir"]})
+		_miss(skill)
+		return
+	play_art(str(skill["id"]), entry, target.global_position + Vector2(0, -12), {"dir": dir})
+	player.call("with_shadow_echo", str(skill.get("slot", "")), hit.bind(target, float(skill["damage_mult"]), _combo["attack"], dir, 160.0))
+
+## Shadow blow that lands `delay` seconds from now, even if the buff runs out before.
+func queue_shadow_hit(delay: float, land: Callable) -> void:
+	_shadow_hits.append(DelayedHit.start(delay, land))
+
+func _tick_shadow_hits(delta: float) -> void:
+	for blow: DelayedHit in _shadow_hits.duplicate():
+		if _shadow_hits.has(blow): # an earlier one may have interrupted the rest
+			blow.tick(delta)
+	_shadow_hits = _shadow_hits.filter(func(b: DelayedHit) -> bool: return b.is_pending())
+
+## E 連鎖手里劍: the shuriken leaves the hand at hit_times_sec[0] and turns to the next enemy the
+## moment it touches the first one, even if that one evades.
+func _cast_shuriken(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var first := pick_target(aim_world, float(skill.get("range_px", 260.0)))
+	if first == null:
+		return _no_target(skill)
+	_begin_combo(skill, first, (first.global_position - player.global_position).normalized(), _throw_shuriken)
+	return {"ok": true, "target": first, "message": _announce(skill, col, "出手！")}
+
+func _throw_shuriken(_index: int) -> void:
+	var skill: Dictionary = _combo["skill"]
+	var target := _combo_target()
+	if target == null or not _in_reach(target, float(skill.get("range_px", 260.0))):
+		_miss(skill)
+		return
+	_launch_shuriken(player.global_position, target, {"skill": skill, "attack": _combo["attack"], "hit_ids": [], "bounces_left": int(skill.get("chain_max_bounces", 1))})
+
+func _launch_shuriken(from: Vector2, target: Node2D, state: Dictionary) -> void:
+	var sid := str((state["skill"] as Dictionary)["id"])
+	_shurikens = _shurikens.filter(func(s: Variant) -> bool: return is_instance_valid(s))
+	_shurikens.append(spawn_effect("projectile", from + Vector2(0, -14), {
+		"color": SkillDataScript.get_vfx_color(sid),
+		"speed": SkillDataScript.rt_float("projectile_speed_px_s", 560.0),
+		"target_ref": weakref(target),
+		"target_point": target.global_position,
+		"needs_live_target": true,
+		"vfx_id": sid,
+		"on_arrive": _shuriken_touch.bind(state, from),
+	}))
+
+func _shuriken_touch(target: Node2D, pos: Vector2, state: Dictionary, from: Vector2) -> void:
+	if not is_instance_valid(player) or not is_valid_enemy(target):
+		return
+	var skill: Dictionary = state["skill"]
+	var ids: Array = state["hit_ids"]
+	ids.append(target.get_instance_id())
+	if _landed(hit(target, float(skill["damage_mult"]), state["attack"], (pos - from).normalized(), 160.0)):
+		play_art(str(skill["id"]), "impact", pos + Vector2(0, -12), {"dir": pos - from})
+	if int(state["bounces_left"]) <= 0 or ids.size() >= int(SkillDataScript.get_mech_float(skill, "max_distinct_targets", 2.0)):
+		return
+	state["bounces_left"] = int(state["bounces_left"]) - 1
+	var next: Node2D = null
+	var best := float(skill.get("chain_radius_px", 150.0)) + ENEMY_BODY_RADIUS
+	for e: Node2D in get_enemies():
+		var d := pos.distance_to(e.global_position)
+		if d <= best and not ids.has(e.get_instance_id()):
+			best = d
+			next = e
+	if next != null:
+		_launch_shuriken(pos, next, state)
 
 func _cast_single_target(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
 	var target := pick_target(aim_world, float(skill.get("range_px", 72.0)))
@@ -612,6 +783,8 @@ func _cast_shadow(skill: Dictionary, col: Color) -> Dictionary:
 	var dur := float(skill.get("duration_sec", 300.0))
 	var refreshed := shadow_left > 0.0
 	shadow_left = dur
+	if not refreshed:
+		shadow_age = 0.0
 	shadow_ratio = SkillDataScript.get_mech_float(skill, "shadow_damage_ratio", 0.5)
 	shadow_skill_id = str(skill.get("id", ""))
 	var raw_sync: Variant = SkillDataScript.get_mech(skill, "sync_slots", ["basic", "Q"])
@@ -625,6 +798,7 @@ func _cast_shadow(skill: Dictionary, col: Color) -> Dictionary:
 		flash_ring(player.global_position, 46.0, col, 0.4)
 	if player.has_method("_celebrate"):
 		player.call("_celebrate", col)
+	_begin_combo(skill, null, Vector2.ZERO, Callable())
 	var verb := "重新整理" if refreshed else "召喚"
 	return {"ok": true, "message": _announce(skill, col, "%s影子分身（%d 秒，%d%% 傷害協同普攻與 Q）" % [verb, int(dur), int(round(shadow_ratio * 100.0))])}
 
@@ -693,25 +867,38 @@ func _chain_hit(target: Node2D, pos: Vector2, skill: Dictionary, col: Color, sta
 		})
 
 # ---------------------------------------------------------------------------------------------
-# Ninja R: blink strike (always crits)
+# Ninja R: blink strike (always crits). The blink is instant, the hit follows at hit_times_sec[0].
 # ---------------------------------------------------------------------------------------------
 
 func _cast_blink(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
 	var target := pick_target(aim_world, float(skill.get("range_px", 240.0)))
 	if target == null:
 		return _no_target(skill)
-	var landing := find_landing(target.global_position, SkillDataScript.rt_float("blink_offset_px", 26.0))
+	var landing := find_landing(target.global_position, SkillDataScript.rt_float("blink_offset_px", 26.0), _strike_range(skill) + ENEMY_BODY_RADIUS)
 	if landing == Vector2.INF:
 		return {"ok": false, "reason": "no_landing", "message": "【%s】目標前方沒有可站立的位置" % str(skill.get("name", ""))}
 	var from := player.global_position
 	flash_ring(from, 28.0, col, 0.25)
+	if player.has_method("leave_afterimage"):
+		player.call("leave_afterimage", col)
 	player.call("teleport_to", landing)
 	flash_line(from + Vector2(0, -14), landing + Vector2(0, -14), col, 5.0, 0.2)
 	var dir := (target.global_position - landing).normalized()
+	_begin_combo(skill, target, dir, _land_blink)
+	return {"ok": true, "target": target, "message": _announce(skill, col, "瞬身必殺！")}
+
+func _land_blink(_index: int) -> void:
+	var skill: Dictionary = _combo["skill"]
+	var target := _combo_target()
+	if target == null or not _in_reach(target, _strike_range(skill)):
+		_miss(skill)
+		return
+	var dir: Vector2 = _combo["dir"]
 	play_art(str(skill["id"]), "once", target.global_position + Vector2(0, -12), {"dir": dir})
-	var res := hit(target, float(skill["damage_mult"]), {"guaranteed_crit": bool(skill.get("guaranteed_crit", true))}, dir, 200.0)
-	_pose(dir, 1.45)
-	return {"ok": true, "target": target, "result": res, "message": _announce(skill, col, "瞬身必殺！")}
+	var attack: Dictionary = (_combo["attack"] as Dictionary).duplicate()
+	if bool(skill.get("guaranteed_crit", true)):
+		attack["guaranteed_crit"] = true
+	hit(target, float(skill["damage_mult"]), attack, dir, 200.0)
 
 # ---------------------------------------------------------------------------------------------
 # Lancer W: auto-charged single strike (always crits, interrupt refunds)
@@ -1263,11 +1450,15 @@ func _update_shadow_art() -> void:
 func physics_tick(delta: float, hold_pressed: bool) -> void:
 	if shadow_left > 0.0:
 		shadow_left = maxf(0.0, shadow_left - delta)
+		shadow_age += delta
 	_update_shadow_art()
+	_tick_shadow_hits(delta) # first, so a blow queued in this step waits its full delay
 	if _basic_hit != null:
 		_basic_hit.tick(delta) # keeps counting after the hit: the body swing follows this clock
 	if not _strike.is_empty():
 		_tick_strike(delta)
+	if not _combo.is_empty():
+		_tick_combo(delta)
 	if not _leap.is_empty():
 		_leap["t"] = float(_leap["t"]) + delta
 		var k := clampf(float(_leap["t"]) / float(_leap["dur"]), 0.0, 1.0)

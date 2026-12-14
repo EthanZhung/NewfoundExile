@@ -18,6 +18,7 @@
     "shadow": {
       "offset_px": 22.0,
       "hit_delay_sec": 0.1,
+      "fade_in_sec": 0.12,
       "alpha": 0.55
     },
     "summon": {
@@ -232,7 +233,11 @@
       "fixed_spec": false,
       "mechanics": {
         "shape": "single_target",
-        "independent_hit_rolls": true
+        "independent_hit_rolls": true,
+        "hit_times_sec": [0.06, 0.22],
+        "recover_sec": 0.3,
+        "follow_up_bonus_px": 24.0,
+        "body_frames": [[0.0, 1], [0.03, 2], [0.06, 3], [0.11, 4], [0.17, 2], [0.22, 3], [0.26, 4], [0.29, 5]]
       }
     },
     "SK-NIN-02": {
@@ -263,7 +268,8 @@
         "type": "shadow_buff",
         "shadow_damage_ratio": 0.5,
         "sync_slots": ["basic", "Q"],
-        "refresh_on_recast": true
+        "refresh_on_recast": true,
+        "recover_sec": 0.2
       }
     },
     "SK-NIN-03": {
@@ -292,6 +298,9 @@
       "fixed_spec": true,
       "mechanics": {
         "shape": "projectile_chain",
+        "hit_times_sec": [0.08],
+        "recover_sec": 0.24,
+        "body_frames": [[0.0, 0], [0.03, 1], [0.055, 2], [0.08, 3], [0.14, 4], [0.19, 5]],
         "max_distinct_targets": 2,
         "allow_repeat_target": false
       }
@@ -322,6 +331,11 @@
       "fixed_spec": true,
       "mechanics": {
         "shape": "blink_strike",
+        "hit_times_sec": [0.08],
+        "recover_sec": 0.26,
+        "root_sec": 0.08,
+        "strike_range_px": 72.0,
+        "body_frames": [[0.0, 1], [0.04, 2], [0.08, 3], [0.15, 4], [0.21, 5]],
         "blink_to_target_front": true,
         "respects_invincible": true
       }

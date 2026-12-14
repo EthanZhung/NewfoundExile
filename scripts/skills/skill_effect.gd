@@ -43,6 +43,8 @@ var target_ref: WeakRef = null
 var target_point: Vector2 = Vector2.ZERO
 var speed: float = 560.0
 var lob_time: float = 0.0
+## The shot vanishes in flight when its target dies, and on_arrive draws the impact itself.
+var needs_live_target: bool = false
 var on_arrive: Callable
 ## delayed
 var delay: float = 0.5
@@ -129,6 +131,9 @@ func _step_projectile(delta: float) -> void:
 			tgt = obj as Node2D
 			dest = tgt.global_position
 			target_point = dest
+	if needs_live_target and (tgt == null or not tgt.is_inside_tree() or int(tgt.get("hp")) <= 0):
+		_finish()
+		return
 	if lob_time > 0.0:
 		var k := clampf(_t / lob_time, 0.0, 1.0)
 		global_position = _start.lerp(dest, k)
@@ -149,7 +154,7 @@ static func _lob_lift(k: float) -> float:
 	return -sin(k * PI) * 46.0
 
 func _arrive(tgt: Node2D, pos: Vector2) -> void:
-	if _missile != null and lob_time <= 0.0: # a lobbed shot explodes through on_arrive instead
+	if _missile != null and lob_time <= 0.0 and not needs_live_target: # a lobbed shot explodes through on_arrive instead
 		SkillVfxScript.play(get_parent(), vfx_id, "impact", pos + Vector2(0, -12), {"dir": pos - _start})
 	if on_arrive.is_valid():
 		on_arrive.call(tgt, pos)
