@@ -6,6 +6,18 @@ const Registry = preload("res://scripts/world_registry.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const SWITCH_LIMIT_MS := 600.0
+## The agreed list for the nine maps of DEC-337: levels, number of monsters, and who lives there.
+const AGREED := {
+	"wild_shadow_1": [60, 95, 12, ["moving_statue", "blade_statue"]],
+	"wild_shadow_2": [96, 125, 16, ["moving_statue", "blade_statue"]],
+	"wild_shadow_boss": [126, 150, 0, ["boss_cursed_samurai"]],
+	"wild_azure_1": [45, 75, 12, ["masked_assassin", "masked_swordsman"]],
+	"wild_azure_2": [76, 105, 16, ["masked_assassin", "masked_swordsman"]],
+	"wild_azure_boss": [106, 125, 0, []],
+	"wild_gear_1": [30, 55, 12, ["rogue_robot"]],
+	"wild_gear_2": [56, 85, 16, ["rogue_robot"]],
+	"wild_gear_boss": [86, 105, 0, []],
+}
 
 var _checks := 0
 var _failures := 0
@@ -165,6 +177,10 @@ func _check_data(meta: Dictionary) -> void:
 		and int(enc.get("level_max", 0)) == int(planned.get("recommended_level_max", -1)), "Monster levels match the plan: " + id)
 	for monster: String in enc.get("monsters", []):
 		_check(region_monsters.has(EnemyDataScript.definition(monster)["name"]), "%s belongs to %s" % [monster, id])
+	if AGREED.has(id):
+		var count: int = Registry.get_map_layout(id)["monster_spawns"].size() * int(enc.get("count_per_zone", 0))
+		var found := [int(enc.get("level_min", 0)), int(enc.get("level_max", 0)), count, enc.get("monsters", []) + enc.get("bosses", [])]
+		_check(found == AGREED[id], "Monsters follow the agreed list: %s %s" % [id, found])
 	_check(planned.get("is_boss_map", false) != meta.has("next"), "Only boss maps are the end of the road: " + id)
 	_check(not Registry.is_safe_scene(id), "Wild map is not a safe scene: " + id)
 
@@ -324,10 +340,12 @@ func _check_fight_and_death(meta: Dictionary) -> void:
 		var enemy: CharacterBody2D = world.enemy_container.get_child(0)
 		var start: Vector2 = enemy.global_position
 		player.teleport_to(start + Vector2(120, 0))
-		var hp_before: int = player.hp
+		# A ranged monster stands still and may miss every shot, so look at what it does, not at the HP.
+		var went := false
 		for i in range(150):
 			await physics_frame
-		_check(player.hp < hp_before or not is_instance_valid(enemy) or enemy.global_position.distance_to(start) > 8.0, "Monsters go for the player")
+			went = went or (enemy.is_targeting(player) and (enemy._attack_time >= 0.0 or enemy.global_position.distance_to(start) > 8.0))
+		_check(went, "Monsters go for the player")
 	player._invuln_timer = 0.0
 	player._is_dead = false
 	player.call("_respawn_at_core")
