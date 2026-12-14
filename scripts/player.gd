@@ -1135,7 +1135,6 @@ func _end_skill_swing() -> void:
 		_swing_blow = null
 		_skill_swing_clip = ""
 		_skill_swing_keys = []
-		_skill_swing_clip_hold = 0.0
 		_sprite.stop() # rewinds, so a basic attack in the same direction starts at frame 0
 
 func _face_dir(dir: Vector2) -> void:
@@ -1194,7 +1193,10 @@ func _update_shadow_clone(delta: float) -> void:
 		_shadow_trail.pop_front()
 	# Follows the body at once, except for attacks: those it repeats a moment later.
 	var pose: Array = _shadow_trail.back()
-	if String(pose[1]).begins_with("attack_") or String(_shadow_trail[0][1]).begins_with("attack_"):
+	var cur_anim := String(pose[1])
+	var old_anim := String(_shadow_trail[0][1])
+	if cur_anim.begins_with("attack_") or cur_anim.begins_with("shuriken_") \
+			or old_anim.begins_with("attack_") or old_anim.begins_with("shuriken_"):
 		pose = _shadow_trail[0]
 	if _shadow_clone.animation != pose[1]:
 		_shadow_clone.animation = pose[1]

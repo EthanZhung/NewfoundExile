@@ -236,6 +236,19 @@ func _test_scope_and_fallback() -> void:
 		_check(not used_shuriken, "ninja %s does not play shuriken clip" % slot.to_upper())
 
 	_setup("male")
+	player.skill_executor.shadow_left = 60.0
+	await _tick_to(0.15)
+	var shadow_clone: AnimatedSprite2D = player.get("_shadow_clone")
+	var shadow_target := _dummy(Vector2(120, 0))
+	_cast("e", shadow_target.global_position)
+	await _tick_to(0.05)
+	var lagged_at_start := String(sprite.animation) == "shuriken_e" and not String(shadow_clone.animation).begins_with("shuriken_")
+	await _tick_to(0.16)
+	var echoes_shuriken := String(shadow_clone.animation) == "shuriken_e"
+	_check(lagged_at_start and echoes_shuriken, "W shadow clone lags shuriken_<dir> by ~0.10 s instead of mirroring immediately")
+	player.skill_executor.shadow_left = 0.0
+
+	_setup("male")
 	var cfg := WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_dagger")
 	var full := sprite.sprite_frames
 	sprite.sprite_frames = ResourceLoader.load(str(cfg["frames"]) % "male", "", ResourceLoader.CACHE_MODE_IGNORE) as SpriteFrames
