@@ -398,7 +398,7 @@ func _test_ninja() -> void:
 	var before := _events(d).size()
 	player.skill_caster.reset_all()
 	_check(_cast("q", d.global_position - player.global_position), "engine Q 雙重打擊 casts with the shadow up")
-	await _wait(0.25)
+	await _wait(0.45)
 	_check(_events(d).size() - before == 4, "Q 雙重打擊 is echoed too (2 strikes + 2 shadow strikes, got %d)" % (_events(d).size() - before))
 	before = _events(d).size()
 	player.skill_caster.reset_all()
@@ -425,6 +425,7 @@ func _test_ninja() -> void:
 	var t := _dummy(_dir * 200.0)
 	_check(_cast("r", _dir * 200.0), "SK-NIN-04 閃現打擊 casts")
 	_check(player.global_position.distance_to(t.global_position) <= 40.0, "閃現打擊 blinks in front of the target")
+	await _wait(0.15)
 	_check(_events(t).size() == 1 and bool((_events(t)[0] as Dictionary)["crit"]), "閃現打擊 always crits")
 	_check(is_equal_approx(_cd_total("SK-NIN-04"), 9.0), "閃現打擊 cooldown 9 s")
 
@@ -670,6 +671,7 @@ func _test_q_skills() -> void:
 	var n1 := _dummy(_dir * 50.0)
 	var n2 := _dummy(_dir * 50.0 + _perp * 30.0)
 	_check(_cast("q", _dir * 50.0), "SK-NIN-01 雙重打擊 casts")
+	await _wait(0.3)
 	_check(_events(n1).size() == 2 and _events(n2).is_empty(), "雙重打擊 strikes its one target twice (%d / %d)" % [_events(n1).size(), _events(n2).size()])
 	_check(is_equal_approx(_cd_total("SK-NIN-01"), 2.5), "雙重打擊 cooldown 2.5 s")
 

@@ -12,7 +12,7 @@ const DEFAULT_TOP := -30.0
 ## Text is drawn at the camera zoom and scaled back, so it stays sharp while it pops.
 const DRAW_ZOOM := 2.4
 
-## Oldest first: {node, size, t, y (bottom edge), pop, fresh (not drawn yet)}
+## Oldest first: {node, size, t, x, y (bottom edge), pop, fresh (not drawn yet)}
 var _lines: Array[Dictionary] = []
 var _monster: WeakRef
 
@@ -34,7 +34,7 @@ func _follow(monster: Node2D) -> void:
 	process_physics_priority = 100 # after the monster moved
 	add_to_group(GROUP)
 
-func add_line(text: String, color: Color, is_crit: bool, pops: bool) -> void:
+func add_line(text: String, color: Color, is_crit: bool, pops: bool, shift_x: float = 0.0) -> void:
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -59,7 +59,7 @@ func add_line(text: String, color: Color, is_crit: bool, pops: bool) -> void:
 		line["pop"] = 1.0
 	while _lines.size() >= maxi(1, int(Tuning.num("number_max_lines"))):
 		(_lines.pop_front()["node"] as Node).queue_free()
-	_lines.append({"node": holder, "size": shown, "t": 0.0, "y": _top(), "fresh": true,
+	_lines.append({"node": holder, "size": shown, "t": 0.0, "x": shift_x, "y": _top(), "fresh": true,
 		"pop": Tuning.num("number_crit_pop" if is_crit else "number_pop") if pops else 1.0})
 	_layout()
 
@@ -97,7 +97,7 @@ func _layout() -> void:
 		var line := _lines[i]
 		line["y"] = minf(float(line["y"]), floor_y)
 		var node := line["node"] as Node2D
-		node.position = Vector2(0.0, float(line["y"]))
+		node.position = Vector2(float(line["x"]), float(line["y"]))
 		node.scale = Vector2.ONE * _scale_of(line)
 		node.modulate.a = clampf((life - float(line["t"])) / fade, 0.0, 1.0)
 		floor_y = float(line["y"]) - (line["size"] as Vector2).y * node.scale.y - GAP_PX
@@ -111,5 +111,5 @@ func get_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for line: Dictionary in _lines:
 		var shown := (line["size"] as Vector2) * (line["node"] as Node2D).scale
-		out.append(Rect2(global_position + Vector2(-shown.x * 0.5, float(line["y"]) - shown.y), shown))
+		out.append(Rect2(global_position + Vector2(float(line["x"]) - shown.x * 0.5, float(line["y"]) - shown.y), shown))
 	return out

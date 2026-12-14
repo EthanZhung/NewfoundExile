@@ -467,3 +467,8 @@
 - **目標**：九張新野外地圖可以從村莊一路走到 BOSS 場地，再走回來。
 - **主要異動檔案**：`scripts/world_registry.gd`、`scripts/enemies/wild_enemy.gd`、`wild_boss.gd`；`data/config/enemies_config.json`、`enemy_clips.json`；`tools/import_wild_monsters.py`、`verify_wild_maps.gd`、`verify_wild_monsters.gd`；新增 `assets/maps/{layouts,wild}/wild_{shadow,azure,gear}_*`，更新 `assets/enemies/wild/{rogue_robot,masked_assassin}.png`。
 - **驗證結果**：全套 30 支跑過兩輪：第一輪 26 支通過，4 支只超過計時標準；第二輪另有 `verify_wild_maps.gd` 1 項誤判，已修正測試。同一台電腦跑舊版 master 也一樣慢，原因是電腦降速。黑衣人動畫加入後沒有再跑全套，依負責人指示改由負責人試玩。 詳見 PROGRESS_LOG LOG-043，規則見 DEC-337。
+
+### 2026-12-14 — SK-NIN-HIT-01：忍者四招改為揮到才命中
+- **目標**：`Q`、`E`、`R` 的傷害與動作接觸同步，分身追擊跟著每一段命中。
+- **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_effect.gd`、`scripts/player.gd`、`scripts/combat/hit_feedback.gd`、`hit_numbers.gd`；`data/config/skills_config.json`、`skill_vfx.json`；新增 `tools/verify_ninja_skills.gd`、`tools/play_ninja.{gd,cmd}`。
+- **驗證結果**：只跑 `verify_ninja_skills.gd`，26 項通過；全套與畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-044，規則見 DEC-338。
