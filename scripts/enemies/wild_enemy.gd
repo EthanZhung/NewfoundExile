@@ -27,6 +27,8 @@ var _scale := 1.0
 var _facing_x := 1.0
 var _feet := FEET_Y
 var _anim_time := 0.0
+## Walk time at the monster's own speed: slower steps when it strolls, so its feet do not slide.
+var _walk_time := 0.0
 var _attack_time := -1.0
 var _attack_landed := false
 var _attack_dir := Vector2.RIGHT
@@ -260,7 +262,7 @@ func hostile_actors() -> Array[Node2D]:
 	return out
 
 func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacker: Node = null) -> void:
-	_hit_pose = HIT_POSE_SEC
+	_hit_pose = _hit_pose_sec()
 	super.take_damage(amount, knockback, is_crit, attacker)
 
 # --- Drawing -------------------------------------------------------------------------------------
@@ -269,8 +271,36 @@ func _set_frame(anim: String, index: int) -> void:
 	var a: Dictionary = (_clip["anims"] as Dictionary).get(anim, _clip["anims"]["idle"])
 	_sprite.frame = int(a["row"]) * int(_clip["cols"]) + index % int(a["frames"])
 
-func _set_move_frame() -> void:
-	_set_frame("move", int(_anim_time * float((_clip["anims"]["move"] as Dictionary).get("fps", MOVE_FPS))))
+## Milliseconds of each frame when the art came with its own timing, otherwise empty.
+func _frame_ms(anim: String) -> Array:
+	return ((_clip["anims"] as Dictionary).get(anim, {}) as Dictionary).get("ms", [])
+
+static func _total_sec(ms: Array) -> float:
+	var total := 0.0
+	for v: float in ms:
+		total += v
+	return total / 1000.0
+
+## The frame shown after `sec`; the last one stays.
+static func _timed_index(ms: Array, sec: float) -> int:
+	var left := sec * 1000.0
+	var index := 0
+	while index < ms.size() - 1 and left >= float(ms[index]):
+		left -= float(ms[index])
+		index += 1
+	return index
+
+func _hit_pose_sec() -> float:
+	var ms := _frame_ms("hit")
+	return HIT_POSE_SEC if ms.is_empty() else _total_sec(ms)
+
+## Looping animations: the clip's own frame times ("ms") or speed ("fps"), or else the default speed.
+func _set_loop_frame(anim: String, default_fps: float) -> void:
+	var ms := _frame_ms(anim)
+	if ms.is_empty():
+		_set_frame(anim, int(_anim_time * float((_clip["anims"][anim] as Dictionary).get("fps", default_fps))))
+	else:
+		_set_frame(anim, _timed_index(ms, fmod(_walk_time if anim == "move" else _anim_time, _total_sec(ms))))
 
 func _has_anim(anim: String) -> bool:
 	return (_clip["anims"] as Dictionary).has(anim)
@@ -279,11 +309,15 @@ func _has_anim(anim: String) -> bool:
 func _attack_frame() -> int:
 	if _attack_time < _windup:
 		return 0 if _attack_time < _windup * 0.5 else 1
-	return 2 if _attack_time < _windup + _recover * 0.6 else 3
+	var ms := _frame_ms("attack")
+	var strike := _recover * 0.6 if ms.is_empty() else float(ms[2]) / 1000.0
+	return 2 if _attack_time < _windup + strike else 3
 
 func _animate(delta: float) -> void:
 	var moving := velocity.length() > 8.0 and _knock_vel.length() < 40.0
 	_anim_time += delta
+	# A 1.4x monster also takes 1.4x longer steps.
+	_walk_time += delta * velocity.length() * EnemyDataScript.sprite_scale() / maxf(1.0, move_speed * _scale)
 	var lift := 0.0
 	var lunge := Vector2.ZERO
 	var squash := 1.0
@@ -291,16 +325,17 @@ func _animate(delta: float) -> void:
 		if _attack_time >= 0.0:
 			_set_frame("attack", _attack_frame())
 		elif _hit_pose > 0.0:
-			_set_frame("hit", int((1.0 - _hit_pose / HIT_POSE_SEC) * 3.0))
+			var ms := _frame_ms("hit")
+			_set_frame("hit", int((1.0 - _hit_pose / HIT_POSE_SEC) * 3.0) if ms.is_empty() else _timed_index(ms, _hit_pose_sec() - _hit_pose))
 		elif moving:
-			_set_move_frame()
+			_set_loop_frame("move", MOVE_FPS)
 		else:
-			_set_frame("idle", int(_anim_time * IDLE_FPS))
+			_set_loop_frame("idle", IDLE_FPS)
 	else:
 		# No attack frames: pull back, then lunge. Without a walk either: hop, waddle or float.
 		var walks := _has_anim("move")
 		if walks and moving and _attack_time < 0.0:
-			_set_move_frame()
+			_set_loop_frame("move", MOVE_FPS)
 		else:
 			_set_frame("idle", 0)
 		if _attack_time >= 0.0:
@@ -390,7 +425,13 @@ func _leave_corpse() -> void:
 	corpse.global_position = feet
 	var tween := corpse.create_tween()
 	if frames > 0:
-		tween.tween_property(corpse, "frame", first + frames, 0.45)
+		var ms := _frame_ms("die")
+		if ms.is_empty():
+			tween.tween_property(corpse, "frame", first + frames, 0.45)
+		else:
+			for i in range(frames):
+				tween.tween_interval(float(ms[i]) / 1000.0)
+				tween.tween_callback(corpse.set_frame.bind(first + i + 1))
 		tween.tween_interval(EnemyDataScript.rt_float("corpse_hold_sec", 0.9))
 	else:
 		tween.tween_property(corpse, "rotation", _facing_x * -1.35, 0.3).set_ease(Tween.EASE_IN)

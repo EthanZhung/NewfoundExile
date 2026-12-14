@@ -1,28 +1,43 @@
 extends SceneTree
 ## Wild maps (PR-19): data, the portals both ways, walls, monsters per zone, respawn and saving.
-## Optional pictures (real renderer): -- --out=C:/tmp/wild_maps
+## Optional pictures (real renderer): -- --out=C:/tmp/wild_maps [--region=wild_shadow]
 
 const Registry = preload("res://scripts/world_registry.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const SWITCH_LIMIT_MS := 600.0
+## The agreed list for the nine maps of DEC-337: levels, number of monsters, and who lives there.
+const AGREED := {
+	"wild_shadow_1": [60, 95, 12, ["moving_statue", "blade_statue"]],
+	"wild_shadow_2": [96, 125, 16, ["moving_statue", "blade_statue"]],
+	"wild_shadow_boss": [126, 150, 0, ["boss_cursed_samurai"]],
+	"wild_azure_1": [45, 75, 12, ["masked_assassin", "masked_swordsman"]],
+	"wild_azure_2": [76, 105, 16, ["masked_assassin", "masked_swordsman"]],
+	"wild_azure_boss": [106, 125, 0, []],
+	"wild_gear_1": [30, 55, 12, ["rogue_robot"]],
+	"wild_gear_2": [56, 85, 16, ["rogue_robot"]],
+	"wild_gear_boss": [86, 105, 0, []],
+}
 
 var _checks := 0
 var _failures := 0
 var _out := ""
+var _region := ""
 var game: Node2D
 var world: Node2D
 var player: CharacterBody2D
 var hud: CanvasLayer
 
 func _initialize() -> void:
-	create_timer(240.0).timeout.connect(func():
+	create_timer(420.0).timeout.connect(func():
 		printerr("[FAIL] verify_wild_maps timed out")
 		quit(1))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out = arg.substr(6)
 			DirAccess.make_dir_recursive_absolute(_out)
+		if arg.begins_with("--region="):
+			_region = arg.substr(9)
 	_run.call_deferred()
 
 func _check(ok: bool, context: String) -> void:
@@ -40,7 +55,9 @@ func _run() -> void:
 	hud = game.get_node("HUD")
 	await process_frame
 	hud.close_panels()
-	for meta: Dictionary in Registry.WILD_MAPS:
+	var maps := Registry.WILD_MAPS.filter(func(m: Dictionary) -> bool: return str(m.scene_id).begins_with(_region))
+	_check(not maps.is_empty(), "There are maps to check")
+	for meta: Dictionary in maps:
 		_check_data(meta)
 		await _check_portals(meta)
 		await _check_walls(meta)
@@ -48,6 +65,9 @@ func _run() -> void:
 		await _check_fight_and_death(meta)
 		_check_save_and_map(meta)
 		await _pictures(meta)
+	for meta: Dictionary in maps:
+		if meta.has("gate") and Registry.is_valid_scene(meta.next):
+			await _check_walk_to_boss(meta)
 	game.free()
 	Saves.delete_save()
 	print("VERIFY_WILD_MAPS %d checks, %d failures" % [_checks, _failures])
@@ -77,6 +97,68 @@ func _wait_transition() -> void:
 		await process_frame
 	await physics_frame
 
+## True when the player's body fits at this place without touching a wall, portal or monster.
+func _clear_of_walls(pos: Vector2) -> bool:
+	return not player.test_move(Transform2D(0.0, pos), Vector2.ZERO)
+
+## Shortest way over open cells, from `from` to `to` or (portals are solid) to the cell next to it.
+func _way(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var came := {from: from}
+	var todo: Array[Vector2i] = [from]
+	while not todo.is_empty():
+		var cell: Vector2i = todo.pop_front()
+		if cell == to or (world.placed_props.has(to) and (cell - to).length_squared() == 1):
+			var way: Array[Vector2i] = [cell]
+			while cell != from:
+				cell = came[cell]
+				way.push_front(cell)
+			return way
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next := cell + step
+			if not came.has(next) and world.get_floor_type(next) != -1 and not world.has_wall(next) \
+					and not world.has_barrier(next) and not world.placed_props.has(next):
+				came[next] = cell
+				todo.append(next)
+	return []
+
+## Moves the player's body cell by cell, colliding with walls. Monsters are removed first.
+func _walk(to: Vector2i, context: String) -> void:
+	for enemy: Node in world.enemy_container.get_children() + world.boss_container.get_children():
+		enemy.free()
+	await physics_frame
+	var way := _way(world.world_to_tile(player.global_position), to)
+	var blocked := way.is_empty()
+	for cell: Vector2i in way:
+		var motion: Vector2 = world.tile_to_world(cell) - player.global_position
+		blocked = blocked or player.move_and_collide(motion) != null
+	_check(not blocked, "The player walks %s" % context)
+
+func _walk_through(portal: Vector2i, target: String) -> void:
+	var from: String = world.current_scene
+	await _walk(portal, "in %s to the portal to %s" % [from, target])
+	_check(world.try_interact_prop(portal, player), "The portal to %s reacts" % target)
+	await _wait_transition()
+	for i in range(30):
+		await physics_frame
+	_check(world.current_scene == target and not game._is_transitioning, "%s leads to %s, which does not teleport again by itself" % [from, target])
+
+## The whole route of a region on foot: village, map I, map II, boss landmark and all the way back.
+func _check_walk_to_boss(first: Dictionary) -> void:
+	game._change_scene(Registry.SCENE_HUB)
+	game._change_scene(first.previous)
+	player.level = 100
+	player.set_physics_process(false)
+	await _walk_through(world.CORE_TILE + (first.gate as Vector2i), first.scene_id)
+	var meta := first
+	while meta.has("next"):
+		await _walk_through(_cell("next"), meta.next)
+		meta = Registry.wild(meta.next)
+	await _walk(_cell("boss"), "to the boss ground of " + str(meta.scene_id))
+	while not Registry.wild(world.current_scene).is_empty():
+		await _walk_through(_cell("return"), Registry.wild(world.current_scene).previous)
+	_check(world.current_scene == first.previous, "The way back ends in " + str(first.previous))
+	player.set_physics_process(true)
+
 func _check_data(meta: Dictionary) -> void:
 	var id: String = meta.scene_id
 	var planned := {}
@@ -95,6 +177,10 @@ func _check_data(meta: Dictionary) -> void:
 		and int(enc.get("level_max", 0)) == int(planned.get("recommended_level_max", -1)), "Monster levels match the plan: " + id)
 	for monster: String in enc.get("monsters", []):
 		_check(region_monsters.has(EnemyDataScript.definition(monster)["name"]), "%s belongs to %s" % [monster, id])
+	if AGREED.has(id):
+		var count: int = Registry.get_map_layout(id)["monster_spawns"].size() * int(enc.get("count_per_zone", 0))
+		var found := [int(enc.get("level_min", 0)), int(enc.get("level_max", 0)), count, enc.get("monsters", []) + enc.get("bosses", [])]
+		_check(found == AGREED[id], "Monsters follow the agreed list: %s %s" % [id, found])
 	_check(planned.get("is_boss_map", false) != meta.has("next"), "Only boss maps are the end of the road: " + id)
 	_check(not Registry.is_safe_scene(id), "Wild map is not a safe scene: " + id)
 
@@ -116,6 +202,9 @@ func _check_portals(meta: Dictionary) -> void:
 	var cam := player.get_node("Camera2D") as Camera2D
 	var ground: Rect2 = world.get_ground_rect()
 	_check(cam.limit_left == int(ground.position.x) and cam.limit_bottom == int(ground.end.y), "Camera stays inside the picture")
+	_check(_clear_of_walls(world.get_spawn_world_pos()), "The spawn is not inside a wall: " + id)
+	for key: String in ["return", "next"] if meta.has("next") else ["return"]:
+		_check(world.get_floor_type(_cell(key)) != -1 and not world.has_wall(_cell(key)) and not world.has_barrier(_cell(key)), "The portal %s is not inside a wall: %s" % [key, id])
 	seen = _reachable(world.get_spawn_tile())
 	_check(_next_to(seen, _cell("return")), "Return portal can be reached: " + id)
 	_check(not meta.has("next") or _next_to(seen, _cell("next")), "The way on can be reached: " + id)
@@ -184,6 +273,9 @@ func _check_monsters(meta: Dictionary) -> void:
 			ok = ok and absi(int(enemy.level) - expected) <= 1 and int(enemy.level) >= int(enc["level_min"]) and int(enemy.level) <= int(enc["level_max"])
 			ok = ok and enemy.global_position.distance_to(player.global_position) >= 7.0 * 32.0
 		_check(ok, "Lv.%d: monster levels and distance from the entrance" % level)
+		await physics_frame
+		var stuck: Array = enemies.filter(func(e: CharacterBody2D) -> bool: return e.test_move(e.global_transform, Vector2.ZERO))
+		_check(stuck.is_empty(), "Lv.%d: no monster spawns inside something solid (%d)" % [level, stuck.size()])
 	var gone: Node = world.enemy_container.get_child(0)
 	var zone: int = gone.get_meta("zone")
 	gone.free()
@@ -204,7 +296,7 @@ func _check_boss_territory(meta: Dictionary, enc: Dictionary) -> void:
 		_check(bosses.call().size() == 1 and world.enemy_container.get_child_count() == 0, "Lv.%d: exactly one boss in %s" % [level, id])
 		var boss: Node2D = bosses.call()[0]
 		_check((enc["bosses"] as Array).has(boss.boss_id) and boss.level == clampi(level, int(enc["level_min"]), int(enc["level_max"])), "Lv.%d: boss and its level" % level)
-		_check(world.world_to_tile(boss.global_position) == _cell("boss"), "The boss stands on its landmark")
+		_check_boss_place(boss, float(enc["spawn_min_tiles_from_player"]))
 		_check(boss.global_position.distance_to(player.global_position) > boss.aggro_range, "The boss does not attack at the entrance")
 	_check(hud._goal_lbl.text.contains("討伐"), "The HUD names the goal")
 	game._replenish_enemies()
@@ -233,15 +325,27 @@ func _check_boss_territory(meta: Dictionary, enc: Dictionary) -> void:
 	game._replenish_enemies()
 	_check(bosses.call().size() == 1 and (bosses.call()[0] as Node2D).global_position.distance_to(player.global_position) >= 10.0 * 32.0, "The boss returns, but not on top of the player")
 
+## On the landmark, or as close to it as the safe distance from the entrance allows.
+func _check_boss_place(boss: CharacterBody2D, min_tiles: float) -> void:
+	var entrance := _cell("spawn")
+	var home := _cell("boss")
+	var cell: Vector2i = world.world_to_tile(boss.global_position)
+	var off := Vector2(cell - home).length()
+	var missing := maxf(0.0, min_tiles - Vector2(home - entrance).length())
+	_check(Vector2(cell - entrance).length() >= min_tiles and off <= ceilf(missing), "The boss keeps its distance and stands %.1f tiles from its landmark" % off)
+	_check(not boss.test_move(boss.global_transform, Vector2.ZERO), "The boss does not spawn inside something solid")
+
 func _check_fight_and_death(meta: Dictionary) -> void:
 	if world.enemy_container.get_child_count() > 0:
 		var enemy: CharacterBody2D = world.enemy_container.get_child(0)
 		var start: Vector2 = enemy.global_position
 		player.teleport_to(start + Vector2(120, 0))
-		var hp_before: int = player.hp
+		# A ranged monster stands still and may miss every shot, so look at what it does, not at the HP.
+		var went := false
 		for i in range(150):
 			await physics_frame
-		_check(player.hp < hp_before or not is_instance_valid(enemy) or enemy.global_position.distance_to(start) > 8.0, "Monsters go for the player")
+			went = went or (enemy.is_targeting(player) and (enemy._attack_time >= 0.0 or enemy.global_position.distance_to(start) > 8.0))
+		_check(went, "Monsters go for the player")
 	player._invuln_timer = 0.0
 	player._is_dead = false
 	player.call("_respawn_at_core")
@@ -272,6 +376,8 @@ func _pictures(meta: Dictionary) -> void:
 		await _picture("wild_red_rock_1_tree", world.CORE_TILE + Vector2i(-15, 9))
 	if world.boss_container.get_child_count() > 0:
 		await _picture(meta.scene_id + "_boss", _cell("boss") + Vector2i(4, 1))
+	if meta.scene_id == "wild_azure_1":
+		await _groups_picture()
 	if meta.scene_id == "wild_emerald_1":
 		await _picture("wild_emerald_1_tree", world.CORE_TILE + Vector2i(-11, 9))
 	if meta.scene_id == "wild_starlight_1":
@@ -283,6 +389,20 @@ func _pictures(meta: Dictionary) -> void:
 	await _picture(meta.scene_id + "_overview", world.CORE_TILE + Vector2i(0, 7))
 	cam.zoom = zoom
 	hud.visible = true
+
+## The masked assassin in all five groups next to each other, at the game's own zoom.
+func _groups_picture() -> void:
+	var spot: Vector2i = world.CORE_TILE + Vector2i(0, 5)
+	for enemy: Node in world.enemy_container.get_children():
+		enemy.free()
+	for i in range(5):
+		var e: CharacterBody2D = load("res://scripts/enemies/wild_spawner.gd").spawn_monster(world, "masked_assassin", 75, "normal", world.tile_to_world(spot + Vector2i(i * 3 - 6, 0)))
+		e.set_physics_process(false)
+		if i == 4:
+			e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
+		else:
+			e._set_frame(["idle", "move", "attack", "hit"][i], 2 if i == 2 else 1)
+	await _picture("wild_azure_1_assassin", spot + Vector2i(0, 3))
 
 func _picture(name: String, cell: Vector2i) -> void:
 	if _out == "":
