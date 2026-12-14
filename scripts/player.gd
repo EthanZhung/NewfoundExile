@@ -554,7 +554,7 @@ func apply_account_character(ch: Dictionary) -> void:
 		"allocated_stats": ch.get("allocated_stats", {}),
 	})
 	equipment_changed.emit(equipment_slots.duplicate(true))
-	auto_battle.load_from_save(ch.get("auto_battle", null))
+	auto_battle.load_from_save(ch.get("auto_battle", null), job_id)
 
 ## LOOT/AUTO: the ground-drop magnet asks before pulling a drop in (auto-pickup filters).
 func allows_loot_magnet(drop: Node) -> bool:

@@ -237,6 +237,20 @@ func _test_old_saves() -> void:
 	data["unlocked_skill_ids"] = ["SK-WAR-01"] # as an older version wrote it
 	player.call("apply_account_character", data)
 	_check(player.unlocked_skill_ids.has("SK-WAR-02") and not player.unlocked_skill_ids.has(SID) and player.job_tier == 1, "loading an old one-advancement save swaps the skill at once (%s)" % str(player.unlocked_skill_ids))
+	# Auto-battle checkboxes of version 1 follow the skill, not the key.
+	var ab: Object = player.get("auto_battle")
+	data["auto_battle"] = {"settings_version": 1, "skill_slots": {"Q": false, "W": true, "E": true, "R": true}}
+	player.call("apply_account_character", data)
+	var flags: Dictionary = ab.get("settings")["skill_slots"]
+	_check(flags["Q"] and not flags["W"], "an old warrior save keeps 旋風斬 unticked on its new key")
+	data = player.call("export_account_character", data)
+	player.call("apply_account_character", data)
+	flags = ab.get("settings")["skill_slots"]
+	_check(flags["Q"] and not flags["W"], "saving and loading again does not swap the checkboxes back")
+	ab.call("load_from_save", {"settings_version": 1, "skill_slots": {"Q": false, "W": true}}, "lancer")
+	flags = ab.get("settings")["skill_slots"]
+	_check(not flags["Q"] and flags["W"], "other jobs keep their checkboxes")
+	ab.call("load_from_save", null)
 	player.level = 30
 	_check(bool(player.call("advance_job", "warrior", 2)) and player.unlocked_skill_ids.has(SID), "the second advancement then unlocks 旋風斬")
 
@@ -620,20 +634,23 @@ func _test_auto_battle() -> void:
 	ab.call("set_enabled", true)
 	(ab as Node).set_physics_process(false)
 	var d := _dummy(_dir * 60.0)
+	var others: Array[Node2D] = [_dummy(_dir * 70.0), _dummy(_dir * 80.0)] # three monsters: it keeps turning
 	_t = 0.0
 	while not _spinning() and _t < 3.0:
 		ab.call("tick", _dt)
 		await _tick()
 	_check(casts == ["SK-WAR-02", SID], "auto-battle uses 橫掃 first, then holds 旋風斬 (%s)" % str(casts))
 	var from := _t
-	while _t < from + 4.5:
+	while _t < from + 3.5:
 		ab.call("tick", _dt)
 		await _tick()
-	_check(_spinning() and d.get("hits").size() > 10, "it keeps turning while an enemy is in range, longer than the 3 s limit of other held skills")
+	_check(_spinning() and d.get("hits").size() > 10, "it keeps turning with three enemies in range, longer than the 3 s limit of other held skills")
 	player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	ab.call("tick", _dt)
 	await _tick(6)
 	_check(_spinning(), "auto-battle goes on in a window without focus")
+	for o in others:
+		o.free()
 	d.global_position = player.global_position + _dir * 240.0
 	from = _t
 	while _spinning() and _t < from + 1.0:
@@ -641,6 +658,24 @@ func _test_auto_battle() -> void:
 		await _tick()
 		d.global_position = player.global_position + _dir * 240.0
 	_check(not _spinning() and _t - from < STEP + 3.0 * _dt, "it lets go as soon as nobody is in range (%.3f s)" % (_t - from))
+	# 「施放技能」 unticked during a spin: the key is let go and stays free for the next manual cast.
+	await _setup("male", 2)
+	for i in range(3):
+		_dummy(_dir * (60.0 + 10.0 * i))
+	_t = 0.0
+	while not _spinning() and _t < 3.0:
+		ab.call("tick", _dt)
+		await _tick()
+	from = _t
+	while _t < from + 1.0:
+		ab.call("tick", _dt)
+		await _tick()
+	var was_held: bool = _spinning() and player.skill_hold_override
+	ab.call("set_setting", "auto_skill_enabled", false)
+	ab.call("tick", _dt)
+	await _tick(4)
+	_check(was_held and not _spinning() and not player.skill_hold_override, "unticking 施放技能 stops the spin and frees the key")
+	ab.call("set_setting", "auto_skill_enabled", true)
 	ab.call("set_enabled", false)
 	(ab as Node).set_physics_process(true)
 	player.engine_skill_cast.disconnect(on_cast)

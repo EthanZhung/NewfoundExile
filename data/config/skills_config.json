@@ -97,6 +97,7 @@
         "repeat_damage_mult": 0.6,
         "knockback_px": 320.0,
         "repeat_knockback_px": 40.0,
+        "auto_hold_min_targets": 3,
         "body_clip": "whirl"
       }
     },

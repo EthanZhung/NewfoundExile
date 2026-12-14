@@ -1003,9 +1003,9 @@ func get_spin_pose() -> Dictionary:
 			"clip": str(SkillDataScript.get_mech(_spin_end["skill"], "body_clip", ""))}
 	return {}
 
-## True while an enemy is in range of the running spin (auto-battle holds the key that long).
-func has_spin_targets() -> bool:
-	return _channel.has("spin") and not enemies_in_circle(player.global_position, float((_channel["skill"] as Dictionary).get("radius_px", 0.0))).is_empty()
+## Enemies in range of the running spin (auto-battle decides by it how long to hold the key).
+func count_spin_targets() -> int:
+	return enemies_in_circle(player.global_position, float((_channel["skill"] as Dictionary).get("radius_px", 0.0))).size() if _channel.has("spin") else 0
 
 ## Skill of the running hold ({} = none).
 func get_channel_skill() -> Dictionary:
