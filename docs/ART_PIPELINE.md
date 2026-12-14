@@ -199,10 +199,11 @@ python tools/import_armed_sets.py "$L/槍騎兵/動作" lancer spear --layout ge
 python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout gender-first --motion walk=持槍走路 --motion jump=持槍跳躍 --motion attack=槍械射擊 --motion die=持槍死亡 --idle-from attack:0
 ```
 
-單一技能的專用動作以 `--clip` 匯入到獨立資料夾，不會改動走路、跳躍、攻擊等其他圖（WP-008）：
+單一技能的專用動作以 `--clip` 匯入到獨立資料夾，不會改動走路、跳躍、攻擊等其他圖（WP-008）；若只替換部分方向，可加 `--dirs` 保留其餘方向與 `sprite_frames.tres`（WP-008B）：
 
 ```powershell
 python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword --clip sweep --durations sweep=6,6,4,4,5,5
+python tools/import_armed_sets.py "素材盤點/劍士橫掃_男女東西北_2026-12-14" warrior sword --clip sweep --dirs e,w,n
 python tools/import_armed_sets.py "素材盤點/忍者手里劍投擲_2026-12-14" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
 ```
 

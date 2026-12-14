@@ -910,3 +910,20 @@ Git commit 或差異位置（如有）：
 - 尚未驗證／風險：
   - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未實際雙擊開啟 `tools/play_ninja_shuriken.cmd`。
   - 實際畫面節奏、男女八方向投擲姿勢觀感、移動中施放與裝備非匕首武器時的退回表現留待負責人實機試玩確認。
+
+## 紀錄 LOG-047｜2026-12-14｜劍士橫掃男女東、西、北向新圖替換（`WP-008B`／項目 19）
+
+- 任務 ID：`WP-008B`（新增 → `REVIEW`），依賴 `WP-008`。
+- 修改前狀況：劍士橫掃（`SK-WAR-02`）八方向專用動作已於 `WP-008` 匯入，但男女東、西、北 3 個方向需替換為負責人核准的 2026-12-14 新版圖檔。
+- 實作摘要：
+  - `tools/import_armed_sets.py` 新增 `--dirs` 選項，使 `--clip` 可僅重匯指定方向 PNG 而不改動其他方向與既有 `sprite_frames.tres`。
+  - 從 `D:/Gemini/遊戲素材/素材盤點/劍士橫掃_男女東西北_2026-12-14/` 匯入男女東、西、北 3 向 × 6 格（共 36 張，640×576 等比縮為 110×99）至 `assets/characters/v2/warrior/{male,female}_sword_sweep/sweep_{e,w,n}_{0..5}.png`，並執行 Godot `--headless --path . --import` 更新匯入快取。
+  - 南向與四個斜向（`s`、`se`、`ne`、`nw`、`sw`）共 60 張圖維持原檔不動；`sprite_frames.tres`、`.png.import`、`skills_config.json` 與戰鬥邏輯皆未更動（命中時間維持 0.12 秒、攻擊範圍維持 135°／半徑 125 px）。
+  - 新增試玩啟動檔 `tools/play_warrior_sweep.cmd`：開啟前會先清除 `.godot/imported/sweep_{e,w,n}_*` 並執行 Godot `--headless --path . --import`，再以 `tools/play_warrior.gd` 的獨立存檔啟動 Lv.100 四轉劍士試玩。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - 短測試 `tools/run_all_checks.ps1 -Only verify_warrior_sweep_ewn_art`：**22/22 PASS**（Exit 0），確認 36 張東／西／北新圖存在且為 110×99、與舊版不同、Godot 匯入快取與磁碟新圖一致、靴底與 `attack_<dir>_0` 對齊（差 2 px 內）、第 6 格與 `idle_<dir>_0` 一致、其餘 5 個方向 SHA-256 完全未動、以及 `SK-WAR-02` 命中時間與 135° 範圍設定不變。
+  - 無頭載入檢查 `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`（隔離暫存 `APPDATA`）：**Exit 0**，無腳本解析或載入錯誤。
+- 回歸與存檔：存檔格式、其他職業、無關技能與判定邏輯均未更動。
+- 尚未驗證／風險：
+  - 依負責人指示，未開啟遊戲試玩、未雙擊驗證 `tools/play_warrior_sweep.cmd`、未截圖、亦未執行全套舊測試（含既有 `verify_warrior_strikes.gd`）。
+  - 留待負責人實機確認：男女東／西／北三向橫掃動作視覺銜接、第 3 格於 0.12 秒命中的視覺同步感、第 6 格回到待機的自然度，以及南向與四斜向表現如常。

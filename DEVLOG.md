@@ -40,6 +40,7 @@
 | **WILD-003A — 翡翠森境** | 翡翠草原 I、暗蝕古林 II、狂暴巨熊秘境三張圖相連，從古木庇護所進入；鹿與熊有走動動畫，巨熊是第一隻有自己領地的 BOSS | REVIEW |
 | **WILD-004A～006A — 幽影林地、蒼風草原、齒輪荒原** | 九張野外圖從暮影聚落、風矛前哨、銅輪工坊進入；妖刀幽谷有持妖刀的蒙面刀客，另外兩個 BOSS 場地先開放空場；機器人與黑衣人換上五組動作 | REVIEW |
 | **WILD-002B — 不死的骷髏魔法師** | 不死法師聖壇的 BOSS 登場：空手魔法彈、可閃避的法杖魔力束、亡靈召喚；小骷髏最多 15 隻；怪物子彈改從手掌或砲口畫出 | REVIEW |
+| **WP-008B — 劍士橫掃男女東、西、北向新圖替換（項目 19）** | 只替換劍士橫掃男女東、西、北 3 個方向共 36 格動作圖（第 3 格於 0.12 秒命中、第 6 格與待機一致），南向與四斜向維持原圖，命中時間與 135° 範圍設定不變 | REVIEW |
 | **SK-WAR-HIT-01／WP-008 — 劍士命中時機與橫掃動作** | 旋風斬、橫掃、震地改為劍揮到時才命中；橫掃改成前方 135 度，並換上男女八方向專用動作 | REVIEW |
 | **COMBAT-HIT-01 — 普攻命中與受擊回饋** | 近戰普攻改成武器碰到敵人才扣血；數字會彈出並往上疊，怪物短暫閃白，加上命中火花 | REVIEW |
 | **SK-WAR-SPIN-01 — 劍士 Q、W 對調與持續旋轉** | 橫掃改為 `Q`、旋風斬改為 `W`；旋風斬按住持續旋轉，最長 10 秒，停止後冷卻 3 秒，換上火焰特效與八方向動作 | REVIEW |
@@ -484,3 +485,8 @@
 - **目標**：將負責人核准的男女 8 方向忍者手里劍投擲動作匯入並接上 `SK-NIN-03`（`E` 連鎖手里劍），維持第 4 格於 0.08 秒離手，其他招式與職業不動。
 - **主要異動檔案**：新增 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`（96 張 110×99 PNG 與 `sprite_frames.tres`）、`tools/verify_ninja_shuriken_art.gd`、`tools/play_ninja_shuriken.cmd`；修改 `data/config/weapon_hold_styles.json`、`data/config/skills_config.json`、`scripts/skills/skill_executor.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`、`tools/verify_warrior_strikes.gd`。
 - **驗證結果**：依審查修正後執行 `verify_ninja_shuriken_art.gd`（19/19）與 `verify_warrior_strikes.gd`（181/181）皆通過，Godot 專案載入無腳本錯誤；其餘舊測試與實機畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-046，規則見 DEC-340。
+
+### 2026-12-14 — WP-008B：劍士橫掃男女東、西、北向新圖替換（項目 19）
+- **目標**：只替換負責人核准的劍士橫掃男女東、西、北 3 向共 36 格動作圖，不改南向與四斜向、不改命中時間（0.12 秒）與攻擊範圍（135°）。
+- **主要異動檔案**：替換 `assets/characters/v2/warrior/{male,female}_sword_sweep/sweep_{e,w,n}_{0..5}.png`（36 張）；修改 `tools/import_armed_sets.py`（支援 `--dirs` 局部方向重匯）、`tools/run_all_checks.ps1`；新增 `tools/verify_warrior_sweep_ewn_art.gd`、`tools/play_warrior_sweep.cmd`。
+- **驗證結果**：只跑 `verify_warrior_sweep_ewn_art.gd`（22 項通過）與 Godot 無頭 `--quit` 載入檢查（Exit 0）；全套、試玩檔與實機畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-047。
