@@ -341,7 +341,7 @@ func _test_warrior() -> void:
 	var back := _dummy(-_dir * 70.0)
 	_check(_cast("q", _dir * 120.0), "SK-WAR-02 橫掃 casts")
 	_check(_events(front).is_empty(), "橫掃 deals no damage on the key press")
-	await _wait(0.15)
+	await _wait(0.20)
 	_check(_events(front).size() == 1 and _events(back).is_empty(), "橫掃 hits the front only (front %d, back %d)" % [_events(front).size(), _events(back).size()])
 	var first: Dictionary = _events(front)[0] if not _events(front).is_empty() else {}
 	var expect := int(floor(atk * 2.0))
@@ -381,6 +381,7 @@ func _test_ninja() -> void:
 	await _setup_job("ninja")
 	_check(_cast("w", _dir * 50.0), "SK-NIN-02 分身斬 casts")
 	_check(is_equal_approx(float(player.call("get_shadow_buff_left")), 300.0), "分身斬 buff lasts 300 s")
+	await _wait(0.25) # SK-NIN-02 recovery (0.20 s)
 	var d := _dummy(_dir * 36.0)
 	player.call("_do_primary_action", d.global_position)
 	await _wait(0.25)
@@ -395,6 +396,7 @@ func _test_ninja() -> void:
 	player.set("skill_cd", 0.0)
 	await _frames(2)
 	_check(_cast("w", _dir * 50.0) and is_equal_approx(float(player.call("get_shadow_buff_left")), 300.0), "recasting refreshes the 300 s buff")
+	await _wait(0.25) # SK-NIN-02 recovery (0.20 s)
 	var before := _events(d).size()
 	player.skill_caster.reset_all()
 	_check(_cast("q", d.global_position - player.global_position), "engine Q 雙重打擊 casts with the shadow up")
@@ -952,7 +954,7 @@ func _test_hud() -> void:
 	await process_frame
 	_check(q_status.text.contains("冷卻"), "HUD Q panel shows the engine Q cooldown (%s)" % q_status.text)
 	var q_btn: Button = hud.get("_skill_btn")
-	await _wait(0.35) # Q recovery
+	await _wait(0.48) # Q recovery (0.42 s)
 	player.skill_caster.reset_all()
 	await process_frame
 	q_btn.emit_signal("pressed")
