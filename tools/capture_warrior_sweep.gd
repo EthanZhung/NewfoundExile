@@ -13,7 +13,7 @@ const Saves = preload("res://scripts/save_manager.gd")
 const SLOW := 0.08
 const STEP_SEC := 0.02
 const STEPS := 25
-const HIT_STEP := 7 # 0.14 s: the first step after the hit at 0.12 s
+const HIT_STEP := 9 # 0.18 s: the first step after the hit at 0.17 s
 const CROP_PX := 300.0 # world pixels
 const CELL := Vector2i(180, 180)
 

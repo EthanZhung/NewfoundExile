@@ -126,18 +126,48 @@ def build_tres(
     return f"{header}" + "\n".join(ext_lines) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
 
 
-def import_clip(src_root: Path, job_id: str, set_id: str, clip_id: str, durations: list[float], out_root: Path) -> int:
-    """Imports one 8-direction skill clip into its own folder. Returns the number of frames."""
+def _resolve_clip_frame(src_root: Path, gender_cn: str, dir_cn: str, frame_idx: int) -> Path:
+    nested = src_root / gender_cn / dir_cn / f"{frame_idx + 1:02d}.png"
+    if nested.exists():
+        return nested
+    short_cn = dir_cn.partition("_")[2] or dir_cn
+    flat = src_root / f"{gender_cn}{short_cn}" / f"{frame_idx + 1:02d}.png"
+    if flat.exists():
+        return flat
+    return nested
+
+
+def import_clip(
+    src_root: Path,
+    job_id: str,
+    set_id: str,
+    clip_id: str,
+    durations: list[float] | None,
+    out_root: Path,
+    only_dirs: list[tuple[str, str]] | None = None,
+) -> int:
+    """Imports a skill clip into its own folder. When ``durations`` is given, writes sprite_frames.tres
+    for the selected directions (all 8 by default, or ``only_dirs`` for a 4-direction clip). When
+    ``only_dirs`` is given without ``durations``, replaces only those PNGs and keeps sprite_frames.tres."""
+    selected_dirs = only_dirs if only_dirs is not None else list(DIRS)
     sources: dict[str, list[tuple[Path, str]]] = {}
     for gender_id, gender_cn in GENDERS:
         sources[gender_id] = [
-            (src_root / gender_cn / dir_cn / f"{f + 1:02d}.png", f"{clip_id}_{dir_id}_{f}.png")
-            for dir_id, dir_cn in DIRS
+            (_resolve_clip_frame(src_root, gender_cn, dir_cn, f), f"{clip_id}_{dir_id}_{f}.png")
+            for dir_id, dir_cn in selected_dirs
             for f in range(6)
         ]
     missing = [str(src) for items in sources.values() for src, _ in items if not src.exists()]
     if missing:
         raise FileNotFoundError("Missing clip frames:\n" + "\n".join(missing))
+    if durations is None:
+        missing_tres = [
+            str(out_root / job_id / f"{gender_id}_{set_id}_{clip_id}" / "sprite_frames.tres")
+            for gender_id, _ in GENDERS
+            if not (out_root / job_id / f"{gender_id}_{set_id}_{clip_id}" / "sprite_frames.tres").is_file()
+        ]
+        if missing_tres:
+            raise FileNotFoundError("Partial --dirs update requires existing sprite_frames.tres:\n" + "\n".join(missing_tres))
     total = 0
     for gender_id, items in sources.items():
         folder = f"{gender_id}_{set_id}_{clip_id}"
@@ -151,14 +181,17 @@ def import_clip(src_root: Path, job_id: str, set_id: str, clip_id: str, duration
                 resize_clean(im, OUT_W, OUT_H).save(dst_dir / name, "PNG")
             ext.append(f'[ext_resource type="Texture2D" path="res://assets/characters/v2/{job_id}/{folder}/{name}" id="{n}"]')
             total += 1
-        anims: list[str] = []
-        for d, (dir_id, _) in enumerate(DIRS):
-            frames = ", ".join(f'{{"duration": {durations[f]:.1f}, "texture": ExtResource("{d * 6 + f + 1}")}}' for f in range(6))
-            anims.append(f'{{"frames": [{frames}], "loop": false, "name": &"{clip_id}_{dir_id}", "speed": 100.0}}')
-        tres = f'[gd_resource type="SpriteFrames" load_steps={len(items) + 1} format=3]\n\n'
-        tres += "\n".join(ext) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
-        (dst_dir / "sprite_frames.tres").write_text(tres, encoding="utf-8")
-        print(f"Imported {job_id}/{folder}")
+        if durations is not None:
+            anims: list[str] = []
+            for d, (dir_id, _) in enumerate(selected_dirs):
+                frames = ", ".join(f'{{"duration": {durations[f]:.1f}, "texture": ExtResource("{d * 6 + f + 1}")}}' for f in range(6))
+                anims.append(f'{{"frames": [{frames}], "loop": false, "name": &"{clip_id}_{dir_id}", "speed": 100.0}}')
+            tres = f'[gd_resource type="SpriteFrames" load_steps={len(items) + 1} format=3]\n\n'
+            tres += "\n".join(ext) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
+            (dst_dir / "sprite_frames.tres").write_text(tres, encoding="utf-8")
+            print(f"Imported {job_id}/{folder} (dirs: {','.join(d for d, _ in selected_dirs)})")
+        else:
+            print(f"Updated {job_id}/{folder} PNGs (dirs: {','.join(d for d, _ in selected_dirs)})")
     return total
 
 
@@ -272,13 +305,18 @@ def main() -> None:
     )
     ap.add_argument("--idle-from-attack", type=int, default=None, help="same as --idle-from attack:N")
     ap.add_argument("--idle-from", default="", metavar="MOTION:FRAME", help="hold this armed frame (0-5) as idle, e.g. jump:0")
-    ap.add_argument("--clip", default="", metavar="ID", help="import one skill clip (e.g. sweep) into its own folder; needs --durations ID=...")
+    ap.add_argument("--clip", default="", metavar="ID", help="import one skill clip (e.g. sweep) into its own folder; needs --durations ID=... unless --dirs does a PNG-only update")
+    ap.add_argument("--dirs", default="", metavar="D1,D2,...", help="with --clip only, select specific directions (e.g. e,w,s,n)")
     ap.add_argument("--whirl", action="store_true", help="import a held spin (<男|女>/<DIR>/01..10.png)")
     ap.add_argument("--slam", action="store_true", help="import a ground slam (<男|女>/<DIR>/01..09.png)")
     ap.add_argument("--out-root", type=Path, default=REPO_ROOT / "assets" / "characters" / "v2")
     args = ap.parse_args()
 
     motion_ids = [m[0] for m in MOTIONS]
+    if args.dirs and (not args.clip or args.whirl or args.slam):
+        raise SystemExit("--dirs requires --clip and cannot be combined with --whirl or --slam")
+    if sum(bool(x) for x in (args.whirl, args.slam, args.clip)) > 1:
+        raise SystemExit("--whirl, --slam and --clip are mutually exclusive")
     if args.whirl:
         print(f"DONE: {import_whirl(args.src_root, args.job, args.set, args.out_root)} PNG frames")
         return
@@ -286,10 +324,31 @@ def main() -> None:
         print(f"DONE: {import_slam(args.src_root, args.job, args.set, args.out_root)} PNG frames")
         return
     if args.clip:
+        only_dirs: list[tuple[str, str]] | None = None
+        if args.dirs:
+            dir_lookup = dict(DIRS)
+            parsed_dirs = [d.strip().lower() for d in args.dirs.split(",") if d.strip() != ""]
+            bad_dirs = [d for d in parsed_dirs if d not in dir_lookup]
+            if not parsed_dirs or bad_dirs:
+                raise SystemExit(f"Bad --dirs '{args.dirs}' (valid: {sorted(dir_lookup)})")
+            seen: set[str] = set()
+            only_dirs = []
+            for d in parsed_dirs:
+                if d not in seen:
+                    seen.add(d)
+                    only_dirs.append((d, dir_lookup[d]))
         clip_durations = [s.partition("=")[2] for s in args.durations if s.startswith(args.clip + "=")]
-        if not args.clip.isalpha() or args.clip in motion_ids or args.motion or len(args.durations) != 1 or len(clip_durations) != 1:
-            raise SystemExit(f"--clip needs a new name (not {motion_ids}), exactly one --durations {args.clip}=D1,..,D6 and no --motion")
-        total = import_clip(args.src_root, args.job, args.set, args.clip, _parse_durations(clip_durations[0]), args.out_root)
+        if not args.clip.isalpha() or args.clip in motion_ids or args.motion:
+            raise SystemExit(f"--clip needs a new name (not {motion_ids}) and no --motion")
+        if args.durations:
+            if len(args.durations) != 1 or len(clip_durations) != 1:
+                raise SystemExit(f"--clip needs exactly one --durations {args.clip}=D1,..,D6")
+            dur: list[float] | None = _parse_durations(clip_durations[0])
+        elif only_dirs is not None:
+            dur = None
+        else:
+            raise SystemExit(f"--clip needs --durations {args.clip}=D1,..,D6 (or --dirs for a PNG-only update)")
+        total = import_clip(args.src_root, args.job, args.set, args.clip, dur, args.out_root, only_dirs)
         print(f"DONE: {total} PNG frames")
         return
     if args.motion:

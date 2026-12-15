@@ -136,6 +136,8 @@ var _skill_swing_hit: float = -1.0
 var _skill_swing_frame: int = 3
 ## The skill's own body clip ("sweep" plays sweep_<dir>) and its hit frame; "" = attack swing only.
 var _skill_swing_clip: String = ""
+## Locked clip direction when a skill clip maps continuous aim to 4 cardinal directions ("" = _facing).
+var _skill_swing_clip_dir: String = ""
 ## Clock of a basic attack swing (null for skills, which run on `_swing_timer`).
 var _swing_blow: DelayedHit = null
 var _skill_swing_clip_frame: int = 0
@@ -654,7 +656,7 @@ func reset_cell_tracking() -> void:
 func trigger_jump() -> void:
 	if _is_dead or _jump_timer > 0.0:
 		return
-	if skill_executor != null and (skill_executor.is_strike_pending() or skill_executor.is_strike_rooting() or skill_executor.is_spinning() or skill_executor.is_combo_active()):
+	if skill_executor != null and skill_executor.strike_locks_actions():
 		return
 	_attack_timer = 0.0
 	_swing_timer = 0.0
@@ -686,6 +688,26 @@ const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 func _vec_to_dir8(v: Vector2) -> String:
 	var oct: int = int(round(v.angle() / (PI * 0.25))) & 7
 	return DIRS8[oct]
+
+static func dir8_to_dir4(dir8: String) -> String:
+	match dir8:
+		"e", "ne", "se":
+			return "e"
+		"w", "nw", "sw":
+			return "w"
+		"n":
+			return "n"
+		_:
+			return "s"
+
+## Continuous aim vector -> nearest cardinal direction (exact 45 deg ties resolve horizontally).
+static func vec_to_dir4(v: Vector2, fallback_dir8: String = "s") -> String:
+	var length := v.length()
+	if length <= 0.0001:
+		return dir8_to_dir4(fallback_dir8)
+	if absf(v.x) >= absf(v.y) - 0.00001 * length:
+		return "e" if v.x >= 0.0 else "w"
+	return "s" if v.y >= 0.0 else "n"
 
 ## 8-direction facing with a hysteresis band: keeps `current` while `v` stays within
 ## 22.5 deg + hysteresis of its center, so diagonal movement near a sector border does not flicker.
@@ -969,6 +991,10 @@ func on_scene_changing() -> void:
 	enemy_slow_timer = 0.0
 	if skill_executor != null:
 		skill_executor.interrupt("scene_change")
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	_end_skill_swing()
 
 func deal_skill_tick_damage(enemy: Node, mult: float, _kind: String = "", _skill_id: String = "") -> void:
 	if skill_executor != null and enemy is Node2D:
@@ -986,10 +1012,11 @@ func play_skill_pose(dir: Vector2, anim_speed: float = 1.3) -> void:
 ## Body swing of a wind-up skill: the strike frame `hit_frame` shows exactly at `hit_sec`, the rest
 ## of the swing lasts until `end_sec`. `clip` is the skill's own animation; directions or weapons
 ## without that art play the attack swing.
-func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, clip_hit_hold: float = 0.0) -> void:
+func play_skill_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, clip_hit_hold: float = 0.0, blow: DelayedHit = null, clip_4dir: bool = false) -> void:
 	_skill_swing_clip_hold = clip_hit_hold
 	_jump_timer = 0.0
-	_begin_timed_swing(dir, hit_sec, end_sec, hit_frame, clip, clip_hit_frame)
+	_begin_timed_swing(dir, hit_sec, end_sec, hit_frame, clip, clip_hit_frame, blow, [], clip_4dir)
+	_swing_arc_spawned = true # the skill draws its own VFX, never a basic-attack arc
 
 ## Body swing of a skill that names the frame for every moment: `keys` = [[sec, frame], ...], played
 ## on `clock` until `end_sec`. `clip` is the skill's own body animation (falls back to attack_<dir>).
@@ -1017,7 +1044,8 @@ func leave_afterimage(tint: Color) -> void:
 	tw.tween_property(ghost, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(ghost.queue_free)
 
-func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, blow: DelayedHit = null, keys: Array = []) -> void:
+func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame: int, clip: String = "", clip_hit_frame: int = 0, blow: DelayedHit = null, keys: Array = [], clip_4dir: bool = false) -> void:
+	var prev_facing := _facing
 	_attack_timer = 0.0
 	play_skill_pose(dir)
 	_swing_blow = blow
@@ -1026,6 +1054,7 @@ func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame:
 	_skill_swing_hit = hit_sec
 	_skill_swing_frame = hit_frame
 	_skill_swing_clip = clip
+	_skill_swing_clip_dir = vec_to_dir4(dir, prev_facing) if (clip != "" and clip_4dir) else ""
 	_skill_swing_clip_frame = clip_hit_frame
 	_skill_swing_keys = keys
 	if _jump_timer <= 0.0:
@@ -1073,7 +1102,8 @@ func _swing_elapsed() -> float:
 func _show_skill_swing_frame() -> void:
 	if _sprite == null or _sprite.sprite_frames == null:
 		return
-	var clip_anim := "%s_%s" % [_skill_swing_clip, _facing]
+	var clip_dir := _skill_swing_clip_dir if _skill_swing_clip_dir != "" else _facing
+	var clip_anim := "%s_%s" % [_skill_swing_clip, clip_dir]
 	var has_clip := _skill_swing_clip != "" and _sprite.sprite_frames.has_animation(clip_anim)
 	if not _skill_swing_keys.is_empty():
 		var key_anim := clip_anim if has_clip else "attack_" + _facing
@@ -1134,6 +1164,7 @@ func _end_skill_swing() -> void:
 		_skill_swing_hit = -1.0
 		_swing_blow = null
 		_skill_swing_clip = ""
+		_skill_swing_clip_dir = ""
 		_skill_swing_keys = []
 		_sprite.stop() # rewinds, so a basic attack in the same direction starts at frame 0
 
@@ -1928,6 +1959,7 @@ func _physics_process(delta: float) -> void:
 		_swing_timer = 0.0
 		_swing_uses_body_attack = false
 		_swing_arc_spawned = false
+		_end_skill_swing()
 		_jump_timer = 0.0
 		_shadow.scale = Vector2.ONE
 		_shadow.modulate.a = 1.0
@@ -2054,9 +2086,12 @@ func _physics_process(delta: float) -> void:
 			_end_skill_swing() # walk instead of sliding while getting up
 			_swing_timer = 0.0
 		_swing_timer = maxf(0.0, _swing_timer - delta)
+		if _swing_blow != null and _swing_blow.reached(_swing_duration):
+			_swing_timer = 0.0
 		if _swing_timer <= 0.0:
 			_swing_uses_body_attack = false
 			_swing_arc_spawned = false
+			_end_skill_swing()
 	if _attack_timer > 0.0:
 		_attack_timer = maxf(0.0, _attack_timer - delta)
 
@@ -2604,6 +2639,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 		_swing_timer = 0.0
 		_swing_uses_body_attack = false
 		_swing_arc_spawned = false
+		_end_skill_swing()
 		_attack_timer = 0.0
 		_tool_sprite.visible = false
 		if _offhand_sprite != null:

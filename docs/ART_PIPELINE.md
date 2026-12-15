@@ -63,7 +63,7 @@
 | ART-WP007-01 | 初心者持短刀死亡與待機（男女 8 方向 × 6 格） | WP-007 | 死亡仍是 12-04 空手版，倒下時短刀會消失；待機以跳躍第 1 格靜態代替。放 `初心者/動作/<性別>/{持刀死亡,持刀待機}/<方向>/` | TODO |
 | ART-WP007-02 | 女初心者持刀修圖 | WP-007 | 目視發現，不影響使用：①朝西的走路／跳躍，刀尖朝後（男版朝前），攻擊時才轉向前；②正面揮砍第 4 格刀柄兩側都有尖端 | TODO |
 | ART-WP007-03 | 初心者其他新手武器的持武器動作 | WP-007 | 大劍、長槍、手槍、法杖、法書目前都顯示短刀（`DEC-327`） | TODO |
-| ART-WP008-01 | 劍士橫掃八方向動作（男女 8 方向 × 6 格） | WP-008 | 來源 `素材盤點/劍士橫掃_八方向_2026-12-13`，640×576，逐格 60／60／40／40／50／50 毫秒。匯入至 `assets/characters/v2/warrior/<性別>_sword_sweep/` | INTEGRATED |
+| ART-WP008-01 | 劍士橫掃八方向動作（男女 8 方向 × 6 格） | WP-008 | 來源 `素材盤點/劍士橫掃_八方向_2026-12-13`，640×576，逐格 60／60／40／40／50／50 毫秒。匯入至 `assets/characters/v2/warrior/<性別>_sword_sweep/`（已由 DEC-341 取代，改用 `素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15` 四向 48 格） | INTEGRATED（已由 DEC-341 取代） |
 | ART-WP008-02 | 劍士橫掃修圖 | WP-008 | 交付清單註明、不影響使用：①東／西向第 3 格仍有前刺感；②北向第 2 格劍身部分被頭髮遮住，第 3 格較像直立舉劍；③東南／西南向第 3 到第 4 格轉身較快 | TODO |
 | ART-FX-HIT-01 | 命中火花（普通、暴擊各 6 格） | COMBAT-HIT-01 | 來源 `素材盤點/命中火花小樣_2026-12-13`，每格 30 毫秒。匯入至 `assets/vfx/hit/`；缺圖時只顯示數字與閃白 | INTEGRATED |
 | ART-FX-WAR01-01 | 旋風斬火焰特效（前後兩層；起手 16、循環 8、收尾 16 格） | SK-WAR-SPIN-01 | 來源 `素材盤點/劍士旋風斬火焰_循環版_2026-12-13/Q`，384×384，1:1 疊在角色上，錨點 (192,192)。以 `python tools/import_layered_vfx.py` 匯入至 `assets/vfx/skills/sk_war_01_spin_{back,front}.png` | INTEGRATED |
@@ -178,7 +178,7 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 |---|---|---|
 | `import_v2_jobs.py` | `角色/職業角色/<職業>/動作` | 可用；劍士缺 `攻擊` 資料夾（現為 `揮劍`），未指定職業時會列出缺少項目並停止 |
 | `import_armed_sets.py` | 由參數指定，例如 `角色/職業角色/忍者/動作` | 可用 |
-| `import_skill_vfx.py` | `技能/戰鬥特效` | 可用 |
+| `import_skill_vfx.py` | `技能/戰鬥特效`（或 `--clip` 指定單招原生圖資料夾，如 2026-12-15 劍士火焰橫掃） | 可用 |
 | `import_wild_monsters.py` | `怪物` | 可用 |
 | `build_star_ring_city.py` | `地圖/星環城`、`地圖/世界大地圖`、`角色/NPC` | 可用 |
 | `import_scene_backdrops.py` | `地圖/原野與教官村莊背景美化` | 可用；出生點、教官等座標與遊戲不符時會停止 |
@@ -199,10 +199,11 @@ python tools/import_armed_sets.py "$L/槍騎兵/動作" lancer spear --layout ge
 python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout gender-first --motion walk=持槍走路 --motion jump=持槍跳躍 --motion attack=槍械射擊 --motion die=持槍死亡 --idle-from attack:0
 ```
 
-單一技能的專用動作以 `--clip` 匯入到獨立資料夾，不會改動走路、跳躍、攻擊等其他圖（WP-008）：
+單一技能的專用動作以 `--clip` 匯入到獨立資料夾，不會改動走路、跳躍、攻擊等其他圖（WP-008／DEC-341）：
 
 ```powershell
-python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword --clip sweep --durations sweep=6,6,4,4,5,5
+python tools/import_armed_sets.py "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15" warrior sword --clip sweep --dirs e,w,s,n --durations sweep=9,8,9,6,6,4
+python tools/import_skill_vfx.py --clip SK-WAR-02 once "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15/火焰" --starts-ms 0,90,170,260,320,380,420
 python tools/import_armed_sets.py "素材盤點/忍者手里劍投擲_2026-12-14" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
 ```
 

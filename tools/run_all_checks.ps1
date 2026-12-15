@@ -56,6 +56,7 @@ $unitScripts = @(
     'tools/verify_armed_sets.gd',
     'tools/verify_engine_skills.gd',
     'tools/verify_warrior_strikes.gd',
+    'tools/verify_warrior_flame_sweep.gd',
     'tools/verify_basic_attacks.gd',
     'tools/verify_ninja_skills.gd',
     'tools/verify_ninja_shuriken_art.gd',

@@ -910,3 +910,21 @@ Git commit 或差異位置（如有）：
 - 尚未驗證／風險：
   - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未實際雙擊開啟 `tools/play_ninja_shuriken.cmd`。
   - 實際畫面節奏、男女八方向投擲姿勢觀感、移動中施放與裝備非匕首武器時的退回表現留待負責人實機試玩確認。
+
+## 紀錄 LOG-047｜2026-12-15｜劍士 270° 火焰橫掃（`SK-WAR-FLAME-01`、`DEC-341`，取代已關閉 PR #30，項目 19）
+
+- 任務 ID：`SK-WAR-FLAME-01`（新增 → `REVIEW`，對應項目 19），依賴 `SK-WAR-SPIN-01`、`WP-008`。
+- 修改前狀況：`SK-WAR-02`（`Q` 橫掃）為前方 135°、半徑 125 px、120 ms 命中／300 ms 收招、八方向舊動作圖，且舊火焰特效具 `start=1`、`hits=[4]`、`squash=0.76`、`speed=1.5` 覆寫與左向 Y 鏡射。
+- 實作摘要：
+  - `data/config/skills_config.json`、`scripts/skills/skill_executor.gd`：`SK-WAR-02`（保留 `Q` 一轉，不動 `W` 旋風斬）更新為 `arc_degrees=270`、`radius_px=145`、移除 `hits_behind=false`；時間表調整為 `hit_sec=0.17`、`recover_sec=action_unlock_sec=0.42`、`body_clip="sweep"`、`body_clip_4dir=true`、`body_clip_hit_frame=2`、`body_clip_hit_hold_sec=0.09`；角色與火焰特效共用同一 `DelayedHit` 時鐘（F1 0–90、F2 90–170、F3 170–260 命中 1 次、F4 260–320、F5 320–380、F6 380–420 ms，420 ms 全清解鎖），死亡／切圖／開戰鬥阻擋介面時清待命中與殘效、已命中不回溯、不退 CD。
+  - `tools/import_armed_sets.py`、`assets/characters/v2/warrior/{male,female}_sword_sweep/`、`scripts/player.gd`：自 `素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15` 匯入男女東／西／南／北 48 張 `640×576` 原畫至 `110×99`（格長權重 `9, 8, 9, 6, 6, 4`），移除舊斜向 sweep 圖檔與 `.import`；新增 `Player.vec_to_dir4`／`dir8_to_dir4` 依連續向量 `(x, y)` 鎖定最近正向（45° 平手歸水平、零向量沿用當前面向八向對照表），不量化火焰與傷害角度 `θ`，全域移動與其他動作維持原本八向，420 ms 前禁普攻／技能／跳躍／換欄取消，且不額外觸發普攻弧光；`import_armed_sets.py` 補上 `--dirs` 無 `--clip` 或與 `--whirl`/`--slam` 併用即報錯防呆。
+  - `tools/import_skill_vfx.py`、`assets/vfx/skills/sk_war_02_once.png`、`data/config/skill_vfx_clips.json`、`data/config/skill_vfx.json`、`scripts/skills/skill_vfx.gd`：新增原生 1:1 `--clip` 打包模式，由 6 張 `320×320` 火焰原畫產出 `sk_war_02_once.png`（`cell=[248,290]`、`origin=[57,15]`、`starts_ms=[0,90,170,260,320,380,420]`），`_build_schedule` 遇到完整 `starts_ms` 直接保留不被 `fit`/`hits` 重算；`skill_vfx.json` 改為 `anchor=[160,160]`、`ref=145`、`directional=true`、`no_flip_y=true`（僅 `SK-WAR-02.once` 禁用 `dir.x < 0` 局部 Y 鏡射，其他技能不變），並使用 270° 凹扇形裁切確保背後 90° 缺口不被填滿。
+  - `tools/play_warrior_sweep.cmd`：新增 Lv.100 四轉劍士獨立存檔（`playtest_warrior`）試玩啟動檔，啟動前清 sweep 與 `sk_war_02_once` 舊快取並跑 headless `--import`（未實際開啟）。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `tools/run_all_checks.ps1 -Only verify_warrior_flame_sweep`：**60 checks, 0 failures**（exit=0），驗證四向 48 格尺寸與權重、八向表與 `44°/45°/46°` 分界、未量化 `θ` 與無鏡射變換、270° 凹扇形裁切、`169/170/259/260/419/420 ms` 格界與單步跨界、`starts_ms` 不被重算、`±135°/±136°/180°` 與 `157/158 px`、`2.0x` 倍率與 `5s` CD、移動後結算固定火焰、命中前後中斷與停用特效一致性。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`：Exit 0，專案載入無腳本解析或載入錯誤。
+- 回歸與存檔：存檔格式未改；`SK-WAR-01`（`W` 旋風斬）與其他職業／技能未改。
+- 尚未驗證／風險：
+  - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未雙擊開啟 `tools/play_warrior_sweep.cmd`。
+  - 既有舊測試 `tools/verify_warrior_strikes.gd` 與 `tools/verify_engine_skills.gd`（第 344 行 `await _wait(0.15)`）仍為舊 135°／120 ms／八向假設，依指令未執行亦未改動，待下次全套回歸時同步更新。
+  - 實機畫面節奏、男女四向橫掃姿勢與 270° 火焰順時針視覺觀感留待負責人雙擊 `tools/play_warrior_sweep.cmd` 親自驗收。
