@@ -46,6 +46,7 @@
 | **SK-WAR-QUAKE-01 — 震地蓄力砸地** | 震地改為蓄力 1 秒後拳頭砸地才命中，換上男女八方向動作與地裂特效，蓄力時不再顯示範圍圈 | REVIEW |
 | **WP-009 — 忍者手里劍投擲八方向專用動作** | 匯入男女 8 方向 × 6 格（96 格）手里劍投擲圖（僅第 3、4 格為新圖，第 5 格同第 2 格），接上 `E` 連鎖手里劍並於第 4 格 0.08 秒離手 | REVIEW |
 | **SK-WAR-FLAME-01 — 劍士 270° 火焰橫掃（`SK-WAR-02`）** | 角度 135°→270°、半徑 125→145 px、全程 420 ms 共用時鐘（170 ms F3 命中）；匯入男女四向 48 格與 320×320 火焰 6 格圖集，禁用左向 Y 鏡射保持全方向順時針；新增試玩檔 `tools/play_warrior_sweep.cmd` | REVIEW |
+| **CAM-PORTAL-01 — 全地圖鏡頭縮放（`2.4→2.8`）與傳送點放大／點擊區修正** | 方案 C：全地圖 `Camera2D.zoom` 統一由 `2.4` 調至 `2.8`（同步 `DRAW_ZOOM`/`LABEL_ZOOM`），主題傳送門 `1.30×`、水晶傳送門 `1.35×`／`1.45×` 並保持 `±6%` 脈動與 `24×20` 碰撞盒，標籤 `0.60×` 置中、補上精靈傳送門 `click_area` 與重疊點選最近優先修正；新增試玩檔 `tools/play_camera_portal.cmd` 與 `verify_camera_portal_scale.gd`（83/83 PASS） | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -54,6 +55,18 @@
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-15（民國 115-12-15）— CAM-PORTAL-01 全地圖鏡頭縮放（`2.4 → 2.8`）與傳送點放大／標籤置中／點擊區修正（方案 C，項目 42）
+- **目標**：依負責人核准之「方案 C」（`DEC-342`），在不改動玩家 `sprite_scale (0.84)`、NPC、怪物、技能特效與 HUD 比例的前提下，將全地圖鏡頭微幅拉近約 17%（`2.4 → 2.8`），並放大各類傳送點、重新置中文字牌與補上精靈型傳送門點擊區。
+- **主要異動**：
+  - `scenes/player.tscn`、`scripts/player.gd`、`scripts/combat/hit_numbers.gd`、`scripts/enemies/wild_enemy.gd`、`tools/capture_visual_evidence.gd`：將 `Player/Camera2D.zoom`（場景與動態補建保底，補設 `cam.name = "Camera2D"`）、傷害數字超採樣常數 `DRAW_ZOOM`、怪物名字超採樣常數 `LABEL_ZOOM` 與截圖工具預設鏡頭統一由 `2.4` 更新為 `2.8`（16:9 可視範圍由 `25.0 × 14.06` 格微調為 `21.4 × 12.05` 格）；玩家 `0.84`、NPC、怪物、技能與 `HUD`/`SkyBackdrop` 完全維持不動。
+  - `scripts/world.gd`：主題傳送門基準縮放改為 `1.30`（`y = -28`）、地下城／天空之城水晶傳送門改為 `1.35`（`crystal_purple_lg` 分支 `1.45`，`y = -20`），`_animated_decor` 脈動以新基準縮放 `±6%` 不回退；傳送門與星環城底圖傳送門（`_add_hub_tag`）文字牌縮放改為 `0.60` 並重新水平置中（`x = -60`，精靈門上移至 `y = -84`／`-76`，星環城 `stash_npc` 維持 `0.52`）；所有精靈型傳送門補上涵蓋精靈與文字牌的 `click_area`（主題門 `Rect2(-60, -90, 120, 106)`、水晶門 `Rect2(-60, -80, 120, 100)`），並修正 `find_clickable_npc_at` 在兩個 `click_area` 邊角重疊時以距離最近者優先（避免星環城 `gate_village_druid` 搶走 `origin` 點擊）；碰撞盒維持 `24 × 20` 不妨礙窄道通行。
+  - `tools/play_camera_portal.cmd`：新增獨立存檔試玩啟動檔（呼叫 `play_warrior.cmd --scene=village_warrior`，支援覆寫 `--scene=...`，不動正式存檔；未實際雙擊開啟）。
+  - `tools/verify_camera_portal_scale.gd`、`tools/run_all_checks.ps1`：新增並登記 1 支短測試驗證鏡頭縮放、傳送門縮放與脈動、碰撞盒、文字牌置中與點擊區命中，及玩家／NPC／怪物／技能未誤改。
+- **驗證（Godot 4.7.2 無頭）**：
+  - `tools/run_all_checks.ps1 -Only verify_camera_portal_scale`：**83 checks, 0 failures**（exit=0）。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`：Exit 0，無腳本解析或載入錯誤。
+  - 依負責人指示未開遊戲試玩、未截圖、未跑全套舊測試。
 
 ### 2026-12-15（民國 115-12-15）— SK-WAR-FLAME-01 劍士 270° 火焰橫掃（`SK-WAR-02`，取代已關閉 PR #30，項目 19）
 - **目標**：依負責人核准與「規格發想」定案之《劍士火焰橫掃 SK-WAR-02》規格，以最新 `origin/master` 建立全新分支 `warrior-flame-sweep-270` 完整實作 270° 判定、420 ms 共用時鐘、男女四向角色動作與 270° 順時針火焰橫掃特效。

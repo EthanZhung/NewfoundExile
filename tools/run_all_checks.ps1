@@ -69,7 +69,8 @@ $unitScripts = @(
     'tools/verify_art_paths.gd',
     'tools/verify_scene_art.gd',
     'tools/verify_debug_tools.gd',
-    'tools/verify_wild_maps.gd'
+    'tools/verify_wild_maps.gd',
+    'tools/verify_camera_portal_scale.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

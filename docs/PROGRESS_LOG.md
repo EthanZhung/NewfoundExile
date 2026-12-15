@@ -928,3 +928,20 @@ Git commit 或差異位置（如有）：
   - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未雙擊開啟 `tools/play_warrior_sweep.cmd`。
   - 既有舊測試 `tools/verify_warrior_strikes.gd` 與 `tools/verify_engine_skills.gd`（第 344 行 `await _wait(0.15)`）仍為舊 135°／120 ms／八向假設，依指令未執行亦未改動，待下次全套回歸時同步更新。
   - 實機畫面節奏、男女四向橫掃姿勢與 270° 火焰順時針視覺觀感留待負責人雙擊 `tools/play_warrior_sweep.cmd` 親自驗收。
+
+## 紀錄 LOG-048｜2026-12-15｜全地圖鏡頭縮放（`2.4 → 2.8`）與傳送點放大／標籤置中／點擊區修正（`CAM-PORTAL-01`、`DEC-342`，項目 42）
+
+- 任務 ID：`CAM-PORTAL-01`（新增 → `REVIEW`，對應項目 42），分支 `camera-zoom-and-portal-scale`。
+- 修改前狀況：全地圖 `Camera2D.zoom` 統一為 `2.4`（16:9 視窗可視 `25.0 × 14.06` 格），玩家約佔畫面高 13.3%，720p 預設開窗顯得偏遠；村莊與野外主題傳送門僅 `60 × 54–63 px`（與玩家同高），地下城／天空之城返回水晶僅 `41 × 49 px`（比玩家還矮），且精靈型傳送門缺乏 `click_area`，直接點擊上方漂浮標籤常落出 `34 px` 判定半徑而無反應。
+- 實作摘要（依負責人核准之方案 C）：
+  - `scenes/player.tscn`、`scripts/player.gd`、`scripts/combat/hit_numbers.gd`、`scripts/enemies/wild_enemy.gd`、`tools/capture_visual_evidence.gd`：將 `Camera2D.zoom`（場景與動態補建保底，補設 `cam.name = "Camera2D"`）、傷害數字 `DRAW_ZOOM`、怪物名牌 `LABEL_ZOOM` 與截圖工具預設鏡頭統一由 `2.4` 調為 `2.8`；不動 `HUD`、`SkyBackdrop`、玩家 `sprite_scale (0.84)`、NPC、怪物與技能特效。
+  - `scripts/world.gd`：新增傳送門常數；主題傳送門改為 `scale = 1.30`、`position.y = -28`；水晶傳送門 `sky_crystal` 改為 `scale = 1.35`、`crystal_purple_lg` 改為 `scale = 1.45`、`position.y = -20`（脈動維持以新基準縮放 `±6%`）；精靈型傳送門與星環城底圖傳送門（`_add_hub_tag`）文字牌縮放改為 `0.60` 並重新水平置中（`x = -60`、精靈門 `y = -84`／`-76`，星環城 `stash_npc` 維持 `0.52`）；所有精靈型傳送門補上覆蓋精靈與標籤的 `click_area`（主題門 `Rect2(-60, -90, 120, 106)`、水晶門 `Rect2(-60, -80, 120, 100)`），並修正 `find_clickable_npc_at` 在兩個 `click_area` 重疊時採距離最近者優先，避免星環城 `gate_village_druid` 搶點 `origin`；碰撞盒維持 `24 × 20`。
+  - `tools/play_camera_portal.cmd`：新增獨立存檔試玩啟動檔（呼叫 `play_warrior.cmd --scene=village_warrior`，支援 `--scene=...` 覆寫；未實際雙擊開啟）。
+  - `tools/verify_camera_portal_scale.gd`、`tools/run_all_checks.ps1`：新增並登記 1 支短測試。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `tools/run_all_checks.ps1 -Only verify_camera_portal_scale`：**83 checks, 0 failures**（exit=0），驗證 `Camera2D.zoom`（場景＋動態保底）、`DRAW_ZOOM`/`LABEL_ZOOM`、村莊／野外／星環城／地下城／天空之城各類傳送門縮放與 `±6%` 脈動、碰撞盒 `24×20`、標籤 `0.60` 置中、`click_area` 點擊精靈與標籤命中（含星環城 `origin` 不被 `gate_village_druid` 搶點），以及玩家／NPC／怪物／技能未誤改。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`：Exit 0，專案載入無腳本解析或載入錯誤。
+- 回歸與存檔：存檔格式未改；玩家、NPC、怪物、技能與 HUD 未改。
+- 尚未驗證／風險：
+  - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未實際雙擊開啟 `tools/play_camera_portal.cmd`。
+  - 實際畫面鏡頭距離感、Nearest 濾鏡在 720p／1080p 移動時的像素觀感、村莊緊湊區（如風矛前哨 `dungeon` 鄰近燈柱與地下城 `(2,2)` 石柱）及傳送門點擊手感留待負責人雙擊 `tools/play_camera_portal.cmd` 親自驗收。

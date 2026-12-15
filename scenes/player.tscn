@@ -40,7 +40,7 @@ texture_scale = 3.2
 
 [node name="Camera2D" type="Camera2D" parent="."]
 process_callback = 0
-zoom = Vector2(2.4, 2.4)
+zoom = Vector2(2.8, 2.8)
 limit_left = 0
 limit_top = 0
 limit_right = 3872
