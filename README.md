@@ -25,8 +25,21 @@
 - 26 招都可施放並有正式特效（待驗收）。劍士與忍者的技能已改為「揮到才命中」並配有專用動作，其餘職業的個別技能驗收還在進行。
 - 技能數值在 `data/config/skills_config.json`，特效在 `skill_vfx*.json`。
 
+![劍士旋風斬](docs/images/readme/warrior_whirlwind_emerald.jpg)
+*劍士在翡翠草原 I 按住 `W` 旋風斬，周圍的怪物是試玩工具用 `F6` 召喚的。*
+
+![魔法師蔓藤地獄](docs/images/readme/mage_vine_hell.jpg)
+*魔法師 `W` 蔓藤地獄施放後的三個瞬間（技能特效截圖工具）。*
+
 **世界與怪物**
 - 星環城：六座城門通往六村、共用倉庫管理員、補給商人；`M` 開大地圖（待驗收）。
+
+![星環城廣場](docs/images/readme/star_ring_city.jpg)
+*星環城中央廣場：輿圖傳送門（目前只有外觀）、倉庫管理員與補給商人。*
+
+![大地圖](docs/images/readme/world_map.jpg)
+*按 `M` 開啟的星環大陸大地圖，標出主城、六村與各區野外圖。*
+
 - 野外地圖（待驗收），每區「村莊 → I → II → BOSS 領地」雙向傳送：
 
 | 區域（村莊） | 已開放地圖 | BOSS |
@@ -40,6 +53,12 @@
 
 - 11 種一般怪（白／藍／黃變異、出手前搖、紅圈預警），BOSS 擊敗後 120 秒重生。數值在 `data/config/enemies_config.json`。
 - 既有地下城、天空之城與史萊姆王保留中。
+
+![四隻 BOSS](docs/images/readme/bosses.jpg)
+*四隻 BOSS 的外觀（左起巨猩、狂暴巨熊、蒙面刀客、骷髏魔法師），由怪物截圖工具並排生成。巨猩目前只出現在地下城。*
+
+![骷髏魔法師召喚](docs/images/readme/skeleton_mage_summon.jpg)
+*骷髏魔法師的亡靈召喚。截圖工具把它生成在村莊旁拍攝，遊戲中它出現在不死法師聖壇。*
 
 **其他系統**
 - 7 部位裝備、七品質、裝備提示（`I` 背包）。
