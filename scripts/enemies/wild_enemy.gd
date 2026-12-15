@@ -392,6 +392,7 @@ func _drop_loot() -> void:
 	for item_id: String in drops:
 		if randf() < float(drops[item_id]):
 			world_ref.spawn_loot(item_id, 1, global_position + _spread(14.0))
+	Enhancement.drop_stones_at(world_ref, global_position) # ENH-001
 	if randf() < _get_equipment_drop_chance():
 		_drop_equipment()
 

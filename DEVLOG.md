@@ -47,6 +47,7 @@
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
 | **Phase 3～6 後續（PR-11～21）** | 鍛造強化／分解／鑑定重鑄、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+| **ENH-001～003 — 強化石掉落、強化交易與 `O` 鍛造介面** | 怪物 15% 掉 1～3 顆強化石；七部位裝備 100% 成功強化（每 10 級費用加倍），一次扣除、防連點；`O` 鍛造視窗三分頁（重鑄／分解待後續） | REVIEW |
 
 ---
 
@@ -472,3 +473,12 @@
 - **目標**：`Q`、`E`、`R` 的傷害與動作接觸同步，分身追擊跟著每一段命中。
 - **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_effect.gd`、`scripts/player.gd`、`scripts/combat/hit_feedback.gd`、`hit_numbers.gd`；`data/config/skills_config.json`、`skill_vfx.json`；新增 `tools/verify_ninja_skills.gd`、`tools/play_ninja.{gd,cmd}`。
 - **驗證結果**：只跑 `verify_ninja_skills.gd`，26 項通過；全套與畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-044，規則見 DEC-338。
+
+
+---
+
+### 2026-12-14 — ENH-001～003：強化石掉落、強化交易與 `O` 鍛造介面
+- **目標**：打怪掉強化石，按 `O` 用強化石與金幣強化裝備。
+- **主要異動檔案**：新增 `scripts/equipment/enhancement.gd`、`scripts/ui/forge_panel.gd`、`tools/verify_enhancement.gd`、`tools/capture_forge_panel.gd`；修改 `scripts/item_db.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/enemies/wild_enemy.gd`、`scripts/enemies/wild_boss.gd`、`scripts/equipment/equipment_instance.gd`、`data/config/equipment_config.json`、`tools/verify_input_bindings.gd`、`tools/run_all_checks.ps1`。
+- **實作重點**：掉率與費用全讀設定檔；交易先檢查後一次提交，重送與連點只算一次；倍率分段閉式計算（極大等級安全）；面板顯示目前／下一級屬性、需求與持有量、不足原因。
+- **驗證**：`verify_enhancement.gd` 62/62；詳見 PROGRESS_LOG LOG-045，暫定規則見 DEC-339。

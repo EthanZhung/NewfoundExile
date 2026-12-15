@@ -284,7 +284,10 @@ func _test_skill_and_system_hotkeys() -> void:
 	_check(not hud._stat_panel.visible, "Second KEY_S closes StatPanel cleanly")
 	_tap_key(KEY_O)
 	await _wait_physics(1)
-	_check(_forge_requests == 1, "KEY_O emits hud.forge_panel_requested")
+	_check(_forge_requests == 1 and hud._forge_panel.visible, "KEY_O emits hud.forge_panel_requested and opens ForgePanel (ENH-003)")
+	_tap_key(KEY_O)
+	await _wait_physics(1)
+	_check(not hud._forge_panel.visible and not player.ui_modal_open, "Second KEY_O closes ForgePanel cleanly")
 
 	var scene_before: String = world.current_scene
 	_tap_key(KEY_M)
@@ -360,6 +363,10 @@ func _test_hud_rebind_and_persistence() -> void:
 	_tap_key(KEY_K)
 	await _wait_physics(1)
 	_check(_forge_requests == 1, "Rebound KEY_K triggers forge_panel_requested")
+	_check(hud._forge_panel.visible, "Rebound KEY_K opens ForgePanel")
+	_tap_key(KEY_K)
+	await _wait_physics(1)
+	_check(not hud._forge_panel.visible, "Rebound KEY_K closes ForgePanel")
 
 	hud.reset_keybinds_to_default()
 	_check(InputCfg.get_action_keycode("toggle_forge") == KEY_O,

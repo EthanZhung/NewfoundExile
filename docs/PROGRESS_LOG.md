@@ -873,3 +873,21 @@ Git commit 或差異位置（如有）：
   - 依負責人指示，沒有跑全套測試、截圖、錄影或比對 30／60 FPS；畫面與手感由負責人試玩。
   - 專案目前沒有音效，規格中的命中音與風聲沒有做。
   - 待負責人試玩確認：分身到期後最後一次追擊照樣打完；閃現落地後離敵人太遠就不命中。
+
+## 紀錄 LOG-045｜2026-12-12｜強化石掉落、強化交易與 `O` 鍛造介面（`ENH-001`～`ENH-003`、`DEC-339`）
+
+- 任務 ID：`ENH-001`（READY → `REVIEW`）、`ENH-002`、`ENH-003`（TODO → `REVIEW`）。負責人經另一工作階段轉達：「請接著做強化石掉落加鍛造介面」。本機最初做在 WP-005 分支上；12/14 依負責人核准，捨棄與 master（PR #16、#18）重複的持武器美術改動，從最新 master（`344bc08f`）重開分支後只重新套用本批改動（`hud.gd` 與 master 新增的除錯面板並存、`run_all_checks.ps1` 清單合併）。依相依順序拆三個子任務，各有獨立驗收。
+- 修改前狀況：掉率設定（`loot_config.json`）、費用函式（`SafeMath.enhance_cost`）、強化倍率與 `O` 熱鍵綁定已存在，但 ItemDB 沒有強化石、怪物不會掉、沒有強化交易，按 `O` 只顯示「PR-11 實裝面板」提示。另發現倍率是逐級迴圈（極大等級會卡住），且 +1000 以上每級加成會退回 5%。
+- 實作摘要：
+  - `ENH-001`：ItemDB 新增「強化石」（素材、堆疊 999、使用既有 V2 圖示 A-016）；新增 `scripts/equipment/enhancement.gd`（掉率讀設定、擲骰、生成掉落）；`slime.gd`、`slime_king.gd`、`wild_enemy.gd`、`wild_boss.gd` 在玩家方擊殺時呼叫 `Enhancement.drop_stones_at()`。
+  - `ENH-002`：`Player.enhance_equipment(where, key, expected_level)`：先檢查裝備、等級、石頭與金幣，再一次扣除並更新等級與基礎屬性，最後統一發出訊號（觸發自動存檔）；`get_forge_item()`／`list_forge_items()`。`equipment_instance.gd` 倍率改分段閉式計算。
+  - `ENH-003`：新增 `scripts/ui/forge_panel.gd`：`[強化]`／`[潛能重鑄]`／`[分解]` 三分頁，左側列出已穿戴與背包裝備（品質色），右側顯示 +N → +N+1、各屬性目前→下一級、強化石與金幣需求／持有、確認鈕與錯誤提示；`hud.gd` 以 `toggle_forge`（預設 `O`，可改鍵）開關，與其他視窗互斥並暫停操作。新增擷圖工具 `tools/capture_forge_panel.gd`。
+  - 設定：`equipment_config.json` → `enhancement.ui_click_cooldown_sec: 0.35`。
+- 驗證結果（雲端 Linux，Godot 4.7.2 headless）：
+  - 新增 `tools/verify_enhancement.gd` 62/62（已加入 `run_all_checks.ps1`）：掉率 60,000 次 15.03%、1/2/3 顆 3045/2994/2980；四個費用邊界 1/100、2/200、2/200、4/400；倍率 +10=1.5、+20=2.1、+30=2.9、+40=3.9、+1000=99.9，+10 億 11 µs；野怪／BOSS／史萊姆擊殺掉落、非玩家擊殺不掉；堆疊與溢出到第二格；不足金幣／石頭不扣任何資源；重送請求拒絕；背包裝備可強化；+1 兆封頂安全拒絕；Account Save v3 存檔重開後 +2 與屬性、石頭、金幣不變；面板連點兩次只強化一次、不足時按鈕停用並提示、開著面板撿石頭會即時更新。
+  - `verify_input_bindings.gd` 更新：`O` 開啟／再按關閉面板，改鍵 `K` 後同樣可開關。
+  - 以 opengl3 渲染擷圖目視面板（強化前、強化後、金幣不足、重鑄分頁）。
+  - 全套：全套 32 支（雲端 Linux 無頭，Godot 4.7.2）：29 支 0 失敗；3 支有失敗，但在未改動的 master `344bc08f` 上同樣失敗，與本批無關——`verify_engine_skills` 3 項與 `verify_basic_attacks` 的影分身跟打（忍者影分身跟打 0／1 次）、`verify_login_flow` 進世界耗時 641 ms 超過 600 ms 門檻（master 上 630 ms，雲端容器較慢）。`verify_enhancement` 62/62、`verify_input_bindings` 55/55。
+- 回歸與存檔：存檔格式未變（`enhance_level` 與 `base_stats` 原本就在 v3 裝備欄位內）；舊存檔沒有強化石照常讀取。
+- 尚未驗證／風險：未於 Windows 實機操作；+41 以上「高強化光效」未做；`[潛能重鑄]`／`[分解]` 僅暫代說明（待 `AFX-001`～`003` 與分解任務）；外部鏡像 `../開發日誌/` 位於負責人本機，本輪未同步。
+

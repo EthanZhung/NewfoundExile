@@ -291,19 +291,31 @@ static func get_display_color(rarity_id: String, time_sec: float = 0.0, reduced_
 static func _compute_enhance_multiplier(enhance_level: int, eq_cfg: Dictionary) -> float:
 	if enhance_level <= 0:
 		return 1.0
+	# ENH-002: closed form per tier (no per-level loop, so +1,000,000 costs the same as +10).
+	# Levels not covered by any tier use the default 5%, except that the highest tier is
+	# open-ended: "+41 以上 +10%/級" keeps applying past its configured max.
 	var enh: Variant = eq_cfg.get("enhancement", {})
-	var tiers: Variant = (enh as Dictionary).get("tiers", []) if enh is Dictionary else []
+	var tiers_raw: Variant = (enh as Dictionary).get("tiers", []) if enh is Dictionary else []
+	var tiers: Array[Dictionary] = []
+	if tiers_raw is Array:
+		for t in (tiers_raw as Array):
+			if t is Dictionary:
+				tiers.append(t as Dictionary)
+	tiers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("min", 1)) < int(b.get("min", 1)))
 	var bonus := 0.0
-	for lv in range(1, enhance_level + 1):
-		var per_lv := 0.05
-		if tiers is Array:
-			for t in (tiers as Array):
-				if t is Dictionary:
-					var td := t as Dictionary
-					if lv >= int(td.get("min", 1)) and lv <= int(td.get("max", 999)):
-						per_lv = float(td.get("bonus_per_level", 0.05))
-						break
-		bonus += per_lv
+	var covered := 0
+	for i in range(tiers.size()):
+		var td := tiers[i]
+		var lo := maxi(1, int(td.get("min", 1)))
+		var hi := enhance_level if i == tiers.size() - 1 else mini(int(td.get("max", lo)), enhance_level)
+		if hi < lo:
+			continue
+		var n := hi - lo + 1
+		bonus += float(n) * float(td.get("bonus_per_level", 0.05))
+		covered += n
+	bonus += float(maxi(0, enhance_level - covered)) * 0.05
+	if is_nan(bonus) or is_inf(bonus):
+		return 1.0
 	return 1.0 + bonus
 
 static func compute_base_stats(
