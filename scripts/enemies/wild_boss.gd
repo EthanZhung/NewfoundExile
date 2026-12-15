@@ -27,6 +27,8 @@ var _charge_total := 1.0
 var _release_left := 0.0
 var _frenzy_left := 0.0
 var _ult_center := Vector2.ZERO
+## Frame group of the skill being cast.
+var _cast_anim := "ultimate"
 var _telegraph: TelegraphOverlay
 
 func setup_boss(id: String, p_level: int, pos: Vector2, p_world: Node2D) -> void:
@@ -184,15 +186,21 @@ func _body_tint() -> Color:
 func _animate(delta: float) -> void:
 	super._animate(delta)
 	if _charge_left > 0.0:
-		_set_frame("ultimate", 0 if _ult_type == "iaido" or _charge_left > _charge_total * 0.6 else 1)
+		var first := _charge_total * _first_share(_frame_ms(_cast_anim), 0.4)
+		_set_frame(_cast_anim, 0 if _ult_type == "iaido" or _charge_total - _charge_left < first else 1)
 	elif _release_left > 0.0:
-		_set_frame("ultimate", 2 if _release_left > float(_ult.get("release_sec", 0.6)) * 0.4 else 3)
+		_set_frame(_cast_anim, 2 if _release_left > _release_tail() else 3)
 	elif _hit_pose > 0.0 and _attack_time < 0.0:
 		# Bosses do not flinch on every hit; the white flash already shows it.
 		if velocity.length() > 8.0:
 			_set_loop_frame("move", MOVE_FPS)
 		else:
-			_set_frame("idle", int(_anim_time * IDLE_FPS))
+			_set_loop_frame("idle", IDLE_FPS)
+
+## How long the last frame of a cast is shown.
+func _release_tail() -> float:
+	var ms := _frame_ms(_cast_anim)
+	return float(_ult.get("release_sec", 0.6)) * 0.4 if ms.is_empty() else float(ms[3]) / 1000.0
 
 func _exp_reward() -> int:
 	return maxi(1, roundi(EnemyDataScript.rt_float("boss_exp_per_level", 58.0) * level))

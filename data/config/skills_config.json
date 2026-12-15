@@ -111,7 +111,7 @@
       "damage_mult": 2.0,
       "hits": 1,
       "range_px": 0.0,
-      "radius_px": 125.0,
+      "radius_px": 145.0,
       "cooldown_sec": 5.0,
       "cooldown_trigger": "on_cast",
       "guaranteed_crit": false,
@@ -128,14 +128,14 @@
       "fixed_spec": false,
       "mechanics": {
         "shape": "arc_front",
-        "arc_degrees": 135.0,
-        "hits_behind": false,
+        "arc_degrees": 270.0,
         "point_blank_px": 0.01,
-        "hit_sec": 0.12,
-        "recover_sec": 0.3,
-        "action_unlock_sec": 0.3,
+        "hit_sec": 0.17,
+        "recover_sec": 0.42,
+        "action_unlock_sec": 0.42,
         "anim_hit_frame": 3,
         "body_clip": "sweep",
+        "body_clip_4dir": true,
         "body_clip_hit_frame": 2,
         "body_clip_hit_hold_sec": 0.09
       }
@@ -300,6 +300,7 @@
         "shape": "projectile_chain",
         "hit_times_sec": [0.08],
         "recover_sec": 0.24,
+        "body_clip": "shuriken",
         "body_frames": [[0.0, 0], [0.03, 1], [0.055, 2], [0.08, 3], [0.14, 4], [0.19, 5]],
         "max_distinct_targets": 2,
         "allow_repeat_target": false

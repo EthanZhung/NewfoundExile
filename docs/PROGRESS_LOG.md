@@ -874,7 +874,62 @@ Git commit 或差異位置（如有）：
   - 專案目前沒有音效，規格中的命中音與風聲沒有做。
   - 待負責人試玩確認：分身到期後最後一次追擊照樣打完；閃現落地後離敵人太遠就不命中。
 
-## 紀錄 LOG-045｜2026-12-12｜強化石掉落、強化交易與 `O` 鍛造介面（`ENH-001`～`ENH-003`、`DEC-339`）
+## 紀錄 LOG-045｜2026-12-14｜不死的骷髏魔法師進駐不死法師聖壇（`WILD-002B`、`DEC-339`）
+
+- 任務 ID：`WILD-002B`（新增 → `REVIEW`），依賴 `WILD-002A`、`WILD-006A`。
+- 修改前狀況：聖壇是空場；怪物子彈從身體中央畫出，和砲口沒有對齊。
+- 實作摘要：
+  - `skeleton_mage.gd` 沿用 `wild_boss.gd` 的蓄力、收招與取消流程，三招共用同一個狀態，同一時間只出一招。
+  - 魔力束的範圍圖與命中用同一條線，遇牆截止；光束由水晶畫出後接回該線。
+  - 小骷髏繼承 BOSS 50% 血量、攻擊、防禦；自爆與補召由 BOSS 的同一個計時觸發。
+  - BOSS 死亡或換地圖時，小骷髏、子彈、光束與地面標記一併清除。
+  - 出手位置由 `import_wild_monsters.py` 從原圖座標換算，寫進 `enemy_clips.json` 的 `muzzle`，依面向翻轉、依大小縮放。BOSS、學徒小骷髏與機器人使用。
+  - 學徒小骷髏使用素材庫的單張專用圖 `monster_星輝群峰_學徒小骷髏.png`，走動與攻擊由程式晃動代替。
+- 驗證結果（Windows 本機、Godot 4.7.2）：`verify_skeleton_mage.gd` 20/20，涵蓋三招倍率、召喚上限、自爆、死亡與離場清場；專案能載入，沒有腳本錯誤。
+- 回歸與存檔：存檔格式未改。`verify_wild_monsters.gd` 的 BOSS 數量改為 4，但沒有執行。
+- 尚未驗證／風險：
+  - 依負責人指示，沒有跑全套、截圖或開啟試玩檔；畫面、手感與難度由負責人試玩。
+  - 受擊圖已匯入，但沿用現有 BOSS 規則，被打時只閃白，目前不會播放。
+  - 沒有測 15 隻小骷髏同場的效能。
+
+## 紀錄 LOG-046｜2026-12-14｜忍者手里劍投擲八方向專用動作匯入與接線（`WP-009`、`DEC-340`）
+
+- 任務 ID：`WP-009`（新增 → `REVIEW`，對應項目 36），依賴 `SK-NIN-HIT-01`、`WP-004`。
+- 修改前狀況：`SK-NIN-03`（`E` 連鎖手里劍）沿用短劍攻擊格 `attack_<dir>`，第 3、4 格沒有投擲姿勢，第 5 格仍帶出短劍前刺收尾。
+- 實作摘要：
+  - 以 `tools/import_armed_sets.py`（`--clip shuriken --durations shuriken=3,2.5,2.5,6,5,5`）自 `素材盤點/忍者手里劍投擲_2026-12-14` 匯入男女 8 方向 × 6 格（共 96 張 640×576 透明 PNG 縮為 110×99），輸出至 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`，不改動既有待機／走路／跳躍／攻擊／死亡圖。
+  - `data/config/weapon_hold_styles.json`：於 `armed_sets.ninja` 註冊 `skill_frames` 合併 `shuriken_<dir>` 動畫。
+  - `data/config/skills_config.json`：`SK-NIN-03` 新增 `"body_clip": "shuriken"`，保留既有的 `hit_times_sec: [0.08]`、`recover_sec: 0.24` 與 `body_frames`（第 4 格於 0.08 秒離手、每格 30/25/25/60/50/50 ms）。
+  - `scripts/skills/skill_executor.gd` 與 `scripts/player.gd`：`play_skill_frames` 支援選用 `body_clip`（缺圖時退回 `attack_<dir>`），`_update_shadow_clone` 一併識別 `shuriken_` 維持 W 分身 0.10 秒延後效果，`_end_skill_swing` 清理 `_skill_swing_clip`／`_skill_swing_keys` 且保留 `play_skill_swing` 設定的 `_skill_swing_clip_hold` 不影響劍士橫掃。
+  - 新增試玩啟動檔 `tools/play_ninja_shuriken.cmd`（啟動前先檢查男女手里劍 `.ctex` 快取，缺少時先執行 headless `--import`，再呼叫 `play_ninja.cmd`，使用獨立存檔 `playtest_ninja`；未實際雙擊開啟）。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `tools/run_all_checks.ps1 -Only verify_ninja_shuriken_art`：**19 checks, 0 failures**（exit=0），涵蓋男女 8 方向 96 張圖檔與 110×99 尺寸、影格時間 30/25/25/60/50/50 ms、第 5 格與第 2 格像素一致、僅第 3／4 格為新圖、8 方向 `E` 於第 4 格 0.08 秒離手、`Q`/`R` 不誤用、W 分身延後動作、缺圖退回機制。
+  - `tools/run_all_checks.ps1 -Only verify_warrior_strikes`：**181 checks, 0 failures**（exit=0），確認劍士橫掃 0.09 秒命中格停留與 `body_clip` 清單皆通過。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`：Exit 0，無腳本解析或載入錯誤。
+- 回歸與存檔：存檔格式未改；其他職業與無關技能未改；`tools/verify_warrior_strikes.gd` 已通過。
+- 尚未驗證／風險：
+  - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未實際雙擊開啟 `tools/play_ninja_shuriken.cmd`。
+  - 實際畫面節奏、男女八方向投擲姿勢觀感、移動中施放與裝備非匕首武器時的退回表現留待負責人實機試玩確認。
+
+## 紀錄 LOG-047｜2026-12-15｜劍士 270° 火焰橫掃（`SK-WAR-FLAME-01`、`DEC-341`，取代已關閉 PR #30，項目 19）
+
+- 任務 ID：`SK-WAR-FLAME-01`（新增 → `REVIEW`，對應項目 19），依賴 `SK-WAR-SPIN-01`、`WP-008`。
+- 修改前狀況：`SK-WAR-02`（`Q` 橫掃）為前方 135°、半徑 125 px、120 ms 命中／300 ms 收招、八方向舊動作圖，且舊火焰特效具 `start=1`、`hits=[4]`、`squash=0.76`、`speed=1.5` 覆寫與左向 Y 鏡射。
+- 實作摘要：
+  - `data/config/skills_config.json`、`scripts/skills/skill_executor.gd`：`SK-WAR-02`（保留 `Q` 一轉，不動 `W` 旋風斬）更新為 `arc_degrees=270`、`radius_px=145`、移除 `hits_behind=false`；時間表調整為 `hit_sec=0.17`、`recover_sec=action_unlock_sec=0.42`、`body_clip="sweep"`、`body_clip_4dir=true`、`body_clip_hit_frame=2`、`body_clip_hit_hold_sec=0.09`；角色與火焰特效共用同一 `DelayedHit` 時鐘（F1 0–90、F2 90–170、F3 170–260 命中 1 次、F4 260–320、F5 320–380、F6 380–420 ms，420 ms 全清解鎖），死亡／切圖／開戰鬥阻擋介面時清待命中與殘效、已命中不回溯、不退 CD。
+  - `tools/import_armed_sets.py`、`assets/characters/v2/warrior/{male,female}_sword_sweep/`、`scripts/player.gd`：自 `素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15` 匯入男女東／西／南／北 48 張 `640×576` 原畫至 `110×99`（格長權重 `9, 8, 9, 6, 6, 4`），移除舊斜向 sweep 圖檔與 `.import`；新增 `Player.vec_to_dir4`／`dir8_to_dir4` 依連續向量 `(x, y)` 鎖定最近正向（45° 平手歸水平、零向量沿用當前面向八向對照表），不量化火焰與傷害角度 `θ`，全域移動與其他動作維持原本八向，420 ms 前禁普攻／技能／跳躍／換欄取消，且不額外觸發普攻弧光；`import_armed_sets.py` 補上 `--dirs` 無 `--clip` 或與 `--whirl`/`--slam` 併用即報錯防呆。
+  - `tools/import_skill_vfx.py`、`assets/vfx/skills/sk_war_02_once.png`、`data/config/skill_vfx_clips.json`、`data/config/skill_vfx.json`、`scripts/skills/skill_vfx.gd`：新增原生 1:1 `--clip` 打包模式，由 6 張 `320×320` 火焰原畫產出 `sk_war_02_once.png`（`cell=[248,290]`、`origin=[57,15]`、`starts_ms=[0,90,170,260,320,380,420]`），`_build_schedule` 遇到完整 `starts_ms` 直接保留不被 `fit`/`hits` 重算；`skill_vfx.json` 改為 `anchor=[160,160]`、`ref=145`、`directional=true`、`no_flip_y=true`（僅 `SK-WAR-02.once` 禁用 `dir.x < 0` 局部 Y 鏡射，其他技能不變），並使用 270° 凹扇形裁切確保背後 90° 缺口不被填滿。
+  - `tools/play_warrior_sweep.cmd`：新增 Lv.100 四轉劍士獨立存檔（`playtest_warrior`）試玩啟動檔，啟動前清 sweep 與 `sk_war_02_once` 舊快取並跑 headless `--import`（未實際開啟）。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `tools/run_all_checks.ps1 -Only verify_warrior_flame_sweep`：**60 checks, 0 failures**（exit=0），驗證四向 48 格尺寸與權重、八向表與 `44°/45°/46°` 分界、未量化 `θ` 與無鏡射變換、270° 凹扇形裁切、`169/170/259/260/419/420 ms` 格界與單步跨界、`starts_ms` 不被重算、`±135°/±136°/180°` 與 `157/158 px`、`2.0x` 倍率與 `5s` CD、移動後結算固定火焰、命中前後中斷與停用特效一致性。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`：Exit 0，專案載入無腳本解析或載入錯誤。
+- 回歸與存檔：存檔格式未改；`SK-WAR-01`（`W` 旋風斬）與其他職業／技能未改。
+- 尚未驗證／風險：
+  - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未雙擊開啟 `tools/play_warrior_sweep.cmd`。
+  - 既有舊測試 `tools/verify_warrior_strikes.gd` 與 `tools/verify_engine_skills.gd`（第 344 行 `await _wait(0.15)`）仍為舊 135°／120 ms／八向假設，依指令未執行亦未改動，待下次全套回歸時同步更新。
+  - 實機畫面節奏、男女四向橫掃姿勢與 270° 火焰順時針視覺觀感留待負責人雙擊 `tools/play_warrior_sweep.cmd` 親自驗收。
+
+## 紀錄 LOG-048｜2026-12-12｜強化石掉落、強化交易與 `O` 鍛造介面（`ENH-001`～`ENH-003`、`DEC-342`）
 
 - 任務 ID：`ENH-001`（READY → `REVIEW`）、`ENH-002`、`ENH-003`（TODO → `REVIEW`）。負責人經另一工作階段轉達：「請接著做強化石掉落加鍛造介面」。本機最初做在 WP-005 分支上；12/14 依負責人核准，捨棄與 master（PR #16、#18）重複的持武器美術改動，從最新 master（`344bc08f`）重開分支後只重新套用本批改動（`hud.gd` 與 master 新增的除錯面板並存、`run_all_checks.ps1` 清單合併）。依相依順序拆三個子任務，各有獨立驗收。
 - 修改前狀況：掉率設定（`loot_config.json`）、費用函式（`SafeMath.enhance_cost`）、強化倍率與 `O` 熱鍵綁定已存在，但 ItemDB 沒有強化石、怪物不會掉、沒有強化交易，按 `O` 只顯示「PR-11 實裝面板」提示。另發現倍率是逐級迴圈（極大等級會卡住），且 +1000 以上每級加成會退回 5%。

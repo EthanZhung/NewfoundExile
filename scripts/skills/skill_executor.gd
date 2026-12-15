@@ -156,7 +156,7 @@ func enemies_in_arc(center: Vector2, dir: Vector2, radius: float, arc_deg: float
 	for e: Node2D in get_enemies():
 		var to_e := e.global_position - center
 		var dist := to_e.length()
-		if dist > radius + ENEMY_BODY_RADIUS:
+		if dist > radius + ENEMY_BODY_RADIUS + 0.001:
 			continue
 		if dist < point_blank_px or to_e.normalized().dot(dir) >= cos_half - 0.0001:
 			out.append(e)
@@ -451,17 +451,20 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 	var recover := maxf(hit_sec, SkillDataScript.get_mech_float(skill, "recover_sec", hit_sec))
 	var r := float(skill.get("radius_px", 100.0))
 	var origin := player.global_position
-	var art := play_art(str(skill["id"]), "once", origin, {"size": r, "dir": dir, "follow": player, "hit_times": [hit_sec], "clip_arc_deg": arc})
+	var sid := str(skill["id"])
+	var art := play_art(sid, "once", origin, {"size": r, "dir": dir, "follow": player, "hit_times": [hit_sec], "clip_arc_deg": arc})
+	var once_clip := SkillVfxScript.get_clip(sid, SkillVfxScript.clip_name("once", SkillVfxScript.get_layout(sid, "once")))
+	var sync_art := art != null and not (once_clip.get("starts_ms", []) as Array).is_empty()
 	var slam: Array[Node2D] = []
 	for layer: String in ["slam_back", "slam_front"]:
-		var part := play_art(str(skill["id"]), layer, origin, {"follow": player})
+		var part := play_art(sid, layer, origin, {"follow": player})
 		if part != null:
 			slam.append(part)
 	var hint := spawn_effect("strike", origin, {
 		"color": col,
 		"radius": r,
 		"delay": hit_sec,
-		"duration": 0.24,
+		"duration": maxf(0.24, recover - hit_sec),
 		"flash_shape": "cone" if arc < 360.0 else "ring",
 		"cone_dir": dir,
 		"cone_half_angle": deg_to_rad(arc * 0.5),
@@ -469,32 +472,56 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 		"strength": _strength(art if slam.is_empty() else slam[0]),
 		"quiet": bool(SkillDataScript.get_mech(skill, "quiet_windup", false)),
 	})
+	var blow: DelayedHit = DelayedHit.start(hit_sec, _land_strike)
 	_strike = {
 		"attack": player.call("snapshot_attack"), # the hit uses the stats of the key press
-		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "slam": slam, "hint": hint, "fist": {},
-		"blow": DelayedHit.start(hit_sec, _land_strike), "recover_sec": recover,
+		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "sync_art": sync_art, "slam": slam, "hint": hint, "fist": {},
+		"blow": blow, "recover_sec": recover,
 		"unlock_sec": clampf(SkillDataScript.get_mech_float(skill, "action_unlock_sec", recover), hit_sec, recover),
 		"root": root,
 	}
 	if player.has_method("play_skill_swing"):
 		player.call("play_skill_swing", dir, hit_sec, recover, int(SkillDataScript.get_mech_float(skill, "anim_hit_frame", 3.0)), \
 			str(SkillDataScript.get_mech(skill, "body_clip", "")), int(SkillDataScript.get_mech_float(skill, "body_clip_hit_frame", 0.0)), \
-			SkillDataScript.get_mech_float(skill, "body_clip_hit_hold_sec", 0.0))
+			SkillDataScript.get_mech_float(skill, "body_clip_hit_hold_sec", 0.0), blow, \
+			bool(SkillDataScript.get_mech(skill, "body_clip_4dir", false)))
 	if not slam.is_empty():
-		_strike["fist"] = player.call("get_slam_fist", str(skill["id"])) if player.has_method("get_slam_fist") else {}
+		_strike["fist"] = player.call("get_slam_fist", sid) if player.has_method("get_slam_fist") else {}
 		_show_slam()
+	if sync_art:
+		_show_strike_art()
 	var msg := _announce(skill, col, "！")
 	if hit_sec <= 0.0:
-		(_strike["blow"] as DelayedHit).settle()
+		blow.settle()
 	return {"ok": true, "message": msg}
 
 func _tick_strike(delta: float) -> void:
-	(_strike["blow"] as DelayedHit).tick(delta)
+	var st := _strike
+	var blow: DelayedHit = st["blow"]
+	blow.tick(delta)
+	# The hit itself may end the strike (a kill that changes scene or resets the player).
+	if not is_same(_strike, st):
+		return
+	if blow.reached(float(st["recover_sec"])):
+		if bool(st.get("sync_art", false)):
+			for node: Variant in [st["art"], st["hint"]]:
+				if is_instance_valid(node):
+					(node as Node).queue_free()
+		_strike = {}
+		return
 	if is_strike_pending():
 		_show_slam()
-	# The hit itself may end the strike (a kill that changes scene or resets the player).
-	if not _strike.is_empty() and (_strike["blow"] as DelayedHit).reached(float(_strike["recover_sec"])):
-		_strike = {}
+	if bool(st.get("sync_art", false)):
+		_show_strike_art()
+
+func _show_strike_art() -> void:
+	var art: Variant = _strike.get("art")
+	if not is_instance_valid(art):
+		return
+	if is_strike_pending():
+		art.call("_follow_target")
+	var f := int(art.call("frame_at", (_strike["blow"] as DelayedHit).t))
+	art.call("show_frame", f)
 
 ## The two layers of a ground slam run on the clock of the strike while it charges, with the sparks
 ## on the fist. At the hit _land_strike() pins them to the ground and they play on by themselves.
@@ -530,16 +557,20 @@ func _land_strike() -> void:
 	player.emit_signal("status_message", "【%s】命中 %d 次！" % [str(skill.get("name", "")), landed])
 
 ## Forgets the current strike. Damage that has not landed yet is lost together with its ground hint
-## and art (the cooldown stays). Returns true when damage was cancelled.
-func _drop_strike() -> bool:
+## and art (the cooldown stays). When `clear_lingering` is true (interrupts), residual hint and art
+## from a strike that already landed are also cleared. Returns true when pending damage was cancelled.
+func _drop_strike(clear_lingering: bool = false) -> bool:
 	var st := _strike
 	_strike = {}
-	if st.is_empty() or not (st["blow"] as DelayedHit).cancel():
+	if st.is_empty():
+		return false
+	var cancelled := (st["blow"] as DelayedHit).cancel()
+	if not cancelled and not clear_lingering:
 		return false
 	for node: Variant in [st["hint"], st["art"]] + (st["slam"] as Array):
 		if is_instance_valid(node):
 			(node as Node).queue_free()
-	return true
+	return cancelled
 
 ## Basic melee attack: `land` deals the damage `hit_sec` after the swing started. A swing that starts
 ## while the previous one is still in the air settles that one first, so none is lost.
@@ -567,7 +598,7 @@ func interrupt_strike() -> void:
 	if _drop_combo() and is_instance_valid(player):
 		player.emit_signal("status_message", "【%s】被中斷" % str((combo["skill"] as Dictionary).get("name", "")))
 	var st := _strike
-	if _drop_strike() and is_instance_valid(player):
+	if _drop_strike(true) and is_instance_valid(player):
 		player.emit_signal("status_message", "【%s】被中斷" % str((st["skill"] as Dictionary).get("name", "")))
 
 # ---------------------------------------------------------------------------------------------
@@ -593,7 +624,8 @@ func _begin_combo(skill: Dictionary, target: Node2D, dir: Vector2, land: Callabl
 	}
 	var frames: Array = SkillDataScript.get_mech(skill, "body_frames", [])
 	if not frames.is_empty() and player.has_method("play_skill_frames"):
-		player.call("play_skill_frames", dir, recover, frames, clock)
+		var clip := str(SkillDataScript.get_mech(skill, "body_clip", ""))
+		player.call("play_skill_frames", dir, recover, frames, clock, clip)
 
 func _tick_combo(delta: float) -> void:
 	var cb := _combo

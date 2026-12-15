@@ -180,7 +180,7 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 	m = Transform2D.IDENTITY.scaled(Vector2(s, s / maxf(0.1, float(layout.get("squash", 1.0))))) * m
 	var dir: Vector2 = opts.get("dir", Vector2.ZERO)
 	if bool(layout.get("directional", false)) and dir.length() > 0.01:
-		if dir.x < 0.0: # mirror instead of turning the art upside down
+		if dir.x < 0.0 and not bool(layout.get("no_flip_y", false)): # mirror instead of turning the art upside down
 			m = Transform2D.IDENTITY.scaled(Vector2(1.0, -1.0)) * m
 		m = Transform2D(dir.angle(), Vector2.ZERO) * m
 	_matrix = m
@@ -193,8 +193,12 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 func _build_schedule(count: int, frame_sec: float, layout: Dictionary, opts: Dictionary) -> void:
 	var own: Array = get_clip(skill_id, clip_name(entry_name, layout)).get("starts_ms", []) # unequal frame times
 	_starts.resize(count + 1)
+	if own.size() == count + 1:
+		for i in range(count + 1):
+			_starts[i] = float(own[i]) / 1000.0
+		return
 	for i in range(count + 1):
-		_starts[i] = float(own[i]) / 1000.0 if own.size() == count + 1 else frame_sec * i
+		_starts[i] = frame_sec * i
 	var fit := float(opts.get("fit", 0.0))
 	if fit > 0.0:
 		for i in range(count + 1):
@@ -222,9 +226,10 @@ func _build_schedule(count: int, frame_sec: float, layout: Dictionary, opts: Dic
 
 ## Fan with its tip at the origin, shared by the art cut and the ground hint.
 static func fan_polygon(dir: Vector2, half_angle: float, radius: float, steps: int = 16) -> PackedVector2Array:
+	var n := maxi(steps, 24) if half_angle > PI * 0.5 else steps
 	var pts := PackedVector2Array([Vector2.ZERO])
-	for i in range(steps + 1):
-		pts.append(Vector2.RIGHT.rotated(dir.angle() - half_angle + half_angle * 2.0 * float(i) / float(steps)) * radius)
+	for i in range(n + 1):
+		pts.append(Vector2.RIGHT.rotated(dir.angle() - half_angle + half_angle * 2.0 * float(i) / float(n)) * radius)
 	return pts
 
 static func _vec(v: Variant) -> Vector2:

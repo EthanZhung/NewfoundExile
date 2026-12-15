@@ -39,10 +39,13 @@
 | **WILD-002A — 星輝群峰** | 星霧林徑 I、浮空學院外廊 II、不死法師聖壇三張圖相連，從星塔村進入；前兩張有遠程怪物，聖壇的 BOSS 尚未登場 | REVIEW |
 | **WILD-003A — 翡翠森境** | 翡翠草原 I、暗蝕古林 II、狂暴巨熊秘境三張圖相連，從古木庇護所進入；鹿與熊有走動動畫，巨熊是第一隻有自己領地的 BOSS | REVIEW |
 | **WILD-004A～006A — 幽影林地、蒼風草原、齒輪荒原** | 九張野外圖從暮影聚落、風矛前哨、銅輪工坊進入；妖刀幽谷有持妖刀的蒙面刀客，另外兩個 BOSS 場地先開放空場；機器人與黑衣人換上五組動作 | REVIEW |
+| **WILD-002B — 不死的骷髏魔法師** | 不死法師聖壇的 BOSS 登場：空手魔法彈、可閃避的法杖魔力束、亡靈召喚；小骷髏最多 15 隻；怪物子彈改從手掌或砲口畫出 | REVIEW |
 | **SK-WAR-HIT-01／WP-008 — 劍士命中時機與橫掃動作** | 旋風斬、橫掃、震地改為劍揮到時才命中；橫掃改成前方 135 度，並換上男女八方向專用動作 | REVIEW |
 | **COMBAT-HIT-01 — 普攻命中與受擊回饋** | 近戰普攻改成武器碰到敵人才扣血；數字會彈出並往上疊，怪物短暫閃白，加上命中火花 | REVIEW |
 | **SK-WAR-SPIN-01 — 劍士 Q、W 對調與持續旋轉** | 橫掃改為 `Q`、旋風斬改為 `W`；旋風斬按住持續旋轉，最長 10 秒，停止後冷卻 3 秒，換上火焰特效與八方向動作 | REVIEW |
 | **SK-WAR-QUAKE-01 — 震地蓄力砸地** | 震地改為蓄力 1 秒後拳頭砸地才命中，換上男女八方向動作與地裂特效，蓄力時不再顯示範圍圈 | REVIEW |
+| **WP-009 — 忍者手里劍投擲八方向專用動作** | 匯入男女 8 方向 × 6 格（96 格）手里劍投擲圖（僅第 3、4 格為新圖，第 5 格同第 2 格），接上 `E` 連鎖手里劍並於第 4 格 0.08 秒離手 | REVIEW |
+| **SK-WAR-FLAME-01 — 劍士 270° 火焰橫掃（`SK-WAR-02`）** | 角度 135°→270°、半徑 125→145 px、全程 420 ms 共用時鐘（170 ms F3 命中）；匯入男女四向 48 格與 320×320 火焰 6 格圖集，禁用左向 Y 鏡射保持全方向順時針；新增試玩檔 `tools/play_warrior_sweep.cmd` | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -52,6 +55,18 @@
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-15（民國 115-12-15）— SK-WAR-FLAME-01 劍士 270° 火焰橫掃（`SK-WAR-02`，取代已關閉 PR #30，項目 19）
+- **目標**：依負責人核准與「規格發想」定案之《劍士火焰橫掃 SK-WAR-02》規格，以最新 `origin/master` 建立全新分支 `warrior-flame-sweep-270` 完整實作 270° 判定、420 ms 共用時鐘、男女四向角色動作與 270° 順時針火焰橫掃特效。
+- **主要異動**：
+  - `data/config/skills_config.json`、`scripts/skills/skill_executor.gd`：`SK-WAR-02`（維持 `Q` 一轉，不動已對調的 `W` 旋風斬）更新為 `arc_degrees=270`、`radius_px=145`、移除 `hits_behind=false`，時間表改為 `hit_sec=0.17`、`recover_sec=action_unlock_sec=0.42`、`body_clip_4dir=true`；角色與火焰特效共用同一 `DelayedHit` 時鐘，170 ms 結算並固定火焰、420 ms 全清並解鎖，中斷時清除待命中與殘效（已命中不回溯、不退 CD）。
+  - `tools/import_armed_sets.py`、`assets/characters/v2/warrior/{male,female}_sword_sweep/`、`scripts/player.gd`：匯入 `素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15` 男女四向 48 張 `640×576` 原畫至 `110×99`（格長權重 `9, 8, 9, 6, 6, 4`），移除舊斜向 sweep 檔；實作連續向量 `(x, y)` 最近正向選圖 `vec_to_dir4`（45° 平手歸水平、零向量沿用當前面向八向對照表），不量化傷害與火焰角度 `θ`，全域移動與其他動作維持原本八向且不觸發普攻弧光；`import_armed_sets.py` 補上 `--dirs` 必須搭配 `--clip` 且不可與 `--whirl`／`--slam` 併用之防呆。
+  - `tools/import_skill_vfx.py`、`assets/vfx/skills/sk_war_02_once.png`、`data/config/skill_vfx_clips.json`、`data/config/skill_vfx.json`、`scripts/skills/skill_vfx.gd`：新增原生 1:1 單剪輯打包模式，產出 `sk_war_02_once.png` 與明確 `starts_ms: [0, 90, 170, 260, 320, 380, 420]`（不受 `fit`/`hits` 重算），設定 `anchor=[160,160]`、`ref=145`、`directional=true`、`no_flip_y=true`（僅 `SK-WAR-02.once` 禁用 `dir.x < 0` Y 軸鏡射，確保全方向順時針），270° 凹扇形裁切保留背後 90° 缺口。
+  - `tools/play_warrior_sweep.cmd`：新增 Lv.100 四轉劍士試玩啟動檔（獨立存檔 `playtest_warrior`，啟動前清 sweep 與 `sk_war_02_once` 舊快取並執行 `--import`；未實際開啟）。
+- **驗證（Godot 4.7.2 無頭）**：
+  - `tools/run_all_checks.ps1 -Only verify_warrior_flame_sweep`：**60 checks, 0 failures**（exit=0）。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`：Exit 0，無腳本解析或載入錯誤。
+  - 依負責人指示未開遊戲試玩、未截圖、未跑全套舊測試。
 
 ### 2026-12-12（民國 115-12-12）— WILD-MON-01 通用怪物框架、11 種一般怪與 3 隻野外 BOSS
 - 新增通用怪物框架：怪物的血量、速度、攻擊、掉落與出現地點都寫在 `data/config/enemies_config.json`，之後加怪不用改程式。
@@ -474,6 +489,16 @@
 - **主要異動檔案**：`scripts/skills/skill_executor.gd`、`skill_effect.gd`、`scripts/player.gd`、`scripts/combat/hit_feedback.gd`、`hit_numbers.gd`；`data/config/skills_config.json`、`skill_vfx.json`；新增 `tools/verify_ninja_skills.gd`、`tools/play_ninja.{gd,cmd}`。
 - **驗證結果**：只跑 `verify_ninja_skills.gd`，26 項通過；全套與畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-044，規則見 DEC-338。
 
+### 2026-12-14 — WILD-002B：不死的骷髏魔法師
+- **目標**：BOSS 進駐不死法師聖壇，三招各自可辨識、可閃避，死亡或離場後不留任何東西。
+- **主要異動檔案**：新增 `scripts/enemies/{skeleton_mage,skeleton_apprentice,enemy_beam}.gd`、`tools/verify_skeleton_mage.gd`、`tools/play_skeleton_mage.cmd`、兩張怪物圖；修改 `wild_boss.gd`、`wild_enemy.gd`、`enemy_projectile.gd`、`telegraph_overlay.gd`、`enemy_data.gd`、`wild_spawner.gd`、`data/config/enemies_config.json`、`enemy_clips.json`、`tools/import_wild_monsters.py`。
+- **驗證結果**：只跑 `verify_skeleton_mage.gd`，20 項通過；全套與畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-045，規則見 DEC-339。
+
+### 2026-12-14 — WP-009：忍者手里劍投擲八方向專用動作（對應項目 36）
+- **目標**：將負責人核准的男女 8 方向忍者手里劍投擲動作匯入並接上 `SK-NIN-03`（`E` 連鎖手里劍），維持第 4 格於 0.08 秒離手，其他招式與職業不動。
+- **主要異動檔案**：新增 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`（96 張 110×99 PNG 與 `sprite_frames.tres`）、`tools/verify_ninja_shuriken_art.gd`、`tools/play_ninja_shuriken.cmd`；修改 `data/config/weapon_hold_styles.json`、`data/config/skills_config.json`、`scripts/skills/skill_executor.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`、`tools/verify_warrior_strikes.gd`。
+- **驗證結果**：依審查修正後執行 `verify_ninja_shuriken_art.gd`（19/19）與 `verify_warrior_strikes.gd`（181/181）皆通過，Godot 專案載入無腳本錯誤；其餘舊測試與實機畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-046，規則見 DEC-340。
+
 
 ---
 
@@ -481,4 +506,4 @@
 - **目標**：打怪掉強化石，按 `O` 用強化石與金幣強化裝備。
 - **主要異動檔案**：新增 `scripts/equipment/enhancement.gd`、`scripts/ui/forge_panel.gd`、`tools/verify_enhancement.gd`、`tools/capture_forge_panel.gd`；修改 `scripts/item_db.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/enemies/wild_enemy.gd`、`scripts/enemies/wild_boss.gd`、`scripts/equipment/equipment_instance.gd`、`data/config/equipment_config.json`、`tools/verify_input_bindings.gd`、`tools/run_all_checks.ps1`。
 - **實作重點**：掉率與費用全讀設定檔；交易先檢查後一次提交，重送與連點只算一次；倍率分段閉式計算（極大等級安全）；面板顯示目前／下一級屬性、需求與持有量、不足原因。
-- **驗證**：`verify_enhancement.gd` 62/62；詳見 PROGRESS_LOG LOG-045，暫定規則見 DEC-339。
+- **驗證**：`verify_enhancement.gd` 62/62；詳見 PROGRESS_LOG LOG-048，暫定規則見 DEC-342。
