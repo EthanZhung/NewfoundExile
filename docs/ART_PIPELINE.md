@@ -178,7 +178,7 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 |---|---|---|
 | `import_v2_jobs.py` | `角色/職業角色/<職業>/動作` | 可用；劍士缺 `攻擊` 資料夾（現為 `揮劍`），未指定職業時會列出缺少項目並停止 |
 | `import_armed_sets.py` | 由參數指定，例如 `角色/職業角色/忍者/動作` | 可用 |
-| `import_skill_vfx.py` | `技能/戰鬥特效` | 可用 |
+| `import_skill_vfx.py` | `技能/戰鬥特效`（或 `--clip` 指定單招原生圖資料夾，如 2026-12-15 劍士火焰橫掃） | 可用 |
 | `import_wild_monsters.py` | `怪物` | 可用 |
 | `build_star_ring_city.py` | `地圖/星環城`、`地圖/世界大地圖`、`角色/NPC` | 可用 |
 | `import_scene_backdrops.py` | `地圖/原野與教官村莊背景美化` | 可用；出生點、教官等座標與遊戲不符時會停止 |
@@ -199,10 +199,11 @@ python tools/import_armed_sets.py "$L/槍騎兵/動作" lancer spear --layout ge
 python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout gender-first --motion walk=持槍走路 --motion jump=持槍跳躍 --motion attack=槍械射擊 --motion die=持槍死亡 --idle-from attack:0
 ```
 
-單一技能的專用動作以 `--clip` 匯入到獨立資料夾，不會改動走路、跳躍、攻擊等其他圖（WP-008）：
+單一技能的專用動作以 `--clip` 匯入到獨立資料夾，不會改動走路、跳躍、攻擊等其他圖（WP-008／DEC-341）：
 
 ```powershell
-python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword --clip sweep --durations sweep=6,6,4,4,5,5
+python tools/import_armed_sets.py "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15" warrior sword --clip sweep --dirs e,w,s,n --durations sweep=9,8,9,6,6,4
+python tools/import_skill_vfx.py --clip SK-WAR-02 once "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15/火焰" --starts-ms 0,90,170,260,320,380,420
 python tools/import_armed_sets.py "素材盤點/忍者手里劍投擲_2026-12-14" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
 ```
 

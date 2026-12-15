@@ -15,10 +15,13 @@ hand in data/config/skill_vfx.json.
 
 Usage:
     python tools/import_skill_vfx.py [<src_root>]      default: 技能/戰鬥特效 in the art library (tools/art_paths.py)
+    python tools/import_skill_vfx.py --clip <SKILL-ID> <clip> <src_folder> [--starts-ms 0,90,...] [--frame-ms 70]
+                                                       pack native 1:1 RGBA frames into one clip and update skill_vfx_clips.json
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import sys
@@ -78,7 +81,41 @@ def pack(name: str, frames: list[np.ndarray], out_dir: Path = OUT_DIR) -> dict:
     return {"frames": len(frames), "cols": cols, "cell": [w, h], "origin": [x0 - 1, y0 - 1]}
 
 
+def import_native_clip(skill_id: str, clip_name: str, src_folder: Path, starts_ms: list[int] | None, frame_ms: int | None) -> None:
+    paths = sorted(src_folder.glob("[0-9]*.png"))
+    if not paths:
+        raise SystemExit(f"{src_folder}: no numbered PNG frames found")
+    frames = [np.array(Image.open(p).convert("RGBA")) for p in paths]
+    sizes = {f.shape[:2] for f in frames}
+    if len(sizes) != 1:
+        raise SystemExit(f"{src_folder}: mixed frame sizes {sizes}")
+    if starts_ms is not None:
+        if len(starts_ms) != len(frames) + 1 or starts_ms[0] != 0 or any(b <= a for a, b in zip(starts_ms, starts_ms[1:])):
+            raise SystemExit(f"Bad --starts-ms {starts_ms}: need {len(frames) + 1} strictly increasing ms starting at 0")
+        avg_ms = round(starts_ms[-1] / len(frames)) if frame_ms is None else frame_ms
+    else:
+        avg_ms = 60 if frame_ms is None else frame_ms
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    stem = skill_id.lower().replace("-", "_")
+    entry = pack(f"{stem}_{clip_name}", frames) | {"frame_ms": int(avg_ms)}
+    if starts_ms is not None:
+        entry["starts_ms"] = starts_ms
+    data = json.loads(OUT_JSON.read_text(encoding="utf-8")) if OUT_JSON.is_file() else {"schema_version": 1, "generated_by": "tools/import_skill_vfx.py", "clips": {}}
+    data.setdefault("clips", {}).setdefault(skill_id, {})[clip_name] = entry
+    OUT_JSON.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(f"packed {skill_id}.{clip_name}: {len(frames)} frames, cell={entry['cell']}, origin={entry['origin']}")
+
+
 def main() -> None:
+    if len(sys.argv) >= 2 and sys.argv[1] == "--clip":
+        ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        ap.add_argument("--clip", nargs=3, metavar=("SKILL_ID", "CLIP", "SRC_FOLDER"), required=True)
+        ap.add_argument("--starts-ms", default="", help="comma-separated frame boundary times in ms (N+1 values)")
+        ap.add_argument("--frame-ms", type=int, default=None, help="fallback frame duration in ms")
+        args = ap.parse_args()
+        starts = [int(v.strip()) for v in args.starts_ms.split(",") if v.strip() != ""] if args.starts_ms else None
+        import_native_clip(args.clip[0], args.clip[1], art_dir(args.clip[2]), starts, args.frame_ms)
+        return
     if len(sys.argv) > 2:
         raise SystemExit(__doc__)
     src = art_dir(sys.argv[1] if len(sys.argv) > 1 else "技能/戰鬥特效")

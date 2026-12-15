@@ -11,7 +11,7 @@
       "spin_front": {"anchor": [192, 192], "layer": "front"}
     },
     "SK-WAR-02": {
-      "once": {"anchor": [96, 104], "ref": 59, "start": 1, "squash": 0.76, "directional": true, "hits": [4], "speed": 1.5, "windup_alpha": 0.35}
+      "once": {"anchor": [160, 160], "ref": 145, "directional": true, "no_flip_y": true}
     },
     "SK-WAR-03": {
       "once": {"anchor": [96, 112], "ref": 58, "start": 6}
