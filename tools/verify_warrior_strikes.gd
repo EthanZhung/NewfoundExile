@@ -742,7 +742,7 @@ func _test_sweep_only() -> void:
 	var owners: Array = SkillData.get_all_skills().keys().filter(func(sid: Variant) -> bool:
 		return str(SkillData.get_mech(SkillData.get_skill(str(sid)), "body_clip", "")) != "")
 	owners.sort()
-	_check(owners == ["SK-NIN-03", "SK-WAR-01", "SK-WAR-02", "SK-WAR-04"], "only 連鎖手里劍, 旋風斬, 橫掃 and 震地 ask for their own body clip (%s)" % str(owners))
+	_check(owners == ["SK-NIN-01", "SK-NIN-03", "SK-WAR-01", "SK-WAR-02", "SK-WAR-04"], "only 雙重打擊, 連鎖手里劍, 旋風斬, 橫掃 and 震地 ask for their own body clip (%s)" % str(owners))
 	# A basic attack right after the sweep starts from the first swing frame.
 	await _setup()
 	_cast("q")

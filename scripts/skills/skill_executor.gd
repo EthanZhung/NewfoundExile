@@ -605,7 +605,9 @@ func interrupt_strike() -> void:
 # Ninja: skills whose hits land at fixed moments of the motion (DEC-338). mechanics keys:
 #   hit_times_sec (moments of the hits / the throw), recover_sec (end of the motion: no jump, slot
 #   change, attack or skill before it), root_sec (no walking before it), body_frames ([sec, frame of
-#   the attack animation] pairs), strike_range_px (reach checked at the hit; default range_px)
+#   the attack animation] pairs), strike_range_px (reach checked at the hit; default range_px),
+#   body_clip (the skill's own body animation), body_clip_4dir (that clip only has e/w/n/s),
+#   body_clip_frames ([sec, frame] pairs of body_clip; body_frames is then only the fallback)
 # ---------------------------------------------------------------------------------------------
 
 ## Starts the motion. `land` is called with the index of each entry of hit_times_sec.
@@ -625,7 +627,8 @@ func _begin_combo(skill: Dictionary, target: Node2D, dir: Vector2, land: Callabl
 	var frames: Array = SkillDataScript.get_mech(skill, "body_frames", [])
 	if not frames.is_empty() and player.has_method("play_skill_frames"):
 		var clip := str(SkillDataScript.get_mech(skill, "body_clip", ""))
-		player.call("play_skill_frames", dir, recover, frames, clock, clip)
+		player.call("play_skill_frames", dir, recover, frames, clock, clip, \
+			SkillDataScript.get_mech(skill, "body_clip_frames", []), bool(SkillDataScript.get_mech(skill, "body_clip_4dir", false)))
 
 func _tick_combo(delta: float) -> void:
 	var cb := _combo
@@ -677,11 +680,17 @@ func _land_stab(index: int) -> void:
 	var to_target := target.global_position - player.global_position
 	var dir := to_target.normalized() if to_target.length() > 1.0 else _combo["dir"] as Vector2
 	var entry := "cut_%d" % (index + 1)
+	# A 4-direction body clip cuts straight e/w/n/s: the blade follows it, on the line through the enemy.
+	var facing: Vector2 = player.call("skill_clip_facing")
 	if not _in_reach(target, reach):
-		play_art(str(skill["id"]), entry, player.global_position + (_combo["dir"] as Vector2) * 40.0 + Vector2(0, -12), {"dir": _combo["dir"]})
+		var swing: Vector2 = _combo["dir"] if facing == Vector2.ZERO else facing
+		play_art(str(skill["id"]), entry, player.global_position + swing * 40.0 + Vector2(0, -12), {"dir": swing})
 		_miss(skill)
 		return
-	play_art(str(skill["id"]), entry, target.global_position + Vector2(0, -12), {"dir": dir})
+	if facing == Vector2.ZERO:
+		play_art(str(skill["id"]), entry, target.global_position + Vector2(0, -12), {"dir": dir})
+	else:
+		play_art(str(skill["id"]), entry, player.global_position + facing * to_target.dot(facing) + Vector2(0, -12), {"dir": facing})
 	player.call("with_shadow_echo", str(skill.get("slot", "")), hit.bind(target, float(skill["damage_mult"]), _combo["attack"], dir, 160.0))
 
 ## Shadow blow that lands `delay` seconds from now, even if the buff runs out before.
