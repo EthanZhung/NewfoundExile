@@ -37,7 +37,7 @@
 | A-013 | 機械師現代射擊武器（手槍、火炮、衝鋒槍） | ART-002 | 同一視角與尺度 | INTEGRATED（`res://assets/weapons/v2/mechanist_{pistol,cannon,smg}.png`＋`weapon_grips.json`） |
 | A-014 | 德魯伊短杖與長杖 | ART-002 | 同一視角與尺度 | INTEGRATED（`res://assets/weapons/v2/druid_{wand,staff}.png`＋`weapon_grips.json`） |
 | A-015 | 魔法師魔法書與魔法球 | ART-002 | 同一視角與尺度 | INTEGRATED（`res://assets/weapons/v2/mage_{grimoire,orb}.png`＋`weapon_grips.json`） |
-| A-016 | 強化石 | ART-002 | 道具圖示，易與其他礦石區分 | INTEGRATED（`PixelArt` 鍵值 `item_enhancement_stone` 已註冊，待 V2 強化系統接入） |
+| A-016 | 強化石 | ART-002 | 道具圖示，易與其他礦石區分 | INTEGRATED（`PixelArt` 鍵值 `item_enhancement_stone`；ENH-001 起作為道具「強化石」的圖示，用於地面掉落、背包與鍛造介面） |
 | A-017 | 放大鏡 | ART-002 | 道具圖示，辨識度高 | INTEGRATED（`PixelArt` 鍵值 `item_appraisal_magnifier` 已註冊，待 V2 鑑定系統接入） |
 | A-018 | 輿圖 | ART-002 | 原創卷軸/地圖道具圖示 | INTEGRATED（`PixelArt` 鍵值 `item_dungeon_atlas` 已註冊，待 V2 隨機地城接入） |
 | A-019 | 七品質框、圖示或特效參考 | ART-002 | 程式套色優先；古代含靜態及低動態方案 | INTEGRATED（`assets/icons/quality/`，ART-UI-01；古代漸層色帶與遮罩未使用） |

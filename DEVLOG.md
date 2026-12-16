@@ -51,6 +51,7 @@
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
 | **Phase 3～6 後續（PR-11～21）** | 鍛造強化／分解／鑑定重鑄、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+| **ENH-001～003 — 強化石掉落、強化交易與 `O` 鍛造介面** | 怪物 15% 掉 1～3 顆強化石；七部位裝備 100% 成功強化（每 10 級費用加倍），一次扣除、防連點；`O` 鍛造視窗三分頁（重鑄／分解待後續） | REVIEW |
 
 ---
 
@@ -512,3 +513,12 @@
 - **目標**：將負責人核准的男女 8 方向忍者手里劍投擲動作匯入並接上 `SK-NIN-03`（`E` 連鎖手里劍），維持第 4 格於 0.08 秒離手，其他招式與職業不動。
 - **主要異動檔案**：新增 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`（96 張 110×99 PNG 與 `sprite_frames.tres`）、`tools/verify_ninja_shuriken_art.gd`、`tools/play_ninja_shuriken.cmd`；修改 `data/config/weapon_hold_styles.json`、`data/config/skills_config.json`、`scripts/skills/skill_executor.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`、`tools/verify_warrior_strikes.gd`。
 - **驗證結果**：依審查修正後執行 `verify_ninja_shuriken_art.gd`（19/19）與 `verify_warrior_strikes.gd`（181/181）皆通過，Godot 專案載入無腳本錯誤；其餘舊測試與實機畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-046，規則見 DEC-340。
+
+
+---
+
+### 2026-12-14 — ENH-001～003：強化石掉落、強化交易與 `O` 鍛造介面
+- **目標**：打怪掉強化石，按 `O` 用強化石與金幣強化裝備。
+- **主要異動檔案**：新增 `scripts/equipment/enhancement.gd`、`scripts/ui/forge_panel.gd`、`tools/verify_enhancement.gd`、`tools/capture_forge_panel.gd`；修改 `scripts/item_db.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/enemies/wild_enemy.gd`、`scripts/enemies/wild_boss.gd`、`scripts/equipment/equipment_instance.gd`、`data/config/equipment_config.json`、`tools/verify_input_bindings.gd`、`tools/run_all_checks.ps1`。
+- **實作重點**：掉率與費用全讀設定檔；交易先檢查後一次提交，重送與連點只算一次；倍率分段閉式計算（極大等級安全）；面板顯示目前／下一級屬性、需求與持有量、不足原因。
+- **驗證**：`verify_enhancement.gd` 62/62；詳見 PROGRESS_LOG LOG-049，暫定規則見 DEC-343。

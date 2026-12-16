@@ -210,6 +210,7 @@ func _drop_loot() -> void:
 	var drops: Dictionary = EnemyDataScript.runtime().get("boss_drops", {})
 	for item_id: String in drops:
 		world_ref.spawn_loot(item_id, int(drops[item_id]), global_position + _spread(26.0))
+	Enhancement.drop_stones_at(world_ref, global_position) # ENH-001
 	_drop_equipment()
 	world_ref.spawn_floating_text(global_position + Vector2(0, -60), "BOSS 討伐成功！", Color("#fde047"), 22)
 

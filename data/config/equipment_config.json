@@ -159,6 +159,7 @@
     "cost_double_step": 10,
     "base_stones": 1,
     "base_gold": 100,
+    "ui_click_cooldown_sec": 0.35,
     "tiers": [
       {
         "min": 1,

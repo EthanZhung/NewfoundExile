@@ -899,6 +899,15 @@ const ITEMS: Dictionary = {
 		"icon": "item_core_shard",
 		"max_stack": 99,
 		"desc": "蘊含地心能量的結晶，可用來喚醒遠古核心。"
+	},
+	# ENH-001: dropped by monsters (loot_config.json enhancement_stone_drop), spent in the
+	# O forge panel. A high stack limit because +41 and up costs 16+ stones per step.
+	"enhancement_stone": {
+		"name": "強化石",
+		"category": "material",
+		"icon": "item_enhancement_stone",
+		"max_stack": 999,
+		"desc": "打倒怪物有機率掉落。按強化鍛造鍵（預設 O）可消耗強化石與金幣強化裝備，100% 成功、不會降級或損壞。"
 	}
 }
 
