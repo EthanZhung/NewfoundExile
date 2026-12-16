@@ -965,7 +965,7 @@ Git commit 或差異位置（如有）：
   - 新增 `tools/verify_enhancement.gd` 62/62（已加入 `run_all_checks.ps1`）：掉率 60,000 次 15.03%、1/2/3 顆 3045/2994/2980；四個費用邊界 1/100、2/200、2/200、4/400；倍率 +10=1.5、+20=2.1、+30=2.9、+40=3.9、+1000=99.9，+10 億 11 µs；野怪／BOSS／史萊姆擊殺掉落、非玩家擊殺不掉；堆疊與溢出到第二格；不足金幣／石頭不扣任何資源；重送請求拒絕；背包裝備可強化；+1 兆封頂安全拒絕；Account Save v3 存檔重開後 +2 與屬性、石頭、金幣不變；面板連點兩次只強化一次、不足時按鈕停用並提示、開著面板撿石頭會即時更新。
   - `verify_input_bindings.gd` 更新：`O` 開啟／再按關閉面板，改鍵 `K` 後同樣可開關。
   - 以 opengl3 渲染擷圖目視面板（強化前、強化後、金幣不足、重鑄分頁）。
-  - 全套：合入 master `1d6ec5ce` 後重跑 35 支（雲端 Linux 無頭，Godot 4.7.2）：31 支 0 失敗；4 支有失敗，但在未改動的 master `1d6ec5ce` 上同樣失敗，與本批無關——`verify_basic_attacks` 3 項（槍兵出手時間點、忍者影分身跟打次數）、`verify_warrior_flame_sweep` 1 項（170 ms 落點）、`verify_warrior_whirlwind` 1 項（橫掃數值）、`verify_login_flow` 進世界耗時 662 ms 超過 600 ms 門檻（雲端容器較慢）。`verify_enhancement` 62/62、`verify_input_bindings` 55/55、`verify_save_v3` 52/52。
+  - 全套：合入 master `24539277`（含 PR #34）後重跑 36 支（雲端 Linux 無頭，Godot 4.7.2）：31 支 0 失敗；5 支有失敗，但在未改動的 master 上同樣失敗，與本批無關——`verify_basic_attacks` 3 項（槍兵出手時間點、忍者影分身跟打次數）、`verify_warrior_flame_sweep` 1 項（170 ms 落點）、`verify_warrior_whirlwind` 1 項（橫掃數值）、`verify_input_bindings` 1 項（左鍵點敵自動追擊：PR #34 後玩家途中觸發介面視窗而停下，master `24539277` 上重跑兩次皆失敗）、`verify_login_flow` 進世界耗時 661 ms 超過 600 ms 門檻（雲端容器較慢）。`verify_enhancement` 62/62、`verify_save_v3` 52/52。
 - 回歸與存檔：存檔格式未變（`enhance_level` 與 `base_stats` 原本就在 v3 裝備欄位內）；舊存檔沒有強化石照常讀取。
 - 尚未驗證／風險：未於 Windows 實機操作；+41 以上「高強化光效」未做；`[潛能重鑄]`／`[分解]` 僅暫代說明（待 `AFX-001`～`003` 與分解任務）；外部鏡像 `../開發日誌/` 位於負責人本機，本輪未同步。
 
