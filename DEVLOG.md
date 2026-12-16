@@ -518,3 +518,15 @@
 - **目標**：將負責人核准的男女 8 方向忍者手里劍投擲動作匯入並接上 `SK-NIN-03`（`E` 連鎖手里劍），維持第 4 格於 0.08 秒離手，其他招式與職業不動。
 - **主要異動檔案**：新增 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`（96 張 110×99 PNG 與 `sprite_frames.tres`）、`tools/verify_ninja_shuriken_art.gd`、`tools/play_ninja_shuriken.cmd`；修改 `data/config/weapon_hold_styles.json`、`data/config/skills_config.json`、`scripts/skills/skill_executor.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`、`tools/verify_warrior_strikes.gd`。
 - **驗證結果**：依審查修正後執行 `verify_ninja_shuriken_art.gd`（19/19）與 `verify_warrior_strikes.gd`（181/181）皆通過，Godot 專案載入無腳本錯誤；其餘舊測試與實機畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-046，規則見 DEC-340。
+
+### 2026-12-16 — SAFE-001：有怪物的地方不放 NPC
+- **目標**：依負責人新規則，天空之城改為純城鎮（不出怪、無 BOSS）；地下城中央保留 NPC 並設 9 格安全區，怪物不生成、不進入、不追擊；天空史萊姆王搬到地下城深處。
+- **主要異動檔案**：`data/config/world_config.json`、`scripts/core/game_config.gd`、`scripts/world.gd`、`scripts/world_registry.gd`、`scripts/main.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/enemies/wild_enemy.gd`、`wild_boss.gd`、`scripts/bot_adventurer.gd`；新增 `tools/verify_safe_zones.gd`，並更新 5 支既有測試的場景假設。
+- **驗證**：`verify_safe_zones.gd` 21/21；全套 37 支中 34 支全過，其餘 3 支在 master 上同樣失敗。詳見 PROGRESS_LOG LOG-051，規則見 DEC-345。
+
+## SAFE-001-FIX｜2026-12-16｜PR #36 安全區回歸（REVIEW）
+
+- 安全區驗證在初始化時分開指定兩種測試存檔，逾時記為失敗。地下城野外 BOSS 套用安全區過濾。基準測試同步檢查地下城雙王與天空之城無怪、無 BOSS。
+- Windows Godot 4.7.2 headless，tools/run_all_checks.ps1 -Only verify_safe_zones：半徑 59 格案例修正前失敗，修正後 23/23。暫將計時器縮至 0.001 秒驗證 exit 1，已恢復 90 秒。正常及逾時各保留隔離目錄中 6 個模擬檔案。實際帳號存檔及備份 SHA-256 前後相同。
+- tools/run_all_checks.ps1 首輪 34/38 通過，含 verify_save_v3 52/52、verify_login_flow 62/62、verify_wild_maps 1520/1520。用 -Only 重跑 4 支，bench_baseline 更新過時預期後通過。
+- 對照 978a0fd 與修正後的遊戲程式，兩邊皆重現 verify_warrior_flame_sweep 起手跟隨、verify_basic_attacks 影分身跟打及 verify_warrior_whirlwind 橫掃參數失敗。首輪火焰橫掃失敗點為 170 ms 結算。未修改戰鬥邏輯，尚待另查，未進行圖形介面試玩。

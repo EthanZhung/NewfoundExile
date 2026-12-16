@@ -325,7 +325,7 @@ func can_attack_enemy(enemy: Node2D) -> bool:
 		return false
 	if not hunt_allowed or enemy.is_engaged_with_player_side():
 		return false
-	return not _world.is_sky_safe_cell(_world.world_to_tile(enemy.global_position))
+	return not _world.is_safe_cell(_world.world_to_tile(enemy.global_position))
 
 func _combat_direction() -> Vector2:
 	if not can_attack_enemy(_target):
