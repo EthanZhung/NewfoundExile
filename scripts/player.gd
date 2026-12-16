@@ -191,6 +191,10 @@ var _shadow_clock: float = 0.0
 ## SK-NIN-02 leap the shadow plays from a body hit on (DEC-345): seconds into it, e/w/n/s ("" = none).
 var _shadow_chase_t: float = 0.0
 var _shadow_chase_dir: String = ""
+## Shadow ticks, so every enemy one blow hits in the same tick shares one leap and one look.
+var _shadow_tick: int = 0
+var _shadow_look_tick: int = -1
+var _shadow_look: bool = false
 var _skill_leaping: bool = false
 var _move_target: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
@@ -1221,6 +1225,7 @@ func get_shadow_buff_left() -> float:
 	return skill_executor.shadow_left if skill_executor != null else 0.0
 
 func _update_shadow_clone(delta: float) -> void:
+	_shadow_tick += 1
 	if _shadow_clone == null:
 		return
 	var active := skill_executor != null and skill_executor.shadow_left > 0.0 and not _is_dead and _sprite != null and _sprite.sprite_frames != null
@@ -1275,14 +1280,18 @@ static func keyed_frame(keys: Array, t: float) -> int:
 ## SK-NIN-02 (DEC-345): the shadow leaps toward `dir` in its own e/w/n/s clip, with its smoky
 ## background and afterimages following it. Its blow lands shadow.hit_delay_sec later, on the
 ## clip's strike frame. False (old look, nothing drawn) when the clip or any of its layers is missing.
+## The first call in a tick decides; later calls that tick (more enemies hit by the same blow)
+## get the same answer and start no second leap.
 func begin_shadow_chase(dir: Vector2) -> bool:
 	if skill_executor == null or _shadow_clone == null or _sprite == null or _sprite.sprite_frames == null:
 		return false
+	if _shadow_look_tick == _shadow_tick:
+		return _shadow_look
 	var d := vec_to_dir4(dir, _facing)
-	if _shadow_chase_dir != "" and _shadow_chase_t == 0.0:
-		return _shadow_chase_dir == d # several enemies hit at once: one leap
 	var sid := skill_executor.shadow_skill_id
-	if not skill_executor.has_polish(sid, skill_executor.shadow_clip, d, ["back", "ghost", "hit"]):
+	_shadow_look_tick = _shadow_tick
+	_shadow_look = skill_executor.has_polish(sid, skill_executor.shadow_clip, d, ["back", "ghost", "hit"])
+	if not _shadow_look:
 		return false
 	_shadow_chase_t = 0.0
 	_shadow_chase_dir = d

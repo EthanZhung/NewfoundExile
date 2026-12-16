@@ -61,8 +61,6 @@ var _failures := 0
 var _seen: Dictionary = {}
 ## Middle of the Q slashes on screen, every tick: [sec, world position].
 var _blade: Array = []
-## Layers drawn by every fallback case: "skill.entry" -> count.
-var _fallback_seen: Dictionary = {}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -95,7 +93,7 @@ func _record() -> void:
 		if not c.is_queued_for_deletion() and str(c.get("skill_id")) == "SK-NIN-01" and str(c.get("entry_name")) == "back":
 			_blade.append([_now, (c as Node2D).global_position + c.call("art_centre")])
 		if not c.is_queued_for_deletion() and str(c.get("mode")) == "flash" and not _seen.has(c.get_instance_id()):
-			_seen[c.get_instance_id()] = ["vector", "flash", "", (c as Node2D).global_position, _now]
+			_seen[c.get_instance_id()] = ["vector", "flash_" + str(c.get("flash_shape")), "", (c as Node2D).global_position, _now]
 		if not c.is_queued_for_deletion() and c is Node2D and str(c.get("skill_id")).begins_with("SK-NIN") and not _seen.has(c.get_instance_id()):
 			_seen[c.get_instance_id()] = [str(c.get("skill_id")), str(c.get("entry_name")), str(c.get("_clip_id")), (c as Node2D).global_position, _now]
 
@@ -411,6 +409,34 @@ func _test_w(g: String) -> void:
 	_check(before == 1 and after == 2, "%s W: first stab at 60 ms, shadow blow at 160 ms (%d then %d hits)" % [g, before, after])
 	player.skill_executor.shadow_left = 0.0
 
+	# One basic swing hits an enemy east and one south (both inside 24 px), in either tree order:
+	# the shadow leaps once, and each enemy still gets its echo blow and its own hit flash.
+	var bad: Array = []
+	for south_first: bool in [false, true]:
+		_setup(g)
+		_cast("w", player.global_position + Vector2(40, 0))
+		await _tick_to(1.2)
+		var east := _dummy(Vector2(18, 0))
+		var south := _dummy(Vector2(0, 18))
+		if south_first:
+			south.get_parent().move_child(south, east.get_index())
+		_seen.clear()
+		_now = 0.0
+		player.call("_do_primary_action", east.global_position)
+		await _tick_to(0.6)
+		var miss: Array = []
+		if _arts("SK-NIN-02", "back").size() != 1 or _arts("SK-NIN-02", "ghost").size() != 1:
+			miss.append("%d leaps" % _arts("SK-NIN-02", "back").size())
+		var flashes := _arts("SK-NIN-02", "hit")
+		for e: Node2D in [east, south]:
+			var on := flashes.filter(func(h: Array) -> bool: return (h[3] as Vector2).distance_to(e.global_position + Vector2(0, -12)) < 0.5)
+			if (e.get("hits") as Array).size() != 2 or on.size() != 1:
+				miss.append("%s: %d blows, %d flashes" % ["east" if e == east else "south", (e.get("hits") as Array).size(), on.size()])
+		if not miss.is_empty():
+			bad.append("%s first: %s" % ["south" if south_first else "east", ", ".join(miss)])
+		player.skill_executor.shadow_left = 0.0
+	_check(bad.is_empty(), "%s W: a swing hitting enemies east and south leaps once, each enemy gets its echo blow and hit flash, in either order (bad: %s)" % [g, str(bad)])
+
 func _test_e(g: String) -> void:
 	var bad: Array = []
 	for deg: int in DIAGONALS:
@@ -496,7 +522,7 @@ func _look(sid: String) -> String:
 	return "new" if new_art else ("old" if old_art else "none")
 
 ## Runs `cast` once per case: [label, skill, clip to remove ("" = none), body frames ("plain" = the
-## unarmed set without skill clips), expected look].
+## unarmed set without skill clips), expected look, old layers that must play ("skill.entry")].
 func _fallback_case(case: Array, cast: Callable) -> String:
 	_setup("male")
 	var sid: String = case[1]
@@ -511,14 +537,15 @@ func _fallback_case(case: Array, cast: Callable) -> String:
 	player.set("_facing", "s")
 	await cast.call()
 	var look := _look(sid)
-	for a: Array in _seen.values():
-		var key := "%s.%s" % [a[0], a[1]]
-		_fallback_seen[key] = int(_fallback_seen.get(key, 0)) + 1
+	var drawn: Array = _seen.values().map(func(a: Array) -> String: return "%s.%s" % [a[0], a[1]])
+	var missing: Array = (case[5] as Array).filter(func(k: String) -> bool: return not drawn.has(k))
 	sprite.sprite_frames = full
 	if saved != null:
 		clips[case[2]] = saved
 	player.skill_executor.shadow_left = 0.0
-	return "" if look == case[4] else "%s: %s" % [case[0], look]
+	if look == case[4] and missing.is_empty():
+		return ""
+	return "%s: %s%s" % [case[0], look, "" if missing.is_empty() else ", no " + str(missing)]
 
 func _test_fallbacks() -> void:
 	var bad: Array = []
@@ -526,10 +553,10 @@ func _test_fallbacks() -> void:
 		_cast("q", _dummy(Vector2(50, 0)).global_position)
 		await _tick_to(0.35)
 	for case: Array in [
-		["Q non-dagger", "SK-NIN-01", "", "plain", "old"],
-		["Q no back_e", "SK-NIN-01", "back_e", "", "old"],
-		["Q no hit", "SK-NIN-01", "hit", "", "old"],
-		["Q east, no back_n", "SK-NIN-01", "back_n", "", "new"],
+		["Q non-dagger", "SK-NIN-01", "", "plain", "old", ["SK-NIN-01.cut_1"]],
+		["Q no back_e", "SK-NIN-01", "back_e", "", "old", ["SK-NIN-01.cut_1"]],
+		["Q no hit", "SK-NIN-01", "hit", "", "old", ["SK-NIN-01.cut_1"]],
+		["Q east, no back_n", "SK-NIN-01", "back_n", "", "new", []],
 	]:
 		bad.append(await _fallback_case(case, q))
 
@@ -539,9 +566,9 @@ func _test_fallbacks() -> void:
 		_cast("e", first.global_position)
 		await _tick_to(0.7)
 	for case: Array in [
-		["E non-dagger", "SK-NIN-03", "", "plain", "old"],
-		["E no flight_n (bounces may turn north)", "SK-NIN-03", "flight_n", "", "old"],
-		["E no hit", "SK-NIN-03", "hit", "", "old"],
+		["E non-dagger", "SK-NIN-03", "", "plain", "old", ["SK-NIN-03.impact"]],
+		["E no flight_n (bounces may turn north)", "SK-NIN-03", "flight_n", "", "old", ["SK-NIN-03.impact"]],
+		["E no hit", "SK-NIN-03", "hit", "", "old", ["SK-NIN-03.impact"]],
 	]:
 		bad.append(await _fallback_case(case, e))
 
@@ -549,10 +576,10 @@ func _test_fallbacks() -> void:
 		_cast("r", _dummy(Vector2(150, 0)).global_position)
 		await _tick_to(0.35)
 	for case: Array in [
-		["R non-dagger", "SK-NIN-04", "", "plain", "old"],
-		["R east, no ghost_male_e", "SK-NIN-04", "ghost_male_e", "", "old"],
-		["R east, no back_e", "SK-NIN-04", "back_e", "", "old"],
-		["R east, no back_s", "SK-NIN-04", "back_s", "", "new"],
+		["R non-dagger", "SK-NIN-04", "", "plain", "old", ["vector.flash_ring", "vector.flash_line", "SK-NIN-04.once"]],
+		["R east, no ghost_male_e", "SK-NIN-04", "ghost_male_e", "", "old", ["vector.flash_ring", "vector.flash_line", "SK-NIN-04.once"]],
+		["R east, no back_e", "SK-NIN-04", "back_e", "", "old", ["vector.flash_ring", "vector.flash_line", "SK-NIN-04.once"]],
+		["R east, no back_s", "SK-NIN-04", "back_s", "", "new", []],
 	]:
 		bad.append(await _fallback_case(case, r))
 
@@ -561,10 +588,10 @@ func _test_fallbacks() -> void:
 		_cast("w", player.global_position + Vector2(0, 40))
 		await _tick_to(0.3)
 	for case: Array in [
-		["W cast non-dagger", "SK-NIN-02", "", "plain", "old"],
-		["W cast, no back_s", "SK-NIN-02", "back_s", "", "old"],
-		["W cast, no ghost_male_s", "SK-NIN-02", "ghost_male_s", "", "old"],
-		["W cast, no hit", "SK-NIN-02", "hit", "", "old"],
+		["W cast non-dagger", "SK-NIN-02", "", "plain", "old", ["SK-NIN-02.once"]],
+		["W cast, no back_s", "SK-NIN-02", "back_s", "", "old", ["SK-NIN-02.once"]],
+		["W cast, no ghost_male_s", "SK-NIN-02", "ghost_male_s", "", "old", ["SK-NIN-02.once"]],
+		["W cast, no hit", "SK-NIN-02", "hit", "", "old", ["SK-NIN-02.once"]],
 	]:
 		bad.append(await _fallback_case(case, w_cast))
 	var w_chase := func(offset: Vector2) -> Callable:
@@ -574,13 +601,9 @@ func _test_fallbacks() -> void:
 			_seen.clear()
 			_cast("q", _dummy(offset).global_position)
 			await _tick_to(0.4)
-	bad.append(await _fallback_case(["W chase south, no back_s", "SK-NIN-02", "back_s", "", "none"], w_chase.call(Vector2(0, 50))))
+	bad.append(await _fallback_case(["W chase south, no back_s", "SK-NIN-02", "back_s", "", "none", []], w_chase.call(Vector2(0, 50))))
 	var shadow: AnimatedSprite2D = player.get("_shadow_clone")
-	bad.append(await _fallback_case(["W chase east, no back_s", "SK-NIN-02", "back_s", "", "new"], w_chase.call(Vector2(50, 0))))
+	bad.append(await _fallback_case(["W chase east, no back_s", "SK-NIN-02", "back_s", "", "new", []], w_chase.call(Vector2(50, 0))))
 	bad = bad.filter(func(b: String) -> bool: return b != "")
 	_check(bad.is_empty() and shadow != null,
-		"one cast is all new or all old: non-dagger and a missing layer or direction fall back to the old effects, other directions keep the new ones (bad: %s)" % str(bad))
-	var f := _fallback_seen
-	_check(int(f.get("SK-NIN-01.cut_1", 0)) >= 3 and int(f.get("SK-NIN-03.impact", 0)) >= 3 and int(f.get("SK-NIN-04.once", 0)) >= 3 \
-		and int(f.get("vector.flash", 0)) >= 6 and int(f.get("SK-NIN-02.once", 0)) >= 4,
-		"the old Q blade, E impact, R strike and flashes and W arc really play on a fallback (%s)" % str(f))
+		"one cast is all new or all old: non-dagger and a missing layer or direction fall back to the old effects (each case: Q blade, E impact, R ring + line + strike, W arc), other directions keep the new ones (bad: %s)" % str(bad))
