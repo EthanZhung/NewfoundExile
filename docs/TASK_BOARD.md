@@ -253,3 +253,6 @@ ID：<模組>-<編號>
 阻塞與解除條件：
 實際證據：PROGRESS_LOG.md 紀錄 ID、測試路徑／commit（如有）
 ```
+
+### SAFE-001-FIX｜2026-12-16｜REVIEW
+PR #36：隔離測試存檔、逾時回報失敗、地下城野外 BOSS 排除安全區。 相關驗證通過，3 支既有戰鬥測試失敗，詳見 PROGRESS_LOG.md 的 SAFE-001-FIX。

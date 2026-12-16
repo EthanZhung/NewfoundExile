@@ -990,3 +990,10 @@ Git commit 或差異位置（如有）：
   - 全套 37 支：34 支 0 失敗；3 支有失敗，但在未改動的 master 上同樣失敗，與本批無關——`verify_basic_attacks` 3 項（槍兵出手時間點、忍者影分身跟打次數）、`verify_warrior_whirlwind` 1 項（橫掃數值）、`verify_login_flow` 進世界耗時 636 ms 超過 600 ms 門檻（雲端容器較慢）。`verify_warrior_flame_sweep` 本次通過（先前一輪有 1 項時好時壞）。
 - 回歸與存檔：存檔格式未變。舊存檔停在天空之城者照常載入，只是不再出怪；地下城存檔照常載入。
 - 尚未驗證／風險：未於 Windows 實機試玩；地下城同時多一隻史萊姆王與約 10 隻史萊姆，難度與密度需試玩確認；安全區半徑 9 格是否剛好蓋住中央聖所需目視確認；未截圖。
+
+## SAFE-001-FIX｜2026-12-16｜PR #36 安全區回歸（REVIEW）
+
+- 安全區驗證在初始化時分開指定兩種測試存檔，逾時記為失敗。地下城野外 BOSS 套用安全區過濾。基準測試同步檢查地下城雙王與天空之城無怪、無 BOSS。
+- Windows Godot 4.7.2 headless，tools/run_all_checks.ps1 -Only verify_safe_zones：半徑 59 格案例修正前失敗，修正後 23/23。暫將計時器縮至 0.001 秒驗證 exit 1，已恢復 90 秒。正常及逾時各保留隔離目錄中 6 個模擬檔案。實際帳號存檔及備份 SHA-256 前後相同。
+- tools/run_all_checks.ps1 首輪 34/38 通過，含 verify_save_v3 52/52、verify_login_flow 62/62、verify_wild_maps 1520/1520。用 -Only 重跑 4 支，bench_baseline 更新過時預期後通過。
+- 對照 978a0fd 與修正後的遊戲程式，兩邊皆重現 verify_warrior_flame_sweep 起手跟隨、verify_basic_attacks 影分身跟打及 verify_warrior_whirlwind 橫掃參數失敗。首輪火焰橫掃失敗點為 170 ms 結算。未修改戰鬥邏輯，尚待另查，未進行圖形介面試玩。

@@ -767,7 +767,7 @@ func _spawn_boss_for_scene(scene_id: String) -> void:
 		boss.setup(str(boss_id), world.tile_to_world(spawn_cell), world)
 		boss.boss_defeated.connect(_on_boss_defeated)
 		world.boss_container.add_child(boss)
-	var wild_boss := WildSpawner.try_spawn_boss(world, scene_id, player.level, world.get_open_spawn_cells(34.0, 58.0))
+	var wild_boss := WildSpawner.try_spawn_boss(world, scene_id, player.level, _monster_cells(34.0, 58.0))
 	if wild_boss != null:
 		wild_boss.boss_defeated.connect(_on_boss_defeated)
 

@@ -16,9 +16,12 @@ var _checks := 0
 var _failures := 0
 
 func _initialize() -> void:
+	var prefix := "user://verify_safe_zones_%d_%d_" % [OS.get_process_id(), Time.get_ticks_usec()]
+	Saves.save_path = prefix + "savegame.json"
+	Saves.account_path = prefix + "account_save_v3.json"
 	_run.call_deferred()
 	create_timer(90.0).timeout.connect(func():
-		printerr("[FAIL] Safe zone verification timed out")
+		_check(false, "Safe zone verification timed out")
 		_finish()
 	)
 
@@ -107,6 +110,24 @@ func _check_dungeon_population() -> void:
 		var sep := float(_cfg().get_section("world").dungeon_population.boss_min_separation_tiles)
 		_check(not world.is_safe_cell(a) and not world.is_safe_cell(b), "Slime kings spawn outside the safe zone")
 		_check(a.distance_to(b) >= sep, "The two slime kings keep their configured distance apart")
+
+	_check_wild_boss_zone()
+
+func _check_wild_boss_zone() -> void:
+	var original_level: int = player.level
+	var original_radius: float = world._safe_zone_radius
+	player.level = 10
+	world._clear_container(world.boss_container)
+	game._spawn_boss_for_scene(Registry.SCENE_DUNGEON)
+	_check(world.boss_container.get_children().any(func(b: Node2D) -> bool:
+		return b.get_script() != slime_king_script and not world.is_safe_cell(world.world_to_tile(b.global_position))),
+		"An unlocked wild boss spawns outside the default safe zone")
+	world._clear_container(world.boss_container)
+	world._safe_zone_radius = 59.0
+	game._spawn_boss_for_scene(Registry.SCENE_DUNGEON)
+	_check(world.boss_container.get_child_count() == 0, "No boss spawns when the zone covers all candidates")
+	world._safe_zone_radius = original_radius
+	player.level = original_level
 
 func _check_monsters_stay_out() -> void:
 	world._clear_container(world.enemy_container)
