@@ -37,6 +37,10 @@ func _test_data() -> void:
 	var with_art := 0
 	var bad: Array[String] = []
 	var pixels := 0
+	# The ninja's per-direction polish (DEC-345) has a budget of its own, so it never hides growth elsewhere.
+	var ninja_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(SkillVfx.NINJA_CLIPS_PATH))
+	var ninja_clips: Dictionary = (ninja_file as Dictionary).get("clips", {}) if ninja_file is Dictionary else {}
+	var ninja_pixels := 0
 	for sid: Variant in skills.keys():
 		var layout: Dictionary = (SkillVfx._layout["skills"] as Dictionary).get(str(sid), {})
 		if not layout.is_empty():
@@ -51,12 +55,14 @@ func _test_data() -> void:
 			var rows := ceili(float(c["frames"]) / float(cols))
 			if tex == null or tex.get_size() != Vector2(float(c["cell"][0]) * cols, float(c["cell"][1]) * rows):
 				bad.append("sheet %s.%s" % [sid, clip])
-			elif tex != null:
+			elif ((ninja_clips.get(str(sid), {}) as Dictionary)).has(clip):
+				ninja_pixels += int(tex.get_size().x * tex.get_size().y)
+			else:
 				pixels += int(tex.get_size().x * tex.get_size().y)
 	_check(skills.size() == 26 and with_art == 26, "all 26 skills have a layout (%d)" % with_art)
 	_check(bad.is_empty(), "every layout entry has its clip and every sheet matches its grid %s" % str(bad))
-	# 48 MB since the ninja's per-direction art (DEC-345, ~12 MB); a game only loads its job's sheets.
-	_check(pixels * 4 < 48 * 1024 * 1024, "all sheets together stay under 48 MB of texture memory (%.1f MB)" % (pixels * 4 / 1048576.0))
+	_check(pixels * 4 < 32 * 1024 * 1024, "all job sheets except the ninja polish stay under 32 MB of texture memory (%.1f MB)" % (pixels * 4 / 1048576.0))
+	_check(ninja_pixels > 0 and ninja_pixels * 4 < 14 * 1024 * 1024, "the ninja polish sheets (DEC-345) stay under their own 14 MB (%.1f MB)" % (ninja_pixels * 4 / 1048576.0))
 
 func _test_schedule() -> void:
 	var host := Node2D.new()

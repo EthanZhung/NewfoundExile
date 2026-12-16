@@ -982,11 +982,12 @@ Git commit 或差異位置（如有）：
   - `scripts/player.gd`：新增 `begin_shadow_chase()`，本體每次命中（觸發分身追擊時）分身改播 `bunshin_<dir>` 240 ms，影霧與殘影跟著分身；分身傷害在 100 ms 後（第 4 格開始）落下並在敵人身上畫命中光點；`keyed_frame()` 共用逐格時間表。
   - `data/config/skills_config.json`：`SK-NIN-02` 加 `shadow_clip*`；`SK-NIN-03` 加 `body_clip_4dir`；`SK-NIN-04` 加 `body_clip: blink`、`body_clip_4dir`、`body_clip_frames`。`weapon_hold_styles.json` 登記兩組新動作；`skill_vfx.json` 加 `back`／`ghost`／`flight`／`hit` 版面。
   - `tools/import_armed_sets.py`（PR #35 審查漏修）：`--clip` 寫檔前檢查所有性別、所選方向都是無缺號且格數相同的 01..NN，`--dirs` 只換圖時再比對既有 `sprite_frames.tres` 各動畫格數，不一致即報錯停止、不寫任何檔；640×576 檢查也移到寫檔前。新增 `tools/verify_import_armed_sets.py`（暫存資料夾造缺第 4 格與 5 格素材，確認報錯且未寫檔；舊版工具在此測試失敗 3 項）。
-  - 新增 `tools/verify_ninja_skills_polish.gd`（登記於 `run_all_checks.ps1`）、`tools/capture_ninja_skills_polish.gd`、`tools/play_ninja_skills_polish.cmd`；`verify_ninja_double_strike`（改驗後景與命中光點位置、分身騰空）、`verify_ninja_shuriken_art`（斜向取最近 4 方位）、`verify_warrior_strikes`（自帶動作的技能加 `SK-NIN-04`）、`verify_skill_vfx`（圖集總量上限 32→48 MB，新增約 11.8 MB）配合更新。
+  - 退回規則（PR #38 審查）：`SkillExecutor.has_polish()` 在每次施放前，依該次朝向檢查專用動作與所需圖層（`Q` 後景＋命中、`E` 四向飛行＋命中、`R` 後景＋殘影＋命中、`W` 分身動作＋後景＋殘影＋命中）一次，結果沿用到該次的每一刀、每次彈跳與 impact；`W` 的施放與每次追擊各自判斷，舊版追擊不播新命中光點。新增測試：非匕首（無專用動作的動作組）與缺後景、缺殘影、缺命中、缺某一方向時整套退回舊特效，其他方向仍播新版。
+  - 新增 `tools/verify_ninja_skills_polish.gd`（登記於 `run_all_checks.ps1`）、`tools/capture_ninja_skills_polish.gd`、`tools/play_ninja_skills_polish.cmd`；`verify_ninja_double_strike`（改驗後景與命中光點位置、分身騰空）、`verify_ninja_shuriken_art`（斜向取最近 4 方位）、`verify_warrior_strikes`（自帶動作的技能加 `SK-NIN-04`）、`verify_skill_vfx`（忍者美化圖集約 11.8 MB 另列 14 MB 預算，其餘職業維持 32 MB）配合更新。
 - 驗證結果（Windows 本機、Godot 4.7.2）：
-  - `verify_ninja_skills_polish.gd`：**28 checks, 0 failures**——四招逐格時間與總長、命中／離手／追擊時間、男女 4 向圖載入與 110×99、腳底與走路圖差 ≤1 px（分身斬第 2 格騰空除外）、斜向 6 個角度取最近方位、`Q` 8 種位置（含 45°、72 px）兩刀的紫斬中心與命中光點都在敵人胸口、揮空不播命中、`W` 分身騰空格對時與 160 ms 分身傷害、`E` 80 ms 離手與兩次彈跳光點、`R` 80 ms 命中與 120 ms 撐地格、腳底與縮放不動、數值不變。
+  - `verify_ninja_skills_polish.gd`：**30 checks, 0 failures**——四招逐格時間與總長、命中／離手／追擊時間、男女 4 向圖載入與 110×99、腳底與走路圖差 ≤1 px（分身斬第 2 格騰空除外）、斜向 6 個角度取最近方位、`Q` 8 種位置（含 45°、72 px）兩刀的紫斬中心與命中光點都在敵人胸口、揮空不播命中、`W` 分身騰空格對時與 160 ms 分身傷害、`E` 80 ms 離手與兩次彈跳光點、`R` 80 ms 命中與 120 ms 撐地格、腳底與縮放不動、數值不變。
   - `python tools/verify_import_armed_sets.py`：5/5。
-  - `verify_ninja_double_strike` 18/18、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_skill_vfx` 17/17、`verify_warrior_strikes` 181/181、`verify_engine_skills` 210/210。
+  - `verify_ninja_double_strike` 18/18、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_skill_vfx` 18/18、`verify_warrior_strikes` 181/181、`verify_engine_skills` 210/210。
   - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：Exit 0，無腳本錯誤。
   - 實機截圖（Forward+，`capture_ninja_skills_polish.gd`）：男女 × `Q` 東、`Q` 斜 45°（72 px，紫斬與光點在怪物身上）、`W` 南（分身出手）、`E` 北（離手）、`R` 西（撐地），存於 `tools/evidence/ninja_skills_polish/`（`sheet.png` 為總表）。
 - 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。

@@ -61,6 +61,8 @@ var _failures := 0
 var _seen: Dictionary = {}
 ## Middle of the Q slashes on screen, every tick: [sec, world position].
 var _blade: Array = []
+## Layers drawn by every fallback case: "skill.entry" -> count.
+var _fallback_seen: Dictionary = {}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -92,6 +94,8 @@ func _record() -> void:
 	for c: Node in nodes:
 		if not c.is_queued_for_deletion() and str(c.get("skill_id")) == "SK-NIN-01" and str(c.get("entry_name")) == "back":
 			_blade.append([_now, (c as Node2D).global_position + c.call("art_centre")])
+		if not c.is_queued_for_deletion() and str(c.get("mode")) == "flash" and not _seen.has(c.get_instance_id()):
+			_seen[c.get_instance_id()] = ["vector", "flash", "", (c as Node2D).global_position, _now]
 		if not c.is_queued_for_deletion() and c is Node2D and str(c.get("skill_id")).begins_with("SK-NIN") and not _seen.has(c.get_instance_id()):
 			_seen[c.get_instance_id()] = [str(c.get("skill_id")), str(c.get("entry_name")), str(c.get("_clip_id")), (c as Node2D).global_position, _now]
 
@@ -198,6 +202,7 @@ func _run() -> void:
 		await _test_w(g)
 		await _test_e(g)
 		await _test_r(g)
+	await _test_fallbacks()
 
 	Engine.time_scale = 1.0
 	_cleanup()
@@ -475,3 +480,107 @@ func _test_r(g: String) -> void:
 	_cast("r", t.global_position)
 	await _probe_clip("blink", "w", log2, 0.3)
 	_check(log2.is_empty(), "%s R: blink_<dir> 40/40/40/50/35/35 ms with the kneeling landing frame at 120 ms, feet and scale fixed (bad: %s)" % [g, str(log2)])
+
+## "new", "old", "mixed" or "none": which look the layers of `sid` drawn since _setup() have.
+func _look(sid: String) -> String:
+	var new_art := false
+	var old_art := false
+	for a: Array in _seen.values():
+		if a[0] == sid and a[1] != "loop": # the held W ring is the same in both looks
+			if ["back", "ghost", "flight", "hit"].has(a[1]):
+				new_art = true
+			else:
+				old_art = true
+	if new_art and old_art:
+		return "mixed"
+	return "new" if new_art else ("old" if old_art else "none")
+
+## Runs `cast` once per case: [label, skill, clip to remove ("" = none), body frames ("plain" = the
+## unarmed set without skill clips), expected look].
+func _fallback_case(case: Array, cast: Callable) -> String:
+	_setup("male")
+	var sid: String = case[1]
+	var clips: Dictionary = SkillVfx._clips[sid]
+	var saved: Variant = clips.get(case[2])
+	if case[2] != "":
+		clips.erase(case[2])
+	var sprite: AnimatedSprite2D = player.get("_sprite")
+	var full := sprite.sprite_frames
+	if case[3] == "plain":
+		sprite.sprite_frames = ResourceLoader.load("res://assets/characters/v2/ninja/male/sprite_frames.tres") as SpriteFrames
+	player.set("_facing", "s")
+	await cast.call()
+	var look := _look(sid)
+	for a: Array in _seen.values():
+		var key := "%s.%s" % [a[0], a[1]]
+		_fallback_seen[key] = int(_fallback_seen.get(key, 0)) + 1
+	sprite.sprite_frames = full
+	if saved != null:
+		clips[case[2]] = saved
+	player.skill_executor.shadow_left = 0.0
+	return "" if look == case[4] else "%s: %s" % [case[0], look]
+
+func _test_fallbacks() -> void:
+	var bad: Array = []
+	var q := func() -> void:
+		_cast("q", _dummy(Vector2(50, 0)).global_position)
+		await _tick_to(0.35)
+	for case: Array in [
+		["Q non-dagger", "SK-NIN-01", "", "plain", "old"],
+		["Q no back_e", "SK-NIN-01", "back_e", "", "old"],
+		["Q no hit", "SK-NIN-01", "hit", "", "old"],
+		["Q east, no back_n", "SK-NIN-01", "back_n", "", "new"],
+	]:
+		bad.append(await _fallback_case(case, q))
+
+	var e := func() -> void:
+		var first := _dummy(Vector2(120, 0))
+		_dummy(Vector2(120, 80))
+		_cast("e", first.global_position)
+		await _tick_to(0.7)
+	for case: Array in [
+		["E non-dagger", "SK-NIN-03", "", "plain", "old"],
+		["E no flight_n (bounces may turn north)", "SK-NIN-03", "flight_n", "", "old"],
+		["E no hit", "SK-NIN-03", "hit", "", "old"],
+	]:
+		bad.append(await _fallback_case(case, e))
+
+	var r := func() -> void:
+		_cast("r", _dummy(Vector2(150, 0)).global_position)
+		await _tick_to(0.35)
+	for case: Array in [
+		["R non-dagger", "SK-NIN-04", "", "plain", "old"],
+		["R east, no ghost_male_e", "SK-NIN-04", "ghost_male_e", "", "old"],
+		["R east, no back_e", "SK-NIN-04", "back_e", "", "old"],
+		["R east, no back_s", "SK-NIN-04", "back_s", "", "new"],
+	]:
+		bad.append(await _fallback_case(case, r))
+
+	# W: the cast and every chase decide by themselves. Facing south after _setup().
+	var w_cast := func() -> void:
+		_cast("w", player.global_position + Vector2(0, 40))
+		await _tick_to(0.3)
+	for case: Array in [
+		["W cast non-dagger", "SK-NIN-02", "", "plain", "old"],
+		["W cast, no back_s", "SK-NIN-02", "back_s", "", "old"],
+		["W cast, no ghost_male_s", "SK-NIN-02", "ghost_male_s", "", "old"],
+		["W cast, no hit", "SK-NIN-02", "hit", "", "old"],
+	]:
+		bad.append(await _fallback_case(case, w_cast))
+	var w_chase := func(offset: Vector2) -> Callable:
+		return func() -> void:
+			_cast("w", player.global_position + Vector2(0, 40))
+			await _tick_to(1.2) # past the cast's own art, so only the chase is judged
+			_seen.clear()
+			_cast("q", _dummy(offset).global_position)
+			await _tick_to(0.4)
+	bad.append(await _fallback_case(["W chase south, no back_s", "SK-NIN-02", "back_s", "", "none"], w_chase.call(Vector2(0, 50))))
+	var shadow: AnimatedSprite2D = player.get("_shadow_clone")
+	bad.append(await _fallback_case(["W chase east, no back_s", "SK-NIN-02", "back_s", "", "new"], w_chase.call(Vector2(50, 0))))
+	bad = bad.filter(func(b: String) -> bool: return b != "")
+	_check(bad.is_empty() and shadow != null,
+		"one cast is all new or all old: non-dagger and a missing layer or direction fall back to the old effects, other directions keep the new ones (bad: %s)" % str(bad))
+	var f := _fallback_seen
+	_check(int(f.get("SK-NIN-01.cut_1", 0)) >= 3 and int(f.get("SK-NIN-03.impact", 0)) >= 3 and int(f.get("SK-NIN-04.once", 0)) >= 3 \
+		and int(f.get("vector.flash", 0)) >= 6 and int(f.get("SK-NIN-02.once", 0)) >= 4,
+		"the old Q blade, E impact, R strike and flashes and W arc really play on a fallback (%s)" % str(f))

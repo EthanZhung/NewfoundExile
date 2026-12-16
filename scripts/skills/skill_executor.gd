@@ -353,13 +353,33 @@ func _body_scale() -> float:
 	var spr: Variant = player.get("_sprite")
 	return (spr as Node2D).scale.x if spr is Node2D else 1.0
 
-## Background (and afterimages) of a skill whose 4-direction body clip shows now, centred on the
-## body. Null when the body plays no such clip or the art is missing.
-func _play_clip_art(skill_id: String, follow: bool, with_ghost: bool) -> Node2D:
-	var facing: Vector2 = player.call("skill_clip_facing")
-	if facing == Vector2.ZERO:
-		return null
-	var d: String = player.call("vec_to_dir4", facing)
+## True when one cast of the polished art (DEC-345) toward e/w/n/s `dir` has everything it draws:
+## the body clip `<body_clip>_<dir>` and each layer in `layers` (back / ghost / flight / hit;
+## back, ghost and flight in that direction, flight in all four as it bounces). A cast decides this
+## once and then plays either only the new layers or only the old ones.
+func has_polish(skill_id: String, body_clip: String, dir: String, layers: Array) -> bool:
+	if not bool(player.call("has_skill_clip", body_clip, dir)):
+		return false
+	for layer: String in layers:
+		var clips: Array = [layer]
+		match layer:
+			"back":
+				clips = ["back_" + dir]
+			"ghost":
+				clips = ["ghost_%s_%s" % [str(player.get("gender")), dir]]
+			"flight":
+				clips = ["flight_e", "flight_w", "flight_n", "flight_s"]
+		for clip: String in clips:
+			if not SkillVfxScript.has_entry(skill_id, layer, clip):
+				return false
+	return true
+
+## Direction the body clip of a 4-direction skill will face for `dir` (see Player._begin_timed_swing).
+func _clip_dir(dir: Vector2) -> String:
+	return str(player.call("vec_to_dir4", dir, player.get("_facing")))
+
+## Background (and afterimages) of the polished art in direction `d`, centred on the body.
+func _play_clip_art(skill_id: String, d: String, follow: bool, with_ghost: bool) -> Node2D:
 	var centre := (player.get("_sprite") as Node2D).position
 	var opts := {"follow": player, "offset": centre} if follow else {}
 	if with_ghost:
@@ -697,9 +717,14 @@ func _cast_stabs(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionar
 	var target := pick_target(aim_world, float(skill.get("range_px", 72.0)))
 	if target == null:
 		return _no_target(skill)
-	_begin_combo(skill, target, (target.global_position - player.global_position).normalized(), _land_stab)
-	_combo["slash"] = _play_clip_art(str(skill["id"]), true, false)
-	_combo["art"] = _combo["slash"] != null
+	var dir := (target.global_position - player.global_position).normalized()
+	var sid := str(skill["id"])
+	var d := _clip_dir(dir)
+	var polished := has_polish(sid, str(SkillDataScript.get_mech(skill, "body_clip", "")), d, ["back", "hit"])
+	_begin_combo(skill, target, dir, _land_stab)
+	_combo["art"] = polished
+	if polished:
+		_combo["slash"] = _play_clip_art(sid, d, true, false)
 	return {"ok": true, "target": target, "message": _announce(skill, col, "！")}
 
 func _land_stab(index: int) -> void:
@@ -755,7 +780,9 @@ func _cast_shuriken(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictio
 	var first := pick_target(aim_world, float(skill.get("range_px", 260.0)))
 	if first == null:
 		return _no_target(skill)
-	_begin_combo(skill, first, (first.global_position - player.global_position).normalized(), _throw_shuriken)
+	var dir := (first.global_position - player.global_position).normalized()
+	_begin_combo(skill, first, dir, _throw_shuriken)
+	_combo["art"] = has_polish(str(skill["id"]), str(SkillDataScript.get_mech(skill, "body_clip", "")), _clip_dir(dir), ["flight", "hit"])
 	return {"ok": true, "target": first, "message": _announce(skill, col, "出手！")}
 
 func _throw_shuriken(_index: int) -> void:
@@ -764,22 +791,24 @@ func _throw_shuriken(_index: int) -> void:
 	if target == null or not _in_reach(target, float(skill.get("range_px", 260.0))):
 		_miss(skill)
 		return
-	_launch_shuriken(player.global_position, target, {"skill": skill, "attack": _combo["attack"], "hit_ids": [], "bounces_left": int(skill.get("chain_max_bounces", 1))})
+	_launch_shuriken(player.global_position, target, {"skill": skill, "attack": _combo["attack"], "hit_ids": [], "bounces_left": int(skill.get("chain_max_bounces", 1)), "polished": _combo["art"]})
 
 func _launch_shuriken(from: Vector2, target: Node2D, state: Dictionary) -> void:
 	var sid := str((state["skill"] as Dictionary)["id"])
 	_shurikens = _shurikens.filter(func(s: Variant) -> bool: return is_instance_valid(s))
-	_shurikens.append(spawn_effect("projectile", from + Vector2(0, -14), {
+	var props := {
 		"color": SkillDataScript.get_vfx_color(sid),
 		"speed": SkillDataScript.rt_float("projectile_speed_px_s", 560.0),
 		"target_ref": weakref(target),
 		"target_point": target.global_position,
 		"needs_live_target": true,
 		"vfx_id": sid,
-		"missile_entry": "flight",
-		"missile_opts": {"clip": "flight_" + str(player.call("vec_to_dir4", target.global_position - from)), "scale_mul": _body_scale()},
 		"on_arrive": _shuriken_touch.bind(state, from),
-	}))
+	}
+	if bool(state["polished"]):
+		props["missile_entry"] = "flight"
+		props["missile_opts"] = {"clip": "flight_" + str(player.call("vec_to_dir4", target.global_position - from)), "scale_mul": _body_scale()}
+	_shurikens.append(spawn_effect("projectile", from + Vector2(0, -14), props))
 
 func _shuriken_touch(target: Node2D, pos: Vector2, state: Dictionary, from: Vector2) -> void:
 	if not is_instance_valid(player) or not is_valid_enemy(target):
@@ -787,9 +816,11 @@ func _shuriken_touch(target: Node2D, pos: Vector2, state: Dictionary, from: Vect
 	var skill: Dictionary = state["skill"]
 	var ids: Array = state["hit_ids"]
 	ids.append(target.get_instance_id())
-	if _landed(hit(target, float(skill["damage_mult"]), state["attack"], (pos - from).normalized(), 160.0)) \
-			and _play_hit_art(str(skill["id"]), target) == null:
-		play_art(str(skill["id"]), "impact", pos + Vector2(0, -12), {"dir": pos - from})
+	if _landed(hit(target, float(skill["damage_mult"]), state["attack"], (pos - from).normalized(), 160.0)):
+		if bool(state["polished"]):
+			_play_hit_art(str(skill["id"]), target)
+		else:
+			play_art(str(skill["id"]), "impact", pos + Vector2(0, -12), {"dir": pos - from})
 	if int(state["bounces_left"]) <= 0 or ids.size() >= int(SkillDataScript.get_mech_float(skill, "max_distinct_targets", 2.0)):
 		return
 	state["bounces_left"] = int(state["bounces_left"]) - 1
@@ -973,15 +1004,20 @@ func _cast_blink(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionar
 	if landing == Vector2.INF:
 		return {"ok": false, "reason": "no_landing", "message": "【%s】目標前方沒有可站立的位置" % str(skill.get("name", ""))}
 	var from := player.global_position
+	var sid := str(skill["id"])
+	var dir := (target.global_position - landing).normalized()
+	var d := _clip_dir(dir)
 	# The polished art (DEC-345) draws the dash and afterimages at the landing instead.
-	if not SkillVfxScript.has_entry(str(skill["id"]), "back", "back_s"):
+	var polished := has_polish(sid, str(SkillDataScript.get_mech(skill, "body_clip", "")), d, ["back", "ghost", "hit"])
+	if not polished:
 		flash_ring(from, 28.0, col, 0.25)
 		player.call("leave_afterimage", col)
 	player.call("teleport_to", landing)
-	var dir := (target.global_position - landing).normalized()
 	_begin_combo(skill, target, dir, _land_blink)
-	_combo["art"] = _play_clip_art(str(skill["id"]), false, true) != null
-	if not _combo["art"]:
+	_combo["art"] = polished
+	if polished:
+		_play_clip_art(sid, d, false, true)
+	else:
 		flash_line(from + Vector2(0, -14), landing + Vector2(0, -14), col, 5.0, 0.2)
 	return {"ok": true, "target": target, "message": _announce(skill, col, "瞬身必殺！")}
 
