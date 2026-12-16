@@ -25,8 +25,8 @@
 			{
 				"name": "dagger",
 				"frames": "res://assets/characters/v2/ninja/%s_dagger/sprite_frames.tres",
-				"_doc_skill_frames": "SK-NIN-03: shuriken_<dir> = 連鎖手里劍投擲動作. SK-NIN-01: doublestrike_<e|w|n|s> = 雙重打擊 (4 directions, DEC-344). A missing file or direction falls back to attack_<dir>.",
-				"skill_frames": ["res://assets/characters/v2/ninja/%s_dagger_shuriken/sprite_frames.tres", "res://assets/characters/v2/ninja/%s_dagger_doublestrike/sprite_frames.tres"],
+				"_doc_skill_frames": "SK-NIN-03: shuriken_<dir> = 連鎖手里劍投擲動作. SK-NIN-01: doublestrike_<e|w|n|s> = 雙重打擊 (4 directions, DEC-344). SK-NIN-02: bunshin_<e|w|n|s> = 分身斬, played by the shadow. SK-NIN-04: blink_<e|w|n|s> = 閃現打擊 (DEC-346). A missing file or direction falls back to attack_<dir>.",
+				"skill_frames": ["res://assets/characters/v2/ninja/%s_dagger_shuriken/sprite_frames.tres", "res://assets/characters/v2/ninja/%s_dagger_doublestrike/sprite_frames.tres", "res://assets/characters/v2/ninja/%s_dagger_bunshin/sprite_frames.tres", "res://assets/characters/v2/ninja/%s_dagger_blink/sprite_frames.tres"],
 				"icons": ["weapon_ninja_dagger", "novice_dagger", "class_daggers"],
 				"swing_arc": true,
 				"swing_arc_scale": 0.85

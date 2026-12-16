@@ -997,3 +997,25 @@ Git commit 或差異位置（如有）：
 - Windows Godot 4.7.2 headless，tools/run_all_checks.ps1 -Only verify_safe_zones：半徑 59 格案例修正前失敗，修正後 23/23。暫將計時器縮至 0.001 秒驗證 exit 1，已恢復 90 秒。正常及逾時各保留隔離目錄中 6 個模擬檔案。實際帳號存檔及備份 SHA-256 前後相同。
 - tools/run_all_checks.ps1 首輪 34/38 通過，含 verify_save_v3 52/52、verify_login_flow 62/62、verify_wild_maps 1520/1520。用 -Only 重跑 4 支，bench_baseline 更新過時預期後通過。
 - 對照 978a0fd 與修正後的遊戲程式，兩邊皆重現 verify_warrior_flame_sweep 起手跟隨、verify_basic_attacks 影分身跟打及 verify_warrior_whirlwind 橫掃參數失敗。首輪火焰橫掃失敗點為 170 ms 結算。未修改戰鬥邏輯，尚待另查，未進行圖形介面試玩。
+
+## 紀錄 LOG-052｜2026-12-16｜忍者四招美化版接入（`WP-011`、`DEC-346`）
+
+- 任務 ID：`WP-011`（新增 → `REVIEW`），依賴 `WP-010`。
+- 修改前狀況：`Q` 用舊的單張紫刃（`cut_1`／`cut_2`），有四向動作時刃畫在穿過敵人的面向直線上，敵人在斜向時火花不在敵人身上（PR #35 審查建議）；`W` 分身只延遲重播本體動作；`E` 用舊飛行貼圖且投擲八向；`R` 借用短劍攻擊格，以向量圓圈、直線與本體殘影表現。
+- 實作摘要：
+  - 素材（正式路徑，SHA-256 與盤點稿一致）：動作 `角色/職業角色/忍者/動作/{分身斬,閃現打擊}` 以 `import_armed_sets.py --clip bunshin|blink --dirs e,w,n,s` 匯入 `assets/characters/v2/ninja/{male,female}_dagger_{bunshin,blink}/`（96 張 110×99）；`雙重打擊`、`連鎖手里劍` 動作與專案內既有圖逐格相同，不重新匯入。特效 `技能/戰鬥特效/忍者/<SK-NIN-0N>/美化版_2026-12-16/` 以新工具 `tools/import_ninja_skill_vfx.py` 縮為人物比例（×110/160）打包成 36 張圖集與 `data/config/skill_vfx_ninja_clips.json`。
+  - `scripts/skills/skill_vfx.gd`：載入 `skill_vfx_ninja_clips.json`；`play()` 新增 `clip`（每方向一張圖）、`scale_mul`（乘人物縮放）、`offset` 選項，版面可指定 `z`。`skill_effect.gd`：投射物可指定飛行用的特效條目，缺圖退回 `missile`。
+  - `scripts/skills/skill_executor.gd`：`Q` 施放時在身上播 `back_<dir>`，每一刀打到時把紫斬層中心移到敵人胸口（PR #35 審查：斜向 45°、72 px 時紫刃中心原本偏離敵人約 51 px），命中（未閃避）才在敵人身上播命中光點，揮空則紫斬留在身上沿面向；無美化圖時退回舊紫刃，且命中時畫在敵人身上。`E` 飛行改 `flight_<dir>`、每次命中彈跳畫命中光點。`R` 在落點播 `back_<dir>` 與 `ghost_<性別>_<dir>`、命中畫光點，取代舊殘影與直線。`W` 施放記下分身動作設定並讓分身以 `bunshin` 現身。
+  - `scripts/player.gd`：新增 `begin_shadow_chase()`，本體每次命中（觸發分身追擊時）分身改播 `bunshin_<dir>` 240 ms，影霧與殘影跟著分身；分身傷害在 100 ms 後（第 4 格開始）落下並在敵人身上畫命中光點；`keyed_frame()` 共用逐格時間表。
+  - `data/config/skills_config.json`：`SK-NIN-02` 加 `shadow_clip*`；`SK-NIN-03` 加 `body_clip_4dir`；`SK-NIN-04` 加 `body_clip: blink`、`body_clip_4dir`、`body_clip_frames`。`weapon_hold_styles.json` 登記兩組新動作；`skill_vfx.json` 加 `back`／`ghost`／`flight`／`hit` 版面。
+  - `tools/import_armed_sets.py`（PR #35 審查漏修）：`--clip` 寫檔前檢查所有性別、所選方向都是無缺號且格數相同的 01..NN，`--dirs` 只換圖時再比對既有 `sprite_frames.tres` 各動畫格數，不一致即報錯停止、不寫任何檔；640×576 檢查也移到寫檔前。新增 `tools/verify_import_armed_sets.py`（暫存資料夾造缺第 4 格與 5 格素材，確認報錯且未寫檔；舊版工具在此測試失敗 3 項）。
+  - 退回規則（PR #38 審查）：`SkillExecutor.has_polish()` 在每次施放前，依該次朝向檢查專用動作與所需圖層（`Q` 後景＋命中、`E` 四向飛行＋命中、`R` 後景＋殘影＋命中、`W` 分身動作＋後景＋殘影＋命中）一次，結果沿用到該次的每一刀、每次彈跳與 impact；`W` 的施放與每次追擊各自判斷，舊版追擊不播新命中光點；同一幀一刀打中多名敵人時，第一名決定騰空方向與新舊，其餘沿用同一結果（只騰空一次、每名都有追擊與光點）。新增測試：東、南兩名敵人兩種遍歷順序；退回案例逐案檢查舊特效（`Q` 紫刃、`E` impact、`R` 起點光圈＋直線＋打擊、`W` 弧光）。另：非匕首（無專用動作的動作組）與缺後景、缺殘影、缺命中、缺某一方向時整套退回舊特效，其他方向仍播新版。
+  - 新增 `tools/verify_ninja_skills_polish.gd`（登記於 `run_all_checks.ps1`）、`tools/capture_ninja_skills_polish.gd`、`tools/play_ninja_skills_polish.cmd`；`verify_ninja_double_strike`（改驗後景與命中光點位置、分身騰空）、`verify_ninja_shuriken_art`（斜向取最近 4 方位）、`verify_warrior_strikes`（自帶動作的技能加 `SK-NIN-04`）、`verify_skill_vfx`（忍者美化圖集約 11.8 MB 另列 14 MB 預算，其餘職業維持 32 MB）配合更新。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `verify_ninja_skills_polish.gd`：**31 checks, 0 failures**——四招逐格時間與總長、命中／離手／追擊時間、男女 4 向圖載入與 110×99、腳底與走路圖差 ≤1 px（分身斬第 2 格騰空除外）、斜向 6 個角度取最近方位、`Q` 8 種位置（含 45°、72 px）兩刀的紫斬中心與命中光點都在敵人胸口、揮空不播命中、`W` 分身騰空格對時與 160 ms 分身傷害、`E` 80 ms 離手與兩次彈跳光點、`R` 80 ms 命中與 120 ms 撐地格、腳底與縮放不動、數值不變。
+  - `python tools/verify_import_armed_sets.py`：5/5。
+  - `verify_ninja_double_strike` 18/18、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_skill_vfx` 18/18、`verify_warrior_strikes` 181/181、`verify_engine_skills` 210/210。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：Exit 0，無腳本錯誤。
+  - 實機截圖（Forward+，`capture_ninja_skills_polish.gd`）：男女 × `Q` 東、`Q` 斜 45°（72 px，紫斬與光點在怪物身上）、`W` 南（分身出手）、`E` 北（離手）、`R` 西（撐地），存於 `tools/evidence/ninja_skills_polish/`（`sheet.png` 為總表）。
+- 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_skills_polish.cmd`；新姿勢髮型衣飾細微差異的連播觀感、特效疊在怪物上的層次與實機手感留待負責人試玩；非匕首武器的忍者只播舊特效（未截圖）。

@@ -206,6 +206,14 @@ python tools/import_armed_sets.py "素材盤點/劍士火焰橫掃_男女四向�
 python tools/import_skill_vfx.py --clip SK-WAR-02 once "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15/火焰" --starts-ms 0,90,170,260,320,380,420
 python tools/import_armed_sets.py "素材盤點/忍者手里劍投擲_2026-12-14" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
 python tools/import_armed_sets.py "角色/職業角色/忍者/動作/雙重打擊" ninja dagger --clip doublestrike --dirs e,w,n,s --durations doublestrike=3,3,5,4,7,4,2,2
+python tools/import_armed_sets.py "角色/職業角色/忍者/動作/分身斬" ninja dagger --clip bunshin --dirs e,w,n,s --durations bunshin=3.5,4,2.5,4.5,4.5,5
+python tools/import_armed_sets.py "角色/職業角色/忍者/動作/閃現打擊" ninja dagger --clip blink --dirs e,w,n,s --durations blink=4,4,4,5,3.5,3.5
+```
+
+忍者四招美化特效（DEC-346）來自 `技能/戰鬥特效/忍者/<SK-NIN-0N_名稱>/美化版_2026-12-16/`（後景／後景_v2、殘影、命中），每方向各一張圖，不旋轉。`tools/import_ninja_skill_vfx.py` 把 384×384（命中 144×144）縮為人物 110×99 的比例（×110/160），打包成 `assets/vfx/skills/sk_nin_0N_{back,flight,ghost_<性別>,hit}_<方向>.png` 與 `data/config/skill_vfx_ninja_clips.json`（產生檔，勿手改）。`連鎖手里劍` 動作與既有 `手里劍投擲` 東西南北逐格相同，不重新匯入。
+
+```powershell
+python tools/import_ninja_skill_vfx.py
 ```
 
 持續旋轉的動作（每方向的蓄勢、收劍，加共用的一圈）以 `--whirl` 匯入，震地以 `--slam` 匯入：

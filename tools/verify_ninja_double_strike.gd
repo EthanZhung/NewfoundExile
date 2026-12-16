@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Verifies the approved 4-direction ninja 雙重打擊 art (SK-NIN-01, DEC-344): male & female, e/w/n/s,
 ## 8 frames of 30/30/50/40/70/40/20/20 ms, stabs on frames 3 and 6 (0.06 s / 0.22 s), diagonal aims
-## play the nearest of the 4 directions, the feet stay put and the blade follows the body's cut.
+## play the nearest of the 4 directions and the feet stay put. The polished art (DEC-346) draws
+## back_<dir> on the body and puts each stab's hit flash on the enemy, also a diagonal one.
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillData = preload("res://scripts/skills/skill_data.gd")
@@ -101,9 +102,9 @@ func _cast(at: Vector2) -> bool:
 	_now = 0.0
 	return bool(player.call("try_cast_engine_slot", "q"))
 
-func _cuts() -> Array:
+func _arts() -> Array:
 	return (world.get("projectile_container") as Node).get_children().filter(func(c: Node) -> bool:
-		return not c.is_queued_for_deletion() and str(c.get("skill_id")) == "SK-NIN-01" and str(c.get("entry_name")).begins_with("cut_"))
+		return not c.is_queued_for_deletion() and str(c.get("skill_id")) == "SK-NIN-01")
 
 static func _same_image(a: Texture2D, b: Texture2D) -> bool:
 	if a == null or b == null:
@@ -143,12 +144,21 @@ func _run() -> void:
 	player.set_physics_process(false)
 	for bot in get_nodes_in_group("bots"):
 		(bot as Node).set_physics_process(false)
+	# Effects age on the engine clock: run it as fast as the DT steps the player takes.
+	Engine.time_scale = DT * Engine.physics_ticks_per_second
+	# One throw-away cast per gender first, so loading the art does not stall a measured one.
+	for g: String in ["male", "female"]:
+		_setup(g)
+		var warm := _dummy(Vector2(50, 0))
+		_cast(warm.global_position)
+		await _tick_to(0.4)
 
 	_test_dir4_mapping()
 	await _test_runtime()
 	await _test_shadow()
 	await _test_fallback()
 
+	Engine.time_scale = 1.0
 	_cleanup()
 	print("VERIFY_NINJA_DOUBLE_STRIKE %d checks, %d failures" % [_checks, _failures])
 	quit(0 if _failures == 0 else 1)
@@ -233,9 +243,8 @@ func _test_runtime() -> void:
 			var feet := player.global_position
 			var look := [sprite.position, sprite.offset, sprite.scale]
 			var want := "doublestrike_" + str(AIMS[deg])
-			var facing: Vector2 = {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}[AIMS[deg]]
 			var log := []
-			var cuts := {}
+			var arts := {}
 			if not _cast(target.global_position):
 				bad.append("%d: cast refused" % deg)
 				continue
@@ -247,33 +256,46 @@ func _test_runtime() -> void:
 					log.append("%.3f:%s/%d hits %d" % [_now, String(sprite.animation), sprite.frame, n])
 				if player.global_position != feet or [sprite.position, sprite.offset, sprite.scale] != look:
 					log.append("%.3f moved" % _now)
-				for c: Node2D in _cuts():
-					cuts[c.get_instance_id()] = [str(c.get("entry_name")), c.global_position]
-			for cut: Array in cuts.values():
-				var off: Vector2 = cut[1] - Vector2(0, -12) - feet
-				if off.length() < 1.0 or off.normalized().dot(facing) < 0.999:
-					log.append("%s off the %s line (%s)" % [cut[0], AIMS[deg], str(off)])
-			if cuts.size() != 2:
-				log.append("%d cuts" % cuts.size())
+				for c: Node2D in _arts():
+					if not arts.has(c.get_instance_id()): # where it appeared
+						arts[c.get_instance_id()] = [str(c.get("entry_name")), str(c.get("_clip_id")), c.global_position]
+			var flashes := 0
+			var backs := 0
+			for art: Array in arts.values():
+				match art[0]:
+					"hit":
+						flashes += 1
+						if art[2].distance_to(target.global_position + Vector2(0, -12)) > 0.5:
+							log.append("hit flash off the enemy (%s)" % str(art[2] - target.global_position))
+					"back":
+						backs += 1
+						if art[1] != "back_" + str(AIMS[deg]) or art[2].distance_to(feet + sprite.position) > 0.5:
+							log.append("%s at %s" % [art[1], str(art[2] - feet)])
+					_:
+						log.append("old %s art" % art[0])
+			if flashes != 2 or backs != 1:
+				log.append("%d hit flashes, %d backgrounds" % [flashes, backs])
 			await _tick_to(0.32)
 			if not String(sprite.animation).begins_with("idle_"):
 				log.append("ends on %s" % String(sprite.animation))
 			if not log.is_empty():
 				bad.append("%d deg: %s" % [deg, ", ".join(log)])
-		_check(bad.is_empty(), "%s: Q plays doublestrike_<nearest of e/w/n/s> on time for 12 aims, stabs at 0.06/0.22 s, feet and scale fixed, blade on the cut line (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: Q plays doublestrike_<nearest of e/w/n/s> on time for 12 aims, stabs at 0.06/0.22 s, feet and scale fixed, back_<dir> on the body, both hit flashes on the enemy (bad: %s)" % [g, str(bad)])
 
 func _test_shadow() -> void:
 	_setup("male")
 	var sprite: AnimatedSprite2D = player.get("_sprite")
 	var shadow: AnimatedSprite2D = player.get("_shadow_clone")
-	player.skill_executor.shadow_left = 60.0
-	await _tick_to(0.15)
+	player.skill_caster.reset_all()
+	_now = 0.0
+	_check(bool(player.call("try_cast_engine_slot", "w")), "W casts the shadow")
+	await _tick_to(0.3)
 	var target := _dummy(Vector2(50, 0))
 	_cast(target.global_position)
 	await _tick_to(0.05)
 	var lagged := String(sprite.animation) == "doublestrike_e" and not String(shadow.animation).begins_with("doublestrike_")
 	await _tick_to(0.16)
-	_check(lagged and String(shadow.animation) == "doublestrike_e", "W shadow repeats doublestrike_<dir> ~0.10 s later, with its delayed blows")
+	_check(lagged and String(shadow.animation) == "bunshin_e", "W shadow leaps in bunshin_<dir> from the stab on, with its delayed blows")
 	await _tick_to(0.5)
 	player.skill_executor.shadow_left = 0.0
 

@@ -272,7 +272,10 @@
         "shadow_damage_ratio": 0.5,
         "sync_slots": ["basic", "Q"],
         "refresh_on_recast": true,
-        "recover_sec": 0.2
+        "recover_sec": 0.2,
+        "shadow_clip": "bunshin",
+        "shadow_clip_frames": [[0.0, 0], [0.035, 1], [0.075, 2], [0.1, 3], [0.145, 4], [0.19, 5]],
+        "shadow_clip_sec": 0.24
       }
     },
     "SK-NIN-03": {
@@ -304,6 +307,7 @@
         "hit_times_sec": [0.08],
         "recover_sec": 0.24,
         "body_clip": "shuriken",
+        "body_clip_4dir": true,
         "body_frames": [[0.0, 0], [0.03, 1], [0.055, 2], [0.08, 3], [0.14, 4], [0.19, 5]],
         "max_distinct_targets": 2,
         "allow_repeat_target": false
@@ -339,6 +343,9 @@
         "recover_sec": 0.26,
         "root_sec": 0.08,
         "strike_range_px": 72.0,
+        "body_clip": "blink",
+        "body_clip_4dir": true,
+        "body_clip_frames": [[0.0, 0], [0.04, 1], [0.08, 2], [0.12, 3], [0.17, 4], [0.205, 5]],
         "body_frames": [[0.0, 1], [0.04, 2], [0.08, 3], [0.15, 4], [0.21, 5]],
         "blink_to_target_front": true,
         "respects_invincible": true

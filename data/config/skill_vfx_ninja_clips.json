@@ -1,0 +1,771 @@
+{
+ "schema_version": 1,
+ "generated_by": "tools/import_ninja_skill_vfx.py",
+ "source": "技能/戰鬥特效/忍者/<SK-NIN-0N>/美化版_2026-12-16",
+ "clips": {
+  "SK-NIN-01": {
+   "back_e": {
+    "frames": 15,
+    "cols": 4,
+    "cell": [
+     116,
+     111
+    ],
+    "origin": [
+     121,
+     86
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "back_w": {
+    "frames": 15,
+    "cols": 4,
+    "cell": [
+     117,
+     94
+    ],
+    "origin": [
+     27,
+     99
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "back_n": {
+    "frames": 15,
+    "cols": 5,
+    "cell": [
+     94,
+     116
+    ],
+    "origin": [
+     81,
+     27
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "back_s": {
+    "frames": 15,
+    "cols": 5,
+    "cell": [
+     95,
+     116
+    ],
+    "origin": [
+     90,
+     121
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "hit": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     40,
+     41
+    ],
+    "origin": [
+     29,
+     30
+    ],
+    "center": [
+     49.5,
+     49.5
+    ],
+    "frame_ms": 20
+   }
+  },
+  "SK-NIN-02": {
+   "back_e": {
+    "frames": 12,
+    "cols": 2,
+    "cell": [
+     223,
+     69
+    ],
+    "origin": [
+     22,
+     94
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "ghost_male_e": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     88,
+     80
+    ],
+    "origin": [
+     52,
+     91
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     35,
+     75,
+     100,
+     145,
+     190,
+     240
+    ]
+   },
+   "ghost_female_e": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     89,
+     82
+    ],
+    "origin": [
+     53,
+     89
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     35,
+     75,
+     100,
+     145,
+     190,
+     240
+    ]
+   },
+   "back_w": {
+    "frames": 12,
+    "cols": 2,
+    "cell": [
+     223,
+     70
+    ],
+    "origin": [
+     20,
+     101
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "ghost_male_w": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     95,
+     76
+    ],
+    "origin": [
+     123,
+     95
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     35,
+     75,
+     100,
+     145,
+     190,
+     240
+    ]
+   },
+   "ghost_female_w": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     100,
+     79
+    ],
+    "origin": [
+     118,
+     92
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     35,
+     75,
+     100,
+     145,
+     190,
+     240
+    ]
+   },
+   "back_n": {
+    "frames": 12,
+    "cols": 7,
+    "cell": [
+     69,
+     223
+    ],
+    "origin": [
+     94,
+     20
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "ghost_male_n": {
+    "frames": 6,
+    "cols": 4,
+    "cell": [
+     67,
+     106
+    ],
+    "origin": [
+     104,
+     112
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     35,
+     75,
+     100,
+     145,
+     190,
+     240
+    ]
+   },
+   "ghost_female_n": {
+    "frames": 6,
+    "cols": 4,
+    "cell": [
+     63,
+     106
+    ],
+    "origin": [
+     107,
+     112
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     35,
+     75,
+     100,
+     145,
+     190,
+     240
+    ]
+   },
+   "back_s": {
+    "frames": 12,
+    "cols": 7,
+    "cell": [
+     70,
+     223
+    ],
+    "origin": [
+     101,
+     22
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "ghost_male_s": {
+    "frames": 6,
+    "cols": 4,
+    "cell": [
+     68,
+     106
+    ],
+    "origin": [
+     101,
+     42
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     35,
+     75,
+     100,
+     145,
+     190,
+     240
+    ]
+   },
+   "ghost_female_s": {
+    "frames": 6,
+    "cols": 4,
+    "cell": [
+     60,
+     108
+    ],
+    "origin": [
+     105,
+     40
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     35,
+     75,
+     100,
+     145,
+     190,
+     240
+    ]
+   },
+   "hit": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     40,
+     41
+    ],
+    "origin": [
+     29,
+     30
+    ],
+    "center": [
+     49.5,
+     49.5
+    ],
+    "frame_ms": 20
+   }
+  },
+  "SK-NIN-03": {
+   "flight_e": {
+    "frames": 8,
+    "cols": 2,
+    "cell": [
+     105,
+     38
+    ],
+    "origin": [
+     47,
+     113
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "flight_w": {
+    "frames": 8,
+    "cols": 2,
+    "cell": [
+     105,
+     37
+    ],
+    "origin": [
+     113,
+     114
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "flight_n": {
+    "frames": 8,
+    "cols": 5,
+    "cell": [
+     38,
+     105
+    ],
+    "origin": [
+     113,
+     113
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "flight_s": {
+    "frames": 8,
+    "cols": 5,
+    "cell": [
+     37,
+     105
+    ],
+    "origin": [
+     114,
+     47
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "hit": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     40,
+     41
+    ],
+    "origin": [
+     29,
+     30
+    ],
+    "center": [
+     49.5,
+     49.5
+    ],
+    "frame_ms": 20
+   }
+  },
+  "SK-NIN-04": {
+   "back_e": {
+    "frames": 12,
+    "cols": 2,
+    "cell": [
+     219,
+     60
+    ],
+    "origin": [
+     10,
+     103
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "ghost_male_e": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     95,
+     68
+    ],
+    "origin": [
+     46,
+     104
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     40,
+     80,
+     120,
+     170,
+     205,
+     240
+    ]
+   },
+   "ghost_female_e": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     96,
+     73
+    ],
+    "origin": [
+     46,
+     99
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     40,
+     80,
+     120,
+     170,
+     205,
+     240
+    ]
+   },
+   "back_w": {
+    "frames": 12,
+    "cols": 2,
+    "cell": [
+     219,
+     60
+    ],
+    "origin": [
+     36,
+     102
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "ghost_male_w": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     89,
+     68
+    ],
+    "origin": [
+     123,
+     104
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     40,
+     80,
+     120,
+     170,
+     205,
+     240
+    ]
+   },
+   "ghost_female_w": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     96,
+     73
+    ],
+    "origin": [
+     118,
+     99
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     40,
+     80,
+     120,
+     170,
+     205,
+     240
+    ]
+   },
+   "back_n": {
+    "frames": 12,
+    "cols": 7,
+    "cell": [
+     60,
+     218
+    ],
+    "origin": [
+     103,
+     36
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "ghost_male_n": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     67,
+     96
+    ],
+    "origin": [
+     104,
+     122
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     40,
+     80,
+     120,
+     170,
+     205,
+     240
+    ]
+   },
+   "ghost_female_n": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     65,
+     95
+    ],
+    "origin": [
+     105,
+     123
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     40,
+     80,
+     120,
+     170,
+     205,
+     240
+    ]
+   },
+   "back_s": {
+    "frames": 12,
+    "cols": 7,
+    "cell": [
+     60,
+     219
+    ],
+    "origin": [
+     102,
+     10
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20
+   },
+   "ghost_male_s": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     68,
+     93
+    ],
+    "origin": [
+     101,
+     55
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     40,
+     80,
+     120,
+     170,
+     205,
+     240
+    ]
+   },
+   "ghost_female_s": {
+    "frames": 6,
+    "cols": 4,
+    "cell": [
+     60,
+     95
+    ],
+    "origin": [
+     105,
+     53
+    ],
+    "center": [
+     132.0,
+     132.0
+    ],
+    "frame_ms": 20,
+    "starts_ms": [
+     0,
+     40,
+     80,
+     120,
+     170,
+     205,
+     240
+    ]
+   },
+   "hit": {
+    "frames": 6,
+    "cols": 3,
+    "cell": [
+     40,
+     41
+    ],
+    "origin": [
+     29,
+     30
+    ],
+    "center": [
+     49.5,
+     49.5
+    ],
+    "frame_ms": 20
+   }
+  }
+ }
+}
