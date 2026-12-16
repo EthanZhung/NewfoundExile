@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Verifies the approved 8-direction ninja shuriken throw art (male & female, 96 frames) and its
 ## SK-NIN-03 wiring: only frames 3-4 are new, frame 5 equals frame 2, and frame 4 releases the
-## shuriken at 0.08 s.
+## shuriken at 0.08 s. Since DEC-345 the throw only plays e/w/n/s: a diagonal aim takes the nearest.
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillData = preload("res://scripts/skills/skill_data.gd")
@@ -206,7 +206,7 @@ func _test_runtime_all_dirs() -> void:
 			var dir_vec := Vector2.RIGHT.rotated(TAU * k / 8.0)
 			var target := _dummy(dir_vec * 120.0)
 			var sprite: AnimatedSprite2D = player.get("_sprite")
-			var want := "shuriken_" + DIRS8[k]
+			var want := "shuriken_" + str(player.call("vec_to_dir4", dir_vec))
 			var ok := _cast("e", target.global_position)
 			ok = ok and sprite.animation == want and sprite.frame == 0 and _projectiles().is_empty()
 			await _tick_to(0.065)
@@ -221,7 +221,7 @@ func _test_runtime_all_dirs() -> void:
 			ok = ok and String(sprite.animation).begins_with("idle_")
 			if not ok:
 				bad.append("%s(anim=%s,f=%d,proj=%d)" % [want, String(sprite.animation), sprite.frame, _projectiles().size()])
-		_check(bad.is_empty(), "%s: E plays shuriken_<dir> in all 8 dirs and releases on frame 4 at 0.08 s (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: E plays shuriken_<nearest of e/w/n/s> for all 8 aims and releases on frame 4 at 0.08 s (bad: %s)" % [g, str(bad)])
 
 func _test_scope_and_fallback() -> void:
 	var sprite: AnimatedSprite2D = player.get("_sprite")

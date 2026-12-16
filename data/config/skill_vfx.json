@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "_notes": "Placement of each skill clip, tuned by hand. Coordinates are native pixels of the 192x192 source canvas. anchor: pixel that sits on the spawn point. ref: art pixels that should cover the skill's radius / length (scale = world size / ref); without ref the fixed `scale` is used. start/end: frame range. hits: frames that must land exactly on the damage waves. burst: [frame, sec] the frames from `frame` up to the hit all play within the last `sec` before it, so an impact never shows early. windup_alpha: opacity until the strike lands, so the hit is the brightest moment. spin_back / spin_front: layers of a held spin behind / in front of the character, from skill_vfx_layered_clips.json: 384x384 canvas drawn 1:1, so their scale must stay 1; the skill picks the frame (start, loop, tail). slam_back / slam_front: the same for 震地; the anchor is the point where the fist meets the ground. squash: vertical squash of the ground circle, undone before rotating. art_angle: tilt drawn into the art, in degrees. delay: seconds before a clip starts. ground_z / front_z are absolute z (characters are 3-5).",
+  "_notes": "Ninja back / ghost / flight / hit (DEC-345): one drawing per direction, the caller names it with opts.clip (back_<e|w|n|s>, ghost_<gender>_<dir>, flight_<dir>; `clip` here is only the default); anchor = clip centre (the body, the shuriken or the target), scale = the body sprite scale (opts.scale_mul), z: ghost behind back behind the body. Placement of each skill clip, tuned by hand. Coordinates are native pixels of the 192x192 source canvas. anchor: pixel that sits on the spawn point. ref: art pixels that should cover the skill's radius / length (scale = world size / ref); without ref the fixed `scale` is used. start/end: frame range. hits: frames that must land exactly on the damage waves. burst: [frame, sec] the frames from `frame` up to the hit all play within the last `sec` before it, so an impact never shows early. windup_alpha: opacity until the strike lands, so the hit is the brightest moment. spin_back / spin_front: layers of a held spin behind / in front of the character, from skill_vfx_layered_clips.json: 384x384 canvas drawn 1:1, so their scale must stay 1; the skill picks the frame (start, loop, tail). slam_back / slam_front: the same for 震地; the anchor is the point where the fist meets the ground. squash: vertical squash of the ground circle, undone before rotating. art_angle: tilt drawn into the art, in degrees. delay: seconds before a clip starts. ground_z / front_z are absolute z (characters are 3-5).",
   "enabled": true,
   "ground_z": 2,
   "front_z": 12,
@@ -23,18 +23,28 @@
     "SK-NIN-01": {
       "once": {"anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"},
       "cut_1": {"clip": "once", "start": 1, "end": 4, "anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"},
-      "cut_2": {"clip": "once", "start": 4, "anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"}
+      "cut_2": {"clip": "once", "start": 4, "anchor": [104, 96], "scale": 0.8, "directional": true, "layer": "front"},
+      "back": {"clip": "back_s", "z": 3},
+      "hit": {"layer": "front"}
     },
     "SK-NIN-02": {
       "once": {"anchor": [96, 106], "scale": 0.9, "layer": "front", "directional": true}, 
-      "loop": {"delay": 0.8, "anchor": [96, 117], "scale": 0.7, "alpha": 0.6}
+      "loop": {"delay": 0.8, "anchor": [96, 117], "scale": 0.7, "alpha": 0.6},
+      "back": {"clip": "back_s", "z": 2},
+      "ghost": {"clip": "ghost_male_s", "z": 2},
+      "hit": {"layer": "front"}
     },
     "SK-NIN-03": {
       "missile": {"directional": true, "layer": "front", "art_angle": -7}, 
-      "impact": {"clip": "once", "start": 9, "anchor": [132, 86], "scale": 0.9, "directional": true, "layer": "front"}
+      "impact": {"clip": "once", "start": 9, "anchor": [132, 86], "scale": 0.9, "directional": true, "layer": "front"},
+      "flight": {"clip": "flight_e", "layer": "front"},
+      "hit": {"layer": "front"}
     },
     "SK-NIN-04": {
-      "once": {"anchor": [122, 98], "scale": 0.9, "start": 2, "directional": true, "layer": "front"}
+      "once": {"anchor": [122, 98], "scale": 0.9, "start": 2, "directional": true, "layer": "front"},
+      "back": {"clip": "back_s", "z": 3},
+      "ghost": {"clip": "ghost_male_s", "z": 2},
+      "hit": {"layer": "front"}
     },
     "SK-LAN-01": {
       "once": {"anchor": [48, 102], "ref": 84, "start": 1, "directional": true, "art_angle": -6, "layer": "front"}

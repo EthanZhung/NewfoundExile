@@ -11,6 +11,7 @@ extends Node2D
 
 const CLIPS_PATH := "res://data/config/skill_vfx_clips.json"
 const LAYERED_CLIPS_PATH := "res://data/config/skill_vfx_layered_clips.json"
+const NINJA_CLIPS_PATH := "res://data/config/skill_vfx_ninja_clips.json"
 const LAYOUT_PATH := "res://data/config/skill_vfx.json"
 const SHEET_DIR := "res://assets/vfx/skills/"
 const FADE_SEC := 0.25
@@ -23,6 +24,7 @@ static var _textures: Dictionary = {}
 
 var skill_id: String = ""
 var entry_name: String = ""
+var _clip_id: String = ""
 var looping: bool = false
 ## Loop clips stop after this many seconds (<= 0: until freed / `release()`).
 var duration: float = 0.0
@@ -71,6 +73,9 @@ static func _ensure_loaded() -> void:
 	var layered: Dictionary = layered_file.get("clips", {})
 	for sid: String in layered: # tools/import_layered_vfx.py
 		(_clips.get_or_add(sid, {}) as Dictionary).merge(layered[sid], true)
+	var ninja: Dictionary = _read_json(NINJA_CLIPS_PATH).get("clips", {})
+	for sid: String in ninja: # tools/import_ninja_skill_vfx.py
+		(_clips.get_or_add(sid, {}) as Dictionary).merge(ninja[sid], true)
 	_layout = _read_json(LAYOUT_PATH)
 
 static func is_enabled() -> bool:
@@ -112,13 +117,14 @@ static func get_sheet(p_skill_id: String, p_clip: String) -> Texture2D:
 		_textures[path] = load(path) as Texture2D if ResourceLoader.exists(path) else null
 	return _textures[path]
 
-static func has_entry(p_skill_id: String, p_entry: String) -> bool:
+## `p_clip` picks another clip than the layout's (one drawing per direction, see opts.clip).
+static func has_entry(p_skill_id: String, p_entry: String, p_clip: String = "") -> bool:
 	if not is_enabled():
 		return false
 	var layout := get_layout(p_skill_id, p_entry)
 	if layout.is_empty():
 		return false
-	var clip := clip_name(p_entry, layout)
+	var clip := p_clip if p_clip != "" else clip_name(p_entry, layout)
 	return not get_clip(p_skill_id, clip).is_empty() and get_sheet(p_skill_id, clip) != null
 
 ## Loads every sheet of the given skills up front, so the first cast does not hitch.
@@ -133,9 +139,11 @@ static func preload_skills(ids: Array) -> void:
 
 ## opts: dir (Vector2), size (world px mapped to layout.ref), follow (Node2D), duration (sec, loops
 ## the clip), loop (bool), hit_times (Array of sec for layout.hits), fit (sec for the whole clip),
-## clip_arc_deg (cut the art to this fan around dir, so it never shows outside the hit area).
+## clip_arc_deg (cut the art to this fan around dir, so it never shows outside the hit area),
+## clip (play this clip with the entry's layout, e.g. back_e), scale_mul (times the layout scale),
+## offset (from the followed node, instead of layout.offset).
 static func play(parent: Node, p_skill_id: String, p_entry: String, pos: Vector2, opts: Dictionary = {}) -> Node2D:
-	if not is_instance_valid(parent) or not has_entry(p_skill_id, p_entry):
+	if not is_instance_valid(parent) or not has_entry(p_skill_id, p_entry, str(opts.get("clip", ""))):
 		return null
 	var fx: Node2D = (load("res://scripts/skills/skill_vfx.gd") as GDScript).new()
 	fx.call("_setup", p_skill_id, p_entry, opts)
@@ -147,9 +155,11 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 	skill_id = p_skill_id
 	entry_name = p_entry
 	var layout := get_layout(skill_id, entry_name)
-	var clip_id := clip_name(entry_name, layout)
-	var clip := get_clip(skill_id, clip_id)
-	_tex = get_sheet(skill_id, clip_id)
+	_clip_id = str(opts.get("clip", ""))
+	if _clip_id == "":
+		_clip_id = clip_name(entry_name, layout)
+	var clip := get_clip(skill_id, _clip_id)
+	_tex = get_sheet(skill_id, _clip_id)
 	_cols = maxi(1, int(clip.get("cols", 1)))
 	_cell = _vec(clip.get("cell", [1, 1]))
 	_origin = _vec(clip.get("origin", [0, 0]))
@@ -169,11 +179,12 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 	var target: Variant = opts.get("follow", null)
 	if target is Node2D:
 		follow = weakref(target)
-	follow_offset = _vec(layout.get("offset", [0, 0]))
+	follow_offset = opts.get("offset", _vec(layout.get("offset", [0, 0])))
 
 	var s := float(layout.get("scale", 1.0))
 	if layout.has("ref") and float(opts.get("size", 0.0)) > 0.0:
 		s = float(opts["size"]) / maxf(1.0, float(layout["ref"]))
+	s *= float(opts.get("scale_mul", 1.0))
 	# Canvas pixel -> anchor at 0 -> straighten tilt -> undo squash -> scale -> flip + rotate.
 	var m := Transform2D.IDENTITY.translated(-_vec(layout.get("anchor", clip.get("center", [0, 0]))))
 	m = Transform2D(deg_to_rad(-float(layout.get("art_angle", 0.0))), Vector2.ZERO) * m
@@ -189,9 +200,11 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 		_clip = fan_polygon(dir, deg_to_rad(arc * 0.5), 4.0 * maxf(_cell.x, _cell.y) * s)
 	z_as_relative = false
 	z_index = int(_layout.get("front_z", 12)) if str(layout.get("layer", "ground")) == "front" else int(_layout.get("ground_z", 2))
+	if layout.has("z"):
+		z_index = int(layout["z"])
 
 func _build_schedule(count: int, frame_sec: float, layout: Dictionary, opts: Dictionary) -> void:
-	var own: Array = get_clip(skill_id, clip_name(entry_name, layout)).get("starts_ms", []) # unequal frame times
+	var own: Array = get_clip(skill_id, _clip_id).get("starts_ms", []) # unequal frame times
 	_starts.resize(count + 1)
 	if own.size() == count + 1:
 		for i in range(count + 1):
@@ -288,6 +301,10 @@ func play_from(sec: float) -> void:
 ## Frame at `sec` of the caller's clock, -1 once the clip is over.
 func frame_at(sec: float) -> int:
 	return -1 if sec >= clip_length() - 0.0001 else _first + _starts.bsearch(sec + 0.0001, false) - 1
+
+## Middle of the drawn art (all frames), from the node's position.
+func art_centre() -> Vector2:
+	return _matrix * (_origin + _cell * 0.5)
 
 ## Stops following and stays at `pos` (the art of a strike belongs to the spot it hit).
 func pin(pos: Vector2) -> void:

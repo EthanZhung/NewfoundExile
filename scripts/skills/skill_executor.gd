@@ -65,6 +65,10 @@ var shadow_age: float = 0.0
 var shadow_skill_id: String = ""
 ## Slots the shadow echoes (mechanics.sync_slots of the shadow skill), upper case.
 var shadow_sync_slots: Array[String] = ["BASIC", "Q"]
+## The shadow's own leap (mechanics.shadow_clip*): body clip, [sec, frame] pairs and length.
+var shadow_clip: String = ""
+var shadow_clip_frames: Array = []
+var shadow_clip_sec: float = 0.0
 ## Test hook: when >= 0, used instead of randf() for on-hit status rolls (freeze chance).
 var roll_override: float = -1.0
 
@@ -339,6 +343,32 @@ func spawn_effect(mode: String, pos: Vector2, props: Dictionary) -> Node2D:
 ## vector effect at full strength. Area skills keep a faint outline so the true hit range stays readable.
 func play_art(skill_id: String, entry: String, pos: Vector2, opts: Dictionary = {}) -> Node2D:
 	return SkillVfxScript.play(_effect_parent(), skill_id, entry, pos, opts)
+
+## Ninja art drawn on the body sprite (DEC-345): `clip` is one drawing of a 4-direction set, e.g.
+## back_e. Null when that art is missing.
+func play_body_art(skill_id: String, entry: String, clip: String, pos: Vector2, opts: Dictionary = {}) -> Node2D:
+	return play_art(skill_id, entry, pos, opts.merged({"clip": clip, "scale_mul": _body_scale()}, true))
+
+func _body_scale() -> float:
+	var spr: Variant = player.get("_sprite")
+	return (spr as Node2D).scale.x if spr is Node2D else 1.0
+
+## Background (and afterimages) of a skill whose 4-direction body clip shows now, centred on the
+## body. Null when the body plays no such clip or the art is missing.
+func _play_clip_art(skill_id: String, follow: bool, with_ghost: bool) -> Node2D:
+	var facing: Vector2 = player.call("skill_clip_facing")
+	if facing == Vector2.ZERO:
+		return null
+	var d: String = player.call("vec_to_dir4", facing)
+	var centre := (player.get("_sprite") as Node2D).position
+	var opts := {"follow": player, "offset": centre} if follow else {}
+	if with_ghost:
+		play_body_art(skill_id, "ghost", "ghost_%s_%s" % [str(player.get("gender")), d], player.global_position + centre, opts)
+	return play_body_art(skill_id, "back", "back_" + d, player.global_position + centre, opts)
+
+## Hit flash of the polished art on the enemy, wherever it stands (DEC-345). Null when missing.
+func _play_hit_art(skill_id: String, target: Node2D) -> Node2D:
+	return play_body_art(skill_id, "hit", "hit", target.global_position + Vector2(0, -12))
 
 ## Art stretched from one fighter to another, at chest height.
 func _span_art(skill_id: String, entry: String, from: Vector2, to: Vector2) -> Node2D:
@@ -668,6 +698,8 @@ func _cast_stabs(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionar
 	if target == null:
 		return _no_target(skill)
 	_begin_combo(skill, target, (target.global_position - player.global_position).normalized(), _land_stab)
+	_combo["slash"] = _play_clip_art(str(skill["id"]), true, false)
+	_combo["art"] = _combo["slash"] != null
 	return {"ok": true, "target": target, "message": _announce(skill, col, "！")}
 
 func _land_stab(index: int) -> void:
@@ -679,19 +711,33 @@ func _land_stab(index: int) -> void:
 	var reach := _strike_range(skill) + (SkillDataScript.get_mech_float(skill, "follow_up_bonus_px", 0.0) if index > 0 else 0.0)
 	var to_target := target.global_position - player.global_position
 	var dir := to_target.normalized() if to_target.length() > 1.0 else _combo["dir"] as Vector2
+	var sid := str(skill["id"])
 	var entry := "cut_%d" % (index + 1)
-	# A 4-direction body clip cuts straight e/w/n/s: the blade follows it, on the line through the enemy.
+	# A stab that reaches draws its blade and flash on the enemy, also a diagonal one; a miss cuts
+	# along the body's e/w/n/s facing. The polished slashes are one layer, moved for every stab.
+	var art: Variant = _combo.get("slash")
+	var polished := bool(_combo.get("art", false))
 	var facing: Vector2 = player.call("skill_clip_facing")
+	var swing: Vector2 = _combo["dir"] if facing == Vector2.ZERO else facing
+	var chest := target.global_position + Vector2(0, -12)
 	if not _in_reach(target, reach):
-		var swing: Vector2 = _combo["dir"] if facing == Vector2.ZERO else facing
-		play_art(str(skill["id"]), entry, player.global_position + swing * 40.0 + Vector2(0, -12), {"dir": swing})
+		if polished:
+			if is_instance_valid(art):
+				art.call("pin", player.global_position + (player.get("_sprite") as Node2D).position)
+		else:
+			play_art(sid, entry, player.global_position + swing * 40.0 + Vector2(0, -12), {"dir": swing})
 		_miss(skill)
 		return
-	if facing == Vector2.ZERO:
-		play_art(str(skill["id"]), entry, target.global_position + Vector2(0, -12), {"dir": dir})
+	if polished:
+		if is_instance_valid(art):
+			art.call("pin", chest - art.call("art_centre"))
 	else:
-		play_art(str(skill["id"]), entry, player.global_position + facing * to_target.dot(facing) + Vector2(0, -12), {"dir": facing})
-	player.call("with_shadow_echo", str(skill.get("slot", "")), hit.bind(target, float(skill["damage_mult"]), _combo["attack"], dir, 160.0))
+		play_art(sid, entry, chest, {"dir": dir if facing == Vector2.ZERO else facing})
+	var res := {}
+	player.call("with_shadow_echo", str(skill.get("slot", "")), func() -> void:
+		res.merge(hit(target, float(skill["damage_mult"]), _combo["attack"], dir, 160.0)))
+	if polished and _landed(res):
+		_play_hit_art(sid, target)
 
 ## Shadow blow that lands `delay` seconds from now, even if the buff runs out before.
 func queue_shadow_hit(delay: float, land: Callable) -> void:
@@ -730,6 +776,8 @@ func _launch_shuriken(from: Vector2, target: Node2D, state: Dictionary) -> void:
 		"target_point": target.global_position,
 		"needs_live_target": true,
 		"vfx_id": sid,
+		"missile_entry": "flight",
+		"missile_opts": {"clip": "flight_" + str(player.call("vec_to_dir4", target.global_position - from)), "scale_mul": _body_scale()},
 		"on_arrive": _shuriken_touch.bind(state, from),
 	}))
 
@@ -739,7 +787,8 @@ func _shuriken_touch(target: Node2D, pos: Vector2, state: Dictionary, from: Vect
 	var skill: Dictionary = state["skill"]
 	var ids: Array = state["hit_ids"]
 	ids.append(target.get_instance_id())
-	if _landed(hit(target, float(skill["damage_mult"]), state["attack"], (pos - from).normalized(), 160.0)):
+	if _landed(hit(target, float(skill["damage_mult"]), state["attack"], (pos - from).normalized(), 160.0)) \
+			and _play_hit_art(str(skill["id"]), target) == null:
 		play_art(str(skill["id"]), "impact", pos + Vector2(0, -12), {"dir": pos - from})
 	if int(state["bounces_left"]) <= 0 or ids.size() >= int(SkillDataScript.get_mech_float(skill, "max_distinct_targets", 2.0)):
 		return
@@ -833,10 +882,15 @@ func _cast_shadow(skill: Dictionary, col: Color) -> Dictionary:
 	if raw_sync is Array:
 		for v: Variant in (raw_sync as Array):
 			shadow_sync_slots.append(str(v).to_upper())
-	# Sideways only: the arc wraps the body, so it mirrors with the facing but never rotates.
-	var side := Vector2.LEFT if (player.call("_facing_vector") as Vector2).x < -0.01 else Vector2.RIGHT
-	if play_art(shadow_skill_id, "once", player.global_position, {"follow": player, "dir": side}) == null:
-		flash_ring(player.global_position, 46.0, col, 0.4)
+	shadow_clip = str(SkillDataScript.get_mech(skill, "shadow_clip", ""))
+	shadow_clip_frames = SkillDataScript.get_mech(skill, "shadow_clip_frames", [])
+	shadow_clip_sec = SkillDataScript.get_mech_float(skill, "shadow_clip_sec", 0.0)
+	# The shadow appears with its own leap; without that art a sideways arc wraps the body.
+	var facing: Vector2 = player.call("_facing_vector")
+	if not bool(player.call("begin_shadow_chase", facing)):
+		var side := Vector2.LEFT if facing.x < -0.01 else Vector2.RIGHT
+		if play_art(shadow_skill_id, "once", player.global_position, {"follow": player, "dir": side}) == null:
+			flash_ring(player.global_position, 46.0, col, 0.4)
 	if player.has_method("_celebrate"):
 		player.call("_celebrate", col)
 	_begin_combo(skill, null, Vector2.ZERO, Callable())
@@ -919,13 +973,16 @@ func _cast_blink(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionar
 	if landing == Vector2.INF:
 		return {"ok": false, "reason": "no_landing", "message": "【%s】目標前方沒有可站立的位置" % str(skill.get("name", ""))}
 	var from := player.global_position
-	flash_ring(from, 28.0, col, 0.25)
-	if player.has_method("leave_afterimage"):
+	# The polished art (DEC-345) draws the dash and afterimages at the landing instead.
+	if not SkillVfxScript.has_entry(str(skill["id"]), "back", "back_s"):
+		flash_ring(from, 28.0, col, 0.25)
 		player.call("leave_afterimage", col)
 	player.call("teleport_to", landing)
-	flash_line(from + Vector2(0, -14), landing + Vector2(0, -14), col, 5.0, 0.2)
 	var dir := (target.global_position - landing).normalized()
 	_begin_combo(skill, target, dir, _land_blink)
+	_combo["art"] = _play_clip_art(str(skill["id"]), false, true) != null
+	if not _combo["art"]:
+		flash_line(from + Vector2(0, -14), landing + Vector2(0, -14), col, 5.0, 0.2)
 	return {"ok": true, "target": target, "message": _announce(skill, col, "瞬身必殺！")}
 
 func _land_blink(_index: int) -> void:
@@ -935,11 +992,14 @@ func _land_blink(_index: int) -> void:
 		_miss(skill)
 		return
 	var dir: Vector2 = _combo["dir"]
-	play_art(str(skill["id"]), "once", target.global_position + Vector2(0, -12), {"dir": dir})
+	var polished := bool(_combo.get("art", false))
+	if not polished:
+		play_art(str(skill["id"]), "once", target.global_position + Vector2(0, -12), {"dir": dir})
 	var attack: Dictionary = (_combo["attack"] as Dictionary).duplicate()
 	if bool(skill.get("guaranteed_crit", true)):
 		attack["guaranteed_crit"] = true
-	hit(target, float(skill["damage_mult"]), attack, dir, 200.0)
+	if _landed(hit(target, float(skill["damage_mult"]), attack, dir, 200.0)) and polished:
+		_play_hit_art(str(skill["id"]), target)
 
 # ---------------------------------------------------------------------------------------------
 # Lancer W: auto-charged single strike (always crits, interrupt refunds)

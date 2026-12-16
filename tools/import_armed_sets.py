@@ -47,6 +47,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -140,10 +141,32 @@ def _resolve_clip_frame(src_root: Path, gender_cn: str, dir_cn: str, frame_idx: 
 
 
 def _clip_frame_count(src_root: Path, dirs: list[tuple[str, str]]) -> int:
-    count = 0
-    while _resolve_clip_frame(src_root, GENDERS[0][1], dirs[0][1], count).exists():
-        count += 1
-    return count
+    """Frames per direction. Every gender and selected direction must hold 01..NN with no gap and the
+    same NN, so a partial delivery stops the import before anything is written."""
+    counts: dict[str, int] = {}
+    for _, gender_cn in GENDERS:
+        for _, dir_cn in dirs:
+            count = 0
+            while _resolve_clip_frame(src_root, gender_cn, dir_cn, count).exists():
+                count += 1
+            folder = _resolve_clip_frame(src_root, gender_cn, dir_cn, 0).parent
+            numbered = sorted(int(f.stem) for f in folder.glob("[0-9][0-9].png")) if folder.is_dir() else []
+            if numbered != list(range(1, count + 1)):
+                raise SystemExit(f"{folder}: frames {numbered} are not 01..{count:02d} without a gap")
+            counts[f"{gender_cn}/{dir_cn}"] = count
+    if len(set(counts.values())) > 1:
+        raise SystemExit(f"{src_root}: directions differ in frame count {counts}")
+    return next(iter(counts.values()), 0)
+
+
+def _tres_frame_counts(tres: Path) -> dict[str, int]:
+    """Frames of every animation in a sprite_frames.tres written by this tool (one animation a line)."""
+    out: dict[str, int] = {}
+    for line in tres.read_text(encoding="utf-8").splitlines():
+        m = re.search(r'"name": &"([^"]+)"', line)
+        if m:
+            out[m.group(1)] = line.count('"texture"')
+    return out
 
 
 def import_clip(
@@ -182,6 +205,17 @@ def import_clip(
         ]
         if missing_tres:
             raise FileNotFoundError("Partial --dirs update requires existing sprite_frames.tres:\n" + "\n".join(missing_tres))
+        for gender_id, _ in GENDERS:
+            tres = out_root / job_id / f"{gender_id}_{set_id}_{clip_id}" / "sprite_frames.tres"
+            have = _tres_frame_counts(tres)
+            wrong = {f"{clip_id}_{d}": have.get(f"{clip_id}_{d}") for d, _ in selected_dirs if have.get(f"{clip_id}_{d}") != count}
+            if wrong:
+                raise SystemExit(f"{tres}: {wrong} frames, the delivery has {count}; import with --durations instead")
+    for items in sources.values():
+        for src, _ in items:
+            with Image.open(src) as im:
+                if im.size != (640, 576):
+                    raise SystemExit(f"{src}: expected a 640x576 master, got {im.size}")
     total = 0
     for gender_id, items in sources.items():
         folder = f"{gender_id}_{set_id}_{clip_id}"
@@ -190,8 +224,6 @@ def import_clip(
         ext: list[str] = []
         for n, (src, name) in enumerate(items, 1):
             with Image.open(src) as im:
-                if im.size != (640, 576):
-                    raise SystemExit(f"{src}: expected a 640x576 master, got {im.size}")
                 resize_clean(im, OUT_W, OUT_H).save(dst_dir / name, "PNG")
             ext.append(f'[ext_resource type="Texture2D" path="res://assets/characters/v2/{job_id}/{folder}/{name}" id="{n}"]')
             total += 1

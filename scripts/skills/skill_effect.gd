@@ -26,6 +26,9 @@ var duration: float = 0.3
 var strength: float = 1.0
 ## Skill whose "missile" / "impact" art a projectile uses ("" = vector dot).
 var vfx_id: String = ""
+## Entry drawn in flight and its extra SkillVfx opts; falls back to "missile" when that art is missing.
+var missile_entry: String = "missile"
+var missile_opts: Dictionary = {}
 var _missile: Node2D = null
 ## flash
 var flash_shape: String = "ring" # ring | cone | line
@@ -76,7 +79,10 @@ func _ready() -> void:
 	_start = global_position
 	_tick_timer = interval
 	if mode == "projectile" and not vfx_id.is_empty():
-		_missile = SkillVfxScript.play(self, vfx_id, "missile", Vector2.ZERO, {"loop": true, "dir": target_point - _start})
+		var opts := {"loop": true, "dir": target_point - _start}
+		_missile = SkillVfxScript.play(self, vfx_id, missile_entry, Vector2.ZERO, opts.merged(missile_opts, true))
+		if _missile == null and missile_entry != "missile":
+			_missile = SkillVfxScript.play(self, vfx_id, "missile", Vector2.ZERO, opts)
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:

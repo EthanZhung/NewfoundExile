@@ -55,7 +55,8 @@ func _test_data() -> void:
 				pixels += int(tex.get_size().x * tex.get_size().y)
 	_check(skills.size() == 26 and with_art == 26, "all 26 skills have a layout (%d)" % with_art)
 	_check(bad.is_empty(), "every layout entry has its clip and every sheet matches its grid %s" % str(bad))
-	_check(pixels * 4 < 32 * 1024 * 1024, "all sheets together stay under 32 MB of texture memory (%.1f MB)" % (pixels * 4 / 1048576.0))
+	# 48 MB since the ninja's per-direction art (DEC-345, ~12 MB); a game only loads its job's sheets.
+	_check(pixels * 4 < 48 * 1024 * 1024, "all sheets together stay under 48 MB of texture memory (%.1f MB)" % (pixels * 4 / 1048576.0))
 
 func _test_schedule() -> void:
 	var host := Node2D.new()

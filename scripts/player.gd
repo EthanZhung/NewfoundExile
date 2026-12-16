@@ -188,6 +188,9 @@ var _shadow_clone: AnimatedSprite2D = null
 ## Recent body poses [time, animation, frame], so the shadow swings as late as its blows land.
 var _shadow_trail: Array = []
 var _shadow_clock: float = 0.0
+## SK-NIN-02 leap the shadow plays from a body hit on (DEC-345): seconds into it, e/w/n/s ("" = none).
+var _shadow_chase_t: float = 0.0
+var _shadow_chase_dir: String = ""
 var _skill_leaping: bool = false
 var _move_target: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
@@ -1123,11 +1126,7 @@ func _show_skill_swing_frame() -> void:
 		if _sprite.animation != key_anim:
 			return
 		var key_count := _sprite.sprite_frames.get_frame_count(key_anim)
-		var shown := 0
-		for key: Array in keys:
-			if _swing_elapsed() >= float(key[0]) - DelayedHit.TIME_EPS:
-				shown = int(key[1])
-		_sprite.set_frame_and_progress(mini(shown, key_count - 1), 0.0)
+		_sprite.set_frame_and_progress(mini(keyed_frame(keys, _swing_elapsed()), key_count - 1), 0.0)
 		return
 	if has_clip:
 		_play_anim(clip_anim, 0.0)
@@ -1224,6 +1223,7 @@ func _update_shadow_clone(delta: float) -> void:
 	_shadow_clone.visible = active
 	if not active:
 		_shadow_trail.clear()
+		_shadow_chase_dir = ""
 		return
 	if _shadow_clone.sprite_frames != _sprite.sprite_frames:
 		_shadow_clone.sprite_frames = _sprite.sprite_frames
@@ -1243,6 +1243,13 @@ func _update_shadow_clone(delta: float) -> void:
 		if cur_anim.begins_with(echoed) or old_anim.begins_with(echoed):
 			pose = _shadow_trail[0]
 			break
+	if _shadow_chase_dir != "":
+		var chase_anim := "%s_%s" % [skill_executor.shadow_clip, _shadow_chase_dir]
+		if _shadow_chase_t < skill_executor.shadow_clip_sec and _sprite.sprite_frames.has_animation(chase_anim):
+			pose = [_shadow_clock, chase_anim, keyed_frame(skill_executor.shadow_clip_frames, _shadow_chase_t)]
+			_shadow_chase_t += delta
+		else:
+			_shadow_chase_dir = ""
 	if _shadow_clone.animation != pose[1]:
 		_shadow_clone.animation = pose[1]
 	_shadow_clone.frame = int(pose[2])
@@ -1252,6 +1259,33 @@ func _update_shadow_clone(delta: float) -> void:
 	_shadow_clone.position = _sprite.position + Vector2(back.x, back.y * 0.6)
 	var shown := clampf(skill_executor.shadow_age / maxf(0.01, SkillDataScript.rt_float("shadow.fade_in_sec", 0.12)), 0.0, 1.0)
 	_shadow_clone.modulate = Color(0.22, 0.18, 0.42, SkillDataScript.rt_float("shadow.alpha", 0.55) * shown)
+
+## Frame of [[sec, frame], ...] shown `t` seconds in.
+static func keyed_frame(keys: Array, t: float) -> int:
+	var shown := 0
+	for key: Array in keys:
+		if t >= float(key[0]) - DelayedHit.TIME_EPS:
+			shown = int(key[1])
+	return shown
+
+## SK-NIN-02 (DEC-345): the shadow leaps toward `dir` in its own e/w/n/s clip, with its smoky
+## background and afterimages following it. Its blow lands shadow.hit_delay_sec later, on the
+## clip's strike frame. False when the shadow or that art is missing.
+func begin_shadow_chase(dir: Vector2) -> bool:
+	if skill_executor == null or _shadow_clone == null or _sprite == null or _sprite.sprite_frames == null:
+		return false
+	var d := vec_to_dir4(dir, _facing)
+	if not _sprite.sprite_frames.has_animation("%s_%s" % [skill_executor.shadow_clip, d]):
+		return false
+	if _shadow_chase_dir != "" and _shadow_chase_t == 0.0:
+		return true # several enemies hit at once: one leap
+	_shadow_chase_t = 0.0
+	_shadow_chase_dir = d
+	var sid := skill_executor.shadow_skill_id
+	var follow := {"follow": _shadow_clone}
+	skill_executor.play_body_art(sid, "ghost", "ghost_%s_%s" % [gender, d], _shadow_clone.global_position, follow)
+	skill_executor.play_body_art(sid, "back", "back_" + d, _shadow_clone.global_position, follow)
+	return true
 
 ## Runs `act`, whose hits the shadow repeats if the buff is up right now and covers `slot`.
 func with_shadow_echo(slot: String, act: Callable) -> void:
@@ -1270,6 +1304,8 @@ func _queue_shadow_hit(enemy: Node, landed_damage: int, is_crit: bool, knockback
 	var dmg := maxi(1, int(floor(float(landed_damage) * skill_executor.shadow_ratio)))
 	var enemy_ref: WeakRef = weakref(enemy)
 	var delay := SkillDataScript.rt_float("shadow.hit_delay_sec", 0.1)
+	if enemy is Node2D:
+		begin_shadow_chase((enemy as Node2D).global_position - global_position)
 	var apply := func() -> void:
 		var e: Variant = enemy_ref.get_ref()
 		if e == null or not is_instance_valid(e) or (e as Node).is_queued_for_deletion() or int((e as Node).get("hp")) <= 0:
@@ -1282,6 +1318,7 @@ func _queue_shadow_hit(enemy: Node, landed_damage: int, is_crit: bool, knockback
 		HitFeedback.echo_look = true
 		(e as Node).take_damage(dmg, knockback * 0.3, is_crit, self)
 		HitFeedback.echo_look = false
+		skill_executor.play_body_art(skill_executor.shadow_skill_id, "hit", "hit", (e as Node2D).global_position + Vector2(0, -12))
 	if delay <= 0.0:
 		apply.call()
 	else:
