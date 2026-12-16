@@ -182,8 +182,16 @@ func _check_base_03() -> void:
 
 func _check_base_04() -> void:
 	game.switch_scene(Registry.SCENE_DUNGEON)
-	_check(world.boss_container.get_child_count() == 1, "Dungeon spawns 1 boss in boss_container")
-	var boss: CharacterBody2D = world.boss_container.get_child(0)
+	var kings := {}
+	for b in world.boss_container.get_children():
+		if b.get_script() == slime_king_script:
+			kings[b.boss_id] = b
+	_check(kings.size() == 2 and kings.has("dungeon_king") and kings.has("sky_king"),
+		"Dungeon spawns both slime kings (dungeon_king + sky_king moved from Sky City, DEC-345)")
+	var sky_boss: CharacterBody2D = kings.get("sky_king")
+	_check(sky_boss != null and sky_boss.hp == 920 and sky_boss.max_hp == 920 and not sky_boss.is_enraged,
+		"sky_king starts in the dungeon with full HP")
+	var boss: CharacterBody2D = kings.get("dungeon_king")
 	_check(boss.get_script() == slime_king_script and boss.boss_id == "dungeon_king"
 		and boss.hp == 680 and boss.max_hp == 680 and not boss.is_enraged,
 		"Dungeon boss is initialized as dungeon_king with full HP")
@@ -203,11 +211,8 @@ func _check_base_04() -> void:
 	_check(world.loot_container.get_child_count() >= expected_drop_count,
 		"Killing boss spawns gold and guaranteed drop items")
 	game.switch_scene(Registry.SCENE_SKY_CITY)
-	_check(world.boss_container.get_child_count() == 1, "Sky City spawns 1 boss in boss_container")
-	var sky_boss: CharacterBody2D = world.boss_container.get_child(0)
-	_check(sky_boss.get_script() == slime_king_script and sky_boss.boss_id == "sky_king"
-		and sky_boss.hp == 920 and sky_boss.max_hp == 920 and not sky_boss.is_enraged,
-		"Sky City boss is initialized as sky_king with full HP")
+	_check(world.boss_container.get_child_count() == 0 and world.enemy_container.get_child_count() == 0,
+		"Sky City is a pure town: no boss and no monsters (DEC-345)")
 
 func _check_base_05() -> void:
 	game.switch_scene(Registry.SCENE_DUNGEON)

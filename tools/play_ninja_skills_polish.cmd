@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem Lv.100 fourth-job ninja in a wild map to test the polished Q/W/E/R art (DEC-345, male/female).
+rem Lv.100 fourth-job ninja in a wild map to test the polished Q/W/E/R art (DEC-346, male/female).
 rem Own save files (user://playtest_ninja.json, playtest_ninja_account.json); F6 = 16 monsters around you, F7 = male / female, F8 = invincible.
 setlocal
 cd /d "%~dp0.."

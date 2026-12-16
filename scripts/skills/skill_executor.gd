@@ -344,7 +344,7 @@ func spawn_effect(mode: String, pos: Vector2, props: Dictionary) -> Node2D:
 func play_art(skill_id: String, entry: String, pos: Vector2, opts: Dictionary = {}) -> Node2D:
 	return SkillVfxScript.play(_effect_parent(), skill_id, entry, pos, opts)
 
-## Ninja art drawn on the body sprite (DEC-345): `clip` is one drawing of a 4-direction set, e.g.
+## Ninja art drawn on the body sprite (DEC-346): `clip` is one drawing of a 4-direction set, e.g.
 ## back_e. Null when that art is missing.
 func play_body_art(skill_id: String, entry: String, clip: String, pos: Vector2, opts: Dictionary = {}) -> Node2D:
 	return play_art(skill_id, entry, pos, opts.merged({"clip": clip, "scale_mul": _body_scale()}, true))
@@ -353,7 +353,7 @@ func _body_scale() -> float:
 	var spr: Variant = player.get("_sprite")
 	return (spr as Node2D).scale.x if spr is Node2D else 1.0
 
-## True when one cast of the polished art (DEC-345) toward e/w/n/s `dir` has everything it draws:
+## True when one cast of the polished art (DEC-346) toward e/w/n/s `dir` has everything it draws:
 ## the body clip `<body_clip>_<dir>` and each layer in `layers` (back / ghost / flight / hit;
 ## back, ghost and flight in that direction, flight in all four as it bounces). A cast decides this
 ## once and then plays either only the new layers or only the old ones.
@@ -386,7 +386,7 @@ func _play_clip_art(skill_id: String, d: String, follow: bool, with_ghost: bool)
 		play_body_art(skill_id, "ghost", "ghost_%s_%s" % [str(player.get("gender")), d], player.global_position + centre, opts)
 	return play_body_art(skill_id, "back", "back_" + d, player.global_position + centre, opts)
 
-## Hit flash of the polished art on the enemy, wherever it stands (DEC-345). Null when missing.
+## Hit flash of the polished art on the enemy, wherever it stands (DEC-346). Null when missing.
 func _play_hit_art(skill_id: String, target: Node2D) -> Node2D:
 	return play_body_art(skill_id, "hit", "hit", target.global_position + Vector2(0, -12))
 
@@ -1007,7 +1007,7 @@ func _cast_blink(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionar
 	var sid := str(skill["id"])
 	var dir := (target.global_position - landing).normalized()
 	var d := _clip_dir(dir)
-	# The polished art (DEC-345) draws the dash and afterimages at the landing instead.
+	# The polished art (DEC-346) draws the dash and afterimages at the landing instead.
 	var polished := has_polish(sid, str(SkillDataScript.get_mech(skill, "body_clip", "")), d, ["back", "ghost", "hit"])
 	if not polished:
 		flash_ring(from, 28.0, col, 0.25)

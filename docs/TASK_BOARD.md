@@ -222,7 +222,8 @@ SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前�
 | SK-WAR-FLAME-01 | P1 | 劍士 270° 火焰橫掃完整實作（`SK-WAR-02`，取代已關閉 PR #30，項目 19） | SK-WAR-SPIN-01, WP-008 | REVIEW | 負責人核准（`DEC-341`）。角度 135°→270°、半徑 125→145 px、全程 420 ms 共用時鐘（170 ms F3 命中）；匯入男女四向 48 格（90/80/90/60/60/40 ms）並移除舊斜向圖，連續向量最近正向選圖不改原始 `θ`；匯入 320×320 火焰 6 格圖集（`starts_ms=[0,90,170,260,320,380,420]`），僅 `SK-WAR-02.once` 禁用左向 Y 鏡射保持全方向順時針與 270° 凹扇形裁切。`verify_warrior_flame_sweep.gd` 60/60、headless `--quit` 通過，其餘舊測試未跑；試玩用 `tools/play_warrior_sweep.cmd`。見 LOG-047 |
 | CAM-PORTAL-01 | P1 | 全地圖鏡頭縮放（`2.4→2.8`）、傳送點放大／點擊區修正與站點 NPC 放大至玩家 1.2×（方案 C，項目 42） | — | REVIEW | 負責人核准方案 C 並補充站點 NPC 放大至玩家 1.2×（`DEC-342`）。全地圖 `Camera2D.zoom`、`DRAW_ZOOM`、`LABEL_ZOOM` 調至 `2.8`（不動玩家 `0.84`、AI 同伴、怪物、技能與 HUD）；主題傳送門 `1.30×`、水晶傳送門 `1.35×`/`1.45×` 維持 `±6%` 脈動與 `24×20` 碰撞盒，標籤 `0.60×` 置中且上移清出 `+6%` 峰頂間距；全地圖站點 NPC 放大至 `72–75.4 px`（村莊攤位商人 `72.6–89.8 px`），同步腳底、頭頂標籤、`click_area` 與 `tag_rect` 精準點選。`verify_camera_portal_scale.gd` 476/476、headless `--quit` 通過，其餘舊測試未跑；試玩用 `tools/play_camera_portal.cmd`。見 LOG-048 |
 | WP-010 | P1 | 忍者雙重打擊四向專用動作（`SK-NIN-01`） | SK-NIN-HIT-01, WP-004 | REVIEW | 負責人核准（`DEC-344`）。男女 4 向 × 8 格（64 格）匯入 `{male,female}_dagger_doublestrike/`，每格 30/30/50/40/70/40/20/20 ms，第 3 格 60 ms、第 6 格 220 ms 命中；斜向取最近 4 方位，紫刃對準出刀方向，缺圖退回 `attack_<dir>`。`verify_ninja_double_strike.gd` 17/17，`verify_ninja_skills`／`verify_ninja_shuriken_art`／`verify_engine_skills`／`verify_warrior_strikes` 通過，headless `--quit` 無錯誤；截圖 `tools/evidence/ninja_double_strike/`，試玩用 `tools/play_ninja_double_strike.cmd`。見 LOG-050 |
-| WP-011 | P1 | 忍者四招美化版接入（`SK-NIN-01`～`04`） | WP-010 | REVIEW | 負責人核准（`DEC-345`）。`Q` 兩道反向紫斬後景、`W` 分身騰空動作＋青綠影霧與殘影（本體命中後 100 ms 追擊）、`E` 冰藍飛行拖尾、`R` 撐地落地動作＋金紅疾光與殘影；四招命中光點畫在敵人身上（含斜向），只用東西南北。`verify_ninja_skills_polish.gd` 31/31，`verify_ninja_double_strike`／`verify_ninja_skills`／`verify_ninja_shuriken_art`／`verify_skill_vfx`／`verify_warrior_strikes`／`verify_engine_skills` 通過，headless `--quit` 無錯誤；截圖 `tools/evidence/ninja_skills_polish/`，試玩用 `tools/play_ninja_skills_polish.cmd`。見 LOG-051 |
+| SAFE-001 | P1 | 有怪物的地方不放 NPC：天空之城改純城鎮、地下城中央安全區、天空史萊姆王移至地下城深處 | CAM-PORTAL-01 | REVIEW | 負責人核准（`DEC-345`）。天空之城不再出怪與 BOSS；地下城中央 9 格安全區內不生成、不進入、不追擊；`sky_king` 與原天空史萊姆移到地下城深處。新增 `tools/verify_safe_zones.gd`，並更新 `verify_input_bindings`、`verify_bots`、`verify_base_regression`、`verify_onboarding`、`verify_wild_monsters` 的場景假設（見 LOG-051）。 |
+| WP-011 | P1 | 忍者四招美化版接入（`SK-NIN-01`～`04`） | WP-010 | REVIEW | 負責人核准（`DEC-346`）。`Q` 兩道反向紫斬後景、`W` 分身騰空動作＋青綠影霧與殘影（本體命中後 100 ms 追擊）、`E` 冰藍飛行拖尾、`R` 撐地落地動作＋金紅疾光與殘影；四招命中光點畫在敵人身上（含斜向），只用東西南北。`verify_ninja_skills_polish.gd` 31/31，`verify_ninja_double_strike`／`verify_ninja_skills`／`verify_ninja_shuriken_art`／`verify_skill_vfx`／`verify_warrior_strikes`／`verify_engine_skills` 通過，headless `--quit` 無錯誤；截圖 `tools/evidence/ninja_skills_polish/`，試玩用 `tools/play_ninja_skills_polish.cmd`。見 LOG-052 |
 
 ## 4. 星環新手教學
 
@@ -253,3 +254,6 @@ ID：<模組>-<編號>
 阻塞與解除條件：
 實際證據：PROGRESS_LOG.md 紀錄 ID、測試路徑／commit（如有）
 ```
+
+### SAFE-001-FIX｜2026-12-16｜REVIEW
+PR #36：隔離測試存檔、逾時回報失敗、地下城野外 BOSS 排除安全區。 相關驗證通過，3 支既有戰鬥測試失敗，詳見 PROGRESS_LOG.md 的 SAFE-001-FIX。

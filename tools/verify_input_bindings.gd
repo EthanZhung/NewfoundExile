@@ -216,7 +216,17 @@ func _test_mouse_enemy_attack() -> void:
 		bot.set_physics_process(false)
 		bot.hunt_allowed = false
 
-	var arena: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(-2, 2))
+	# Fight outside the dungeon safe zone (DEC-345): monsters never stand next to the NPCs.
+	var arena_cell: Vector2i = world.CORE_TILE + Vector2i(-2, 2)
+	for cell: Vector2i in world.get_open_spawn_cells(14.0, 24.0):
+		var clear: bool = not world.is_safe_cell(cell)
+		for dx in range(0, 6):
+			clear = clear and world.is_cell_walkable_for_bot(cell + Vector2i(dx, 0))
+		if clear:
+			arena_cell = cell
+			break
+	_check(not world.is_safe_cell(arena_cell), "Mouse attack test arena lies outside the dungeon safe zone")
+	var arena: Vector2 = world.tile_to_world(arena_cell)
 	player.global_position = arena
 	player.clear_mouse_move_target()
 	player.unspent_stat_points += 20

@@ -188,7 +188,7 @@ var _shadow_clone: AnimatedSprite2D = null
 ## Recent body poses [time, animation, frame], so the shadow swings as late as its blows land.
 var _shadow_trail: Array = []
 var _shadow_clock: float = 0.0
-## SK-NIN-02 leap the shadow plays from a body hit on (DEC-345): seconds into it, e/w/n/s ("" = none).
+## SK-NIN-02 leap the shadow plays from a body hit on (DEC-346): seconds into it, e/w/n/s ("" = none).
 var _shadow_chase_t: float = 0.0
 var _shadow_chase_dir: String = ""
 ## Shadow ticks, so every enemy one blow hits in the same tick shares one leap and one look.
@@ -1277,7 +1277,7 @@ static func keyed_frame(keys: Array, t: float) -> int:
 			shown = int(key[1])
 	return shown
 
-## SK-NIN-02 (DEC-345): the shadow leaps toward `dir` in its own e/w/n/s clip, with its smoky
+## SK-NIN-02 (DEC-346): the shadow leaps toward `dir` in its own e/w/n/s clip, with its smoky
 ## background and afterimages following it. Its blow lands shadow.hit_delay_sec later, on the
 ## clip's strike frame. False (old look, nothing drawn) when the clip or any of its layers is missing.
 ## The first call in a tick decides; later calls that tick (more enemies hit by the same blow)

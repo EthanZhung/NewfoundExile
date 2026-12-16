@@ -210,7 +210,7 @@ python tools/import_armed_sets.py "角色/職業角色/忍者/動作/分身斬" 
 python tools/import_armed_sets.py "角色/職業角色/忍者/動作/閃現打擊" ninja dagger --clip blink --dirs e,w,n,s --durations blink=4,4,4,5,3.5,3.5
 ```
 
-忍者四招美化特效（DEC-345）來自 `技能/戰鬥特效/忍者/<SK-NIN-0N_名稱>/美化版_2026-12-16/`（後景／後景_v2、殘影、命中），每方向各一張圖，不旋轉。`tools/import_ninja_skill_vfx.py` 把 384×384（命中 144×144）縮為人物 110×99 的比例（×110/160），打包成 `assets/vfx/skills/sk_nin_0N_{back,flight,ghost_<性別>,hit}_<方向>.png` 與 `data/config/skill_vfx_ninja_clips.json`（產生檔，勿手改）。`連鎖手里劍` 動作與既有 `手里劍投擲` 東西南北逐格相同，不重新匯入。
+忍者四招美化特效（DEC-346）來自 `技能/戰鬥特效/忍者/<SK-NIN-0N_名稱>/美化版_2026-12-16/`（後景／後景_v2、殘影、命中），每方向各一張圖，不旋轉。`tools/import_ninja_skill_vfx.py` 把 384×384（命中 144×144）縮為人物 110×99 的比例（×110/160），打包成 `assets/vfx/skills/sk_nin_0N_{back,flight,ghost_<性別>,hit}_<方向>.png` 與 `data/config/skill_vfx_ninja_clips.json`（產生檔，勿手改）。`連鎖手里劍` 動作與既有 `手里劍投擲` 東西南北逐格相同，不重新匯入。
 
 ```powershell
 python tools/import_ninja_skill_vfx.py

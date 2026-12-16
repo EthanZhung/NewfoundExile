@@ -113,29 +113,30 @@ func _wild_count() -> int:
 func _test_spawning() -> void:
 	player.level = 9
 	game.switch_scene("dungeon")
-	_check(_wild_count() == 0 and world.boss_container.get_child_count() == 1, "below Lv.10 the dungeon is unchanged")
+	_check(_wild_count() == 0 and world.boss_container.get_child_count() == 2, "below Lv.10 the dungeon keeps only its two slime kings")
 	game.switch_scene("village_warrior")
 	player.level = 40
 	game.switch_scene("dungeon")
 	var wild := _wild_count()
 	var total: int = world.enemy_container.get_child_count()
-	_check(wild >= 4 and wild <= 20 and total == 42, "from Lv.10 wild monsters share the deep area (%d of %d)" % [wild, total])
+	_check(wild >= 4 and wild <= 24 and total == 52, "from Lv.10 wild monsters share the deep area (%d of %d)" % [wild, total])
 	var levels_ok := true
 	for e: Node in world.enemy_container.get_children():
 		if e.get_script() == WildEnemyScript:
 			levels_ok = levels_ok and absi(int(e.level) - 40) <= 1
 	_check(levels_ok, "wild monsters spawn at the player's level")
 	var bosses: Array = world.boss_container.get_children()
-	_check(bosses.size() == 2 and bosses[1].get_script() == WildBossScript, "one wild boss joins the slime king")
-	var gap: float = (bosses[0] as Node2D).global_position.distance_to((bosses[1] as Node2D).global_position)
-	_check(gap >= 15.0 * 32.0, "the two bosses are far apart (%.0f px)" % gap)
-	var wb: CharacterBody2D = bosses[1]
+	_check(bosses.size() == 3 and bosses[2].get_script() == WildBossScript, "one wild boss joins the two slime kings")
+	var gap: float = minf((bosses[0] as Node2D).global_position.distance_to((bosses[2] as Node2D).global_position),
+		(bosses[1] as Node2D).global_position.distance_to((bosses[2] as Node2D).global_position))
+	_check(gap >= 15.0 * 32.0, "the wild boss stays far from both slime kings (%.0f px)" % gap)
+	var wb: CharacterBody2D = bosses[2]
 	_check(not wb.test_move(wb.global_transform, Vector2.ZERO), "the wild boss does not spawn inside a wall")
 	player.global_position = wb.global_position + Vector2(150, 0)
 	_check(game.get_node("HUD")._find_active_boss() == wb, "the boss bar shows the nearest boss")
 	world.enemy_container.get_child(0).free()
 	game._replenish_enemies()
-	_check(world.enemy_container.get_child_count() == 42, "monsters are replenished to 42")
+	_check(world.enemy_container.get_child_count() == 52, "monsters are replenished to 52")
 	await physics_frame
 
 # --- Live fights ---------------------------------------------------------------------------------

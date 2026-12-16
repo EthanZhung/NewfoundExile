@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Verifies the approved 8-direction ninja shuriken throw art (male & female, 96 frames) and its
 ## SK-NIN-03 wiring: only frames 3-4 are new, frame 5 equals frame 2, and frame 4 releases the
-## shuriken at 0.08 s. Since DEC-345 the throw only plays e/w/n/s: a diagonal aim takes the nearest.
+## shuriken at 0.08 s. Since DEC-346 the throw only plays e/w/n/s: a diagonal aim takes the nearest.
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillData = preload("res://scripts/skills/skill_data.gd")

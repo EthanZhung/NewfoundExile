@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Verifies the polished ninja skills (DEC-345), male & female, e/w/n/s only:
+## Verifies the polished ninja skills (DEC-346), male & female, e/w/n/s only:
 ##   Q 雙重打擊 300 ms, stabs 60/220 ms, purple back_<dir> on the body, hit flashes on the enemy
 ##   W 分身斬 the shadow leaps in bunshin_<dir> (240 ms) from the body's hit on, its blow 100 ms later
 ##   E 連鎖手里劍 240 ms, released at 80 ms, flight_<dir> loops every 160 ms, a hit flash per landed bounce

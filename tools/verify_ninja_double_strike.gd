@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Verifies the approved 4-direction ninja 雙重打擊 art (SK-NIN-01, DEC-344): male & female, e/w/n/s,
 ## 8 frames of 30/30/50/40/70/40/20/20 ms, stabs on frames 3 and 6 (0.06 s / 0.22 s), diagonal aims
-## play the nearest of the 4 directions and the feet stay put. The polished art (DEC-345) draws
+## play the nearest of the 4 directions and the feet stay put. The polished art (DEC-346) draws
 ## back_<dir> on the body and puts each stab's hit flash on the enemy, also a diagonal one.
 
 const JobSystem = preload("res://scripts/core/job_system.gd")

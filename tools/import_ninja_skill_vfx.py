@@ -1,4 +1,4 @@
-"""Pack the polished ninja skill effects of 2026-12-16 (DEC-345) into sprite sheets.
+"""Pack the polished ninja skill effects of 2026-12-16 (DEC-346) into sprite sheets.
 
 Source (art library, read only), 技能/戰鬥特效/忍者/<SK-NIN-0N_名稱>/美化版_2026-12-16/:
     後景[_v2]/<DIR>/NN.png        384x384, one drawing per direction, canvas centre = body centre

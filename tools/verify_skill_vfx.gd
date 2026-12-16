@@ -37,7 +37,7 @@ func _test_data() -> void:
 	var with_art := 0
 	var bad: Array[String] = []
 	var pixels := 0
-	# The ninja's per-direction polish (DEC-345) has a budget of its own, so it never hides growth elsewhere.
+	# The ninja's per-direction polish (DEC-346) has a budget of its own, so it never hides growth elsewhere.
 	var ninja_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(SkillVfx.NINJA_CLIPS_PATH))
 	var ninja_clips: Dictionary = (ninja_file as Dictionary).get("clips", {}) if ninja_file is Dictionary else {}
 	var ninja_pixels := 0
@@ -62,7 +62,7 @@ func _test_data() -> void:
 	_check(skills.size() == 26 and with_art == 26, "all 26 skills have a layout (%d)" % with_art)
 	_check(bad.is_empty(), "every layout entry has its clip and every sheet matches its grid %s" % str(bad))
 	_check(pixels * 4 < 32 * 1024 * 1024, "all job sheets except the ninja polish stay under 32 MB of texture memory (%.1f MB)" % (pixels * 4 / 1048576.0))
-	_check(ninja_pixels > 0 and ninja_pixels * 4 < 14 * 1024 * 1024, "the ninja polish sheets (DEC-345) stay under their own 14 MB (%.1f MB)" % (ninja_pixels * 4 / 1048576.0))
+	_check(ninja_pixels > 0 and ninja_pixels * 4 < 14 * 1024 * 1024, "the ninja polish sheets (DEC-346) stay under their own 14 MB (%.1f MB)" % (ninja_pixels * 4 / 1048576.0))
 
 func _test_schedule() -> void:
 	var host := Node2D.new()

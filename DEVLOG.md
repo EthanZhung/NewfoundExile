@@ -58,10 +58,10 @@
 
 ## 詳細日誌紀錄
 
-### 2026-12-16（民國 115-12-16）— WP-011 忍者四招美化版接入（`SK-NIN-01`～`04`、`DEC-345`）
+### 2026-12-16（民國 115-12-16）— WP-011 忍者四招美化版接入（`SK-NIN-01`～`04`、`DEC-346`）
 - **目標**：把負責人核准的忍者四招美化版（新動作與方向特效）接進遊戲，並修正雙重打擊打斜向敵人時火花畫在面向直線上的問題；數值、冷卻、範圍不動。
 - **主要異動**：每次施放先判斷新版圖層是否齊全，整套新版或整套舊版、不混播（`W` 施放與每次追擊各自判斷；同一幀一刀打中多名敵人只騰空一次，每名敵人都有追擊傷害與命中光點）；`Q` 紫斬與命中光點在命中時都落在敵人身上（PR #35 審查）；`tools/import_armed_sets.py --clip` 寫檔前驗證格數一致（PR #35 審查漏修，新增 `tools/verify_import_armed_sets.py`）；新增 `tools/import_ninja_skill_vfx.py` 與產生檔 `data/config/skill_vfx_ninja_clips.json`、`assets/vfx/skills/sk_nin_0N_{back,flight,ghost,hit}_*.png`（36 張圖集）；新增 `assets/characters/v2/ninja/{male,female}_dagger_{bunshin,blink}/`（96 張 110×99）；`data/config/{skills_config,skill_vfx,weapon_hold_styles}.json`；`scripts/skills/{skill_vfx,skill_effect,skill_executor}.gd`、`scripts/player.gd`；新增 `tools/verify_ninja_skills_polish.gd`、`tools/capture_ninja_skills_polish.gd`、`tools/play_ninja_skills_polish.cmd`；更新 `verify_ninja_double_strike`、`verify_ninja_shuriken_art`、`verify_skill_vfx`（忍者美化圖集另列 14 MB 預算，其餘職業維持 32 MB）、`verify_warrior_strikes`、`run_all_checks.ps1`。
-- **驗證結果**：`verify_import_armed_sets.py` 5/5、`verify_ninja_skills_polish.gd` 31/31、`verify_ninja_double_strike` 18/18、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_skill_vfx` 18/18、`verify_warrior_strikes` 181/181、`verify_engine_skills` 210/210，headless `--quit` 無錯誤；實機截圖在 `tools/evidence/ninja_skills_polish/`。全套舊測試未跑，實機手感留待負責人以 `tools/play_ninja_skills_polish.cmd` 試玩。見 LOG-051。
+- **驗證結果**：`verify_import_armed_sets.py` 5/5、`verify_ninja_skills_polish.gd` 31/31、`verify_ninja_double_strike` 18/18、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_skill_vfx` 18/18、`verify_warrior_strikes` 181/181、`verify_engine_skills` 210/210，headless `--quit` 無錯誤；實機截圖在 `tools/evidence/ninja_skills_polish/`。全套舊測試未跑，實機手感留待負責人以 `tools/play_ninja_skills_polish.cmd` 試玩。見 LOG-052。
 
 ### 2026-12-16（民國 115-12-16）— WP-010 忍者雙重打擊四向專用動作（`SK-NIN-01`、`DEC-344`）
 - **目標**：把負責人核准的忍者雙重打擊男女四向逐格美術接進遊戲，取代原本借用短劍攻擊格的施放動作，數值與冷卻不動。
@@ -524,3 +524,15 @@
 - **目標**：將負責人核准的男女 8 方向忍者手里劍投擲動作匯入並接上 `SK-NIN-03`（`E` 連鎖手里劍），維持第 4 格於 0.08 秒離手，其他招式與職業不動。
 - **主要異動檔案**：新增 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`（96 張 110×99 PNG 與 `sprite_frames.tres`）、`tools/verify_ninja_shuriken_art.gd`、`tools/play_ninja_shuriken.cmd`；修改 `data/config/weapon_hold_styles.json`、`data/config/skills_config.json`、`scripts/skills/skill_executor.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`、`tools/verify_warrior_strikes.gd`。
 - **驗證結果**：依審查修正後執行 `verify_ninja_shuriken_art.gd`（19/19）與 `verify_warrior_strikes.gd`（181/181）皆通過，Godot 專案載入無腳本錯誤；其餘舊測試與實機畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-046，規則見 DEC-340。
+
+### 2026-12-16 — SAFE-001：有怪物的地方不放 NPC
+- **目標**：依負責人新規則，天空之城改為純城鎮（不出怪、無 BOSS）；地下城中央保留 NPC 並設 9 格安全區，怪物不生成、不進入、不追擊；天空史萊姆王搬到地下城深處。
+- **主要異動檔案**：`data/config/world_config.json`、`scripts/core/game_config.gd`、`scripts/world.gd`、`scripts/world_registry.gd`、`scripts/main.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/enemies/wild_enemy.gd`、`wild_boss.gd`、`scripts/bot_adventurer.gd`；新增 `tools/verify_safe_zones.gd`，並更新 5 支既有測試的場景假設。
+- **驗證**：`verify_safe_zones.gd` 21/21；全套 37 支中 34 支全過，其餘 3 支在 master 上同樣失敗。詳見 PROGRESS_LOG LOG-051，規則見 DEC-345。
+
+## SAFE-001-FIX｜2026-12-16｜PR #36 安全區回歸（REVIEW）
+
+- 安全區驗證在初始化時分開指定兩種測試存檔，逾時記為失敗。地下城野外 BOSS 套用安全區過濾。基準測試同步檢查地下城雙王與天空之城無怪、無 BOSS。
+- Windows Godot 4.7.2 headless，tools/run_all_checks.ps1 -Only verify_safe_zones：半徑 59 格案例修正前失敗，修正後 23/23。暫將計時器縮至 0.001 秒驗證 exit 1，已恢復 90 秒。正常及逾時各保留隔離目錄中 6 個模擬檔案。實際帳號存檔及備份 SHA-256 前後相同。
+- tools/run_all_checks.ps1 首輪 34/38 通過，含 verify_save_v3 52/52、verify_login_flow 62/62、verify_wild_maps 1520/1520。用 -Only 重跑 4 支，bench_baseline 更新過時預期後通過。
+- 對照 978a0fd 與修正後的遊戲程式，兩邊皆重現 verify_warrior_flame_sweep 起手跟隨、verify_basic_attacks 影分身跟打及 verify_warrior_whirlwind 橫掃參數失敗。首輪火焰橫掃失敗點為 170 ms 結算。未修改戰鬥邏輯，尚待另查，未進行圖形介面試玩。

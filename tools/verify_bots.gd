@@ -95,7 +95,7 @@ func _check_roster_and_saves() -> void:
 		await process_frame
 	_check(world.current_scene == "sky_city", "Travel NPC uses the normal switch flow")
 	_check_roster()
-	_check(world.enemy_container.get_child_count() == 10, "Sky starts with ten monsters")
+	_check(world.enemy_container.get_child_count() == 0, "Sky City (a town since DEC-345) has no monsters")
 	_check(game.get_party_bots().is_empty() and (not is_instance_valid(before) or not before.is_inside_tree()), "Switch removes old actors and dissolves party")
 	_check(not is_instance_valid(stray) or not stray.is_inside_tree(), "Switch removes even projectiles outside their container")
 	_check(game.invite_all_eligible() == 0, "Lv.1 cannot invite Lv.8–11 sky candidates")
@@ -152,6 +152,10 @@ func _check_roster_and_saves() -> void:
 	_check_roster()
 
 func _check_battle() -> void:
+	# These checks cover bot combat mechanics in the dungeon centre, where the fixture has always
+	# fought. Monsters ignore anyone inside the safe zone (DEC-345, covered by verify_safe_zones.gd),
+	# so the zone is switched off for this block and restored at its end.
+	world._safe_zone_radius = 0.0
 	_clear_enemies()
 	player.set_physics_process(false)
 	game._hunt_timer.stop()
@@ -185,6 +189,7 @@ func _check_battle() -> void:
 			break
 		game.switch_scene("sky_city")
 		game.switch_scene("dungeon")
+	world._safe_zone_radius = 0.0  # reloading the dungeon restored the zone
 	_clear_enemies()
 	game._hunt_timer.stop()
 	player.global_position = arena + Vector2(0, 600)
@@ -276,6 +281,7 @@ func _check_battle() -> void:
 	await _frames(24)
 	_check(crossing.hp < crossing.max_hp and crossing.is_engaged_with_player_side(),
 		"Player wind still hits a monster that moves toward a nearby bot")
+	world._safe_zone_radius = world.get_safe_zone_radius()
 
 func _check_navigation() -> void:
 	var door: Vector2i = world.CORE_TILE + Vector2i(6, 0)
@@ -284,13 +290,10 @@ func _check_navigation() -> void:
 	_check(world.try_interact_prop(door, player) and not world.is_cell_walkable_for_bot(door), "Closing the door restores blocking")
 	game.switch_scene("sky_city")
 	_check_roster()
-	_check(game.active_bots.filter(func(bot: CharacterBody2D) -> bool: return bot.hunt_allowed).size() == 1, "Sky grants one hunting slot")
+	_check(game.active_bots.filter(func(bot: CharacterBody2D) -> bool: return bot.hunt_allowed).is_empty(), "Sky City (a town) sends no bot hunting")
 	world._clear_container(world.enemy_container)
 	game._replenish_enemies()
-	_check(world.enemy_container.get_child_count() == 10, "Sky replenishes ten monsters outside the safe area")
-	for monster in world.enemy_container.get_children():
-		_check(not world.is_sky_safe_cell(world.world_to_tile(monster.global_position)), "Replenished monster remains outside plaza")
-	world._clear_container(world.enemy_container)
+	_check(world.enemy_container.get_child_count() == 0, "Sky City never replenishes monsters (DEC-345)")
 	player.gain_exp(1800)
 	game.invite_all_eligible()
 	var follower: CharacterBody2D = game.get_party_bots()[0]

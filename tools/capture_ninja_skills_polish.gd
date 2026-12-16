@@ -1,5 +1,5 @@
 extends SceneTree
-## Screenshots of the polished ninja skills (DEC-345) next to a real wild monster, male and female,
+## Screenshots of the polished ninja skills (DEC-346) next to a real wild monster, male and female,
 ## one key moment each: Q stab (east, and 45 deg at the 72 px reach: blade and hit flash on the monster), W shadow
 ## blow 100 ms after the body's stab, E release, R kneeling landing frame.
 ## Saves <out>/<gender>_<shot>.png and sheet.png (genders in rows).
