@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" load_steps=33 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_e_0.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_e_1.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_e_2.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_e_3.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_e_4.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_e_5.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_e_6.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_e_7.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_w_0.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_w_1.png" id="10"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_w_2.png" id="11"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_w_3.png" id="12"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_w_4.png" id="13"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_w_5.png" id="14"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_w_6.png" id="15"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_w_7.png" id="16"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_n_0.png" id="17"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_n_1.png" id="18"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_n_2.png" id="19"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_n_3.png" id="20"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_n_4.png" id="21"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_n_5.png" id="22"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_n_6.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_n_7.png" id="24"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_s_0.png" id="25"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_s_1.png" id="26"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_s_2.png" id="27"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_s_3.png" id="28"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_s_4.png" id="29"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_s_5.png" id="30"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_s_6.png" id="31"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/ninja/male_dagger_doublestrike/doublestrike_s_7.png" id="32"]
+
+[resource]
+animations = [
+{"frames": [{"duration": 3.0, "texture": ExtResource("1")}, {"duration": 3.0, "texture": ExtResource("2")}, {"duration": 5.0, "texture": ExtResource("3")}, {"duration": 4.0, "texture": ExtResource("4")}, {"duration": 7.0, "texture": ExtResource("5")}, {"duration": 4.0, "texture": ExtResource("6")}, {"duration": 2.0, "texture": ExtResource("7")}, {"duration": 2.0, "texture": ExtResource("8")}], "loop": false, "name": &"doublestrike_e", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("9")}, {"duration": 3.0, "texture": ExtResource("10")}, {"duration": 5.0, "texture": ExtResource("11")}, {"duration": 4.0, "texture": ExtResource("12")}, {"duration": 7.0, "texture": ExtResource("13")}, {"duration": 4.0, "texture": ExtResource("14")}, {"duration": 2.0, "texture": ExtResource("15")}, {"duration": 2.0, "texture": ExtResource("16")}], "loop": false, "name": &"doublestrike_w", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("17")}, {"duration": 3.0, "texture": ExtResource("18")}, {"duration": 5.0, "texture": ExtResource("19")}, {"duration": 4.0, "texture": ExtResource("20")}, {"duration": 7.0, "texture": ExtResource("21")}, {"duration": 4.0, "texture": ExtResource("22")}, {"duration": 2.0, "texture": ExtResource("23")}, {"duration": 2.0, "texture": ExtResource("24")}], "loop": false, "name": &"doublestrike_n", "speed": 100.0},
+{"frames": [{"duration": 3.0, "texture": ExtResource("25")}, {"duration": 3.0, "texture": ExtResource("26")}, {"duration": 5.0, "texture": ExtResource("27")}, {"duration": 4.0, "texture": ExtResource("28")}, {"duration": 7.0, "texture": ExtResource("29")}, {"duration": 4.0, "texture": ExtResource("30")}, {"duration": 2.0, "texture": ExtResource("31")}, {"duration": 2.0, "texture": ExtResource("32")}], "loop": false, "name": &"doublestrike_s", "speed": 100.0}
+]

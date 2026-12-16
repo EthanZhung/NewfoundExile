@@ -205,6 +205,7 @@ python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout g
 python tools/import_armed_sets.py "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15" warrior sword --clip sweep --dirs e,w,s,n --durations sweep=9,8,9,6,6,4
 python tools/import_skill_vfx.py --clip SK-WAR-02 once "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15/火焰" --starts-ms 0,90,170,260,320,380,420
 python tools/import_armed_sets.py "素材盤點/忍者手里劍投擲_2026-12-14" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
+python tools/import_armed_sets.py "角色/職業角色/忍者/動作/雙重打擊" ninja dagger --clip doublestrike --dirs e,w,n,s --durations doublestrike=3,3,5,4,7,4,2,2
 ```
 
 持續旋轉的動作（每方向的蓄勢、收劍，加共用的一圈）以 `--whirl` 匯入，震地以 `--slam` 匯入：

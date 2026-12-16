@@ -1,6 +1,6 @@
 extends SceneTree
 
-## SAFE-001 / DEC-344: where monsters roam there are no NPCs.
+## SAFE-001 / DEC-345: where monsters roam there are no NPCs.
 ## - Sky City is a pure town (no monsters, no boss).
 ## - The dungeon keeps its NPCs inside a central safe zone that monsters never spawn in,
 ##   walk into or chase into; the Sky City slime king now lives in the dungeon depths.

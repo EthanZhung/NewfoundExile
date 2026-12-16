@@ -952,7 +952,26 @@ Git commit 或差異位置（如有）：
   - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未實際雙擊開啟 `tools/play_camera_portal.cmd`。
   - 實機鏡頭距離感、NPC 與玩家同框視覺比例、村莊緊湊區淨空與傳送門／NPC 點擊手感留待負責人雙擊 `tools/play_camera_portal.cmd` 親自驗收。
 
-## 紀錄 LOG-050｜2026-12-16｜有怪物的地方不放 NPC：天空之城改純城鎮、地下城中央安全區（`SAFE-001`、`DEC-344`）
+## 紀錄 LOG-050｜2026-12-16｜忍者雙重打擊四向專用動作匯入與接線（`WP-010`、`DEC-344`）
+
+- 任務 ID：`WP-010`（新增 → `REVIEW`），依賴 `SK-NIN-HIT-01`、`WP-004`。
+- 修改前狀況：`SK-NIN-01`（`Q` 雙重打擊）沿用短劍攻擊格 `attack_<dir>`（`body_frames` 1,2,3,4,2,3,4,5），沒有專用的第二刀姿勢。
+- 實作摘要：
+  - `tools/import_armed_sets.py`：`--clip` 改為依來源資料夾實際格數匯入（原本寫死 6 格），`--durations` 個數須與格數相同；以 `--clip doublestrike --dirs e,w,n,s --durations doublestrike=3,3,5,4,7,4,2,2` 自 `角色/職業角色/忍者/動作/雙重打擊` 匯入男女 4 向 × 8 格（64 張 640×576 縮 110×99）至 `assets/characters/v2/ninja/{male,female}_dagger_doublestrike/`，未動其他圖與素材庫。
+  - `data/config/weapon_hold_styles.json`：`armed_sets.ninja.skill_frames` 加入 doublestrike。
+  - `data/config/skills_config.json`：`SK-NIN-01` 加 `body_clip: doublestrike`、`body_clip_4dir: true`、`body_clip_frames`（0/30/60/110/150/220/260/280 ms 對第 1～8 格）；`hit_times_sec [0.06, 0.22]`、`recover_sec 0.3`、傷害與冷卻不變，舊 `body_frames` 留作缺圖退回。
+  - `scripts/player.gd`、`scripts/skills/skill_executor.gd`：`play_skill_frames` 支援 `clip_keys` 與 `clip_4dir`（斜向取最近 4 方位）；新增 `Player.skill_clip_facing()`，`_update_shadow_clone` 對 `doublestrike_` 也延後 0.1 秒重播（與分身延後的打擊同步）；`_land_stab` 在顯示四向動作時把 `cut_1`／`cut_2` 紫刃轉向身體出刀方向，放在穿過敵人的出刀線上（落空時同方向 40 px）。
+  - `tools/verify_warrior_strikes.gd`：自帶 `body_clip` 的技能清單加入 `SK-NIN-01`。
+  - 新增 `tools/verify_ninja_double_strike.gd`（並登記於 `run_all_checks.ps1`）、`tools/capture_ninja_double_strike.gd`、`tools/play_ninja_double_strike.cmd`（獨立存檔 `user://playtest_ninja*.json`，進 `wild_red_rock_1`，F6 召喚怪物、F7 換性別）。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `verify_ninja_double_strike.gd`：**17 checks, 0 failures**——男女 4 向 × 8 格 110×99、每格毫秒與總長 300 ms、沿用格與短劍揮砍像素一致且第 5、6 格為新圖、無斜向動畫、12 個瞄準角度（含 30°/60° 等斜向）播最近 4 方位、各格時點正確、60/220 ms 各命中一次、腳底與縮放不變、紫刃在出刀線上、W 分身延後 0.1 秒重播四向動作、缺圖退回。
+  - `verify_ninja_skills.gd` 26/26、`verify_ninja_shuriken_art.gd` 19/19、`verify_engine_skills.gd` 210/210、`verify_warrior_strikes.gd` 181/181。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：Exit 0，無腳本錯誤。
+  - 實機截圖（Forward+，`capture_ninja_double_strike.gd`）：男女 × 東南西北＋斜 30°，各取第 3 格與第 6 格，存於 `tools/evidence/ninja_double_strike/`（`sheet.png` 為總表）。
+- 回歸與存檔：存檔格式未改；其他三招、其他職業、HUD、數值與冷卻未改。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_double_strike.cmd`（以同一 `play_ninja.gd` 的 `--shot` 模式確認可進場景）；新格的圍巾、腰飾細微差異的連播觀感留待負責人試玩。
+
+## 紀錄 LOG-051｜2026-12-16｜有怪物的地方不放 NPC：天空之城改純城鎮、地下城中央安全區（`SAFE-001`、`DEC-345`）
 
 - 任務 ID：`SAFE-001`（新增 → `REVIEW`），分支 `claude/safe-zone-sky-town`。負責人指示「現在開始有怪物的地方不能有 NPC」，並決定：天空之城改純城鎮、城鎮中央設安全區、地下城中央設安全區、天空史萊姆王搬到地下城深處。
 - 修改前狀況：地下城與天空之城中央都有商人與旅行 NPC，同時會出怪。只有天空之城有寫死的 9 格聖域（`is_sky_safe_cell`）；地下城沒有安全區，`verify_input_bindings` 把史萊姆放在地下城商人旁 1 格，PR #34 放大 NPC 後玩家追怪途中會誤開商店視窗。

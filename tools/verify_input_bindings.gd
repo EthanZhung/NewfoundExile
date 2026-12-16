@@ -216,7 +216,7 @@ func _test_mouse_enemy_attack() -> void:
 		bot.set_physics_process(false)
 		bot.hunt_allowed = false
 
-	# Fight outside the dungeon safe zone (DEC-344): monsters never stand next to the NPCs.
+	# Fight outside the dungeon safe zone (DEC-345): monsters never stand next to the NPCs.
 	var arena_cell: Vector2i = world.CORE_TILE + Vector2i(-2, 2)
 	for cell: Vector2i in world.get_open_spawn_cells(14.0, 24.0):
 		var clear: bool = not world.is_safe_cell(cell)

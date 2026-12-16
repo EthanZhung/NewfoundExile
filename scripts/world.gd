@@ -1666,7 +1666,7 @@ func find_bot_path(from_world: Vector2, to_world: Vector2) -> PackedVector2Array
 				return path
 	return PackedVector2Array()
 
-## Safe zone (DEC-344): no monster spawns, walks or chases inside the central plaza
+## Safe zone (DEC-345): no monster spawns, walks or chases inside the central plaza
 ## of a scene that has both monsters and NPCs. Radius comes from world_config.json.
 func get_safe_zone_radius(scene_id: String = current_scene) -> float:
 	var zones: Variant = GameConfig.get_section("world").get("safe_zones", {})

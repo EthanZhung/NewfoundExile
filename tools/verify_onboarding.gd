@@ -306,7 +306,7 @@ func _check_saves() -> void:
 			_open_game()
 			_check(world.current_scene == scene_id and game.tutorial_completed and player.gold == gold and player.get_item_count("slime_gel") == 2,
 				"Legacy v%d %s keeps scene, gold, bag and completed default" % [version, scene_id])
-			# Two slime kings in the dungeon; Sky City is a town without a boss (DEC-344).
+			# Two slime kings in the dungeon; Sky City is a town without a boss (DEC-345).
 			var bosses_expected := 2 if scene_id == Registry.SCENE_DUNGEON else 0
 			_check(game.active_bots.size() == 5 and world.boss_container.get_child_count() == bosses_expected,
 				"Legacy v%d %s still spawns party candidates and boss" % [version, scene_id])

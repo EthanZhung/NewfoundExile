@@ -47,6 +47,7 @@
 | **WP-009 — 忍者手里劍投擲八方向專用動作** | 匯入男女 8 方向 × 6 格（96 格）手里劍投擲圖（僅第 3、4 格為新圖，第 5 格同第 2 格），接上 `E` 連鎖手里劍並於第 4 格 0.08 秒離手 | REVIEW |
 | **SK-WAR-FLAME-01 — 劍士 270° 火焰橫掃（`SK-WAR-02`）** | 角度 135°→270°、半徑 125→145 px、全程 420 ms 共用時鐘（170 ms F3 命中）；匯入男女四向 48 格與 320×320 火焰 6 格圖集，禁用左向 Y 鏡射保持全方向順時針；新增試玩檔 `tools/play_warrior_sweep.cmd` | REVIEW |
 | **CAM-PORTAL-01 — 全地圖鏡頭縮放（`2.4→2.8`）、傳送點放大與 NPC 放大至玩家 1.2×** | 方案 C＋補充需求：全地圖 `Camera2D.zoom` 統一由 `2.4` 調至 `2.8`（同步 `DRAW_ZOOM`/`LABEL_ZOOM`）；主題傳送門 `1.30×`、水晶傳送門 `1.35×`／`1.45×`，標籤 `0.60×` 置中且上移清出 `+6%` 脈動頂端間距、補上 `click_area` 與 `tag_rect` 精準點選；全地圖站點 NPC 放大至玩家實心高度約 `1.2×`（`72–75 px`，攤位商人 `73–90 px`）並同步腳底、頭頂標籤與點擊區、不動同伴與怪物；新增 `tools/play_camera_portal.cmd` 與 `verify_camera_portal_scale.gd`（476/476 PASS） | REVIEW |
+| **WP-010 — 忍者雙重打擊四向專用動作（`SK-NIN-01`）** | 匯入男女 4 向 × 8 格（64 格），`Q` 改播新動作（30/30/50/40/70/40/20/20 ms），第 3、6 格命中，斜向取最近 4 方位，紫刃對準出刀方向 | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -55,6 +56,11 @@
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-16（民國 115-12-16）— WP-010 忍者雙重打擊四向專用動作（`SK-NIN-01`、`DEC-344`）
+- **目標**：把負責人核准的忍者雙重打擊男女四向逐格美術接進遊戲，取代原本借用短劍攻擊格的施放動作，數值與冷卻不動。
+- **主要異動**：`tools/import_armed_sets.py`（`--clip` 支援任意格數）、新增 `assets/characters/v2/ninja/{male,female}_dagger_doublestrike/`（64 張 110×99 與 `sprite_frames.tres`）、`data/config/{skills_config,weapon_hold_styles}.json`、`scripts/player.gd`、`scripts/skills/skill_executor.gd`、`tools/verify_ninja_double_strike.gd`、`tools/capture_ninja_double_strike.gd`、`tools/play_ninja_double_strike.cmd`、`tools/verify_warrior_strikes.gd`、`tools/run_all_checks.ps1`。
+- **驗證結果**：`verify_ninja_double_strike.gd` 17/17、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_engine_skills` 210/210、`verify_warrior_strikes` 181/181，headless `--quit` 無錯誤；實機截圖在 `tools/evidence/ninja_double_strike/`。全套舊測試未跑，實機手感留待負責人以 `tools/play_ninja_double_strike.cmd` 試玩。見 LOG-050。
 
 ### 2026-12-15（民國 115-12-15）— CAM-PORTAL-01 全地圖鏡頭縮放（`2.4 → 2.8`）與傳送點放大／標籤置中／點擊區修正（方案 C，項目 42）
 - **目標**：依負責人核准之「方案 C」（`DEC-342`），在不改動玩家 `sprite_scale (0.84)`、NPC、怪物、技能特效與 HUD 比例的前提下，將全地圖鏡頭微幅拉近約 17%（`2.4 → 2.8`），並放大各類傳送點、重新置中文字牌與補上精靈型傳送門點擊區。
@@ -516,4 +522,4 @@
 ### 2026-12-16 — SAFE-001：有怪物的地方不放 NPC
 - **目標**：依負責人新規則，天空之城改為純城鎮（不出怪、無 BOSS）；地下城中央保留 NPC 並設 9 格安全區，怪物不生成、不進入、不追擊；天空史萊姆王搬到地下城深處。
 - **主要異動檔案**：`data/config/world_config.json`、`scripts/core/game_config.gd`、`scripts/world.gd`、`scripts/world_registry.gd`、`scripts/main.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/enemies/wild_enemy.gd`、`wild_boss.gd`、`scripts/bot_adventurer.gd`；新增 `tools/verify_safe_zones.gd`，並更新 5 支既有測試的場景假設。
-- **驗證**：`verify_safe_zones.gd` 21/21；全套 37 支中 34 支全過，其餘 3 支在 master 上同樣失敗。詳見 PROGRESS_LOG LOG-050，規則見 DEC-344。
+- **驗證**：`verify_safe_zones.gd` 21/21；全套 37 支中 34 支全過，其餘 3 支在 master 上同樣失敗。詳見 PROGRESS_LOG LOG-051，規則見 DEC-345。

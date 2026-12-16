@@ -577,7 +577,7 @@ func _rotate_hunters() -> void:
 	_assign_hunt_slots()
 
 func _assign_hunt_slots() -> void:
-	# Towns (Sky City since DEC-344) have no monsters, so no adventurer is sent hunting there.
+	# Towns (Sky City since DEC-345) have no monsters, so no adventurer is sent hunting there.
 	var limit := 2 if Registry.scene(world.current_scene).get("has_enemies", false) else 0
 	var remaining := limit
 	for i in range(active_bots.size()):
@@ -678,7 +678,7 @@ func _dungeon_population() -> Dictionary:
 	var pop: Variant = GameConfig.get_section("world").get("dungeon_population", {})
 	return pop if pop is Dictionary else {}
 
-## Open spawn cells outside the scene's safe zone (DEC-344).
+## Open spawn cells outside the scene's safe zone (DEC-345).
 func _monster_cells(min_dist: float, max_dist: float) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for cell in world.get_open_spawn_cells(min_dist, max_dist):
@@ -741,7 +741,7 @@ func _spawn_boss_for_scene(scene_id: String) -> void:
 		return
 	if not is_instance_valid(world) or not is_instance_valid(world.boss_container):
 		return
-	# Dungeon slime kings (the Sky City king moved here when Sky City became a town, DEC-344),
+	# Dungeon slime kings (the Sky City king moved here when Sky City became a town, DEC-345),
 	# each in its own deep area outside the safe zone.
 	var pop := _dungeon_population()
 	var bosses: Array = pop.get("bosses", ["dungeon_king"])

@@ -187,7 +187,7 @@ func _check_base_04() -> void:
 		if b.get_script() == slime_king_script:
 			kings[b.boss_id] = b
 	_check(kings.size() == 2 and kings.has("dungeon_king") and kings.has("sky_king"),
-		"Dungeon spawns both slime kings (dungeon_king + sky_king moved from Sky City, DEC-344)")
+		"Dungeon spawns both slime kings (dungeon_king + sky_king moved from Sky City, DEC-345)")
 	var sky_boss: CharacterBody2D = kings.get("sky_king")
 	_check(sky_boss != null and sky_boss.hp == 920 and sky_boss.max_hp == 920 and not sky_boss.is_enraged,
 		"sky_king starts in the dungeon with full HP")
@@ -212,7 +212,7 @@ func _check_base_04() -> void:
 		"Killing boss spawns gold and guaranteed drop items")
 	game.switch_scene(Registry.SCENE_SKY_CITY)
 	_check(world.boss_container.get_child_count() == 0 and world.enemy_container.get_child_count() == 0,
-		"Sky City is a pure town: no boss and no monsters (DEC-344)")
+		"Sky City is a pure town: no boss and no monsters (DEC-345)")
 
 func _check_base_05() -> void:
 	game.switch_scene(Registry.SCENE_DUNGEON)

@@ -239,7 +239,7 @@ static func _build_scenes() -> Dictionary:
 			"sky_gradient": PackedColorArray([Color("#4fa3f7"), Color("#86cbfc"), Color("#c7e9ff"), Color("#eef8ff")]),
 			"sky_gradient_offsets": PackedFloat32Array([0.0, 0.42, 0.78, 1.0]),
 			"lantern_energy": 0.12, "lantern_color": Color("#dff6ff"), "lantern_shadows": false,
-			# Pure town since DEC-344: NPCs and adventurers only, no monsters or bosses.
+			# Pure town since DEC-345: NPCs and adventurers only, no monsters or bosses.
 			"reveal_radius": 22, "has_enemies": false, "has_boss": false, "has_bots": true,
 			"minimap_zoomed": true, "spawn_offset": Vector2i(0, 2),
 		},
