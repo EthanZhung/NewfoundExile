@@ -10,7 +10,7 @@ const GAP_PX := 1.0
 const NAME_GAP_PX := 2.0
 const DEFAULT_TOP := -30.0
 ## Text is drawn at the camera zoom and scaled back, so it stays sharp while it pops.
-const DRAW_ZOOM := 2.4
+const DRAW_ZOOM := 2.8
 
 ## Oldest first: {node, size, t, x, y (bottom edge), pop, fresh (not drawn yet)}
 var _lines: Array[Dictionary] = []

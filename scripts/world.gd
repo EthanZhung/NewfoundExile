@@ -25,6 +25,20 @@ const SCENE_SKY_CITY := Registry.SCENE_SKY_CITY
 const SCENE_TUTORIAL := Registry.SCENE_TUTORIAL
 const SCENE_HUB := Registry.SCENE_HUB
 const GATE_PREFIX := "gate_"
+const PORTAL_THEMED_SCALE := 1.30
+const PORTAL_SKY_CRYSTAL_SCALE := 1.35
+const PORTAL_PURPLE_CRYSTAL_SCALE := 1.45
+const PORTAL_TAG_SCALE := 0.60
+const PORTAL_THEMED_CLICK_AREA := Rect2(-60, -96, 120, 114)
+const PORTAL_CRYSTAL_CLICK_AREA := Rect2(-60, -90, 120, 112)
+const NPC_HUMANOID_SCALE := 1.45
+const NPC_DRUID_INSTRUCTOR_SCALE := 1.60
+const NPC_MERCHANT_STALL_SCALE := 1.32
+const NPC_SHOP_FALLBACK_SCALE := 1.47
+const NPC_STORY_CLICK_AREA := Rect2(-62, -98, 124, 108)
+const NPC_HUB_CLICK_AREA := Rect2(-54, -96, 108, 106)
+const NPC_MERCHANT_STALL_CLICK_AREA := Rect2(-46, -104, 92, 116)
+const NPC_SHOP_FALLBACK_CLICK_AREA := Rect2(-46, -90, 92, 102)
 
 enum TileIdx {
 	FLOOR_DIRT = 0,
@@ -646,10 +660,11 @@ func _place_hub_spot(cell: Vector2i, kind: String, template: String, accent: Col
 	var node := Node2D.new()
 	node.position = tile_to_world(cell)
 	props_container.add_child(node)
-	_add_hub_tag(node, template, accent, tag_offset)
+	var pill := _add_hub_tag(node, template, accent, tag_offset)
 	placed_props[cell] = {
 		"kind": kind, "node": node, "sprite": null, "collider": null, "opened": false,
 		"click_area": Rect2(node.position + click_area.position, click_area.size),
+		"tag_rect": _pill_world_rect(node, pill),
 	}
 
 func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, template: String, accent: Color) -> void:
@@ -658,9 +673,10 @@ func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, template: Str
 	props_container.add_child(node)
 	var spr := Sprite2D.new()
 	spr.texture = PixelArt.get_tex(tex_key)
-	spr.position = Vector2(0, -20)
+	spr.position = Vector2(0, -32)
+	spr.scale = Vector2(NPC_HUMANOID_SCALE, NPC_HUMANOID_SCALE)
 	node.add_child(spr)
-	_add_hub_tag(node, template, accent, Vector2(0, -58))
+	var pill := _add_hub_tag(node, template, accent, Vector2(0, -82), 0.52)
 	var body := StaticBody2D.new()
 	body.collision_layer = 16
 	var shape := CollisionShape2D.new()
@@ -669,10 +685,21 @@ func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, template: Str
 	shape.shape = rect
 	body.add_child(shape)
 	node.add_child(body)
-	placed_props[cell] = {"kind": kind, "node": node, "sprite": spr, "collider": shape, "opened": false}
+	placed_props[cell] = {
+		"kind": kind, "node": node, "sprite": spr, "collider": shape, "opened": false,
+		"click_area": Rect2(node.position + NPC_HUB_CLICK_AREA.position, NPC_HUB_CLICK_AREA.size),
+		"tag_rect": _pill_world_rect(node, pill),
+	}
 	update_nav_cell(cell)
 
-func _add_hub_tag(node: Node2D, template: String, accent: Color, center: Vector2) -> void:
+static func _pill_world_rect(node: Node2D, pill: PanelContainer) -> Rect2:
+	var sz := Vector2(
+		maxf(pill.custom_minimum_size.x, pill.get_combined_minimum_size().x),
+		maxf(pill.custom_minimum_size.y, pill.get_combined_minimum_size().y)
+	) * pill.scale
+	return Rect2(node.position + pill.position, sz)
+
+func _add_hub_tag(node: Node2D, template: String, accent: Color, center: Vector2, tag_scale: float = PORTAL_TAG_SCALE) -> PanelContainer:
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	var pill := PanelContainer.new()
@@ -687,9 +714,9 @@ func _add_hub_tag(node: Node2D, template: String, accent: Color, center: Vector2
 	style.content_margin_bottom = 3
 	pill.add_theme_stylebox_override("panel", style)
 	pill.material = unshaded
-	pill.scale = Vector2(0.52, 0.52)
+	pill.scale = Vector2(tag_scale, tag_scale)
 	pill.custom_minimum_size = Vector2(200, 30)
-	pill.position = center - Vector2(52, 8)
+	pill.position = center - Vector2(100.0 * tag_scale, 15.0 * tag_scale)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pill.z_index = 6
@@ -704,6 +731,7 @@ func _add_hub_tag(node: Node2D, template: String, accent: Color, center: Vector2
 	tag.add_theme_constant_override("outline_size", 3)
 	pill.add_child(tag)
 	node.add_child(pill)
+	return pill
 
 # ==============================================================================
 # SCENE 1: 地下城 (Dungeon) — Subterranean Cavern Maze + Handcrafted Sanctuary
@@ -1706,7 +1734,8 @@ func _can_place_bot_at(cell: Vector2i) -> bool:
 
 func find_clickable_npc_at(world_pos: Vector2, click_radius: float = 34.0) -> Dictionary:
 	var nearest: Dictionary = {}
-	var nearest_distance := click_radius * click_radius
+	var nearest_distance := INF
+	var max_r2 := click_radius * click_radius
 	for cell: Vector2i in placed_props:
 		var data: Dictionary = placed_props[cell]
 		var kind: String = data.kind
@@ -1719,10 +1748,12 @@ func find_clickable_npc_at(world_pos: Vector2, click_radius: float = 34.0) -> Di
 		var distance := position.distance_squared_to(world_pos)
 		if is_instance_valid(data.sprite):
 			distance = minf(distance, (data.sprite as Node2D).global_position.distance_squared_to(world_pos))
-		# Gates and the atlas portal are much larger than one tile.
-		if data.has("click_area") and (data.click_area as Rect2).has_point(world_pos):
-			distance = minf(distance, nearest_distance)
-		if distance <= nearest_distance:
+		# Gates and portals can be larger than one tile; allow hits inside click_area or tag_rect while keeping nearest winner.
+		var in_tag: bool = data.has("tag_rect") and (data.tag_rect as Rect2).has_point(world_pos)
+		if in_tag:
+			distance = minf(distance, (data.tag_rect as Rect2).get_center().distance_squared_to(world_pos))
+		var in_area: bool = data.has("click_area") and (data.click_area as Rect2).has_point(world_pos)
+		if (distance <= max_r2 or in_area or in_tag) and distance < nearest_distance:
 			nearest_distance = distance
 			nearest = {"cell": cell, "kind": kind, "position": position}
 	return nearest
@@ -1909,6 +1940,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 
 	var main_spr: Node = null
 	var collider_shape: CollisionShape2D = null
+	var click_area: Rect2 = Rect2()
+	var tag_pill_node: PanelContainer = null
 
 	if kind == "torch":
 		var anim := AnimatedSprite2D.new()
@@ -1953,12 +1986,15 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		var spr := Sprite2D.new()
 		if themed_portal_key != "":
 			spr.texture = PixelArt.get_tex(themed_portal_key)
-			spr.position = Vector2(0, -20)
-			spr.scale = Vector2.ONE
+			spr.position = Vector2(0, -28)
+			spr.scale = Vector2(PORTAL_THEMED_SCALE, PORTAL_THEMED_SCALE)
+			click_area = PORTAL_THEMED_CLICK_AREA
 		else:
 			spr.texture = PixelArt.get_tex("sky_crystal" if is_to_sky else "crystal_purple_lg")
-			spr.position = Vector2(0, -10)
-			spr.scale = Vector2(0.85, 0.85) if is_to_sky else Vector2(1.1, 1.1)
+			spr.position = Vector2(0, -20)
+			var crystal_scale := PORTAL_SKY_CRYSTAL_SCALE if is_to_sky else PORTAL_PURPLE_CRYSTAL_SCALE
+			spr.scale = Vector2(crystal_scale, crystal_scale)
+			click_area = PORTAL_CRYSTAL_CLICK_AREA
 		node.add_child(spr)
 		main_spr = spr
 		_animated_decor.append({
@@ -1999,8 +2035,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		pill_sb.content_margin_bottom = 3
 		tag_pill.add_theme_stylebox_override("panel", pill_sb)
 		tag_pill.material = unshaded_mat
-		tag_pill.scale = Vector2(0.52, 0.52)
-		tag_pill.position = Vector2(-52, -64 if themed_portal_key != "" else -48)
+		tag_pill.scale = Vector2(PORTAL_TAG_SCALE, PORTAL_TAG_SCALE)
+		tag_pill.position = Vector2(-100.0 * PORTAL_TAG_SCALE, -92.0 if themed_portal_key != "" else -86.0)
 		tag_pill.custom_minimum_size = Vector2(200, 30)
 		tag_pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		tag_pill.z_index = 6
@@ -2026,6 +2062,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		tag_pill.add_child(tag)
 		node.add_child(tag_pill)
+		tag_pill_node = tag_pill
 
 		var sb := StaticBody2D.new()
 		sb.collision_layer = 16
@@ -2039,6 +2076,11 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		portal_cells[cell] = destination
 	elif _is_story_npc(kind) or kind == "travel_npc":
 		main_spr = _add_story_npc(node, kind)
+		for ch: Node in node.get_children():
+			if ch is PanelContainer:
+				tag_pill_node = ch as PanelContainer
+				break
+		click_area = NPC_STORY_CLICK_AREA
 		var npc_body := StaticBody2D.new()
 		npc_body.collision_layer = 16
 		var npc_collision := CollisionShape2D.new()
@@ -2131,8 +2173,20 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_pill.add_child(tag)
 			node.add_child(tag_pill)
 		elif kind == "shop_npc":
-			var is_themed_merchant := tex_key != "shop_npc"
-			spr.position = Vector2(0, -20 if is_themed_merchant else -14)
+			var is_hub_merchant := tex_key == "star_ring_supply_merchant"
+			var is_village_merchant := tex_key != "shop_npc" and not is_hub_merchant
+			if is_village_merchant:
+				spr.position = Vector2(0, -31)
+				spr.scale = Vector2(NPC_MERCHANT_STALL_SCALE, NPC_MERCHANT_STALL_SCALE)
+				click_area = NPC_MERCHANT_STALL_CLICK_AREA
+			elif is_hub_merchant:
+				spr.position = Vector2(0, -32)
+				spr.scale = Vector2(NPC_HUMANOID_SCALE, NPC_HUMANOID_SCALE)
+				click_area = NPC_HUB_CLICK_AREA
+			else:
+				spr.position = Vector2(0, -25)
+				spr.scale = Vector2(NPC_SHOP_FALLBACK_SCALE, NPC_SHOP_FALLBACK_SCALE)
+				click_area = NPC_SHOP_FALLBACK_CLICK_AREA
 			var shop_light := PointLight2D.new()
 			shop_light.texture = PixelArt.get_light_texture()
 			shop_light.color = Color("#fde047")
@@ -2163,7 +2217,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_pill.add_theme_stylebox_override("panel", pill_sb)
 			tag_pill.material = unshaded_mat
 			tag_pill.scale = Vector2(0.50, 0.50)
-			tag_pill.position = Vector2(-46, -64 if is_themed_merchant else -54)
+			tag_pill.position = Vector2(-46, -100 if is_village_merchant else (-90 if is_hub_merchant else -86))
 			tag_pill.custom_minimum_size = Vector2(180, 30)
 			tag_pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.z_index = 6
@@ -2179,6 +2233,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.add_child(tag)
 			node.add_child(tag_pill)
+			tag_pill_node = tag_pill
 		elif kind == "pillar_intact" or kind == "pillar_broken":
 			spr.position = Vector2(0, -8)
 		elif kind == "crate" and tex_key == "crate_stack":
@@ -2266,13 +2321,18 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			node.add_child(sb)
 			collider_shape = col
 
-	placed_props[cell] = {
+	var prop_entry := {
 		"kind": kind,
 		"node": node,
 		"sprite": main_spr,
 		"collider": collider_shape,
 		"opened": false,
 	}
+	if click_area.has_area():
+		prop_entry["click_area"] = Rect2(node.position + click_area.position, click_area.size)
+	if tag_pill_node != null:
+		prop_entry["tag_rect"] = _pill_world_rect(node, tag_pill_node)
+	placed_props[cell] = prop_entry
 	update_nav_cell(cell)
 
 	if kind == "chest":
@@ -2290,7 +2350,9 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	var accent: Color = Color("#67e8f9") if travel else (Color("#8ab9fa") if guide else meta.accent)
 	var sprite := Sprite2D.new()
 	sprite.texture = PixelArt.get_tex("star_guide_npc" if travel else kind)
-	sprite.position.y = -20.0
+	var npc_scale := NPC_DRUID_INSTRUCTOR_SCALE if kind == "instructor_druid" else NPC_HUMANOID_SCALE
+	sprite.scale = Vector2(npc_scale, npc_scale)
+	sprite.position.y = -36.0 if kind == "instructor_druid" else -32.0
 	node.add_child(sprite)
 
 	var light := PointLight2D.new()
@@ -2313,7 +2375,7 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	plate.add_theme_stylebox_override("panel", style)
 	plate.scale = Vector2(0.52, 0.52)
 	plate.custom_minimum_size = Vector2(236, 32)
-	plate.position = Vector2(-61, -68)
+	plate.position = Vector2(-61, -94)
 	plate.z_index = 6
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
