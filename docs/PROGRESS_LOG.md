@@ -929,7 +929,30 @@ Git commit 或差異位置（如有）：
   - 既有舊測試 `tools/verify_warrior_strikes.gd` 與 `tools/verify_engine_skills.gd`（第 344 行 `await _wait(0.15)`）仍為舊 135°／120 ms／八向假設，依指令未執行亦未改動，待下次全套回歸時同步更新。
   - 實機畫面節奏、男女四向橫掃姿勢與 270° 火焰順時針視覺觀感留待負責人雙擊 `tools/play_warrior_sweep.cmd` 親自驗收。
 
-## 紀錄 LOG-048｜2026-12-12｜強化石掉落、強化交易與 `O` 鍛造介面（`ENH-001`～`ENH-003`、`DEC-342`）
+## 紀錄 LOG-048｜2026-12-15～16｜全地圖鏡頭縮放（`2.4 → 2.8`）、傳送點放大／點擊區修正與 NPC 放大至玩家 1.2×（`CAM-PORTAL-01`、`DEC-342`，項目 42）
+
+- 任務 ID：`CAM-PORTAL-01`（新增 → `REVIEW`，對應項目 42），分支 `camera-zoom-and-portal-scale`（PR #34）。
+- 修改前狀況：全地圖 `Camera2D.zoom` 統一為 `2.4`（16:9 視窗可視 `25.0 × 14.06` 格），玩家約佔畫面高 13.3%，720p 預設開窗顯得偏遠；村莊與野外主題傳送門僅 `60 × 54–63 px`（與玩家同高），地下城／天空之城返回水晶僅 `41 × 49 px`（比玩家還矮），精靈型傳送門缺乏 `click_area`；站點人形 NPC 實心高度僅 `45–52 px`（比玩家 `60 px` 矮約 15%）。
+- 實作摘要（依負責人核准之方案 C ＋ 2026-12-16 補充需求「NPC 比玩家大 1.2 倍」與 PR #34 審查兩項建議）：
+  - `scenes/player.tscn`、`scripts/player.gd`、`scripts/combat/hit_numbers.gd`、`scripts/enemies/wild_enemy.gd`、`tools/capture_visual_evidence.gd`：將 `Camera2D.zoom`（場景與動態補建保底，補設 `cam.name = "Camera2D"`）、傷害數字 `DRAW_ZOOM`、怪物名牌 `LABEL_ZOOM` 與截圖工具預設鏡頭統一由 `2.4` 調為 `2.8`；不動 `HUD`、`SkyBackdrop`、玩家 `sprite_scale (0.84)`、AI 同伴（`bot_adventurer.gd`）、怪物與技能特效。
+  - `scripts/world.gd`（傳送點與審查補強）：主題傳送門 `scale = 1.30`、`position.y = -28`；水晶傳送門 `sky_crystal = 1.35`、`crystal_purple_lg = 1.45`、`position.y = -20`（脈動維持新基準 `±6%`）；精靈門與星環城底圖傳送門（`_add_hub_tag`）文字牌縮放 `0.60` 水平置中（`x = -60`），並依 `+6%` 脈動峰頂（主題門最高 `-68.0`、水晶門 `-61.5`）上移至 `y = -92`／`-86` 確保零遮蓋；補上 `click_area`（主題門 `Rect2(-60,-96,120,114)`、水晶門 `Rect2(-60,-90,120,112)`）與 `tag_rect`（`find_clickable_npc_at` 同時計入 `tag_rect` 中心距離並取最近命中，解決重疊搶點），碰撞盒維持 `24 × 20`。
+  - `scripts/world.gd`（全地圖站點 NPC 放大至玩家 `~1.2×` ≈ `72 px`）：
+    - 人形 NPC（`star_guide_npc`、`travel_npc`、5 位教官、`star_ring_stash_keeper`、`star_ring_supply_merchant`）：`scale = 1.45`、`position.y = -32`（實心高 `50–52 → 72.5–75.4 px` = `1.21–1.26×` 玩家）。
+    - `instructor_druid`（原實心較矮 `45 px`）：`scale = 1.60`、`position.y = -36`（`45 → 72.0 px` = `1.20×` 玩家）。
+    - 地下城／天空之城程式生成 `shop_npc`（原實心 `49 px`）：`scale = 1.47`、`position.y = -25`（`49 → 72.0 px` = `1.20×` 玩家）。
+    - 6 村攤位型補給商人 `village_*_merchant`（原實心 `55–68 px`）：`scale = 1.32`、`position.y = -31`（`72.6–89.8 px` = `1.21–1.50×` 玩家，寬 `89.8 px` 不壓鄰近傳送門）。
+    - 全部 NPC 頭頂標籤同步上移（故事／傳送 NPC `y=-94`、倉庫 `center.y=-82`、星環城商人 `y=-90`、村莊攤位商人 `y=-100`、地下城／天空城商人 `y=-86`）確保高於頭頂，全部補上 `click_area` 與 `tag_rect`，碰撞盒維持原狀（`24×17`／`24×20`）。
+  - `tools/play_camera_portal.cmd`：新增獨立存檔試玩啟動檔（預設進 `village_warrior`，支援 `--scene=...` 覆寫；未實際雙擊開啟）。
+  - `tools/verify_camera_portal_scale.gd`、`tools/run_all_checks.ps1`：更新並登記單支短測試。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `tools/run_all_checks.ps1 -Only verify_camera_portal_scale`：**476 checks, 0 failures**（exit=0），驗證 `Camera2D.zoom`、`DRAW_ZOOM`/`LABEL_ZOOM`、全地圖 11 場景傳送門縮放／脈動／`+6%` 峰頂標籤淨空／點擊區內外邊界、全地圖所有站點 NPC 實心高度（`72–75.4 px`，攤位 `72.6–89.8 px`）／腳底對齊／標籤高於頭頂／精靈與標籤點擊命中，以及玩家／AI 同伴／怪物／技能未誤改。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path main_project --quit`：Exit 0，專案載入無腳本解析或載入錯誤。
+- 回歸與存檔：存檔格式未改；玩家 `0.84`、AI 同伴、怪物、技能與 HUD 均維持不變。
+- 尚未驗證／風險：
+  - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未實際雙擊開啟 `tools/play_camera_portal.cmd`。
+  - 實機鏡頭距離感、NPC 與玩家同框視覺比例、村莊緊湊區淨空與傳送門／NPC 點擊手感留待負責人雙擊 `tools/play_camera_portal.cmd` 親自驗收。
+
+## 紀錄 LOG-049｜2026-12-12｜強化石掉落、強化交易與 `O` 鍛造介面（`ENH-001`～`ENH-003`、`DEC-343`）
 
 - 任務 ID：`ENH-001`（READY → `REVIEW`）、`ENH-002`、`ENH-003`（TODO → `REVIEW`）。負責人經另一工作階段轉達：「請接著做強化石掉落加鍛造介面」。本機最初做在 WP-005 分支上；12/14 依負責人核准，捨棄與 master（PR #16、#18）重複的持武器美術改動，從最新 master（`344bc08f`）重開分支後只重新套用本批改動（`hud.gd` 與 master 新增的除錯面板並存、`run_all_checks.ps1` 清單合併）。依相依順序拆三個子任務，各有獨立驗收。
 - 修改前狀況：掉率設定（`loot_config.json`）、費用函式（`SafeMath.enhance_cost`）、強化倍率與 `O` 熱鍵綁定已存在，但 ItemDB 沒有強化石、怪物不會掉、沒有強化交易，按 `O` 只顯示「PR-11 實裝面板」提示。另發現倍率是逐級迴圈（極大等級會卡住），且 +1000 以上每級加成會退回 5%。

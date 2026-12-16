@@ -110,7 +110,7 @@ func _run() -> void:
 	player._refresh_offhand_sprite()
 	world.spawn_loot("copper_sword", 1, player.global_position + Vector2(36, 8))
 	world.spawn_loot("scimitar", 1, player.global_position + Vector2(-36, 8))
-	_snap_prep_camera(cam, Vector2(2.4, 2.4))
+	_snap_prep_camera(cam, Vector2(2.8, 2.8))
 	hud._refresh_all()
 	await _snap("10_weapons_battle_axe_dungeon.png")
 

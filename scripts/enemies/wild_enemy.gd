@@ -14,7 +14,7 @@ const MOVE_FPS := 8.0
 const IDLE_FPS := 3.0
 const HIT_POSE_SEC := 0.2
 ## Names are drawn at the camera zoom and scaled back, so small Chinese text stays sharp.
-const LABEL_ZOOM := 2.4
+const LABEL_ZOOM := 2.8
 
 var monster_id := ""
 var monster_name := ""
