@@ -109,6 +109,7 @@ var opened_landmark_chests: Dictionary = {}
 var pending_chest_loot: Dictionary = {}
 
 var current_scene: String = SCENE_DUNGEON
+var _safe_zone_radius: float = 0.0
 var tutorial_completed := false
 
 ## Tall parts of a painted scene; each is shown only while the player stands behind it.
@@ -444,6 +445,7 @@ func load_scene(scene_id: String) -> bool:
 		return false
 	_build_layers()
 	current_scene = scene_id
+	_safe_zone_radius = get_safe_zone_radius(scene_id)
 	clear_scene()
 
 	explored.resize(MAP_W * MAP_H)
@@ -1664,8 +1666,16 @@ func find_bot_path(from_world: Vector2, to_world: Vector2) -> PackedVector2Array
 				return path
 	return PackedVector2Array()
 
-func is_sky_safe_cell(cell: Vector2i) -> bool:
-	return current_scene == SCENE_SKY_CITY and cell.distance_squared_to(CORE_TILE) < 81
+## Safe zone (DEC-344): no monster spawns, walks or chases inside the central plaza
+## of a scene that has both monsters and NPCs. Radius comes from world_config.json.
+func get_safe_zone_radius(scene_id: String = current_scene) -> float:
+	var zones: Variant = GameConfig.get_section("world").get("safe_zones", {})
+	if not (zones is Dictionary) or not (zones as Dictionary).has(scene_id):
+		return 0.0
+	return float(((zones as Dictionary)[scene_id] as Dictionary).get("radius_tiles", 0.0))
+
+func is_safe_cell(cell: Vector2i) -> bool:
+	return _safe_zone_radius > 0.0 and float(cell.distance_squared_to(CORE_TILE)) < _safe_zone_radius * _safe_zone_radius
 
 func get_bot_spawn_cells(count: int, safe_only: bool = false) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []

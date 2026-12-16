@@ -171,7 +171,7 @@ func _physics_process(delta: float) -> void:
 		_knock_vel = Vector2.ZERO
 	velocity = desired + _knock_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 600.0 * delta)
-	if _in_sky_sanctuary(global_position + velocity * delta):
+	if _in_safe_zone(global_position + velocity * delta):
 		velocity = Vector2.ZERO
 		_wander_timer = 0.0
 	move_and_slide()
@@ -271,7 +271,7 @@ func hostile_actors() -> Array[Node2D]:
 	var out: Array[Node2D] = []
 	for group: String in ["player", "bots", "player_summons"]:
 		for actor: Node in get_tree().get_nodes_in_group(group):
-			if actor is Node2D and _is_alive(actor) and not _in_sky_sanctuary((actor as Node2D).global_position):
+			if actor is Node2D and _is_alive(actor) and not _in_safe_zone((actor as Node2D).global_position):
 				out.append(actor)
 	return out
 

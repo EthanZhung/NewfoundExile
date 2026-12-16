@@ -512,3 +512,8 @@
 - **目標**：將負責人核准的男女 8 方向忍者手里劍投擲動作匯入並接上 `SK-NIN-03`（`E` 連鎖手里劍），維持第 4 格於 0.08 秒離手，其他招式與職業不動。
 - **主要異動檔案**：新增 `assets/characters/v2/ninja/{male,female}_dagger_shuriken/`（96 張 110×99 PNG 與 `sprite_frames.tres`）、`tools/verify_ninja_shuriken_art.gd`、`tools/play_ninja_shuriken.cmd`；修改 `data/config/weapon_hold_styles.json`、`data/config/skills_config.json`、`scripts/skills/skill_executor.gd`、`scripts/player.gd`、`tools/run_all_checks.ps1`、`tools/verify_warrior_strikes.gd`。
 - **驗證結果**：依審查修正後執行 `verify_ninja_shuriken_art.gd`（19/19）與 `verify_warrior_strikes.gd`（181/181）皆通過，Godot 專案載入無腳本錯誤；其餘舊測試與實機畫面未驗證，由負責人試玩。詳見 PROGRESS_LOG LOG-046，規則見 DEC-340。
+
+### 2026-12-16 — SAFE-001：有怪物的地方不放 NPC
+- **目標**：依負責人新規則，天空之城改為純城鎮（不出怪、無 BOSS）；地下城中央保留 NPC 並設 9 格安全區，怪物不生成、不進入、不追擊；天空史萊姆王搬到地下城深處。
+- **主要異動檔案**：`data/config/world_config.json`、`scripts/core/game_config.gd`、`scripts/world.gd`、`scripts/world_registry.gd`、`scripts/main.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/enemies/wild_enemy.gd`、`wild_boss.gd`、`scripts/bot_adventurer.gd`；新增 `tools/verify_safe_zones.gd`，並更新 5 支既有測試的場景假設。
+- **驗證**：`verify_safe_zones.gd` 21/21；全套 37 支中 34 支全過，其餘 3 支在 master 上同樣失敗。詳見 PROGRESS_LOG LOG-050，規則見 DEC-344。

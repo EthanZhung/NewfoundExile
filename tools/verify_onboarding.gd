@@ -281,7 +281,7 @@ func _check_villages() -> void:
 			_check(world.try_interact_prop(dungeon_gate, player) and game._is_transitioning, "Village-to-dungeon portal goes through fade")
 			await _wait_for_transition()
 			_check(world.current_scene == Registry.SCENE_DUNGEON and game.active_bots.size() == 5
-				and world.enemy_container.get_child_count() > 0 and world.boss_container.get_child_count() == 1,
+				and world.enemy_container.get_child_count() > 0 and world.boss_container.get_child_count() == 2,
 				"Adventure map still spawns bots, mobs and boss")
 		else:
 			_check(world.try_interact_prop(return_gate, player) and game._is_transitioning, "Origin portal goes through fade: " + scene_id)
@@ -306,7 +306,9 @@ func _check_saves() -> void:
 			_open_game()
 			_check(world.current_scene == scene_id and game.tutorial_completed and player.gold == gold and player.get_item_count("slime_gel") == 2,
 				"Legacy v%d %s keeps scene, gold, bag and completed default" % [version, scene_id])
-			_check(game.active_bots.size() == 5 and world.boss_container.get_child_count() == 1,
+			# Two slime kings in the dungeon; Sky City is a town without a boss (DEC-344).
+			var bosses_expected := 2 if scene_id == Registry.SCENE_DUNGEON else 0
+			_check(game.active_bots.size() == 5 and world.boss_container.get_child_count() == bosses_expected,
 				"Legacy v%d %s still spawns party candidates and boss" % [version, scene_id])
 	var pr02_gold := 77
 	player.gold = pr02_gold

@@ -157,7 +157,7 @@ func _jump_to(point: Vector2) -> void:
 	var from := global_position
 	for i in range(11):
 		var p := point.lerp(from, i * 0.1)
-		if not _in_sky_sanctuary(p) and not test_move(Transform2D(0.0, p), Vector2.ZERO):
+		if not _in_safe_zone(p) and not test_move(Transform2D(0.0, p), Vector2.ZERO):
 			global_position = p
 			reset_physics_interpolation()
 			return

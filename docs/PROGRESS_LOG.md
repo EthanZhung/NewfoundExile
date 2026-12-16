@@ -951,3 +951,23 @@ Git commit 或差異位置（如有）：
 - 尚未驗證／風險：
   - 依負責人指示，未開遊戲試玩、未截圖、未跑全套舊測試，亦未實際雙擊開啟 `tools/play_camera_portal.cmd`。
   - 實機鏡頭距離感、NPC 與玩家同框視覺比例、村莊緊湊區淨空與傳送門／NPC 點擊手感留待負責人雙擊 `tools/play_camera_portal.cmd` 親自驗收。
+
+## 紀錄 LOG-050｜2026-12-16｜有怪物的地方不放 NPC：天空之城改純城鎮、地下城中央安全區（`SAFE-001`、`DEC-344`）
+
+- 任務 ID：`SAFE-001`（新增 → `REVIEW`），分支 `claude/safe-zone-sky-town`。負責人指示「現在開始有怪物的地方不能有 NPC」，並決定：天空之城改純城鎮、城鎮中央設安全區、地下城中央設安全區、天空史萊姆王搬到地下城深處。
+- 修改前狀況：地下城與天空之城中央都有商人與旅行 NPC，同時會出怪。只有天空之城有寫死的 9 格聖域（`is_sky_safe_cell`）；地下城沒有安全區，`verify_input_bindings` 把史萊姆放在地下城商人旁 1 格，PR #34 放大 NPC 後玩家追怪途中會誤開商店視窗。
+- 實作摘要：
+  - `data/config/world_config.json`：新增 `safe_zones.dungeon.radius_tiles = 9` 與 `dungeon_population`（內圈綠史萊姆 28、外圈 24、同時上限 52、兩隻史萊姆王 `dungeon_king`／`sky_king`、至少相隔 12 格）；`game_config.gd` 補驗證與內建預設。
+  - `scripts/world.gd`：`is_sky_safe_cell` 改為通用 `is_safe_cell`，半徑於 `load_scene` 時由設定檔讀入（`get_safe_zone_radius`）。`slime.gd`、`slime_king.gd`、`wild_enemy.gd`、`wild_boss.gd`、`bot_adventurer.gd` 的既有聖域邏輯（不進入、不鎖定區內目標、召喚小怪避開）改用新函式，因此地下城一併適用。
+  - `scripts/world_registry.gd`：天空之城 `has_enemies`、`has_boss` 改為 `false`（保留 AI 冒險者，可組隊、不打怪）。
+  - `scripts/main.gd`：地下城生怪與補怪改讀 `dungeon_population` 並排除安全區；BOSS 生成改為依設定逐一放置兩隻史萊姆王於深處並保持距離；城鎮不派冒險者打怪；移除天空之城專用的生怪分支。
+- 測試修正（場景假設改變）：
+  - 新增 `tools/verify_safe_zones.gd`（已加入 `run_all_checks.ps1`）：設定讀取、天空之城無怪無 BOSS且保留兩位 NPC、地下城生怪與補怪都在區外、兩王都在地下城深處且相隔足夠、史萊姆不走進安全區也不追區內玩家、地下城兩位 NPC 都在區內。
+  - `verify_input_bindings`：左鍵點敵測試改在安全區外的空地進行（同時修好 PR #34 後在 master 上失敗的這一項）。
+  - `verify_bots`：天空之城改檢查無怪、不派冒險者打怪；地下城中央的冒險者戰鬥機制測試段落暫時關閉安全區（安全區行為由新測試涵蓋）。
+  - `verify_base_regression`、`verify_onboarding`、`verify_wild_monsters`：地下城 BOSS 數改為兩隻史萊姆王（加野外 BOSS 為三隻）、怪物上限 52；天空之城改檢查無 BOSS。
+- 驗證結果（雲端 Linux，Godot 4.7.2 headless）：
+  - `verify_safe_zones` 21/21（連跑 3 次）、`verify_bots` 83/83（連跑 5 次）、`verify_input_bindings` 53/53（連跑 3 次）。
+  - 全套 37 支：34 支 0 失敗；3 支有失敗，但在未改動的 master 上同樣失敗，與本批無關——`verify_basic_attacks` 3 項（槍兵出手時間點、忍者影分身跟打次數）、`verify_warrior_whirlwind` 1 項（橫掃數值）、`verify_login_flow` 進世界耗時 636 ms 超過 600 ms 門檻（雲端容器較慢）。`verify_warrior_flame_sweep` 本次通過（先前一輪有 1 項時好時壞）。
+- 回歸與存檔：存檔格式未變。舊存檔停在天空之城者照常載入，只是不再出怪；地下城存檔照常載入。
+- 尚未驗證／風險：未於 Windows 實機試玩；地下城同時多一隻史萊姆王與約 10 隻史萊姆，難度與密度需試玩確認；安全區半徑 9 格是否剛好蓋住中央聖所需目視確認；未截圖。

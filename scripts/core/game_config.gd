@@ -347,6 +347,25 @@ func _validate_world(data: Dictionary) -> Array[String]:
 		var drop_rate: Variant = (atlas as Dictionary).get("drop_rate", null)
 		if not _SafeMath.is_finite_number(drop_rate) or float(drop_rate) <= 0.0 or float(drop_rate) > 1.0:
 			errors.append("world.atlas_dungeon.drop_rate must be in (0.0, 1.0]")
+	var zones: Variant = data.get("safe_zones", {})
+	if not (zones is Dictionary):
+		errors.append("world.safe_zones must be an object")
+	else:
+		for scene_id: String in zones:
+			var zone: Variant = zones[scene_id]
+			var radius: Variant = (zone as Dictionary).get("radius_tiles", null) if zone is Dictionary else null
+			if not _SafeMath.is_finite_number(radius) or float(radius) <= 0.0:
+				errors.append("world.safe_zones.%s.radius_tiles must be > 0" % scene_id)
+	var pop: Variant = data.get("dungeon_population", null)
+	if not (pop is Dictionary):
+		errors.append("world.dungeon_population must be an object")
+	else:
+		for key: String in ["inner_green", "outer", "max_alive", "boss_min_separation_tiles"]:
+			var n: Variant = (pop as Dictionary).get(key, null)
+			if not _SafeMath.is_finite_number(n) or float(n) < 0.0:
+				errors.append("world.dungeon_population.%s must be >= 0" % key)
+		if not ((pop as Dictionary).get("bosses", null) is Array):
+			errors.append("world.dungeon_population.bosses must be an array")
 	return errors
 
 func _validate_loot(data: Dictionary) -> Array[String]:
@@ -461,6 +480,9 @@ func _default_domain(domain: String) -> Dictionary:
 			return {
 				"regions": regions,
 				"atlas_dungeon": {"drop_rate": 0.02},
+				"safe_zones": {"dungeon": {"radius_tiles": 9}},
+				"dungeon_population": {"inner_green": 28, "outer": 24, "max_alive": 52,
+					"bosses": ["dungeon_king", "sky_king"], "boss_min_separation_tiles": 12},
 			}
 		"loot":
 			return {
