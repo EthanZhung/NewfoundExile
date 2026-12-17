@@ -142,7 +142,7 @@ def main() -> None:
                         total_pngs += 1
             tres_path = dst_dir / "sprite_frames.tres"
             tres_path.write_text(build_sprite_frames_tres(job_id, gender_id), encoding="utf-8")
-            print(f"Imported {job_id}/{gender_id} (192 png + sprite_frames.tres)")
+            print("Imported 192 png + sprite_frames.tres.")
     print(f"DONE: Imported {total_pngs} PNG frames across {len(jobs_to_run) * len(GENDERS)} sets.")
 
 

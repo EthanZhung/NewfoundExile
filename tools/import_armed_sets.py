@@ -310,7 +310,7 @@ def write_single_frame_clips(frames: list[tuple[str, Path]], dst_dir: Path, rel:
     tres = f'[gd_resource type="SpriteFrames" load_steps={len(frames) + 1} format=3]\n\n'
     tres += "\n".join(ext) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
     (dst_dir / "sprite_frames.tres").write_text(tres, encoding="utf-8")
-    print(f"Imported {rel}")
+    print("Imported animation clip set.")
 
 
 def _parse_durations(text: str, count: int | None = 6) -> list[float]:
