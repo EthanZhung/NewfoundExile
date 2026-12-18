@@ -51,12 +51,16 @@ var _basic_hit: DelayedHit = null
 ## Clock of the lancer's own body clip (DEC-347). It runs past the hit, so it keeps its own clock
 ## instead of the combo, charge or channel that started it.
 var _body_clock: DelayedHit = null
+## Length of the physics step being run.
+var _step_delta: float = 0.0
 ## Ninja skill between its cast and the end of its recovery, see _begin_combo().
 var _combo: Dictionary = {}
 ## Shadow blows on their way, and shurikens in the air. Both belong to the caster, so whatever
 ## interrupts a strike takes them back too.
 var _shadow_hits: Array[DelayedHit] = []
 var _shurikens: Array = []
+## Lancer tornadoes still up: they belong to the caster and end with its death (DEC-347).
+var _tornadoes: Array = []
 ## skill_id -> Array of summon nodes (WeakRef)
 var _summons: Dictionary = {}
 ## Ring under the player while the shadow buff is up (respawned after a scene change).
@@ -385,14 +389,19 @@ func _clip_dir(dir: Vector2) -> String:
 func _play_clip_art(skill_id: String, d: String, follow: bool, with_ghost: bool) -> Node2D:
 	return _play_clip_layers(skill_id, d, follow, with_ghost).back()
 
-## [afterimages,] background of the polished art in direction `d`, centred on the body.
-func _play_clip_layers(skill_id: String, d: String, follow: bool, with_ghost: bool) -> Array:
+## [afterimages,] background of the polished art in direction `d`, centred on the body, `from`
+## seconds into their clips.
+func _play_clip_layers(skill_id: String, d: String, follow: bool, with_ghost: bool, from: float = 0.0) -> Array:
 	var centre := (player.get("_sprite") as Node2D).position
 	var opts := {"follow": player, "offset": centre} if follow else {}
 	var out: Array = []
 	if with_ghost:
 		out.append(_play_ghost(skill_id, d, follow))
 	out.append(play_body_art(skill_id, "back", "back_" + d, player.global_position + centre, opts))
+	if from > 0.0:
+		for art: Variant in out:
+			if is_instance_valid(art):
+				art.call("play_from", from)
 	return out
 
 ## Afterimages of the polished art in direction `d`, on the body.
@@ -410,12 +419,16 @@ static func _pin_on(art: Variant, feet: Vector2) -> void:
 	if is_instance_valid(art):
 		art.call("pin", feet + Vector2(0, -12) - art.call("art_centre"))
 
-## The lancer's own 4-direction body clip toward `dir` (DEC-347), on a fresh clock.
-func _play_body_clip(skill: Dictionary, dir: Vector2) -> void:
+## The lancer's own 4-direction body clip toward `dir` (DEC-347), on a fresh clock `from` seconds in.
+func _play_body_clip(skill: Dictionary, dir: Vector2, from: float = 0.0) -> void:
 	var keys: Array = SkillDataScript.get_mech(skill, "body_clip_frames", [])
+	var sec := SkillDataScript.get_mech_float(skill, "body_clip_sec", 0.0)
 	_body_clock = DelayedHit.start(0.0, Callable())
-	player.call("play_skill_frames", dir, SkillDataScript.get_mech_float(skill, "body_clip_sec", 0.0), keys, _body_clock,
-		str(SkillDataScript.get_mech(skill, "body_clip", "")), keys, true)
+	_body_clock.t = from
+	player.call("play_skill_frames", dir, sec, keys, _body_clock, str(SkillDataScript.get_mech(skill, "body_clip", "")), keys, true)
+	# The clock ends the clip. The player's own swing timer also counts this step down, so it gets
+	# that step back and never ends a clip started mid-step early.
+	player.set("_swing_timer", sec + _step_delta)
 
 ## Ends the body clip of a charge or hold that stopped early, with its layers.
 func _stop_body_clip(layers: Array) -> void:
@@ -436,11 +449,11 @@ func _lancer_polish(skill: Dictionary, dirs: Array) -> bool:
 ## Hits every enemy on the line once. With the polished art the strike layer `art` moves onto the
 ## nearest enemy the hit landed on (diagonal aims too) and each of them gets its own hit flash; a
 ## miss leaves `art` on the body, along the facing. Returns the number of landed hits.
-func _strike_line(skill: Dictionary, origin: Vector2, dir: Vector2, length: float, width: float, kb_force: float, polished: bool, art: Variant) -> int:
+func _strike_line(skill: Dictionary, origin: Vector2, dir: Vector2, length: float, width: float, kb_force: float, extra: Dictionary, polished: bool, art: Variant) -> int:
 	var landed: Array[Vector2] = []
 	for e: Node2D in enemies_in_line(origin, dir, length, width):
 		var away := e.global_position - origin
-		if _landed(hit(e, float(skill["damage_mult"]), {}, away.normalized() if away.length() > 1.0 else Vector2.ZERO, kb_force)):
+		if _landed(hit(e, float(skill["damage_mult"]), extra, away.normalized() if away.length() > 1.0 else Vector2.ZERO, kb_force)):
 			landed.append(e.global_position)
 	if polished and not landed.is_empty():
 		landed.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(origin) < b.distance_squared_to(origin))
@@ -927,7 +940,7 @@ func _land_line(_index: int) -> void:
 	var dir: Vector2 = _combo["dir"]
 	var origin := player.global_position
 	var polished := bool(_combo["art"])
-	var landed := _strike_line(skill, origin, dir, length, width, 260.0, polished, _combo.get("slash"))
+	var landed := _strike_line(skill, origin, dir, length, width, 260.0, _combo["attack"], polished, _combo.get("slash"))
 	if not polished and play_art(str(skill["id"]), "once", origin + Vector2(0, -12), {"size": length, "dir": dir}) == null:
 		flash_line(origin + Vector2(0, -12), origin + Vector2(0, -12) + dir * length, _combo["col"], width * 0.5)
 	player.emit_signal("status_message", "【%s】貫穿命中 %d 次！" % [str(skill.get("name", "")), landed])
@@ -1211,13 +1224,27 @@ func _raise_tornado(_index: int) -> void:
 		"on_tick": _tornado_tick.bind(skill, polished),
 	})
 	var r := float(fx.get("radius"))
+	var arts: Array = []
 	if polished:
 		# The column is drawn like a body standing in it, so it is centred where a body centre would be.
 		var centre := (player.get("_sprite") as Node2D).position
-		fx.set("strength", _strength(play_body_art(sid, "back", "back_" + _clip_dir(dir), fx.position + centre, {"follow": fx, "offset": centre, "loop": true})))
+		arts.append(play_body_art(sid, "back", "back_" + _clip_dir(dir), fx.position + centre, {"follow": fx, "offset": centre, "loop": true}))
 	else:
-		play_art(sid, "once", fx.position, {"size": r, "follow": fx})
-		fx.set("strength", _strength(play_art(sid, "loop", fx.position, {"size": r, "follow": fx, "loop": true})))
+		arts.append(play_art(sid, "once", fx.position, {"size": r, "follow": fx}))
+		arts.append(play_art(sid, "loop", fx.position, {"size": r, "follow": fx, "loop": true}))
+	fx.set("strength", _strength(arts.back()))
+	_tornadoes = _tornadoes.filter(func(t: Array) -> bool: return is_instance_valid(t[0]))
+	_tornadoes.append([fx] + arts)
+
+## Ends every tornado of this caster now, with its art: no more seeking, hits or hit flashes.
+func _stop_tornadoes() -> void:
+	for t: Array in _tornadoes:
+		if is_instance_valid(t[0]):
+			t[0].call("_finish")
+		for art: Variant in t.slice(1):
+			if is_instance_valid(art):
+				(art as Node).queue_free()
+	_tornadoes.clear()
 
 func _tornado_tick(pos: Vector2, skill: Dictionary, polished: bool) -> void:
 	if not is_instance_valid(player):
@@ -1258,8 +1285,9 @@ func _begin_round() -> void:
 			_channel["dir"] = aim_direction(aim)
 	if bool(_channel["polished"]):
 		var dir: Vector2 = _channel["dir"]
-		_channel["layers"] = _play_clip_layers(str(skill["id"]), _clip_dir(dir), true, true)
-		_play_body_clip(skill, dir)
+		var into := float(_channel["timer"])
+		_channel["layers"] = _play_clip_layers(str(skill["id"]), _clip_dir(dir), true, true, into)
+		_play_body_clip(skill, dir, into)
 
 func _channel_stab() -> void:
 	var skill: Dictionary = _channel["skill"]
@@ -1268,7 +1296,7 @@ func _channel_stab() -> void:
 	var width := float(skill.get("radius_px", 24.0)) * 2.0
 	var origin := player.global_position
 	var polished := bool(_channel["polished"])
-	_strike_line(skill, origin, dir, length, width, 120.0, polished, (_channel["layers"] as Array).back() if polished else null)
+	_strike_line(skill, origin, dir, length, width, 120.0, {}, polished, (_channel["layers"] as Array).back() if polished else null)
 	if _channel.is_empty(): # a kill that changed the scene ended the hold
 		return
 	if not polished:
@@ -1719,6 +1747,7 @@ func _update_shadow_art() -> void:
 		_shadow_fx = null
 
 func physics_tick(delta: float, hold_pressed: bool) -> void:
+	_step_delta = delta
 	if shadow_left > 0.0:
 		shadow_left = maxf(0.0, shadow_left - delta)
 		shadow_age += delta
@@ -1768,7 +1797,7 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 			elif float(_channel["timer"]) >= interval - TIME_EPS:
 				_channel["timer"] = float(_channel["timer"]) - interval
 				_channel["struck"] = false
-				_begin_round()
+				_begin_round() # body and art start at the round's own time, the step's overshoot included
 			else:
 				break
 
@@ -1843,6 +1872,7 @@ func interrupt(reason: String) -> void:
 		dismiss_all_summons()
 	if reason in ["death", "reset"]:
 		shadow_left = 0.0
+		_stop_tornadoes()
 
 func reset() -> void:
 	interrupt("reset")

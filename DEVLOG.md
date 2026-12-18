@@ -62,7 +62,8 @@
 ### 2026-12-18（民國 115-12-18）— WP-012 槍騎兵四招美化版接入（`SK-LAN-01`～`04`、`DEC-347`）
 - **目標**：把負責人核准的槍騎兵四招美化版（動作與方向特效）接進遊戲，做法比照忍者 `WP-011`，共用匯入工具與退回判斷；數值、冷卻、範圍不動，不做人物位移。
 - **主要異動**：`tools/import_skill_polish_vfx.py`（由忍者版改為通用）、`assets/characters/v2/lancer/*_spear_{pierce,overlord,tornado,rush}/`、`assets/vfx/skills/sk_lan_0*`、`data/config/{skill_vfx_lancer_clips,skill_vfx,skills_config,weapon_hold_styles}.json`、`scripts/skills/{skill_executor,skill_vfx}.gd`、`scripts/player.gd`、`tools/verify_lancer_skills_polish.gd` 等；每次施放判斷一次新版是否齊全，整套新版或整套舊版，並帶到龍捲風 20 次與槍連擊每一輪。
-- **驗證結果**：`verify_lancer_skills_polish.gd` 104/104、`verify_engine_skills` 210/210、`verify_skill_vfx` 19/19、`verify_ninja_skills_polish` 31/31、`verify_ninja_skills` 26/26，headless 載入無腳本錯誤；截圖在 `tools/evidence/lancer_skills_polish/`。全套舊測試未跑，待負責人試玩。
+- **審查修正**：死亡時停止龍捲風與風柱；`R` 每輪身體與圖層跟著該輪實際時間（60 Hz 不錯格）；`Q` 用按下時的攻擊快照。
+- **驗證結果**：`verify_lancer_skills_polish.gd` 110/110、`verify_engine_skills` 210/210、`verify_skill_vfx` 19/19、`verify_ninja_skills_polish` 31/31、`verify_ninja_skills` 26/26，headless 載入無腳本錯誤；截圖在 `tools/evidence/lancer_skills_polish/`。全套舊測試未跑，待負責人試玩。
 
 ### 2026-12-16（民國 115-12-16）— WP-011 忍者四招美化版接入（`SK-NIN-01`～`04`、`DEC-346`）
 - **目標**：把負責人核准的忍者四招美化版（新動作與方向特效）接進遊戲，並修正雙重打擊打斜向敵人時火花畫在面向直線上的問題；數值、冷卻、範圍不動。

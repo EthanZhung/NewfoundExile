@@ -40,6 +40,7 @@ var evasion: int = 0
 var invincible := false
 var hits: Array[int] = []
 var hit_at: Array[float] = []
+var crits: Array[bool] = []
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 0
@@ -48,6 +49,7 @@ func get_combat_stats(_lv: int = -1) -> Dictionary:
 	return {"level": 1, "defense": 0, "evasion": evasion, "crit_resist": 0.0, "hp": hp, "invincible": invincible}
 func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node = null) -> void:
 	hits.append(amount)
+	crits.append(_crit)
 	hit_at.append(float(get_meta("now", 0.0)))
 	hp = maxi(0, hp - amount)
 """
@@ -57,6 +59,8 @@ var world: Node2D
 var player: CharacterBody2D
 var dummy_script: GDScript
 var _now := 0.0
+## Step of _tick_to(): DT, or 1/60 s for the R rounds that do not divide evenly.
+var _dt := DT
 var _checks := 0
 var _failures := 0
 ## Every SkillVfx seen since the last _setup(): instance id -> [skill, entry, clip, position, sec].
@@ -109,9 +113,9 @@ func _record() -> void:
 func _tick_to(sec: float) -> void:
 	while _now < sec - 0.0001:
 		await physics_frame
-		_now += DT
+		_now += _dt
 		_record() # before the step, so a hit in this step is stamped with its own time
-		player._physics_process(DT)
+		player._physics_process(_dt)
 		_record()
 
 func _setup(gender: String) -> void:
@@ -226,6 +230,8 @@ func _run() -> void:
 		await _test_w(g)
 		await _test_e(g)
 		await _test_r(g)
+		await _test_r_at_60hz(g)
+	await _test_q_snapshot()
 	await _test_multi_target()
 	await _test_tornado_cleanup()
 	await _test_fallbacks()
@@ -599,17 +605,25 @@ func _test_tornado_cleanup() -> void:
 	_check(not bool(player.call("has_skill_clip", "tornado", "e")) and _live_arts("SK-LAN-03", "back").size() == 1 and (tornadoes.call() as Array).size() == 1 and hits == 5 and flashes == 5,
 		"E: switching to a sword mid-tornado keeps one column and the cast's look on every hit (%d hits, %d flashes)" % [hits, flashes])
 
-	_setup("male")
-	t = _dummy(Vector2(80, 0))
-	_cast("e", t.global_position)
-	await _tick_to(1.0)
-	player.call("take_damage", player.hp + 999999, Vector2.ZERO, null)
-	await _tick_to(2.0)
-	var cols_dead := _live_arts("SK-LAN-03", "back").size()
-	_leave_map()
-	await _tick_to(2.05)
-	var left: Array = (tornadoes.call() as Array) + _live_arts("SK-LAN-03", "back") + _live_arts("SK-LAN-03", "hit")
-	_check(bool(player.get("_is_dead")) and cols_dead <= 1 and left.is_empty(), "E: the player dying leaves at most the one column, a scene change then frees tornado and art (%d left)" % left.size())
+	# Death without a scene change: the caster's tornado, its art and its hits end with it. Hits land
+	# at 0.6 and 1.1 s; the player dies at 1.0 s and the check runs past 1.1 and 1.6 s.
+	for sword: bool in [false, true]:
+		_setup("male")
+		if sword:
+			player.slots[1] = {"id": "copper_sword", "count": 1}
+			player.call("select_slot", 1)
+		t = _dummy(Vector2(80, 0))
+		_cast("e", t.global_position)
+		await _tick_to(1.0)
+		var hits_before := (t.get("hits") as Array).size()
+		var seen_before := _seen.size()
+		player.call("take_damage", player.hp + 999999, Vector2.ZERO, null)
+		await _tick_to(1.7)
+		var drawn_after: Array = _seen.values().slice(seen_before)
+		var left: Array = (tornadoes.call() as Array) + _live_arts("SK-LAN-03", "back") + _live_arts("SK-LAN-03", "once") + _live_arts("SK-LAN-03", "loop")
+		_check(bool(player.get("_is_dead")) and hits_before == 1 and (t.get("hits") as Array).size() == 1 and drawn_after.is_empty() and left.is_empty(),
+			"E (%s look): dying stops the tornado, its column and its hits on the spot, no scene change needed (hits %d -> %d, new art %s, %d left)" % [
+				"old" if sword else "new", hits_before, (t.get("hits") as Array).size(), str(drawn_after), left.size()])
 
 	_setup("female")
 	t = _dummy(Vector2(80, 0))
@@ -617,8 +631,89 @@ func _test_tornado_cleanup() -> void:
 	await _tick_to(0.05) # before the column rises
 	_leave_map()
 	await _tick_to(0.5)
-	left = (tornadoes.call() as Array) + _live_arts("SK-LAN-03", "back")
+	var left: Array = (tornadoes.call() as Array) + _live_arts("SK-LAN-03", "back")
 	_check(left.is_empty(), "E: a scene change before the column rises cancels it (%d left)" % left.size())
+
+## R at 60 Hz: 1/60 s does not divide the 180 ms round, so every round starts with some overshoot.
+## Body frame, art and stab must all follow the same time within the round, for 6 rounds, and a
+## release in the middle of a round stops all of it.
+func _test_r_at_60hz(g: String) -> void:
+	_dt = 1.0 / 60.0
+	Engine.time_scale = 1.0
+	var keys: Array = SkillData.get_skill("SK-LAN-04")["mechanics"]["body_clip_frames"]
+	_setup(g)
+	var target := _dummy(Vector2(90, 0))
+	player.skill_hold_override = true
+	_cast("r", target.global_position)
+	var sprite: AnimatedSprite2D = player.get("_sprite")
+	var log: Array = []
+	var known: Dictionary = {}
+	for art: Node in _live_arts("SK-LAN-04", "back") + _live_arts("SK-LAN-04", "ghost"): # round 1, from the cast
+		known[art.get_instance_id()] = true
+		if float(art.get("_t")) != 0.0:
+			log.append("round 1 %s starts at %.4f" % [str(art.get("entry_name")), float(art.get("_t"))])
+	var hits := 0
+	var rounds := 1
+	var last_timer := 0.0
+	while _now < 1.15 - 0.0001: # 6 full rounds plus the stab of the 7th
+		await _tick_to(_now + _dt)
+		var ch: Dictionary = player.skill_executor.get("_channel")
+		if ch.is_empty():
+			log.append("%.3f: hold ended" % _now)
+			break
+		var into := float(ch["timer"])
+		if into < last_timer:
+			rounds += 1
+		last_timer = into
+		var want := int(player.call("keyed_frame", keys, into))
+		if String(sprite.animation) != "rush_e" or sprite.frame != want:
+			log.append("%.3f (round %d at %.3f): body %s/%d, want rush_e/%d" % [_now, rounds, into, String(sprite.animation), sprite.frame, want])
+		for art: Node in _live_arts("SK-LAN-04", "back") + _live_arts("SK-LAN-04", "ghost"):
+			if not known.has(art.get_instance_id()):
+				known[art.get_instance_id()] = true
+				if absf(float(art.get("_t")) - into) > 0.0001:
+					log.append("%.3f: %s starts at %.4f, the round is at %.4f" % [_now, str(art.get("entry_name")), float(art.get("_t")), into])
+		var n := (target.get("hits") as Array).size()
+		if n != hits:
+			if n != hits + 1 or into < 0.06 - 0.0001 or into >= 0.06 + _dt - 0.0001 or sprite.frame != 3:
+				log.append("%.3f: stab %d at round time %.4f on frame %d" % [_now, n, into, sprite.frame])
+			hits = n
+	_check(log.is_empty() and rounds >= 6 and hits == 7 and known.size() == 2 * rounds,
+		"%s R at 60 Hz: %d rounds, %d stabs, each stab on rush frame 4 as the round reaches 60 ms, body and art on the round's own time (bad: %s)" % [g, rounds, hits, str(log.slice(0, 4))])
+
+	# Released 30 ms into the 4th round, before its stab.
+	_setup(g)
+	target = _dummy(Vector2(90, 0))
+	player.skill_hold_override = true
+	_cast("r", target.global_position)
+	await _tick_to(0.57)
+	player.skill_hold_override = false
+	await _tick_to(0.6)
+	var stopped := _live_arts("SK-LAN-04", "back").is_empty() and _live_arts("SK-LAN-04", "ghost").is_empty() and not String(sprite.animation).begins_with("rush")
+	await _tick_to(1.0)
+	_check(stopped and (target.get("hits") as Array).size() == 3 and _arts("SK-LAN-04", "hit").size() == 3,
+		"%s R at 60 Hz: released mid-round, the body and art stop at once and no stab follows (%d stabs)" % [g, (target.get("hits") as Array).size()])
+	_dt = DT
+	Engine.time_scale = DT * Engine.physics_ticks_per_second
+
+## Q uses the stats of the key press: attack raised tenfold at 50 ms, before the thrust lands at
+## 120 ms, does not change its damage.
+func _test_q_snapshot() -> void:
+	var dealt: Array = []
+	for boost: bool in [false, true]:
+		_setup("male")
+		player.computed_stats["crit_rate"] = 0.0
+		var t := _dummy(Vector2(90, 0))
+		_cast("q", t.global_position)
+		await _tick_to(0.05)
+		if boost:
+			for k: String in player.computed_stats.keys():
+				if k.contains("atk") or k.contains("attack"):
+					player.computed_stats[k] = float(player.computed_stats[k]) * 10.0
+		await _tick_to(0.2)
+		dealt.append((t.get("hits") as Array).duplicate())
+	_check(dealt[0].size() == 1 and dealt[1].size() == 1 and int(dealt[1][0]) < int(dealt[0][0]) * 1.5,
+		"Q: the thrust at 120 ms uses the stats of the key press (plain %s, attack x10 at 50 ms %s)" % [str(dealt[0]), str(dealt[1])])
 
 func _leave_map() -> void:
 	game.call("switch_scene", "village_ninja" if str(world.get("current_scene")) == "village_warrior" else "village_warrior")
