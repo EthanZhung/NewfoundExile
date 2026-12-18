@@ -1001,10 +1001,7 @@ func on_scene_changing() -> void:
 	enemy_slow_timer = 0.0
 	if skill_executor != null:
 		skill_executor.interrupt("scene_change")
-	_swing_timer = 0.0
-	_swing_uses_body_attack = false
-	_swing_arc_spawned = false
-	_end_skill_swing()
+	stop_skill_swing()
 
 func deal_skill_tick_damage(enemy: Node, mult: float, _kind: String = "", _skill_id: String = "") -> void:
 	if skill_executor != null and enemy is Node2D:
@@ -1177,6 +1174,13 @@ func _skill_clip_frame_at(anim: String, t: float) -> int:
 ## True from the start of a wind-up skill, held spin or melee basic attack to the end of its swing.
 func is_skill_swinging() -> bool:
 	return (skill_executor != null and skill_executor.is_spinning()) or _skill_swing_hit >= 0.0 and _swing_timer > 0.0
+
+## Ends the body swing of a skill now (a charge or hold stopped before its motion finished).
+func stop_skill_swing() -> void:
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	_end_skill_swing()
 
 func _end_skill_swing() -> void:
 	if _skill_swing_hit >= 0.0:

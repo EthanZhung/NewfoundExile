@@ -684,6 +684,7 @@ func _test_q_skills() -> void:
 	var l_side := _dummy(_dir * 80.0 + _perp * 70.0)
 	var l_back := _dummy(-_dir * 60.0)
 	_check(_cast("q", _dir * 120.0), "SK-LAN-01 突刺 casts")
+	await _wait(0.15) # the thrust lands 120 ms into the motion (DEC-347)
 	_check(_events(l_near).size() == 1 and _events(l_tip).size() == 1 and _events(l_side).is_empty() and _events(l_back).is_empty(),
 		"突刺 pierces every enemy on the 130 px line only (near %d, tip %d, side %d, back %d)" % [_events(l_near).size(), _events(l_tip).size(), _events(l_side).size(), _events(l_back).size()])
 	_check(is_equal_approx(_cd_total("SK-LAN-01"), 2.5), "突刺 cooldown 2.5 s")

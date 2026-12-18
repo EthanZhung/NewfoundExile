@@ -11,7 +11,8 @@ extends Node2D
 
 const CLIPS_PATH := "res://data/config/skill_vfx_clips.json"
 const LAYERED_CLIPS_PATH := "res://data/config/skill_vfx_layered_clips.json"
-const NINJA_CLIPS_PATH := "res://data/config/skill_vfx_ninja_clips.json"
+## Polished per-direction art (tools/import_skill_polish_vfx.py): ninja DEC-346, lancer DEC-347.
+const POLISH_CLIPS_PATHS: Array[String] = ["res://data/config/skill_vfx_ninja_clips.json", "res://data/config/skill_vfx_lancer_clips.json"]
 const LAYOUT_PATH := "res://data/config/skill_vfx.json"
 const SHEET_DIR := "res://assets/vfx/skills/"
 const FADE_SEC := 0.25
@@ -73,9 +74,10 @@ static func _ensure_loaded() -> void:
 	var layered: Dictionary = layered_file.get("clips", {})
 	for sid: String in layered: # tools/import_layered_vfx.py
 		(_clips.get_or_add(sid, {}) as Dictionary).merge(layered[sid], true)
-	var ninja: Dictionary = _read_json(NINJA_CLIPS_PATH).get("clips", {})
-	for sid: String in ninja: # tools/import_ninja_skill_vfx.py
-		(_clips.get_or_add(sid, {}) as Dictionary).merge(ninja[sid], true)
+	for path: String in POLISH_CLIPS_PATHS:
+		var polish: Dictionary = _read_json(path).get("clips", {})
+		for sid: String in polish:
+			(_clips.get_or_add(sid, {}) as Dictionary).merge(polish[sid], true)
 	_layout = _read_json(LAYOUT_PATH)
 
 static func is_enabled() -> bool:
