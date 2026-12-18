@@ -378,7 +378,13 @@
       "mechanics": {
         "shape": "line_pierce",
         "length_px": 130.0,
-        "width_px": 44.0
+        "width_px": 44.0,
+        "hit_times_sec": [0.12],
+        "recover_sec": 0.12,
+        "body_clip": "pierce",
+        "body_clip_4dir": true,
+        "body_clip_frames": [[0.0, 0], [0.04, 1], [0.08, 2], [0.12, 3], [0.18, 4], [0.24, 5]],
+        "body_clip_sec": 0.3
       }
     },
     "SK-LAN-02": {
@@ -409,7 +415,11 @@
         "shape": "charged_single_target",
         "auto_charge": true,
         "lock_movement_while_charging": true,
-        "interrupt_refunds_cooldown": true
+        "interrupt_refunds_cooldown": true,
+        "body_clip": "overlord",
+        "body_clip_4dir": true,
+        "body_clip_frames": [[0.0, 0], [0.1, 1], [0.25, 2], [1.0, 3], [1.08, 4], [1.14, 5]],
+        "body_clip_sec": 1.2
       }
     },
     "SK-LAN-03": {
@@ -440,7 +450,13 @@
         "shape": "homing_tornado",
         "seek_radius_px": 300.0,
         "damage_radius_px": 64.0,
-        "total_ticks": 20
+        "total_ticks": 20,
+        "hit_times_sec": [0.1],
+        "recover_sec": 0.1,
+        "body_clip": "tornado",
+        "body_clip_4dir": true,
+        "body_clip_frames": [[0.0, 0], [0.05, 1], [0.1, 2], [0.28, 3], [0.32, 4], [0.36, 5]],
+        "body_clip_sec": 0.4
       }
     },
     "SK-LAN-04": {
@@ -472,7 +488,12 @@
         "length_px": 120.0,
         "stop_on_release": true,
         "stop_on_death": true,
-        "stop_on_scene_change": true
+        "stop_on_scene_change": true,
+        "hit_times_sec": [0.06],
+        "body_clip": "rush",
+        "body_clip_4dir": true,
+        "body_clip_frames": [[0.0, 0], [0.02, 1], [0.04, 2], [0.06, 3], [0.1, 4], [0.14, 5]],
+        "body_clip_sec": 0.18
       }
     },
     "SK-MEC-01": {

@@ -48,6 +48,9 @@ var _strike: Dictionary = {}
 ## Basic melee attack that has not landed yet. Separate from `_strike`: a skill cast right after the
 ## swing must not swallow it.
 var _basic_hit: DelayedHit = null
+## Clock of the lancer's own body clip (DEC-347). It runs past the hit, so it keeps its own clock
+## instead of the combo, charge or channel that started it.
+var _body_clock: DelayedHit = null
 ## Ninja skill between its cast and the end of its recovery, see _begin_combo().
 var _combo: Dictionary = {}
 ## Shadow blows on their way, and shurikens in the air. Both belong to the caster, so whatever
@@ -380,15 +383,71 @@ func _clip_dir(dir: Vector2) -> String:
 
 ## Background (and afterimages) of the polished art in direction `d`, centred on the body.
 func _play_clip_art(skill_id: String, d: String, follow: bool, with_ghost: bool) -> Node2D:
+	return _play_clip_layers(skill_id, d, follow, with_ghost).back()
+
+## [afterimages,] background of the polished art in direction `d`, centred on the body.
+func _play_clip_layers(skill_id: String, d: String, follow: bool, with_ghost: bool) -> Array:
 	var centre := (player.get("_sprite") as Node2D).position
 	var opts := {"follow": player, "offset": centre} if follow else {}
+	var out: Array = []
 	if with_ghost:
-		play_body_art(skill_id, "ghost", "ghost_%s_%s" % [str(player.get("gender")), d], player.global_position + centre, opts)
-	return play_body_art(skill_id, "back", "back_" + d, player.global_position + centre, opts)
+		out.append(_play_ghost(skill_id, d, follow))
+	out.append(play_body_art(skill_id, "back", "back_" + d, player.global_position + centre, opts))
+	return out
 
-## Hit flash of the polished art on the enemy, wherever it stands (DEC-346). Null when missing.
-func _play_hit_art(skill_id: String, target: Node2D) -> Node2D:
-	return play_body_art(skill_id, "hit", "hit", target.global_position + Vector2(0, -12))
+## Afterimages of the polished art in direction `d`, on the body.
+func _play_ghost(skill_id: String, d: String, follow: bool = true) -> Node2D:
+	var centre := (player.get("_sprite") as Node2D).position
+	var opts := {"follow": player, "offset": centre} if follow else {}
+	return play_body_art(skill_id, "ghost", "ghost_%s_%s" % [str(player.get("gender")), d], player.global_position + centre, opts)
+
+## Hit flash of the polished art on an enemy standing at `feet` (DEC-346). Null when missing.
+func _play_hit_art(skill_id: String, feet: Vector2) -> Node2D:
+	return play_body_art(skill_id, "hit", "hit", feet + Vector2(0, -12))
+
+## Moves the strike layer `art` of a polished cast onto the enemy at `feet`: the art centre on its chest.
+static func _pin_on(art: Variant, feet: Vector2) -> void:
+	if is_instance_valid(art):
+		art.call("pin", feet + Vector2(0, -12) - art.call("art_centre"))
+
+## The lancer's own 4-direction body clip toward `dir` (DEC-347), on a fresh clock.
+func _play_body_clip(skill: Dictionary, dir: Vector2) -> void:
+	var keys: Array = SkillDataScript.get_mech(skill, "body_clip_frames", [])
+	_body_clock = DelayedHit.start(0.0, Callable())
+	player.call("play_skill_frames", dir, SkillDataScript.get_mech_float(skill, "body_clip_sec", 0.0), keys, _body_clock,
+		str(SkillDataScript.get_mech(skill, "body_clip", "")), keys, true)
+
+## Ends the body clip of a charge or hold that stopped early, with its layers.
+func _stop_body_clip(layers: Array) -> void:
+	for art: Variant in layers:
+		if is_instance_valid(art):
+			(art as Node).queue_free()
+	_body_clock = null
+	player.call("stop_skill_swing")
+
+## True when the lancer's polished art (DEC-347) has the body clip, background, afterimages and hit
+## flash of `skill` in every direction of `dirs`.
+func _lancer_polish(skill: Dictionary, dirs: Array) -> bool:
+	for d: String in dirs:
+		if not has_polish(str(skill["id"]), str(SkillDataScript.get_mech(skill, "body_clip", "")), d, ["back", "ghost", "hit"]):
+			return false
+	return true
+
+## Hits every enemy on the line once. With the polished art the strike layer `art` moves onto the
+## nearest enemy the hit landed on (diagonal aims too) and each of them gets its own hit flash; a
+## miss leaves `art` on the body, along the facing. Returns the number of landed hits.
+func _strike_line(skill: Dictionary, origin: Vector2, dir: Vector2, length: float, width: float, kb_force: float, polished: bool, art: Variant) -> int:
+	var landed: Array[Vector2] = []
+	for e: Node2D in enemies_in_line(origin, dir, length, width):
+		var away := e.global_position - origin
+		if _landed(hit(e, float(skill["damage_mult"]), {}, away.normalized() if away.length() > 1.0 else Vector2.ZERO, kb_force)):
+			landed.append(e.global_position)
+	if polished and not landed.is_empty():
+		landed.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(origin) < b.distance_squared_to(origin))
+		_pin_on(art, landed[0])
+		for feet: Vector2 in landed:
+			_play_hit_art(str(skill["id"]), feet)
+	return landed.size()
 
 ## Art stretched from one fighter to another, at chest height.
 func _span_art(skill_id: String, entry: String, from: Vector2, to: Vector2) -> Node2D:
@@ -762,7 +821,7 @@ func _land_stab(index: int) -> void:
 	player.call("with_shadow_echo", str(skill.get("slot", "")), func() -> void:
 		res.merge(hit(target, float(skill["damage_mult"]), _combo["attack"], dir, 160.0)))
 	if polished and _landed(res):
-		_play_hit_art(sid, target)
+		_play_hit_art(sid, target.global_position)
 
 ## Shadow blow that lands `delay` seconds from now, even if the buff runs out before.
 func queue_shadow_hit(delay: float, land: Callable) -> void:
@@ -818,7 +877,7 @@ func _shuriken_touch(target: Node2D, pos: Vector2, state: Dictionary, from: Vect
 	ids.append(target.get_instance_id())
 	if _landed(hit(target, float(skill["damage_mult"]), state["attack"], (pos - from).normalized(), 160.0)):
 		if bool(state["polished"]):
-			_play_hit_art(str(skill["id"]), target)
+			_play_hit_art(str(skill["id"]), target.global_position)
 		else:
 			play_art(str(skill["id"]), "impact", pos + Vector2(0, -12), {"dir": pos - from})
 	if int(state["bounces_left"]) <= 0 or ids.size() >= int(SkillDataScript.get_mech_float(skill, "max_distinct_targets", 2.0)):
@@ -846,16 +905,32 @@ func _cast_single_target(skill: Dictionary, aim_world: Vector2, col: Color) -> D
 	_pose(dir, 1.4)
 	return {"ok": true, "hits": landed, "target": target, "message": _announce(skill, col, "造成 %d 段命中！" % landed)}
 
+## Lancer Q 突刺: the line pierces at mechanics.hit_times_sec[0] (DEC-347). The polished look
+## (body clip, streamlines, afterimages, hit flashes) or the old one is chosen once at the cast.
 func _cast_line(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+	var dir := aim_direction(aim_world)
+	var polished := _lancer_polish(skill, [_clip_dir(dir)])
+	_begin_combo(skill, null, dir, _land_line)
+	_combo["art"] = polished
+	_combo["col"] = col
+	if polished:
+		_combo["slash"] = _play_clip_art(str(skill["id"]), _clip_dir(dir), true, true)
+		_play_body_clip(skill, dir)
+	else:
+		_pose(dir, 1.3)
+	return {"ok": true, "message": _announce(skill, col, "！")}
+
+func _land_line(_index: int) -> void:
+	var skill: Dictionary = _combo["skill"]
 	var length := SkillDataScript.get_mech_float(skill, "length_px", float(skill.get("range_px", 120.0)))
 	var width := SkillDataScript.get_mech_float(skill, "width_px", float(skill.get("radius_px", 22.0)) * 2.0)
-	var dir := aim_direction(aim_world)
+	var dir: Vector2 = _combo["dir"]
 	var origin := player.global_position
-	var landed := hit_all(enemies_in_line(origin, dir, length, width), float(skill["damage_mult"]), int(skill.get("hits", 1)), {}, origin, 260.0)
-	if play_art(str(skill["id"]), "once", origin + Vector2(0, -12), {"size": length, "dir": dir}) == null:
-		flash_line(origin + Vector2(0, -12), origin + Vector2(0, -12) + dir * length, col, width * 0.5)
-	_pose(dir, 1.3)
-	return {"ok": true, "hits": landed, "message": _announce(skill, col, "貫穿命中 %d 次！" % landed)}
+	var polished := bool(_combo["art"])
+	var landed := _strike_line(skill, origin, dir, length, width, 260.0, polished, _combo.get("slash"))
+	if not polished and play_art(str(skill["id"]), "once", origin + Vector2(0, -12), {"size": length, "dir": dir}) == null:
+		flash_line(origin + Vector2(0, -12), origin + Vector2(0, -12) + dir * length, _combo["col"], width * 0.5)
+	player.emit_signal("status_message", "【%s】貫穿命中 %d 次！" % [str(skill.get("name", "")), landed])
 
 # ---------------------------------------------------------------------------------------------
 # Warrior E: leap slam
@@ -1035,7 +1110,7 @@ func _land_blink(_index: int) -> void:
 	if bool(skill.get("guaranteed_crit", true)):
 		attack["guaranteed_crit"] = true
 	if _landed(hit(target, float(skill["damage_mult"]), attack, dir, 200.0)) and polished:
-		_play_hit_art(str(skill["id"]), target)
+		_play_hit_art(str(skill["id"]), target.global_position)
 
 # ---------------------------------------------------------------------------------------------
 # Lancer W: auto-charged single strike (always crits, interrupt refunds)
@@ -1046,15 +1121,21 @@ func _cast_charge(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictiona
 	if target == null:
 		return _no_target(skill)
 	var dir := (target.global_position - player.global_position).normalized()
-	_charge = {"skill": skill, "target": weakref(target), "dir": dir, "t": 0.0, "col": col}
+	var polished := _lancer_polish(skill, [_clip_dir(dir)])
+	_charge = {"skill": skill, "target": weakref(target), "dir": dir, "t": 0.0, "col": col, "polished": polished}
 	caster.call("begin_busy", str(skill["id"]), "charging")
 	if player.has_method("_face_dir"):
 		player.call("_face_dir", dir)
 	var charge_sec := maxf(0.1, float(skill.get("charge_sec", 1.0)))
-	var art := play_art(str(skill["id"]), "charge", player.global_position + Vector2(0, -18), {"fit": charge_sec})
-	_charge["art"] = art
-	if art == null:
-		flash_ring(player.global_position, 30.0, col, charge_sec)
+	if polished:
+		# DEC-347: the gold glow gathers on the body for the charge, then bursts toward the target.
+		_charge["layers"] = _play_clip_layers(str(skill["id"]), _clip_dir(dir), true, true)
+		_play_body_clip(skill, dir)
+	else:
+		var art := play_art(str(skill["id"]), "charge", player.global_position + Vector2(0, -18), {"fit": charge_sec})
+		_charge["layers"] = [art]
+		if art == null:
+			flash_ring(player.global_position, 30.0, col, charge_sec)
 	player.call("_float_message", "%s 集氣…" % str(skill.get("name", "")), col, 16)
 	return {"ok": true, "deferred_commit": true, "target": target, "message": "【%s】集氣中（%.1f 秒，期間無法移動）" % [str(skill.get("name", "")), float(skill.get("charge_sec", 1.0))]}
 
@@ -1070,16 +1151,23 @@ func _release_charge() -> void:
 	if target == null:
 		target = pick_target(player.global_position + (ch["dir"] as Vector2) * rng, rng)
 	var col: Color = ch["col"]
+	var polished := bool(ch["polished"])
 	if target == null:
 		player.emit_signal("status_message", "【%s】揮空了！" % str(skill.get("name", "")))
-		_pose(ch["dir"], 1.3)
+		if not polished:
+			_pose(ch["dir"], 1.3)
 		return
 	var dir := (target.global_position - player.global_position).normalized()
 	var hit_pos := target.global_position
 	var res := hit(target, float(skill["damage_mult"]), {"guaranteed_crit": bool(skill.get("guaranteed_crit", true))}, dir, 300.0)
-	if _span_art(str(skill["id"]), "strike", player.global_position, hit_pos) == null:
-		flash_line(player.global_position + Vector2(0, -12), hit_pos + Vector2(0, -12), col, 12.0, 0.22)
-	_pose(dir, 1.4)
+	if polished:
+		if _landed(res):
+			_pin_on((ch["layers"] as Array).back(), hit_pos)
+			_play_hit_art(str(skill["id"]), hit_pos)
+	else:
+		if _span_art(str(skill["id"]), "strike", player.global_position, hit_pos) == null:
+			flash_line(player.global_position + Vector2(0, -12), hit_pos + Vector2(0, -12), col, 12.0, 0.22)
+		_pose(dir, 1.4)
 	player.call("_float_message", "%s!" % str(skill.get("name", "")), col, 18)
 	player.emit_signal("status_message", "【%s】造成 %d 點傷害！" % [str(skill.get("name", "")), int(res.get("total_damage", 0))])
 
@@ -1087,62 +1175,106 @@ func _release_charge() -> void:
 # Lancer E: homing tornado
 # ---------------------------------------------------------------------------------------------
 
+## The tornado rises at mechanics.hit_times_sec[0] of the cast (DEC-347). The polished look (body
+## clip, afterimages, wind column, a hit flash per enemy and tick) or the old one is chosen once at
+## the cast and kept by every tick.
 func _cast_tornado(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
 	var dir := aim_direction(aim_world)
+	var polished := _lancer_polish(skill, [_clip_dir(dir)])
+	_begin_combo(skill, null, dir, _raise_tornado)
+	_combo["art"] = polished
+	_combo["col"] = col
+	if polished:
+		_play_ghost(str(skill["id"]), _clip_dir(dir))
+		_play_body_clip(skill, dir)
+	else:
+		_pose(dir, 1.2)
 	var interval := float(skill.get("tick_interval_sec", 0.5))
+	return {"ok": true, "message": _announce(skill, col, "（%d 秒、每 %.1f 秒結算一次）" % [int(round(_tornado_ticks(skill) * interval)), interval])}
+
+static func _tornado_ticks(skill: Dictionary) -> int:
 	var ticks := int(SkillDataScript.get_mech_float(skill, "total_ticks", 0.0))
-	if ticks <= 0:
-		ticks = maxi(1, int(round(float(skill.get("duration_sec", 10.0)) / interval)))
+	return ticks if ticks > 0 else maxi(1, int(round(float(skill.get("duration_sec", 10.0)) / float(skill.get("tick_interval_sec", 0.5)))))
+
+func _raise_tornado(_index: int) -> void:
+	var skill: Dictionary = _combo["skill"]
+	var sid := str(skill["id"])
+	var dir: Vector2 = _combo["dir"]
+	var polished := bool(_combo["art"])
 	var fx := spawn_effect("tornado", player.global_position + dir * 36.0, {
-		"color": col,
+		"color": _combo["col"],
 		"radius": SkillDataScript.get_mech_float(skill, "damage_radius_px", float(skill.get("radius_px", 64.0))),
 		"seek_radius": SkillDataScript.get_mech_float(skill, "seek_radius_px", float(skill.get("range_px", 300.0))),
 		"speed": SkillDataScript.rt_float("tornado_move_speed_px_s", 150.0),
-		"interval": interval,
-		"ticks": ticks,
-		"on_tick": _tornado_tick.bind(skill),
+		"interval": float(skill.get("tick_interval_sec", 0.5)),
+		"ticks": _tornado_ticks(skill),
+		"on_tick": _tornado_tick.bind(skill, polished),
 	})
 	var r := float(fx.get("radius"))
-	play_art(str(skill["id"]), "once", fx.position, {"size": r, "follow": fx})
-	fx.set("strength", _strength(play_art(str(skill["id"]), "loop", fx.position, {"size": r, "follow": fx, "loop": true})))
-	_pose(dir, 1.2)
-	return {"ok": true, "effect": fx, "message": _announce(skill, col, "（%d 秒、每 %.1f 秒結算一次）" % [int(round(ticks * interval)), interval])}
+	if polished:
+		# The column is drawn like a body standing in it, so it is centred where a body centre would be.
+		var centre := (player.get("_sprite") as Node2D).position
+		fx.set("strength", _strength(play_body_art(sid, "back", "back_" + _clip_dir(dir), fx.position + centre, {"follow": fx, "offset": centre, "loop": true})))
+	else:
+		play_art(sid, "once", fx.position, {"size": r, "follow": fx})
+		fx.set("strength", _strength(play_art(sid, "loop", fx.position, {"size": r, "follow": fx, "loop": true})))
 
-func _tornado_tick(pos: Vector2, skill: Dictionary) -> void:
+func _tornado_tick(pos: Vector2, skill: Dictionary, polished: bool) -> void:
 	if not is_instance_valid(player):
 		return
 	var r := SkillDataScript.get_mech_float(skill, "damage_radius_px", float(skill.get("radius_px", 64.0)))
 	var mult := float(skill.get("dot_mult_per_tick", 0.0))
 	if mult <= 0.0:
 		mult = float(skill.get("damage_mult", 0.5))
-	hit_all(enemies_in_circle(pos, r), mult, 1, {}, pos, 90.0)
+	for e: Node2D in enemies_in_circle(pos, r):
+		var away := e.global_position - pos
+		if _landed(hit(e, mult, {}, away.normalized() if away.length() > 1.0 else Vector2.ZERO, 90.0)) and polished:
+			_play_hit_art(str(skill["id"]), e.global_position)
 
 # ---------------------------------------------------------------------------------------------
 # Lancer R: hold-to-channel thrusts (cooldown starts on release)
 # ---------------------------------------------------------------------------------------------
 
+## Every round of tick_interval_sec stabs once, mechanics.hit_times_sec[0] into the round (DEC-347).
+## The aim may turn between rounds, so the polished look needs its art in all four directions; it
+## is chosen once at the cast and kept by every round.
 func _cast_channel(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
 	var dir := aim_direction(aim_world)
-	_channel = {"skill": skill, "dir": dir, "t": 0.0, "timer": 0.0, "col": col, "stabs": 0}
+	_channel = {"skill": skill, "dir": dir, "t": 0.0, "timer": 0.0, "struck": false, "col": col, "stabs": 0,
+		"polished": _lancer_polish(skill, ["e", "w", "n", "s"]), "layers": []}
 	caster.call("begin_busy", str(skill["id"]), "channeling")
-	_channel_stab()
+	_begin_round()
 	return {"ok": true, "message": _announce(skill, col, "按住持續刺擊，放開停止")}
+
+static func _round_hit_sec(skill: Dictionary) -> float:
+	var times: Array = SkillDataScript.get_mech(skill, "hit_times_sec", [0.0])
+	return clampf(float(times[0]) if not times.is_empty() else 0.0, 0.0, float(skill.get("tick_interval_sec", 0.18)))
+
+func _begin_round() -> void:
+	var skill: Dictionary = _channel["skill"]
+	if player.has_method("get_skill_aim_point"):
+		var aim: Vector2 = player.call("get_skill_aim_point")
+		if aim != Vector2.INF:
+			_channel["dir"] = aim_direction(aim)
+	if bool(_channel["polished"]):
+		var dir: Vector2 = _channel["dir"]
+		_channel["layers"] = _play_clip_layers(str(skill["id"]), _clip_dir(dir), true, true)
+		_play_body_clip(skill, dir)
 
 func _channel_stab() -> void:
 	var skill: Dictionary = _channel["skill"]
 	var dir: Vector2 = _channel["dir"]
-	if player.has_method("get_skill_aim_point"):
-		var aim: Vector2 = player.call("get_skill_aim_point")
-		if aim != Vector2.INF:
-			dir = aim_direction(aim)
-			_channel["dir"] = dir
 	var length := SkillDataScript.get_mech_float(skill, "length_px", float(skill.get("range_px", 120.0)))
 	var width := float(skill.get("radius_px", 24.0)) * 2.0
 	var origin := player.global_position
-	hit_all(enemies_in_line(origin, dir, length, width), float(skill["damage_mult"]), 1, {}, origin, 120.0)
-	if play_art(str(skill["id"]), "loop", origin + Vector2(0, -12), {"size": length, "dir": dir}) == null:
-		flash_line(origin + Vector2(0, -12), origin + Vector2(0, -12) + dir * length, _channel["col"], 7.0, 0.12)
-	_pose(dir, 2.0)
+	var polished := bool(_channel["polished"])
+	_strike_line(skill, origin, dir, length, width, 120.0, polished, (_channel["layers"] as Array).back() if polished else null)
+	if _channel.is_empty(): # a kill that changed the scene ended the hold
+		return
+	if not polished:
+		if play_art(str(skill["id"]), "loop", origin + Vector2(0, -12), {"size": length, "dir": dir}) == null:
+			flash_line(origin + Vector2(0, -12), origin + Vector2(0, -12) + dir * length, _channel["col"], 7.0, 0.12)
+		_pose(dir, 2.0)
 	_channel["stabs"] = int(_channel["stabs"]) + 1
 
 func stop_channel(reason: String = "release") -> void:
@@ -1153,6 +1285,8 @@ func stop_channel(reason: String = "release") -> void:
 		_stop_spin(reason)
 		return
 	var stabs := int(_channel["stabs"])
+	if bool(_channel["polished"]):
+		_stop_body_clip(_channel["layers"]) # the streaks and the body stop with the key
 	_channel = {}
 	caster.call("end_busy")
 	caster.call("resolve_pending", skill, "release")
@@ -1592,6 +1726,8 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 	_tick_shadow_hits(delta) # first, so a blow queued in this step waits its full delay
 	if _basic_hit != null:
 		_basic_hit.tick(delta) # keeps counting after the hit: the body swing follows this clock
+	if _body_clock != null:
+		_body_clock.tick(delta)
 	if not _strike.is_empty():
 		_tick_strike(delta)
 	if not _combo.is_empty():
@@ -1624,9 +1760,17 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 			return
 		_channel["timer"] = float(_channel["timer"]) + delta
 		var interval := maxf(0.02, float(sk2.get("tick_interval_sec", 0.18)))
-		while float(_channel["timer"]) >= interval and not _channel.is_empty():
-			_channel["timer"] = float(_channel["timer"]) - interval
-			_channel_stab()
+		var hit_at := _round_hit_sec(sk2)
+		while not _channel.is_empty():
+			if not bool(_channel["struck"]) and float(_channel["timer"]) >= hit_at - TIME_EPS:
+				_channel["struck"] = true
+				_channel_stab()
+			elif float(_channel["timer"]) >= interval - TIME_EPS:
+				_channel["timer"] = float(_channel["timer"]) - interval
+				_channel["struck"] = false
+				_begin_round()
+			else:
+				break
 
 ## True while the shadow buff is up and it echoes `slot` ("basic", "Q", ...).
 func shadow_echoes(slot: String) -> bool:
@@ -1679,9 +1823,12 @@ func interrupt(reason: String) -> void:
 	_drop_spin_end()
 	if not _charge.is_empty():
 		var sk: Dictionary = _charge["skill"]
-		var art: Variant = _charge.get("art")
-		if is_instance_valid(art):
-			(art as Node).queue_free()
+		if bool(_charge["polished"]):
+			_stop_body_clip(_charge["layers"])
+		else:
+			for art: Variant in _charge["layers"]:
+				if is_instance_valid(art):
+					(art as Node).queue_free()
 		_charge = {}
 		caster.call("cancel_charge", sk)
 		if is_instance_valid(player):

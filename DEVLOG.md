@@ -48,6 +48,7 @@
 | **SK-WAR-FLAME-01 — 劍士 270° 火焰橫掃（`SK-WAR-02`）** | 角度 135°→270°、半徑 125→145 px、全程 420 ms 共用時鐘（170 ms F3 命中）；匯入男女四向 48 格與 320×320 火焰 6 格圖集，禁用左向 Y 鏡射保持全方向順時針；新增試玩檔 `tools/play_warrior_sweep.cmd` | REVIEW |
 | **CAM-PORTAL-01 — 全地圖鏡頭縮放（`2.4→2.8`）、傳送點放大與 NPC 放大至玩家 1.2×** | 方案 C＋補充需求：全地圖 `Camera2D.zoom` 統一由 `2.4` 調至 `2.8`（同步 `DRAW_ZOOM`/`LABEL_ZOOM`）；主題傳送門 `1.30×`、水晶傳送門 `1.35×`／`1.45×`，標籤 `0.60×` 置中且上移清出 `+6%` 脈動頂端間距、補上 `click_area` 與 `tag_rect` 精準點選；全地圖站點 NPC 放大至玩家實心高度約 `1.2×`（`72–75 px`，攤位商人 `73–90 px`）並同步腳底、頭頂標籤與點擊區、不動同伴與怪物；新增 `tools/play_camera_portal.cmd` 與 `verify_camera_portal_scale.gd`（476/476 PASS） | REVIEW |
 | **WP-010 — 忍者雙重打擊四向專用動作（`SK-NIN-01`）** | 匯入男女 4 向 × 8 格（64 格），`Q` 改播新動作（30/30/50/40/70/40/20/20 ms），第 3、6 格命中，斜向取最近 4 方位，紫刃對準出刀方向 | REVIEW |
+| **WP-012 — 槍騎兵四招美化版接入（`SK-LAN-01`～`04`）** | `Q` 青藍雙流線、`W` 冠形金光、`E` 綠色風柱、`R` 紅色速度線，四招專用動作與男女殘影，命中光點畫在敵人身上，只用東西南北 | REVIEW |
 | **WP-011 — 忍者四招美化版接入（`SK-NIN-01`～`04`）** | `Q` 紫斬後景、`W` 分身騰空動作與影霧殘影、`E` 冰藍飛行拖尾、`R` 撐地落地動作與金紅疾光殘影，命中光點畫在敵人身上，四招只用東西南北 | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
@@ -57,6 +58,11 @@
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-18（民國 115-12-18）— WP-012 槍騎兵四招美化版接入（`SK-LAN-01`～`04`、`DEC-347`）
+- **目標**：把負責人核准的槍騎兵四招美化版（動作與方向特效）接進遊戲，做法比照忍者 `WP-011`，共用匯入工具與退回判斷；數值、冷卻、範圍不動，不做人物位移。
+- **主要異動**：`tools/import_skill_polish_vfx.py`（由忍者版改為通用）、`assets/characters/v2/lancer/*_spear_{pierce,overlord,tornado,rush}/`、`assets/vfx/skills/sk_lan_0*`、`data/config/{skill_vfx_lancer_clips,skill_vfx,skills_config,weapon_hold_styles}.json`、`scripts/skills/{skill_executor,skill_vfx}.gd`、`scripts/player.gd`、`tools/verify_lancer_skills_polish.gd` 等；每次施放判斷一次新版是否齊全，整套新版或整套舊版，並帶到龍捲風 20 次與槍連擊每一輪。
+- **驗證結果**：`verify_lancer_skills_polish.gd` 104/104、`verify_engine_skills` 210/210、`verify_skill_vfx` 19/19、`verify_ninja_skills_polish` 31/31、`verify_ninja_skills` 26/26，headless 載入無腳本錯誤；截圖在 `tools/evidence/lancer_skills_polish/`。全套舊測試未跑，待負責人試玩。
 
 ### 2026-12-16（民國 115-12-16）— WP-011 忍者四招美化版接入（`SK-NIN-01`～`04`、`DEC-346`）
 - **目標**：把負責人核准的忍者四招美化版（新動作與方向特效）接進遊戲，並修正雙重打擊打斜向敵人時火花畫在面向直線上的問題；數值、冷卻、範圍不動。
