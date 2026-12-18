@@ -2,11 +2,13 @@ extends SceneTree
 
 ## Verifies the approved 4-direction ninja 雙重打擊 art (SK-NIN-01, DEC-344): male & female, e/w/n/s,
 ## 8 frames of 30/30/50/40/70/40/20/20 ms, stabs on frames 3 and 6 (0.06 s / 0.22 s), diagonal aims
-## play the nearest of the 4 directions and the feet stay put. The polished art (DEC-346) draws
+## play the nearest of the 4 directions; the feet only step in along the aim, by the motion's dashes
+## (MOTION-1, DEC-348), and the sprite offset and scale stay put. The polished art (DEC-346) draws
 ## back_<dir> on the body and puts each stab's hit flash on the enemy, also a diagonal one.
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillData = preload("res://scripts/skills/skill_data.gd")
+const SkillMotion = preload("res://scripts/skills/skill_motion.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 
@@ -40,6 +42,8 @@ var world: Node2D
 var player: CharacterBody2D
 var dummy_script: GDScript
 var _now := 0.0
+## Where the player stood before the last manual step: followers moved to it on the engine's tick.
+var _followed := Vector2.ZERO
 var _checks := 0
 var _failures := 0
 
@@ -69,6 +73,7 @@ func _cleanup() -> void:
 func _tick_to(sec: float) -> void:
 	while _now < sec - 0.0001:
 		await physics_frame
+		_followed = player.global_position
 		player._physics_process(DT)
 		_now += DT
 
@@ -241,6 +246,7 @@ func _test_runtime() -> void:
 			var target := _dummy(aim * 50.0)
 			var sprite: AnimatedSprite2D = player.get("_sprite")
 			var feet := player.global_position
+			var step := SkillMotion.forward_dash_px(SkillData.get_skill("SK-NIN-01"))
 			var look := [sprite.position, sprite.offset, sprite.scale]
 			var want := "doublestrike_" + str(AIMS[deg])
 			var log := []
@@ -254,11 +260,12 @@ func _test_runtime() -> void:
 				var want_hits := 0 if _now < 0.06 else (1 if _now < 0.22 else 2)
 				if String(sprite.animation) != want or sprite.frame != int(p[1]) or n != want_hits:
 					log.append("%.3f:%s/%d hits %d" % [_now, String(sprite.animation), sprite.frame, n])
-				if player.global_position != feet or [sprite.position, sprite.offset, sprite.scale] != look:
+				var moved := player.global_position - feet
+				if moved.length() > step + 0.01 or absf(moved.cross(aim)) > 0.01 or moved.dot(aim) < 0.0 or [sprite.position, sprite.offset, sprite.scale] != look:
 					log.append("%.3f moved" % _now)
 				for c: Node2D in _arts():
-					if not arts.has(c.get_instance_id()): # where it appeared
-						arts[c.get_instance_id()] = [str(c.get("entry_name")), str(c.get("_clip_id")), c.global_position]
+					if not arts.has(c.get_instance_id()): # where it appeared, and where the player was then
+						arts[c.get_instance_id()] = [str(c.get("entry_name")), str(c.get("_clip_id")), c.global_position, _followed]
 			var flashes := 0
 			var backs := 0
 			for art: Array in arts.values():
@@ -269,8 +276,8 @@ func _test_runtime() -> void:
 							log.append("hit flash off the enemy (%s)" % str(art[2] - target.global_position))
 					"back":
 						backs += 1
-						if art[1] != "back_" + str(AIMS[deg]) or art[2].distance_to(feet + sprite.position) > 0.5:
-							log.append("%s at %s" % [art[1], str(art[2] - feet)])
+						if art[1] != "back_" + str(AIMS[deg]) or art[2].distance_to(art[3] + sprite.position) > 0.5:
+							log.append("%s at %s" % [art[1], str(art[2] - art[3])])
 					_:
 						log.append("old %s art" % art[0])
 			if flashes != 2 or backs != 1:
@@ -280,7 +287,7 @@ func _test_runtime() -> void:
 				log.append("ends on %s" % String(sprite.animation))
 			if not log.is_empty():
 				bad.append("%d deg: %s" % [deg, ", ".join(log)])
-		_check(bad.is_empty(), "%s: Q plays doublestrike_<nearest of e/w/n/s> on time for 12 aims, stabs at 0.06/0.22 s, feet and scale fixed, back_<dir> on the body, both hit flashes on the enemy (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: Q plays doublestrike_<nearest of e/w/n/s> on time for 12 aims, stabs at 0.06/0.22 s, feet step in only along the aim, scale fixed, back_<dir> on the body, both hit flashes on the enemy (bad: %s)" % [g, str(bad)])
 
 func _test_shadow() -> void:
 	_setup("male")
