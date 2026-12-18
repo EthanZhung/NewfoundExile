@@ -1019,3 +1019,25 @@ Git commit 或差異位置（如有）：
   - 實機截圖（Forward+，`capture_ninja_skills_polish.gd`）：男女 × `Q` 東、`Q` 斜 45°（72 px，紫斬與光點在怪物身上）、`W` 南（分身出手）、`E` 北（離手）、`R` 西（撐地），存於 `tools/evidence/ninja_skills_polish/`（`sheet.png` 為總表）。
 - 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_skills_polish.cmd`；新姿勢髮型衣飾細微差異的連播觀感、特效疊在怪物上的層次與實機手感留待負責人試玩；非匕首武器的忍者只播舊特效（未截圖）。
+
+## 紀錄 LOG-054｜2026-12-18｜技能動作時間軸引擎（`MOTION-1`、`DEC-348`）
+
+- 任務 ID：`MOTION-1`（新增 → `REVIEW`），依賴 `WP-011`。方案文件：`motion-traits-2026-12-18.md`（方案 B，第 2、4、6、7、10、12 節）。
+- 修改前狀況：只有躍擊與閃現兩支專用函式會移動身體；躍擊飛行中直接設座標，騰空靠 0.48 秒跳躍計時（與 0.38 秒飛行不同步）；沒有通用的位移、騰空、縮放、傾斜，也沒有鏡頭震動；雙重打擊身體原地不動。
+- 實作摘要：
+  - 新增 `scripts/skills/skill_motion.gd`：讀 `mechanics.motion`，軌道在施放階段事件後 `t` 秒啟動，每個物理步計算 BodyRoot 抬升／縮放／傾斜與位移速度；`every`、`alt` 支援；`move: lock` 在 dash／lift／spin_facing 進行中或 `lock_sec` 內鎖走路，`slow:x` 乘走路速度；`cancel()` 立即歸位。
+  - `skill_executor.gd`：`execute()` 成功後 `motion.start()`（`cast`，集氣中再發 `charge`、持續刺第一刺發 `stab`）；`_tick_combo`／`_tick_strike` 每刀落下發 `hit`、收招發 `end`；躍擊落地發 `hit`＋`end`；`physics_tick` 集氣放出前發 `release`、每刺發 `stab`；`stop_channel` 發 `end`；`interrupt_strike()`（含所有 `interrupt()`）呼叫 `motion.cancel()`；新增 `plan_dash()`（身體形狀 `cast_motion` 截到牆前 2 px → 每 4 px 查身體前緣是否可站 → `stop_before_enemy` → `min_px`）；`locks_movement()` 併入動作鎖。槍騎兵 `_cast_*`、`_channel_stab`、`_release_charge` 本體未改，只在 `physics_tick` 呼叫它們的位置旁加事件。
+  - `player.gd`：`_ready` 動態建立 `BodyRoot`，把身體圖、武器 pivot、副手搬入（座標不變）；影子、燈、碰撞、分身留在外面。`velocity` 加上 `_skill_motion_vel`；騰空時影子依高度縮小；`shake_camera()`／`stop_camera_shake()` 作用於 `Camera2D.offset`，`teleport_to()` 歸零；換身體圖時取消動作；`leave_afterimage()` 帶 BodyRoot 的縮放與傾斜；躍擊改用 `_skill_leaping` 播跳躍圖、不再啟動跳躍計時。
+  - `skill_data.gd`：`validate_motion()` 併入 `validate_skill()`（不合格不能施放）。`skills_config.json`：`runtime.motion`（`shake_scale` 1.0、`max_dash_px` 96、`max_lean_deg` 12、`squash_min/max` 0.85/1.2、`max_lift_px` 32、`max_shake_px` 4、`shadow_full_lift_px` 20、`dash_wall_margin_px` 2、`dash_probe_step_px` 4）；`SK-WAR-03` 起跳拉伸、`lift` 22 px／0.38 秒弧線、落地 squash＋2.5 px 震動；`SK-NIN-01` 兩段 dash 12／8 px（`stop_before_enemy`）＋微傾、命中 0.6 px 震動、`auto_range_px: 72`（維持原自動施放距離）。
+  - `auto_battle_controller.gd`：`_skill_reach()` 加上往前 dash 距離（`auto_range_px` 優先）。
+  - 測試配合：`verify_ninja_double_strike`、`verify_ninja_skills_polish` 原本要求雙重打擊「腳完全不動」，改為「只沿瞄準方向前進、不超過動作設定的 20 px，身體圖位移與縮放不變」，後景圖位置改比對它跟隨的玩家位置（測試在引擎物理步之後才手動推進玩家；遊戲中特效 `process_physics_priority = 10` 在玩家之後跟隨，不會落後）；`verify_camera_portal_scale` 改找 `BodyRoot/Sprite`；`play_warrior.gd` 加 `_save_tag` 讓新啟動檔用獨立存檔。
+- 驗證結果（Windows 本機、Godot 4.7.2，`run_all_checks.ps1 -Only`）：
+  - 新增 `verify_skill_motion.gd`：**104 checks, 0 failures**——兩招設定合法、26 招仍通過驗證、槍騎兵四招未加 motion；26 種不合法設定（未知類型／階段／欄位、NaN、無限、負數、字串數字、dur 0、dash 合計超過、lean 15°、squash 0.8／1.3、lift／震動超上限、ease／dir／curve／dirs／every／tint／move 錯誤）全擋；新手村牆：計畫停在牆前 2 px、無碰撞時牆格本身擋下、實際 90 px 衝刺停在牆前；天空之城步道邊緣：有碰撞停在邊緣、拿掉碰撞時停在第一個無地板格前、實際衝刺仍在步道上；`stop_before_enemy` 停在怪前 22 px、偏離 30 px 不擋、太近不位移；自動戰鬥距離（100＋30、`auto_range_px`、雙重打擊 72、躍擊 220）；`lock`／`slow:0.5`／`free`；ui／死亡／換場景／重置／下一招五種中斷後 BodyRoot、速度、鏡頭立即歸位且不再移動；躍擊空中換場景、換身體圖、`shake_scale 0`；躍擊 0.19 秒最高 22 px、影子縮到 0.68、0.38 秒落地、落地 squash 與震動、0.8 秒後歸位；雙重打擊敵人 60 px 時 0.055 秒前進 12 px、0.215 秒共 20 px，30 px 時只前進 8 px，兩刀都命中、不貼近 22 px 以內。
+  - 新增 `verify_motion_grip.gd`：六職業 × 男女 ×（預設武器、另一把手持武器＋圓盾並開啟 WP-005 疊圖）× 8 方向 ×（走路 6 格＋待機＋普攻 6 時點），共 **2496 個姿勢**的身體、武器、拳頭、副手全域位置／旋轉／縮放與 origin/master 錄下的基準（`tools/baselines/motion1_grip.json`）**0 差異**。遊戲中 WP-005 關閉疊圖，六職業武器都畫在身體圖裡。
+  - `capture_weapon_poses.gd` 六職業預設武器在 origin/master 與本分支各算一張，逐像素比對**完全相同**（`tools/evidence/motion1/grip_pixel_diff.txt`）。
+  - `verify_warrior_strikes` 181/181、`verify_ninja_double_strike` 18/18、`verify_ninja_skills_polish` 31/31、`verify_engine_skills` 210/210、`verify_camera_portal_scale` 476/476。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：無腳本錯誤。
+  - 實機截圖（Forward+，`capture_skill_motion.gd` → `make_motion_sheet.py`）：躍擊起跳／最高點／落地／落地後、雙重打擊施放前／第一步後／兩步之間／第二步後、90 px 衝刺撞新手村牆與天空之城步道邊緣前後、六職業握持，總表 `tools/evidence/motion1/sheet.png`。
+  - 試玩：`tools/play_skill_motion.cmd`（`--job=ninja`、`--scene=dungeon` 可選；F9 劍士／忍者、F10 回步道邊緣、F6 召喚怪物、F7 性別、F8 無敵；獨立存檔 `playtest_skill_motion`），已確認能啟動並放到天空之城步道邊緣。
+- 回歸與存檔：存檔格式、技能數值、傷害、冷卻、範圍、HUD、槍騎兵設定與施放函式均未改。雙重打擊前衝讓身體離敵人更近（不超過 20 px、不近於 22 px），判定距離數值不變。
+- 尚未驗證／風險：未跑全套舊測試；未由人實際操作試玩；`charge`／`release`／`stab`／`spin_facing`／`afterimage` 只有單元層級（驗證與事件），沒有正式技能使用（MOTION-2 槍騎兵）；地圖外邊界只驗證了不可走判定，沒有實際衝到地圖邊；鏡頭震動未接「減少特效」設定（目前只有 `shake_scale`）；若槍騎兵美化分支也改 `physics_tick` 或 `stop_channel`，後合併者需 rebase。

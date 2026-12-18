@@ -16,6 +16,7 @@ const SkillEffectScript = preload("res://scripts/skills/skill_effect.gd")
 const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 const SkillSummonScript = preload("res://scripts/skills/skill_summon.gd")
 const EnemyStatusScript = preload("res://scripts/skills/enemy_skill_status.gd")
+const SkillMotionScript = preload("res://scripts/skills/skill_motion.gd")
 
 const ENEMY_BODY_RADIUS := 12.0
 ## An enemy this close to the centre of an arc is hit whatever its side (skills may override it
@@ -35,6 +36,8 @@ const SUMMON_KINDS := {"SK-MEC-03": "mechanist_bot", "SK-DRU-04": "druid_archang
 
 var player: Node2D
 var caster: RefCounted
+## Body motion of the current skill (MOTION-1).
+var motion: RefCounted
 
 ## Multi-frame actions. Empty dictionary = inactive.
 var _leap: Dictionary = {}
@@ -75,6 +78,7 @@ var roll_override: float = -1.0
 func _init(p_player: Node2D, p_caster: RefCounted) -> void:
 	player = p_player
 	caster = p_caster
+	motion = SkillMotionScript.new(p_player, self)
 
 # ---------------------------------------------------------------------------------------------
 # Queries
@@ -198,6 +202,61 @@ func is_walkable_point(p: Vector2) -> bool:
 	var world := w as Node
 	return bool(world.call("is_cell_walkable_for_bot", world.call("world_to_tile", p)))
 
+## How far a skill dash of `dist` px in `dir` may really go: 2 px (runtime.motion.dash_wall_margin_px)
+## short of a wall or prop the body would hit, before the first cell nobody can stand on (off a sky
+## bridge, water, the map edge; these may have no collider) and, with `stop_before_enemy`, in front
+## of the first enemy on the way. Shorter than `min_px` means no dash at all.
+## Returns {"dist": px, "stop": "" / "wall" / "cell" / "enemy" / "short"}.
+func plan_dash(dir: Vector2, dist: float, stop_before_enemy: bool = false, min_px: float = 0.0) -> Dictionary:
+	var out := {"dist": 0.0, "stop": ""}
+	if dist <= 0.0 or dir.length() < 0.01 or not player.is_inside_tree():
+		return out
+	dir = dir.normalized()
+	var origin := player.global_position
+	var reach := dist
+	var radius := 10.0
+	var body := player.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if body != null and body.shape != null:
+		if body.shape is CircleShape2D:
+			radius = (body.shape as CircleShape2D).radius
+		var q := PhysicsShapeQueryParameters2D.new()
+		q.shape = body.shape
+		q.transform = body.global_transform
+		q.motion = dir * dist
+		q.collision_mask = (player as CollisionObject2D).collision_mask
+		q.exclude = [(player as CollisionObject2D).get_rid()]
+		var safe := player.get_world_2d().direct_space_state.cast_motion(q)
+		if safe.size() == 2 and safe[0] < 1.0:
+			reach = maxf(0.0, dist * safe[0] - SkillDataScript.rt_float("motion.dash_wall_margin_px", 2.0))
+			out["stop"] = "wall"
+	# The front edge of the body must stay on cells the player can stand on.
+	var step := maxf(1.0, SkillDataScript.rt_float("motion.dash_probe_step_px", 4.0))
+	var ok := 0.0
+	var s := 0.0
+	while true:
+		var probe := minf(s, reach)
+		if not is_walkable_point(origin + dir * (probe + radius)):
+			reach = ok
+			out["stop"] = "cell"
+			break
+		ok = probe
+		if probe >= reach:
+			break
+		s += step
+	if stop_before_enemy:
+		var gap := ENEMY_BODY_RADIUS + radius
+		for e: Node2D in get_enemies():
+			var rel := e.global_position - origin
+			var along := rel.dot(dir)
+			if along > 0.0 and absf(rel.cross(dir)) <= gap and along - gap < reach:
+				reach = maxf(0.0, along - gap)
+				out["stop"] = "enemy"
+	if reach < min_px:
+		reach = 0.0
+		out["stop"] = "short"
+	out["dist"] = reach
+	return out
+
 ## Nearest walkable spot between `target_pos` and the player, at least `offset` px away from the
 ## target. Returns Vector2.INF when every sample is inside a wall / off the map.
 ## `max_dist` limits how far from the target the spot may be.
@@ -245,7 +304,7 @@ func is_leaping() -> bool:
 
 func locks_movement() -> bool:
 	return is_charging() or (is_channeling() and not _channel.has("spin")) or is_leaping() \
-		or is_strike_rooting() or is_combo_rooting()
+		or is_strike_rooting() or is_combo_rooting() or motion.locks_movement()
 
 ## True from the cast until the damage of a wind-up strike lands.
 func is_strike_pending() -> bool:
@@ -420,6 +479,18 @@ func _announce(skill: Dictionary, col: Color, detail: String) -> String:
 func execute(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 	if not is_instance_valid(player) or not player.is_inside_tree():
 		return {"ok": false, "reason": "no_player", "message": ""}
+	var res := _run_behaviour(skill, aim_world)
+	if bool(res.get("ok", false)):
+		var target: Variant = res.get("target")
+		var to := (target as Node2D).global_position if target is Node2D and is_instance_valid(target) else aim_world
+		motion.start(skill, aim_direction(to))
+		if is_charging():
+			motion.emit("charge")
+		elif is_channeling() and not _channel.has("spin"):
+			motion.emit("stab") # the first stab came with the cast
+	return res
+
+func _run_behaviour(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 	var behaviour := SkillDataScript.get_behaviour(skill)
 	var col := SkillDataScript.get_vfx_color(str(skill.get("id", "")))
 	match behaviour:
@@ -548,16 +619,20 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 func _tick_strike(delta: float) -> void:
 	var st := _strike
 	var blow: DelayedHit = st["blow"]
+	var pending := blow.is_pending()
 	blow.tick(delta)
 	# The hit itself may end the strike (a kill that changes scene or resets the player).
 	if not is_same(_strike, st):
 		return
+	if pending and not blow.is_pending():
+		motion.emit("hit")
 	if blow.reached(float(st["recover_sec"])):
 		if bool(st.get("sync_art", false)):
 			for node: Variant in [st["art"], st["hint"]]:
 				if is_instance_valid(node):
 					(node as Node).queue_free()
 		_strike = {}
+		motion.emit("end")
 		return
 	if is_strike_pending():
 		_show_slam()
@@ -650,6 +725,7 @@ func interrupt_strike() -> void:
 	var st := _strike
 	if _drop_strike(true) and is_instance_valid(player):
 		player.emit_signal("status_message", "【%s】被中斷" % str((st["skill"] as Dictionary).get("name", "")))
+	motion.cancel()
 
 # ---------------------------------------------------------------------------------------------
 # Ninja: skills whose hits land at fixed moments of the motion (DEC-338). mechanics keys:
@@ -684,11 +760,15 @@ func _tick_combo(delta: float) -> void:
 	var cb := _combo
 	(cb["clock"] as DelayedHit).tick(delta)
 	for blow: DelayedHit in cb["blows"]:
+		var pending := blow.is_pending()
 		blow.tick(delta)
 		if not is_same(_combo, cb): # the hit interrupted it (a kill that changes scene)
 			return
+		if pending and not blow.is_pending():
+			motion.emit("hit")
 	if (cb["clock"] as DelayedHit).reached(float(cb["recover_sec"])):
 		_combo = {}
+		motion.emit("end")
 
 ## Returns true when hits that had not landed yet were dropped.
 func _drop_combo() -> bool:
@@ -894,6 +974,8 @@ func _finish_leap() -> void:
 	_pose(lp["dir"], 1.4)
 	if player.has_method("end_skill_leap"):
 		player.call("end_skill_leap")
+	motion.emit("hit")
+	motion.emit("end")
 	player.emit_signal("status_message", "【%s】重擊命中 %d 次！" % [str(skill.get("name", "")), landed])
 
 # ---------------------------------------------------------------------------------------------
@@ -1154,6 +1236,7 @@ func stop_channel(reason: String = "release") -> void:
 		return
 	var stabs := int(_channel["stabs"])
 	_channel = {}
+	motion.emit("end")
 	caster.call("end_busy")
 	caster.call("resolve_pending", skill, "release")
 	if reason == "release" or reason == "max":
@@ -1585,6 +1668,10 @@ func _update_shadow_art() -> void:
 		_shadow_fx = null
 
 func physics_tick(delta: float, hold_pressed: bool) -> void:
+	_tick_skills(delta, hold_pressed)
+	motion.tick(delta)
+
+func _tick_skills(delta: float, hold_pressed: bool) -> void:
 	if shadow_left > 0.0:
 		shadow_left = maxf(0.0, shadow_left - delta)
 		shadow_age += delta
@@ -1607,6 +1694,7 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 		_charge["t"] = float(_charge["t"]) + delta
 		var sk: Dictionary = _charge["skill"]
 		if float(_charge["t"]) >= float(sk.get("charge_sec", 1.0)):
+			motion.emit("release")
 			_release_charge()
 	if not _spin_end.is_empty():
 		_tick_spin_end(delta)
@@ -1627,6 +1715,7 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 		while float(_channel["timer"]) >= interval and not _channel.is_empty():
 			_channel["timer"] = float(_channel["timer"]) - interval
 			_channel_stab()
+			motion.emit("stab")
 
 ## True while the shadow buff is up and it echoes `slot` ("basic", "Q", ...).
 func shadow_echoes(slot: String) -> bool:

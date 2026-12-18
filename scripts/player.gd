@@ -112,6 +112,9 @@ var equipment_slots: Dictionary = {}
 var starter_weapon_id: String = ""
 
 var world_ref: Node2D
+## Parent of the body art, the held weapon and the off-hand (MOTION-1): skill motion lifts, squashes
+## and tilts it around the feet. Shadow, light, collision and the shadow partner stay outside.
+var _body_root: Node2D
 var _sprite: AnimatedSprite2D
 var _shadow: Sprite2D
 var _tool_pivot: Node2D
@@ -196,6 +199,13 @@ var _shadow_tick: int = 0
 var _shadow_look_tick: int = -1
 var _shadow_look: bool = false
 var _skill_leaping: bool = false
+## Skill motion (MOTION-1): dash velocity added to move_and_slide(), height of the lifted body.
+var _skill_motion_vel: Vector2 = Vector2.ZERO
+var _body_lift: float = 0.0
+var _shake_left: float = 0.0
+var _shake_sec: float = 0.0
+var _shake_amp: float = 0.0
+var _shake_hz: float = 0.0
 var _move_target: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
 var _locked_target: WeakRef = null
@@ -253,6 +263,12 @@ func _ready() -> void:
 	# Relative to the body sprite (z 4): 4 + 2 = 6, above a front-held weapon (z 5).
 	_fist_sprite.z_index = 2
 	_sprite.add_child(_fist_sprite)
+
+	_body_root = Node2D.new()
+	_body_root.name = "BodyRoot"
+	add_child(_body_root)
+	for part: Node in [_sprite, _tool_pivot, _offhand_sprite]:
+		part.reparent(_body_root, false)
 
 	# SK-NIN-02 shadow partner: a tinted copy of the body sprite drawn behind the character.
 	_shadow_clone = AnimatedSprite2D.new()
@@ -318,6 +334,8 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 	var want_armed_name := str(want_armed.get("name", ""))
 	if not force_reload and _sprite.sprite_frames != null and want_unarmed == _using_unarmed_frames and want_armed_name == _armed_set_name:
 		return
+	if skill_executor != null:
+		skill_executor.motion.cancel() # new body art: no tilt or lift left over from the old one
 
 	var prev_anim: StringName = _sprite.animation if _sprite.sprite_frames != null else &""
 	var prev_frame: int = _sprite.frame
@@ -355,7 +373,7 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 			_sprite.set_frame_and_progress(mini(prev_frame, fc - 1), prev_progress)
 	elif _is_dead:
 		_play_anim("die_" + _facing)
-	elif _jump_timer > 0.0:
+	elif _jump_timer > 0.0 or _skill_leaping:
 		_play_anim("jump_" + _facing)
 	elif _attack_timer > 0.0 and not want_unarmed and new_frames.has_animation("attack_" + _facing):
 		_play_anim("attack_" + _facing)
@@ -754,6 +772,7 @@ func teleport_to(world_pos: Vector2) -> void:
 	var cam := get_node_or_null("Camera2D")
 	if cam is Camera2D:
 		(cam as Camera2D).reset_smoothing()
+	stop_camera_shake()
 
 func clear_mouse_move_target() -> void:
 	_has_move_target = false
@@ -1045,12 +1064,11 @@ func leave_afterimage(tint: Color) -> void:
 	ghost.flip_h = _sprite.flip_h
 	ghost.offset = _sprite.offset
 	ghost.centered = _sprite.centered
-	ghost.scale = _sprite.scale
 	ghost.z_index = 3
 	ghost.modulate = Color(tint, 0.6)
 	ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_parent().add_child(ghost)
-	ghost.global_position = _sprite.global_position
+	ghost.global_transform = _sprite.global_transform
 	var tw := ghost.create_tween()
 	tw.tween_property(ghost, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(ghost.queue_free)
@@ -1192,16 +1210,63 @@ func _face_dir(dir: Vector2) -> void:
 	if dir.length() > 0.01:
 		_facing = _vec_to_dir8(dir)
 
+## The height of the leap is the skill's lift track (skills_config motion), not the jump timer.
 func begin_skill_leap(dir: Vector2, _duration: float) -> void:
 	_skill_leaping = true
 	_face_dir(dir)
 	clear_mouse_move_target()
-	_jump_timer = JUMP_DURATION
+	_jump_timer = 0.0
 	_play_anim("jump_" + _facing, 1.0, true)
 
 func end_skill_leap() -> void:
 	_skill_leaping = false
 	_jump_timer = 0.0
+
+## Skill motion of this physics step: body `lift` px up, `squash` scale and `lean` radians around the
+## feet, `vel` added to the walking velocity (MOTION-1, skill_motion.gd).
+func apply_skill_motion(lift: float, squash: Vector2, lean: float, vel: Vector2) -> void:
+	_body_lift = lift
+	_body_root.position = Vector2(0.0, -lift)
+	_body_root.scale = squash
+	_body_root.rotation = lean
+	_skill_motion_vel = vel
+
+func reset_skill_motion() -> void:
+	_body_lift = 0.0
+	_skill_motion_vel = Vector2.ZERO
+	_body_root.position = Vector2.ZERO
+	_body_root.scale = Vector2.ONE
+	_body_root.rotation = 0.0
+
+func set_skill_facing(dir8: String) -> void:
+	_facing = dir8
+
+## Camera shake of `amp` px that dies down over `sec`. A new shake replaces a weaker one.
+func shake_camera(amp: float, sec: float, hz: float) -> void:
+	if amp <= 0.0 or sec <= 0.0:
+		return
+	if _shake_left > 0.0 and _shake_amp * _shake_left / _shake_sec > amp:
+		return
+	_shake_amp = amp
+	_shake_sec = sec
+	_shake_left = sec
+	_shake_hz = hz
+
+func stop_camera_shake() -> void:
+	_shake_left = 0.0
+	var cam := get_node_or_null("Camera2D") as Camera2D
+	if cam != null:
+		cam.offset = Vector2.ZERO
+
+func _tick_camera_shake(delta: float) -> void:
+	if _shake_left <= 0.0:
+		return
+	_shake_left = maxf(0.0, _shake_left - delta)
+	var cam := get_node_or_null("Camera2D") as Camera2D
+	if cam == null:
+		return
+	var t := (_shake_sec - _shake_left) * _shake_hz * TAU
+	cam.offset = Vector2(sin(t), cos(t * 1.37)) * _shake_amp * (_shake_left / _shake_sec)
 
 func grant_skill_invincible(sec: float) -> void:
 	if sec > 0.0 and is_finite(sec) and not _is_dead:
@@ -2076,6 +2141,7 @@ func _physics_process(delta: float) -> void:
 		arrive_dist = INF
 		_move_vel = Vector2.ZERO
 		_knock_vel = Vector2.ZERO
+	_tick_camera_shake(delta)
 
 	if computed_stats.is_empty():
 		recalculate_stats()
@@ -2084,6 +2150,8 @@ func _physics_process(delta: float) -> void:
 	if enemy_slow_timer > 0.0:
 		enemy_slow_timer = maxf(0.0, enemy_slow_timer - delta)
 		cur_speed *= 1.0 - enemy_slow_ratio
+	if skill_executor != null:
+		cur_speed *= skill_executor.motion.move_speed_mult()
 	if _jump_timer > 0.0:
 		_jump_timer = maxf(0.0, _jump_timer - delta)
 		cur_speed *= 1.15
@@ -2091,6 +2159,10 @@ func _physics_process(delta: float) -> void:
 		var arc := sin(jt * PI)
 		_shadow.scale = Vector2(1.0 - arc * 0.32, 1.0 - arc * 0.32)
 		_shadow.modulate.a = 1.0 - arc * 0.35
+	elif _body_lift > 0.0:
+		var high := minf(1.0, _body_lift / maxf(1.0, SkillDataScript.rt_float("motion.shadow_full_lift_px", 20.0)))
+		_shadow.scale = Vector2.ONE * (1.0 - high * 0.32)
+		_shadow.modulate.a = 1.0 - high * 0.35
 	else:
 		_shadow.scale = Vector2.ONE
 		_shadow.modulate.a = 1.0
@@ -2108,7 +2180,7 @@ func _physics_process(delta: float) -> void:
 		_move_vel = _move_vel.move_toward(desired_vel, accel * delta)
 	else:
 		_move_vel = _move_vel.move_toward(Vector2.ZERO, decel * delta) if decel > 0.0 else Vector2.ZERO
-	velocity = _move_vel + _knock_vel
+	velocity = _move_vel + _knock_vel + _skill_motion_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 620.0 * delta)
 	move_and_slide()
 	# Drop the velocity component pushing into walls so releasing input doesn't "unstick" with a lurch
@@ -2167,7 +2239,7 @@ func _physics_process(delta: float) -> void:
 	# Update 8-direction facing & play matching character animation
 	if skill_executor != null and skill_executor.is_spinning():
 		_show_spin_pose(skill_executor.get_spin_pose())
-	elif _jump_timer > 0.0:
+	elif _jump_timer > 0.0 or _skill_leaping:
 		if is_moving:
 			_facing = _vec_to_dir8_sticky(facing_vec, _facing)
 		_play_anim("jump_" + _facing, 1.0)

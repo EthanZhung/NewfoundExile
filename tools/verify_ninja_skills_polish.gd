@@ -5,10 +5,12 @@ extends SceneTree
 ##   W 分身斬 the shadow leaps in bunshin_<dir> (240 ms) from the body's hit on, its blow 100 ms later
 ##   E 連鎖手里劍 240 ms, released at 80 ms, flight_<dir> loops every 160 ms, a hit flash per landed bounce
 ##   R 閃現打擊 blink_<dir> 240 ms, hit 80 ms, kneeling landing frame at 120 ms, back + ghost at the landing
-## Diagonal aims take the nearest direction; feet, sprite offset and scale never move.
+## Diagonal aims take the nearest direction; sprite offset and scale never move, the feet only where
+## the skill's motion steps in along the aim (雙重打擊, MOTION-1).
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillData = preload("res://scripts/skills/skill_data.gd")
+const SkillMotion = preload("res://scripts/skills/skill_motion.gd")
 const SkillVfx = preload("res://scripts/skills/skill_vfx.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const Saves = preload("res://scripts/save_manager.gd")
@@ -61,6 +63,8 @@ var _failures := 0
 var _seen: Dictionary = {}
 ## Middle of the Q slashes on screen, every tick: [sec, world position].
 var _blade: Array = []
+## Where the player stood before the last manual step: followers moved to it on the engine's tick.
+var _followed := Vector2.ZERO
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -95,11 +99,12 @@ func _record() -> void:
 		if not c.is_queued_for_deletion() and str(c.get("mode")) == "flash" and not _seen.has(c.get_instance_id()):
 			_seen[c.get_instance_id()] = ["vector", "flash_" + str(c.get("flash_shape")), "", (c as Node2D).global_position, _now]
 		if not c.is_queued_for_deletion() and c is Node2D and str(c.get("skill_id")).begins_with("SK-NIN") and not _seen.has(c.get_instance_id()):
-			_seen[c.get_instance_id()] = [str(c.get("skill_id")), str(c.get("entry_name")), str(c.get("_clip_id")), (c as Node2D).global_position, _now]
+			_seen[c.get_instance_id()] = [str(c.get("skill_id")), str(c.get("entry_name")), str(c.get("_clip_id")), (c as Node2D).global_position, _now, _followed]
 
 func _tick_to(sec: float) -> void:
 	while _now < sec - 0.0001:
 		await physics_frame
+		_followed = player.global_position
 		player._physics_process(DT)
 		_now += DT
 		_record()
@@ -301,8 +306,9 @@ func _test_dir4() -> void:
 			bad.append("%d->%s" % [deg, got])
 	_check(bad.is_empty(), "diagonal aims take the nearest of e/w/n/s (bad: %s)" % str(bad))
 
-## Feet, sprite offset and scale stay put while `clip` plays; frames shown at the middle of each window.
-func _probe_clip(clip: String, d: String, log: Array, until: float) -> void:
+## Sprite offset and scale stay put while `clip` plays and the feet move at most `step` px along `aim`;
+## frames shown at the middle of each window.
+func _probe_clip(clip: String, d: String, log: Array, until: float, step: float = 0.0, aim: Vector2 = Vector2.ZERO) -> void:
 	var sprite: AnimatedSprite2D = player.get("_sprite")
 	var feet := player.global_position
 	var look := [sprite.position, sprite.offset, sprite.scale]
@@ -311,7 +317,8 @@ func _probe_clip(clip: String, d: String, log: Array, until: float) -> void:
 		await _tick_to((float(starts[i]) + float(starts[i + 1])) * 0.0005)
 		if String(sprite.animation) != "%s_%s" % [clip, d] or sprite.frame != i:
 			log.append("%.3f: %s/%d" % [_now, String(sprite.animation), sprite.frame])
-		if player.global_position != feet or [sprite.position, sprite.offset, sprite.scale] != look:
+		var moved := player.global_position - feet
+		if moved.length() > step + 0.01 or absf(moved.cross(aim)) > 0.01 or moved.dot(aim) < 0.0 or [sprite.position, sprite.offset, sprite.scale] != look:
 			log.append("%.3f moved" % _now)
 	await _tick_to(until)
 
@@ -323,15 +330,15 @@ func _test_q(g: String) -> void:
 		var d: String = case[2]
 		var target := _dummy(Vector2.RIGHT.rotated(deg_to_rad(float(deg))) * float(case[1]))
 		var sprite: AnimatedSprite2D = player.get("_sprite")
-		var centre := player.global_position + sprite.position
 		var log: Array = []
 		if not _cast("q", target.global_position):
 			bad.append("%d: refused" % deg)
 			continue
-		await _probe_clip("doublestrike", d, log, 0.32)
+		var aim := Vector2.RIGHT.rotated(deg_to_rad(float(deg)))
+		await _probe_clip("doublestrike", d, log, 0.32, SkillMotion.forward_dash_px(SkillData.get_skill("SK-NIN-01")), aim)
 		var backs := _arts("SK-NIN-01", "back")
 		var hits := _arts("SK-NIN-01", "hit")
-		if backs.size() != 1 or backs[0][2] != "back_" + d or (backs[0][3] as Vector2).distance_to(centre) > 0.5:
+		if backs.size() != 1 or backs[0][2] != "back_" + d or (backs[0][3] as Vector2).distance_to((backs[0][5] as Vector2) + sprite.position) > 0.5:
 			log.append("back %s" % str(backs))
 		if hits.size() != 2 or (target.get("hits") as Array).size() != 2:
 			log.append("%d flashes" % hits.size())
