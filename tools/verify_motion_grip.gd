@@ -60,7 +60,7 @@ func _run() -> void:
 	WeaponHoldStyles.set_held_overlay_override(-1)
 	if _record != "":
 		var f := FileAccess.open(_record, FileAccess.WRITE)
-		f.store_string(JSON.stringify(out, "\t", true))
+		f.store_string(JSON.stringify(out, "", true))
 		f.close()
 		print("VERIFY_MOTION_GRIP recorded %d poses -> %s" % [out.size(), _record])
 		quit(0)
