@@ -1020,6 +1020,26 @@ Git commit 或差異位置（如有）：
 - 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_skills_polish.cmd`；新姿勢髮型衣飾細微差異的連播觀感、特效疊在怪物上的層次與實機手感留待負責人試玩；非匕首武器的忍者只播舊特效（未截圖）。
 
+## 紀錄 LOG-055｜2026-12-19｜NPC 與傳送門改為靠近按 F 互動（`INPUT-F-01`、`DEC-349`）
+
+- 任務 ID：`INPUT-F-01`（新增 → `REVIEW`）。決策：`DEC-349`（修訂 `DEC-302` 操作表、取代 `DEC-342` ④ 的點擊範圍）。
+- 修改前狀況：左鍵點 NPC／傳送門會互動，距離不夠時自動走過去再互動；`F`／右鍵先看滑鼠指向格、再看身邊 3×3、再看核心祭壇，都沒有時使用選中的消耗品；所有名牌一直寫「點擊對話 / F」或「[F]」。
+- 實作摘要：
+  - `scripts/world.gd`：新增 `find_interact_target()`（以角色位置找最近目標；NPC、傳送門、物件三組，距離差小於 `npc_priority_margin` 時 NPC → 物件 → 傳送門）、`interact_nearest()`（只對該目標呼叫既有 `try_interact_prop()`／`interact_core()`，沒有目標時發出「附近沒有可互動對象」）；每幀更新焦點，只有焦點名牌顯示「名稱 [鍵] 動作」並轉淡金色，其他名牌只留名稱；木門、未開寶箱、核心祭壇沒有名牌，改用頭上泡泡。移除 `find_clickable_npc_at()`、`click_area`、`tag_rect` 與 6 個點擊範圍常數。
+  - `scripts/player.gd`：移除 `_try_click_npc()`、自動走近互動（`_has_pending_interact`）、`NPC_CLICK_REACH`、右鍵互動與未再使用的 `_get_target_cell()`／`REACH_PX`；`_do_secondary_action()` 改呼叫 `world.interact_nearest()`，不再喝藥。
+  - `scripts/core/input_config.gd`、`project.godot`：`secondary_action` 只綁 `F`（標籤「互動 (靠近 NPC/傳送門)」），仍可重綁。
+  - `data/config/world_config.json`：新增 `interaction`（NPC 64、傳送門 72、物件 56、核心祭壇 92、優先差 8），`game_config.gd` 驗證與預設同步。
+  - 文字：`hud.gd` 操作說明與教學提示、`main.gd` 進場提示改為「靠近按 F 互動」。
+  - 新增 `tools/verify_f_key_interact.gd`（已登記 `run_all_checks.ps1`）、`tools/play_f_key_interact.{cmd,gd}`。
+  - 更新測試：`verify_input_bindings`（右鍵不再互動、左鍵點身旁 NPC 不開對話、只有焦點名牌有 [F]）、`verify_onboarding`（點引導者只移動、走近按 F 才開）、`verify_ux_and_six_jobs`（焦點名牌隨重綁更新）、`verify_world_map_and_hub` 與 `verify_wild_maps`（逐張地圖確認從可走格按 F 能選到每座大門與傳送門）、`verify_camera_portal_scale`（點擊範圍改為 F 範圍邊界）。
+- 驗證結果（Windows 本機、Godot 4.7.2，`run_all_checks.ps1 -Only`）：
+  - `verify_f_key_interact` 43/43：NPC 64／傳送門 72 四個方向邊界（差 1 px 內外）、NPC 與傳送門重疊時差 6 px NPC 優先與差 10 px 傳送門優先、左鍵點傳送門只移動且走到門上也不傳送、右鍵不互動、範圍外按 F 不傳送不喝藥並提示、焦點名牌與木門泡泡、改綁 H 後舊 F 失效且提示更新、星環城六座大門站在門底就是焦點。
+  - `verify_input_bindings` 55/55、`verify_onboarding` 164/164、`verify_ux_and_six_jobs` 17/17、`verify_world_map_and_hub` 176/176、`verify_wild_maps` 1536/1536、`verify_camera_portal_scale` 407/407；另跑直接呼叫 `try_interact_prop` 的 `verify_bots`、`verify_jobs_four_tiers` 137/137 與設定驗證 `verify_core_config` 67/67，全部通過。
+  - `Godot --headless --path . --quit-after 300`：無腳本錯誤。
+  - 實機截圖（Forward+，`play_f_key_interact.gd --shots=`）：星環城大門、倉庫管理員、原野傳送門、村莊教官與回城門的 [F] 焦點，地下城木門泡泡，範圍外按 F 的提示，存於 repo 外 `D:\dev\NewfoundExile\evidence\f_key_interact\`（不 commit）。
+- 回歸與存檔：存檔格式未改；舊存檔若曾自訂互動鍵，只存鍵盤鍵，載入後仍有效。技能、戰鬥數值、HUD 版面未改。
+- 尚未驗證／風險：未跑全套舊測試；未實際手動雙擊 `tools/play_f_key_interact.cmd` 遊玩；`G` 同時是「職業轉職指引」固定鍵，把互動改綁成 `G` 會兩者一起觸發（改前就有，不在本次範圍）；右鍵目前沒有拾取功能（拾取仍為自動吸取）。
+
 ## 紀錄 LOG-056｜2026-12-19｜畫面清晰：整數倍率鏡頭與 2D 像素對齊（`PIXEL-SHARP-01`、`DEC-350`）
 
 - 任務 ID：`PIXEL-SHARP-01`（新增 → `REVIEW`），依賴 `CAM-PORTAL-01`。
@@ -1045,3 +1065,24 @@ Git commit 或差異位置（如有）：
 - `verify_pixel_sharp.gd` 新增：1600×900 載入星環城與怪物後改成 1920×1080，既有標籤 scale 等於 1/3 且地圖上寬度不變、既有怪物名稱 scale 與字級跟著 zoom 3.0。
 - `capture_visual_evidence.gd`、`record_showcase_20261205.gd`、`capture_scene_art.gd`、`capture_star_ring_city.gd` 改呼叫鏡頭的 `snap_to_player()`（`reset_smoothing()` 對新鏡頭無效）；`DECISIONS.md` DEC-350 補上「影響模組」欄；`play_camera_portal.cmd` 註解更新。
 - 驗證（Godot 4.7.2 headless，每支加 240～280 秒逾時、隔離 APPDATA）：`--import` 無腳本錯誤；`verify_pixel_sharp` 37/37、`verify_camera_portal_scale` 476/476、`verify_wild_monsters` 96/96、`verify_input_bindings` 53/53、`verify_onboarding` 163/163、`verify_skeleton_mage` 20/20。啟動視窗為螢幕 85% 的行為未改，待負責人決定。
+- 合併 origin/master（PR #41 F 鍵互動、PR #42 商人 v2）：F 鍵提示泡泡 `_show_interact_bubble` 改經 `sharpen_control()` 依實際 zoom 繪製並加入 `pixel_zoom_text`，改視窗或 F11 時重繪；商人「補給商人 [F] 交易」焦點名牌是既有標籤底板，已跟著 zoom。`sharpen_control()` 也處理本身就是 Label 的控制項。
+- 合併後驗證（每支 240～290 秒逾時、隔離 APPDATA）：`--import` 無腳本錯誤；`verify_pixel_sharp` 41/41（新增 BOSS 名稱與 F 鍵泡泡改視窗後跟著 zoom）、`verify_camera_portal_scale` 443/443、`verify_f_key_interact` 43/43、`verify_asset_integration` 319/319、`verify_onboarding` 164/164、`verify_world_map_and_hub` 176/176、`verify_input_bindings` 55/55、`verify_wild_monsters` 96/96。
+
+## 紀錄 LOG-057｜2026-12-19｜商人統一重畫 v2 接入與商人同玩家身高（`MERCHANT-V2`、`DEC-351`）
+
+- 任務 ID：`MERCHANT-V2`（新增 → `REVIEW`），依賴 `CAM-PORTAL-01`。
+- 修改前狀況：六村商人是 72×72 攤棚＋人物組合圖並放大 `1.32×`（實心 72.6–89.8 px）；星環城商人 48×56 放大 `1.45×`；地下城與天空之城用程式繪製的攤位商人放大 `1.47×`，都比玩家（約 60 px）高。
+- 素材：只從正式歸檔 `角色/NPC/補給商人/商人統一重畫_2026-12-19_v2` 匯入，匯入前讀對照表並逐張計算 SHA-256（對照表沒有雜湊欄，以歸檔原檔為準，複製後雜湊相同）；9 張皆 64×72 RGBA、Alpha≥128 實心高 60 px（y=6–65）、腳底下緣 y=66。
+  - 星環城 → `merchant_v2_star_ring_city.png`（69d79972…）；地下城 → `merchant_v2_dungeon.png`（474b2031…）；天空之城舊區 → `merchant_v2_sky_city.png`（73641386…）
+  - 鐵誓營地 v2 → `merchant_v2_village_warrior.png`（51168cd5…）；風矛前哨 → `merchant_v2_village_lancer.png`（b889ffcb…）；星塔村 → `merchant_v2_village_mage.png`（72578531…）
+  - 暮影聚落 v2 → `merchant_v2_village_ninja.png`（930c76e1…）；古木庇護所 → `merchant_v2_village_druid.png`（a51803a7…）；銅輪工坊 → `merchant_v2_village_mechanist.png`（ae9b8a23…）
+- 實作摘要：
+  - `scripts/pixel_art.gd`：`village_*_merchant` 與 `star_ring_supply_merchant` 改指向新圖；新增 `dungeon_supply_merchant`、`sky_city_supply_merchant`。舊圖保留未刪。
+  - `scripts/world.gd`（只動商人）：新增 `SCENE_MERCHANT_KEYS`（星環城／地下城／天空之城）；商人三種放大分支合為一種：1.0×、`MERCHANT_SPRITE_POS (0, -23)`（錨點 (32, 66) 落在玩家腳底線 y=+7）、`MERCHANT_TAG_POS (-46, -72)`；合併 #41（DEC-349）後不設滑鼠點擊區，名牌用 `_register_interact_tag(tag, "補給商人", "交易")`；移除 `NPC_MERCHANT_STALL_*`、`NPC_SHOP_FALLBACK_*`。其他 NPC、F 鍵互動與鏡頭未動。
+  - 測試：`verify_camera_portal_scale.gd` 新增 `_verify_merchant`（實心高 = 60 px、縮放 1.0、貼圖 64×72、錨點在玩家腳底線，並沿用名牌在頭頂上方、碰撞盒 24×20；合併 #41 後改驗 F 鍵：站在前方與站在旁邊一格都能選中、超出半徑選不到）；`verify_asset_integration.gd` 六村商人尺寸改 64×72、地下城／天空之城商人改驗新貼圖。
+  - 新增 `tools/play_merchant_v2.gd`／`.cmd`（獨立存檔 `user://playtest_merchant_v2.json`，`--scene=` 指定場景、F6 換下一個有商人的場景、`--shots=<dir>` 逐場景截圖）。
+- 全專案商人引用處：`world.gd`（`_place_prop` 商人貼圖選擇與尺寸、`SHOP_OFFSET` 地下城 1078／天空之城 1493 行、版面 `merchant` 地標 535／598 行、`shop_npc_interacted`）、`world_registry.gd`（六村 `merchant_key`）、`pixel_art.gd`（貼圖鍵；`shop_npc` 程式繪製圖保留但已無場景使用）、`main.gd`／`hud.gd`（商店介面，不受影響）、六村與星環城版面 JSON 的 `merchant` 座標、`world_config.json` 的 `shop_npc` 種類、`tools/build_star_ring_city.py`（仍會重產舊 `supply_merchant.png`，遊戲已不讀）。
+- 驗證結果（Windows 本機、Godot 4.7.2、`run_all_checks.ps1 -Only`）：`verify_camera_portal_scale` 503/503、`verify_asset_integration` 319/319、`verify_onboarding` 163/163、`verify_world_map_and_hub` 143/143、`verify_safe_zones` 23/23；`--import` 新圖無錯誤；headless 載入專案與 `play_merchant_v2.gd --check-only` 無腳本錯誤。
+- 實機截圖（Forward+，玩家站在商人旁同框）：9 個場景各一張，存於 `D:\dev\NewfoundExile\evidence\merchant_v2\`（repo 外、未提交）。
+- 回歸與存檔：存檔格式、商店商品與價格、戰鬥數值、其他 NPC 尺寸、鏡頭倍率、F 鍵互動未改。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_merchant_v2.cmd` 實際按 F 開商店（F 鍵選中由測試驗證）；星環城地圖底圖本身畫有攤位（非 NPC），不在此次範圍。

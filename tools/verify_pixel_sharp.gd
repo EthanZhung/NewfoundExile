@@ -185,6 +185,21 @@ func _run() -> void:
 		_check(false, "could not build a wild monster to check its name label")
 		enemy.free()
 
+	var boss: Node2D = (load("res://scripts/enemies/wild_boss.gd") as GDScript).new()
+	var boss_ids: Array = (load("res://scripts/enemies/enemy_data.gd") as GDScript).call("bosses").keys()
+	boss.call("setup_boss", str(boss_ids[0]), 30, Vector2(1100, 1000), world)
+	world.enemy_container.add_child(boss)
+	await process_frame
+	var boss_title := boss.get_node_or_null("Title") as Label
+	_check(boss_title != null and _approx(boss_title.scale.x, 1.0 / z), "boss name drawn at zoom %.2f" % z)
+
+	# F-key hint bubble over an untagged target (door, chest, core altar)
+	world.set("_interact_focus", {"position": Vector2(1000, 1000)})
+	world.call("_show_interact_bubble", "[F] 開門")
+	var bubble := world.get("_interact_bubble") as Label
+	var bubble_width := bubble.custom_minimum_size.x * bubble.scale.x if bubble != null else 0.0
+	_check(bubble != null and _approx(bubble.scale.x, 1.0 / z), "F bubble drawn at zoom %.2f" % z)
+
 	# 7. Text already on the map is redrawn when the window changes (1600x900 -> 1920x1080)
 	await _resize(Vector2i(1920, 1080))
 	var z2 := cam.zoom.x
@@ -199,6 +214,10 @@ func _run() -> void:
 		var title2 := enemy.get_node_or_null("Title") as Label
 		_check(title2 != null and _approx(title2.scale.x, 1.0 / z2) and title2.get_theme_font_size("font_size") == roundi(10.0 * z2),
 			"existing monster name redrawn at zoom %.2f" % z2)
+	_check(boss_title != null and _approx(boss_title.scale.x, 1.0 / z2) and boss_title.get_theme_font_size("font_size") == roundi(13.0 * z2),
+		"existing boss name redrawn at zoom %.2f" % z2)
+	_check(bubble != null and _approx(bubble.scale.x, 1.0 / z2) and absf(bubble.custom_minimum_size.x * bubble.scale.x - bubble_width) < 0.5
+		and bubble.get_theme_font_size("font_size") == roundi(18.0 * 0.6 * z2), "existing F bubble redrawn at zoom %.2f, same width on the map" % z2)
 
 	await _resize(Vector2i(1280, 720))
 	game.queue_free()

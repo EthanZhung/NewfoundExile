@@ -93,7 +93,7 @@ func _wait_physics() -> void:
 
 func _go_near_guide() -> Vector2:
 	var guide: Vector2 = world.tile_to_world(world.get_scene_landmark_cell("guide"))
-	player.global_position = guide + Vector2(-64, 0)
+	player.global_position = guide + Vector2(-48, 0)
 	player.get_node("Camera2D").reset_smoothing()
 	return guide
 
@@ -133,8 +133,8 @@ func _check_tutorial() -> void:
 	_click(guide, true)
 	Input.action_press("primary_action")
 	await _wait_physics()
-	_check(not _control("OnboardingDialogue").visible and player._has_pending_interact
-		and player._attack_timer == 0 and player._swing_timer == 0, "Distant guide click starts auto-walk without punching or mining")
+	_check(not _control("OnboardingDialogue").visible and player._has_move_target
+		and player._attack_timer == 0 and player._swing_timer == 0, "Distant guide click only walks: no talk, punch or mining")
 	Input.action_release("primary_action")
 	_click(guide, false)
 	player.clear_mouse_move_target()
@@ -144,8 +144,13 @@ func _check_tutorial() -> void:
 	await _wait_physics()
 	_click(guide, true)
 	_click(guide, false)
+	await _wait_physics()
+	_check(not _control("OnboardingDialogue").visible and not player.ui_modal_open, "Nearby left click on the guide only walks (DEC-349)")
+	player.clear_mouse_move_target()
+	guide = _go_near_guide()
+	_press_key(KEY_F)
 	_check(_control("OnboardingDialogue").visible and player.ui_modal_open and not _control("TutorialPanel").visible,
-		"Nearby left click opens the guide before completing movement")
+		"F next to the guide opens the guide before completing movement")
 	_check(hud._tutorial_moves.size() == 4 and not game.tutorial_completed, "Early guide talk completes movement hints, not onboarding")
 	var locked_position := player.global_position
 	Input.action_press("move_right")
@@ -172,7 +177,7 @@ func _check_tutorial() -> void:
 	_check(hud.onboarding_phase == Registry.OnboardingPhase.GUIDE_TO_NPC and not _control("TutorialBadges").visible,
 		"All four movement actions reach guide phase")
 	_check(hud._minimap_img.get_pixel(60,60).is_equal_approx(Color("#fef08a")), "Tutorial minimap centers player")
-	await _open_guide_by_click()
+	await _open_guide_with_f()
 	_check(_label("StoryPageIndicator").text == "1 / 5" and "星環大陸" in _label("StoryPage").text and _button("PreviousStoryPage").disabled,
 		"First story page presents continent origin")
 	_press_key(KEY_SPACE)
@@ -194,11 +199,10 @@ func _check_tutorial() -> void:
 	_check(grid.is_visible_in_tree() and grid.columns == 3 and grid.get_child_count() == 6 and buttons.size() == 6,
 		"Village selection presents exactly six independently reachable options")
 
-func _open_guide_by_click() -> void:
-	var guide := _go_near_guide()
+func _open_guide_with_f() -> void:
+	_go_near_guide()
 	await _wait_physics()
-	_click(guide, true)
-	_click(guide, false)
+	_press_key(KEY_F)
 
 func _safe_populations_empty() -> bool:
 	return game.active_bots.is_empty() and world.enemy_container.get_child_count() == 0 \
@@ -215,7 +219,7 @@ func _check_villages() -> void:
 		var village: Dictionary = Registry.VILLAGES[index]
 		var scene_id: String = village.scene_id
 		if index > 0:
-			await _open_guide_by_click()
+			await _open_guide_with_f()
 			for _page in range(5):
 				_button("NextStoryPage").pressed.emit()
 		var choice := _button("Teleport_" + scene_id)
@@ -236,7 +240,7 @@ func _check_villages() -> void:
 		game._replenish_enemies()
 		_check(_safe_populations_empty(), "Replenishment is also disabled in " + scene_id)
 		var teacher: Vector2i = world.get_scene_landmark_cell("instructor")
-		_check(world.find_clickable_npc_at(world.tile_to_world(teacher)).get("kind") == village.prop_key
+		_check(world.find_interact_target(world.tile_to_world(teacher) + Vector2(0, 24)).get("kind") == village.prop_key
 			and world.try_interact_prop(teacher, player) and _control("OnboardingDialogue").visible
 			and _control("InstructorJobCard").visible and _button("InstructorAdvanceBtn").disabled
 			and village.summary in _label("StoryPage").text, "Instructor opens local briefing and exclusive job card: " + scene_id)

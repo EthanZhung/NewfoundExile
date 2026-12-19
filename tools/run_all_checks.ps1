@@ -45,6 +45,7 @@ $unitScripts = @(
     'tools/verify_save_v3.gd',
     'tools/verify_combat_math.gd',
     'tools/verify_input_bindings.gd',
+    'tools/verify_f_key_interact.gd',
     'tools/verify_login_flow.gd',
     'tools/verify_stats_and_lv150.gd',
     'tools/verify_ux_and_six_jobs.gd',

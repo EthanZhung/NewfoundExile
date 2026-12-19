@@ -85,9 +85,9 @@ static func _unscaled_sizes(control: Control, shown_scale: float) -> Dictionary:
 			base["borders"].append(style.get_border_width(side))
 			base["margins"].append(style.get_content_margin(side))
 			base["radii"].append(style.get_corner_radius(side))
-	for child: Node in control.get_children():
-		if child is Label:
-			var label := child as Label
+	for node: Node in [control] + control.get_children():
+		if node is Label:
+			var label := node as Label
 			var outline := label.get_theme_constant("outline_size") if label.has_theme_constant_override("outline_size") else -1
 			base["labels"].append([label, label.get_theme_font_size("font_size"), outline])
 	return base
