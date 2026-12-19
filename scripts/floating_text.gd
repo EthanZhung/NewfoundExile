@@ -1,5 +1,6 @@
 extends Node2D
 
+const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 const HIT_NUMBERS_GROUP := "hit_numbers"
 const CLEARANCE_PX := 2.0
 
@@ -13,19 +14,24 @@ var _base_y := 0.0
 
 func show_message(message: String, tint: Color, font_size: int, yield_down: bool = false) -> void:
 	_yield_down = yield_down
+	# Drawn at the camera zoom and scaled back, so the text is not magnified into blocks.
+	var draw_zoom := PixelCamera.zoom_for(self)
 	label = Label.new()
 	label.text = message
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_constant_override("outline_size", 3)
+	label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	label.add_theme_font_size_override("font_size", roundi(font_size * draw_zoom))
+	label.add_theme_constant_override("outline_size", roundi(3 * draw_zoom))
 	label.add_theme_color_override("font_outline_color", Color("#18202c"))
 	label.modulate = tint
 	label.material = CanvasItemMaterial.new()
 	(label.material as CanvasItemMaterial).light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	add_child(label)
 	label.size = label.get_combined_minimum_size()
-	label.position = Vector2(-label.size.x / 2, -label.size.y)
+	label.scale = Vector2.ONE / draw_zoom
+	var shown := label.size / draw_zoom
+	label.position = Vector2(-shown.x / 2, -shown.y)
 	_base_y = label.position.y
 	z_index = 30
 	# Tween-driven (idle frames), so skip physics interpolation to avoid 60 Hz stepping
@@ -44,7 +50,7 @@ func _process(_delta: float) -> void:
 	_step_aside(_numbers)
 
 func get_rect() -> Rect2:
-	return Rect2(global_position + label.position, label.size)
+	return Rect2(global_position + label.position, label.size * label.scale)
 
 func _collect_numbers() -> Array[Array]:
 	var out: Array[Array] = []

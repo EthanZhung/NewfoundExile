@@ -45,7 +45,7 @@ func _run() -> void:
 		await _save(scene_id + "_spawn")
 		hud.visible = false
 		cam.zoom = Vector2.ONE * (root.get_visible_rect().size.x / 2304.0)
-		cam.reset_smoothing()
+		cam.call("snap_to_player")
 		await _save(scene_id + "_overview")
 		cam.zoom = zoom
 		hud.visible = true

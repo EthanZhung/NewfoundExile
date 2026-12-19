@@ -54,7 +54,7 @@ func _release_all_move(actions: Array) -> void:
 func _set_cam_zoom(z: float) -> void:
 	if cam != null:
 		cam.zoom = Vector2(z, z)
-		cam.reset_smoothing()
+		cam.call("snap_to_player")
 
 func _wait_transition_done() -> void:
 	for _i in range(180):
@@ -83,7 +83,7 @@ func _run() -> void:
 	_set_cam_zoom(2.05)
 	player.global_position = world.tile_to_world(world.get_scene_landmark_cell("rune") + Vector2i(-3, 2))
 	if cam != null:
-		cam.reset_smoothing()
+		cam.call("snap_to_player")
 	await _wait(0.8)
 
 	# Walk all 4 directions to tick off pixel arrow tutorial badges

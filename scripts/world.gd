@@ -5,6 +5,7 @@ const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 
 const FloatingText = preload("res://scripts/floating_text.gd")
+const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 const RETURN_PORTAL_OFFSET := Vector2i(3, 2)
 const TRAVEL_NPC_OFFSET := Vector2i(-4, 0)
 const SKY_TRAVEL_NPC_OFFSET := Vector2i(-4, 1)
@@ -24,21 +25,26 @@ const SCENE_DUNGEON := Registry.SCENE_DUNGEON
 const SCENE_SKY_CITY := Registry.SCENE_SKY_CITY
 const SCENE_TUTORIAL := Registry.SCENE_TUTORIAL
 const SCENE_HUB := Registry.SCENE_HUB
+const CORE_ALTAR_KIND := "core_altar"
+## DEC-349: when two targets are about as close, an NPC wins over an object, an object over a portal.
+enum InteractGroup { NPC, OBJECT, PORTAL }
 const GATE_PREFIX := "gate_"
 const PORTAL_THEMED_SCALE := 1.30
 const PORTAL_SKY_CRYSTAL_SCALE := 1.35
 const PORTAL_PURPLE_CRYSTAL_SCALE := 1.45
 const PORTAL_TAG_SCALE := 0.60
-const PORTAL_THEMED_CLICK_AREA := Rect2(-60, -96, 120, 114)
-const PORTAL_CRYSTAL_CLICK_AREA := Rect2(-60, -90, 120, 112)
+const INTERACT_FOCUS_TINT := Color("#fde68a")
+const INTERACT_BUBBLE_WIDTH := 160.0
 const NPC_HUMANOID_SCALE := 1.45
 const NPC_DRUID_INSTRUCTOR_SCALE := 1.60
-const NPC_MERCHANT_STALL_SCALE := 1.32
-const NPC_SHOP_FALLBACK_SCALE := 1.47
-const NPC_STORY_CLICK_AREA := Rect2(-62, -98, 124, 108)
-const NPC_HUB_CLICK_AREA := Rect2(-54, -96, 108, 106)
-const NPC_MERCHANT_STALL_CLICK_AREA := Rect2(-46, -104, 92, 116)
-const NPC_SHOP_FALLBACK_CLICK_AREA := Rect2(-46, -90, 92, 102)
+# Merchant v2 sprites are 64x72 at 1.0x; texture anchor (32, 66) sits on the player's feet line (y = 7).
+const MERCHANT_SPRITE_POS := Vector2(0, -23)
+const MERCHANT_TAG_POS := Vector2(-46, -72)
+const SCENE_MERCHANT_KEYS := {
+	SCENE_HUB: "star_ring_supply_merchant",
+	SCENE_DUNGEON: "dungeon_supply_merchant",
+	SCENE_SKY_CITY: "sky_city_supply_merchant",
+}
 
 enum TileIdx {
 	FLOOR_DIRT = 0,
@@ -136,6 +142,9 @@ var explored: PackedByteArray = PackedByteArray()
 
 var _flicker_lights: Array[Dictionary] = []
 var _interact_tag_labels: Array[Dictionary] = []
+var _interact_focus: Dictionary = {}
+var _interact_focus_key: String = ""
+var _interact_bubble: Label = null
 var _animated_decor: Array[Dictionary] = []
 var _anim_time: float = 0.0
 
@@ -279,6 +288,7 @@ func _process(delta: float) -> void:
 	_anim_time += delta
 	if not _tall_parts.is_empty():
 		_update_tall_parts()
+	_update_interact_focus()
 
 	for i in range(_flicker_lights.size() - 1, -1, -1):
 		var entry: Dictionary = _flicker_lights[i]
@@ -385,6 +395,9 @@ func clear_scene() -> void:
 	_animated_decor.clear()
 	_tall_parts.clear()
 	_interact_tag_labels.clear()
+	_interact_focus = {}
+	_interact_focus_key = ""
+	_interact_bubble = null
 	indestructible_walls.clear()
 	placed_props.clear()
 	water_cells.clear()
@@ -575,7 +588,7 @@ func _build_wild_scene() -> void:
 	if Registry.is_valid_scene(str(meta.next)):
 		_place_prop(next_cell, GATE_PREFIX + str(meta.next))
 	else:
-		_place_hub_spot(next_cell, "wild_locked", "尚未開放 [%s]", Color("#94a3b8"), Vector2(0, -24), Rect2(-60, -60, 120, 120))
+		_place_hub_spot(next_cell, "wild_locked", "尚未開放", "查看", Color("#94a3b8"), Vector2(0, -24))
 
 func _build_hub_scene() -> void:
 	var layout := Registry.get_map_layout(SCENE_HUB)
@@ -585,10 +598,9 @@ func _build_hub_scene() -> void:
 		var cell: Vector2i = CORE_TILE + (landmarks[key] as Vector2i)
 		match key:
 			"atlas":
-				_place_hub_spot(cell, "atlas_portal", "輿圖傳送門 [%s]", Color("#67e8f9"), Vector2(0, -206),
-					Rect2(-95, -190, 190, 205))
+				_place_hub_spot(cell, "atlas_portal", "輿圖傳送門", "查看", Color("#67e8f9"), Vector2(0, -206))
 			"stash":
-				_place_hub_npc(cell, "stash_npc", "star_ring_stash_keeper", "倉庫管理員 [%s]", Color("#38bdf8"))
+				_place_hub_npc(cell, "stash_npc", "star_ring_stash_keeper", "倉庫管理員", Color("#38bdf8"))
 			"merchant":
 				_place_prop(cell, "shop_npc")
 			"origin":
@@ -596,8 +608,7 @@ func _build_hub_scene() -> void:
 			_:
 				if key.begins_with(GATE_PREFIX):
 					var meta := Registry.village(key.trim_prefix(GATE_PREFIX))
-					_place_hub_spot(cell, key, "前往%s [%%s]" % meta.village_name, meta.accent, Vector2(0, -72),
-						Rect2(-70, -130, 140, 150))
+					_place_hub_spot(cell, key, "前往" + str(meta.village_name), "傳送", meta.accent, Vector2(0, -72))
 					portal_cells[cell] = str(meta.scene_id)
 
 ## ART-BG-01: painted surroundings of a tiled scene. The three layers share one canvas whose
@@ -658,18 +669,14 @@ func _update_tall_parts() -> void:
 		(part.node as Sprite2D).visible = player.global_position.y < float(part.foot_y)
 
 ## An interaction point for something that is already painted on the ground (gate, atlas portal).
-func _place_hub_spot(cell: Vector2i, kind: String, template: String, accent: Color, tag_offset: Vector2, click_area: Rect2) -> void:
+func _place_hub_spot(cell: Vector2i, kind: String, tag_name: String, verb: String, accent: Color, tag_offset: Vector2) -> void:
 	var node := Node2D.new()
 	node.position = tile_to_world(cell)
 	props_container.add_child(node)
-	var pill := _add_hub_tag(node, template, accent, tag_offset)
-	placed_props[cell] = {
-		"kind": kind, "node": node, "sprite": null, "collider": null, "opened": false,
-		"click_area": Rect2(node.position + click_area.position, click_area.size),
-		"tag_rect": _pill_world_rect(node, pill),
-	}
+	_add_hub_tag(node, tag_name, verb, accent, tag_offset)
+	placed_props[cell] = {"kind": kind, "node": node, "sprite": null, "collider": null, "opened": false}
 
-func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, template: String, accent: Color) -> void:
+func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, tag_name: String, accent: Color) -> void:
 	var node := Node2D.new()
 	node.position = tile_to_world(cell)
 	props_container.add_child(node)
@@ -678,7 +685,7 @@ func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, template: Str
 	spr.position = Vector2(0, -32)
 	spr.scale = Vector2(NPC_HUMANOID_SCALE, NPC_HUMANOID_SCALE)
 	node.add_child(spr)
-	var pill := _add_hub_tag(node, template, accent, Vector2(0, -82), 0.52)
+	_add_hub_tag(node, tag_name, "對話", accent, Vector2(0, -82), 0.52)
 	var body := StaticBody2D.new()
 	body.collision_layer = 16
 	var shape := CollisionShape2D.new()
@@ -687,21 +694,10 @@ func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, template: Str
 	shape.shape = rect
 	body.add_child(shape)
 	node.add_child(body)
-	placed_props[cell] = {
-		"kind": kind, "node": node, "sprite": spr, "collider": shape, "opened": false,
-		"click_area": Rect2(node.position + NPC_HUB_CLICK_AREA.position, NPC_HUB_CLICK_AREA.size),
-		"tag_rect": _pill_world_rect(node, pill),
-	}
+	placed_props[cell] = {"kind": kind, "node": node, "sprite": spr, "collider": shape, "opened": false}
 	update_nav_cell(cell)
 
-static func _pill_world_rect(node: Node2D, pill: PanelContainer) -> Rect2:
-	var sz := Vector2(
-		maxf(pill.custom_minimum_size.x, pill.get_combined_minimum_size().x),
-		maxf(pill.custom_minimum_size.y, pill.get_combined_minimum_size().y)
-	) * pill.scale
-	return Rect2(node.position + pill.position, sz)
-
-func _add_hub_tag(node: Node2D, template: String, accent: Color, center: Vector2, tag_scale: float = PORTAL_TAG_SCALE) -> PanelContainer:
+func _add_hub_tag(node: Node2D, tag_name: String, verb: String, accent: Color, center: Vector2, tag_scale: float = PORTAL_TAG_SCALE) -> void:
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	var pill := PanelContainer.new()
@@ -723,7 +719,7 @@ func _add_hub_tag(node: Node2D, template: String, accent: Color, center: Vector2
 	pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pill.z_index = 6
 	var tag := Label.new()
-	_register_interact_tag(tag, template)
+	_register_interact_tag(tag, tag_name, verb)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.use_parent_material = true
@@ -732,8 +728,8 @@ func _add_hub_tag(node: Node2D, template: String, accent: Color, center: Vector2
 	tag.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.95))
 	tag.add_theme_constant_override("outline_size", 3)
 	pill.add_child(tag)
+	PixelCamera.sharpen_control(pill, tag_scale, PixelCamera.zoom_for(self))
 	node.add_child(pill)
-	return pill
 
 # ==============================================================================
 # SCENE 1: 地下城 (Dungeon) — Subterranean Cavern Maze + Handcrafted Sanctuary
@@ -1742,49 +1738,140 @@ func _can_place_bot_at(cell: Vector2i) -> bool:
 				return false
 	return true
 
-func find_clickable_npc_at(world_pos: Vector2, click_radius: float = 34.0) -> Dictionary:
-	var nearest: Dictionary = {}
-	var nearest_distance := INF
-	var max_r2 := click_radius * click_radius
-	for cell: Vector2i in placed_props:
-		var data: Dictionary = placed_props[cell]
-		var kind: String = data.kind
-		var is_clickable: bool = _is_story_npc(kind) or kind == "shop_npc" or kind == "travel_npc" \
-			or kind == "stash_npc" or kind == "atlas_portal" or kind == "wild_locked" \
-			or kind == "portal_to_hub" or _portal_destination(kind) != ""
-		if not is_clickable:
+## DEC-349: the interact key uses the closest target around the player; the mouse never picks one.
+func find_interact_target(from: Vector2) -> Dictionary:
+	var cfg: Dictionary = GameConfig.get_section("world").get("interaction", {})
+	var radius := {
+		InteractGroup.NPC: float(cfg.get("npc_radius", 64.0)),
+		InteractGroup.OBJECT: float(cfg.get("object_radius", 56.0)),
+		InteractGroup.PORTAL: float(cfg.get("portal_radius", 72.0)),
+	}
+	var candidates: Array[Dictionary] = []
+	var reach := ceili(float(radius.values().max()) / TILE_SIZE) + 1
+	var center := world_to_tile(from)
+	for dy in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var cell := center + Vector2i(dx, dy)
+			if not placed_props.has(cell):
+				continue
+			var data: Dictionary = placed_props[cell]
+			var kind := str(data.get("kind", ""))
+			var group := _interact_group(kind, data)
+			var anchor := tile_to_world(cell)
+			var distance := anchor.distance_to(from)
+			if group >= 0 and distance <= float(radius[group]):
+				candidates.append({"cell": cell, "kind": kind, "position": anchor, "group": group,
+					"distance": distance, "verb": _interact_verb(kind, data)})
+	if is_instance_valid(core_node):
+		var core_pos := tile_to_world(CORE_TILE)
+		if core_pos.distance_to(from) <= float(cfg.get("core_radius", 92.0)):
+			candidates.append({"cell": CORE_TILE, "kind": CORE_ALTAR_KIND, "position": core_pos,
+				"group": InteractGroup.OBJECT, "distance": core_pos.distance_to(from), "verb": "嵌入碎片"})
+	var closest := INF
+	for c: Dictionary in candidates:
+		closest = minf(closest, float(c.distance))
+	var margin := float(cfg.get("npc_priority_margin", 8.0))
+	var best: Dictionary = {}
+	for c: Dictionary in candidates:
+		if float(c.distance) >= closest + margin:
 			continue
-		var position := tile_to_world(cell)
-		var distance := position.distance_squared_to(world_pos)
-		if is_instance_valid(data.sprite):
-			distance = minf(distance, (data.sprite as Node2D).global_position.distance_squared_to(world_pos))
-		# Gates and portals can be larger than one tile; allow hits inside click_area or tag_rect while keeping nearest winner.
-		var in_tag: bool = data.has("tag_rect") and (data.tag_rect as Rect2).has_point(world_pos)
-		if in_tag:
-			distance = minf(distance, (data.tag_rect as Rect2).get_center().distance_squared_to(world_pos))
-		var in_area: bool = data.has("click_area") and (data.click_area as Rect2).has_point(world_pos)
-		if (distance <= max_r2 or in_area or in_tag) and distance < nearest_distance:
-			nearest_distance = distance
-			nearest = {"cell": cell, "kind": kind, "position": position}
-	return nearest
+		if best.is_empty() or int(c.group) < int(best.group) or (c.group == best.group and float(c.distance) < float(best.distance)):
+			best = c
+	return best
+
+## Use the closest target; with nothing in reach only say so (DEC-349: no potion fallback).
+func interact_nearest(player: Node2D) -> bool:
+	var target := find_interact_target(player.global_position)
+	if target.is_empty():
+		status_message.emit("附近沒有可互動對象")
+		return false
+	if target.kind == CORE_ALTAR_KIND:
+		return interact_core(player)
+	return try_interact_prop(target.cell, player)
+
+## -1 when the prop is not something the interact key uses.
+func _interact_group(kind: String, data: Dictionary) -> int:
+	if _is_story_npc(kind) or kind in ["shop_npc", "travel_npc", "stash_npc"]:
+		return InteractGroup.NPC
+	if kind in ["atlas_portal", "wild_locked", "portal_to_hub"] or _portal_destination(kind) != "":
+		return InteractGroup.PORTAL
+	if kind == "job_shrine" or kind == "door" or (kind == "chest" and not bool(data.get("opened", false))):
+		return InteractGroup.OBJECT
+	return -1
+
+## Action word for targets without a name tag; tagged targets carry their own.
+func _interact_verb(kind: String, data: Dictionary) -> String:
+	match kind:
+		"door":
+			return "關門" if bool(data.get("opened", false)) else "開門"
+		"chest":
+			return "開啟"
+	return ""
 
 func _interact_key_label() -> String:
 	InputCfg.ensure_actions_registered()
 	return InputCfg.get_action_key_label("secondary_action")
 
-func _register_interact_tag(label: Label, template: String) -> void:
-	label.text = template % _interact_key_label()
-	_interact_tag_labels.append({"label": label, "template": template})
+func _register_interact_tag(label: Label, tag_name: String, verb: String) -> void:
+	label.text = tag_name
+	_interact_tag_labels.append({"label": label, "name": tag_name, "verb": verb})
 
+func _update_interact_focus() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var target := find_interact_target(player.global_position) if is_instance_valid(player) else {}
+	var key := "" if target.is_empty() else "%s|%s|%s" % [target.kind, str(target.cell), target.verb]
+	if key == _interact_focus_key:
+		return
+	_interact_focus_key = key
+	_interact_focus = target
+	refresh_interact_labels()
+
+## Only the focused target shows the key and its action; every other tag shows just its name.
 func refresh_interact_labels() -> void:
 	var key_lbl := _interact_key_label()
+	var focus_node: Node = null
+	if not _interact_focus.is_empty() and placed_props.has(_interact_focus.cell) and _interact_focus.kind != CORE_ALTAR_KIND:
+		focus_node = placed_props[_interact_focus.cell].get("node", null)
+	var tagged := false
 	for i in range(_interact_tag_labels.size() - 1, -1, -1):
 		var entry: Dictionary = _interact_tag_labels[i]
 		var lbl: Variant = entry.get("label", null)
 		if not is_instance_valid(lbl):
 			_interact_tag_labels.remove_at(i)
 			continue
-		(lbl as Label).text = str(entry.get("template", "%s")) % key_lbl
+		var focused := is_instance_valid(focus_node) and focus_node.is_ancestor_of(lbl as Node)
+		tagged = tagged or focused
+		(lbl as Label).text = "%s [%s] %s" % [entry.name, key_lbl, entry.verb] if focused else str(entry.name)
+		(lbl as Label).modulate = INTERACT_FOCUS_TINT if focused else Color.WHITE
+	_show_interact_bubble("" if _interact_focus.is_empty() or tagged else "[%s] %s" % [key_lbl, _interact_focus.verb])
+
+## Floating hint above a focused target that has no name tag (door, chest, core altar).
+func _show_interact_bubble(text: String) -> void:
+	if not is_instance_valid(_interact_bubble):
+		if text.is_empty():
+			return
+		_interact_bubble = Label.new()
+		_interact_bubble.name = "InteractBubble"
+		var unshaded := CanvasItemMaterial.new()
+		unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_interact_bubble.material = unshaded
+		_interact_bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_interact_bubble.custom_minimum_size = Vector2(INTERACT_BUBBLE_WIDTH, 0)
+		_interact_bubble.scale = Vector2(PORTAL_TAG_SCALE, PORTAL_TAG_SCALE)
+		_interact_bubble.z_index = 6
+		_interact_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_interact_bubble.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_interact_bubble.add_theme_font_size_override("font_size", 18)
+		_interact_bubble.add_theme_color_override("font_color", INTERACT_FOCUS_TINT)
+		_interact_bubble.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.95))
+		_interact_bubble.add_theme_constant_override("outline_size", 4)
+		PixelCamera.sharpen_control(_interact_bubble, PORTAL_TAG_SCALE, PixelCamera.zoom_for(self))
+		props_container.add_child(_interact_bubble)
+	_interact_bubble.visible = not text.is_empty()
+	if text.is_empty():
+		return
+	_interact_bubble.text = text
+	_interact_bubble.position = (_interact_focus.position as Vector2) + Vector2(-INTERACT_BUBBLE_WIDTH * 0.5 * PORTAL_TAG_SCALE, -52.0)
 
 func _is_story_npc(kind: String) -> bool:
 	return kind == "star_guide_npc" or kind.begins_with("instructor_")
@@ -1950,8 +2037,6 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 
 	var main_spr: Node = null
 	var collider_shape: CollisionShape2D = null
-	var click_area: Rect2 = Rect2()
-	var tag_pill_node: PanelContainer = null
 
 	if kind == "torch":
 		var anim := AnimatedSprite2D.new()
@@ -1998,13 +2083,11 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			spr.texture = PixelArt.get_tex(themed_portal_key)
 			spr.position = Vector2(0, -28)
 			spr.scale = Vector2(PORTAL_THEMED_SCALE, PORTAL_THEMED_SCALE)
-			click_area = PORTAL_THEMED_CLICK_AREA
 		else:
 			spr.texture = PixelArt.get_tex("sky_crystal" if is_to_sky else "crystal_purple_lg")
 			spr.position = Vector2(0, -20)
 			var crystal_scale := PORTAL_SKY_CRYSTAL_SCALE if is_to_sky else PORTAL_PURPLE_CRYSTAL_SCALE
 			spr.scale = Vector2(crystal_scale, crystal_scale)
-			click_area = PORTAL_CRYSTAL_CLICK_AREA
 		node.add_child(spr)
 		main_spr = spr
 		_animated_decor.append({
@@ -2052,16 +2135,16 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		tag_pill.z_index = 6
 
 		var tag := Label.new()
-		var tag_tpl := "返回轉職區 [%s]"
+		var tag_name := "返回轉職區"
 		if not is_hub_portal:
 			var going_back: bool = destination == Registry.wild(current_scene).get("previous", "")
-			tag_tpl = {
-				SCENE_SKY_CITY: "天空之城 [%s]",
-				SCENE_DUNGEON: "返回地下城 [%s]" if current_scene == SCENE_SKY_CITY else "前往地下城 [%s]",
-				SCENE_TUTORIAL: "前往星環原野 [%s]" if current_scene == SCENE_HUB else "返回星環原野 [%s]",
-				SCENE_HUB: "前往星環城 [%s]",
-			}.get(destination, ("返回%s [%%s]" if going_back else "前往%s [%%s]") % get_scene_display_name(destination))
-		_register_interact_tag(tag, tag_tpl)
+			tag_name = {
+				SCENE_SKY_CITY: "天空之城",
+				SCENE_DUNGEON: "返回地下城" if current_scene == SCENE_SKY_CITY else "前往地下城",
+				SCENE_TUTORIAL: "前往星環原野" if current_scene == SCENE_HUB else "返回星環原野",
+				SCENE_HUB: "前往星環城",
+			}.get(destination, ("返回%s" if going_back else "前往%s") % get_scene_display_name(destination))
+		_register_interact_tag(tag, tag_name, "傳送")
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		tag.material = unshaded_mat
@@ -2071,8 +2154,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		tag.add_theme_constant_override("outline_size", 3)
 		tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		tag_pill.add_child(tag)
+		PixelCamera.sharpen_control(tag_pill, PORTAL_TAG_SCALE, PixelCamera.zoom_for(self))
 		node.add_child(tag_pill)
-		tag_pill_node = tag_pill
 
 		var sb := StaticBody2D.new()
 		sb.collision_layer = 16
@@ -2086,11 +2169,6 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		portal_cells[cell] = destination
 	elif _is_story_npc(kind) or kind == "travel_npc":
 		main_spr = _add_story_npc(node, kind)
-		for ch: Node in node.get_children():
-			if ch is PanelContainer:
-				tag_pill_node = ch as PanelContainer
-				break
-		click_area = NPC_STORY_CLICK_AREA
 		var npc_body := StaticBody2D.new()
 		npc_body.collision_layer = 16
 		var npc_collision := CollisionShape2D.new()
@@ -2131,8 +2209,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tex_key = str(village_theme["altar_key"])
 		elif kind == "shop_npc" and not village_theme.is_empty() and str(village_theme.get("merchant_key", "")) != "":
 			tex_key = str(village_theme["merchant_key"])
-		elif kind == "shop_npc" and current_scene == SCENE_HUB:
-			tex_key = "star_ring_supply_merchant"
+		elif kind == "shop_npc" and SCENE_MERCHANT_KEYS.has(current_scene):
+			tex_key = SCENE_MERCHANT_KEYS[current_scene]
 		spr.texture = PixelArt.get_tex(tex_key)
 
 		if kind == "job_shrine":
@@ -2171,7 +2249,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.z_index = 6
 			var tag := Label.new()
-			_register_interact_tag(tag, "轉職祭壇 [%s]")
+			_register_interact_tag(tag, "轉職祭壇", "轉職")
 			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			tag.material = unshaded_mat
@@ -2181,22 +2259,10 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag.add_theme_constant_override("outline_size", 3)
 			tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.add_child(tag)
+			PixelCamera.sharpen_control(tag_pill, 0.50, PixelCamera.zoom_for(self))
 			node.add_child(tag_pill)
 		elif kind == "shop_npc":
-			var is_hub_merchant := tex_key == "star_ring_supply_merchant"
-			var is_village_merchant := tex_key != "shop_npc" and not is_hub_merchant
-			if is_village_merchant:
-				spr.position = Vector2(0, -31)
-				spr.scale = Vector2(NPC_MERCHANT_STALL_SCALE, NPC_MERCHANT_STALL_SCALE)
-				click_area = NPC_MERCHANT_STALL_CLICK_AREA
-			elif is_hub_merchant:
-				spr.position = Vector2(0, -32)
-				spr.scale = Vector2(NPC_HUMANOID_SCALE, NPC_HUMANOID_SCALE)
-				click_area = NPC_HUB_CLICK_AREA
-			else:
-				spr.position = Vector2(0, -25)
-				spr.scale = Vector2(NPC_SHOP_FALLBACK_SCALE, NPC_SHOP_FALLBACK_SCALE)
-				click_area = NPC_SHOP_FALLBACK_CLICK_AREA
+			spr.position = MERCHANT_SPRITE_POS
 			var shop_light := PointLight2D.new()
 			shop_light.texture = PixelArt.get_light_texture()
 			shop_light.color = Color("#fde047")
@@ -2227,12 +2293,12 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_pill.add_theme_stylebox_override("panel", pill_sb)
 			tag_pill.material = unshaded_mat
 			tag_pill.scale = Vector2(0.50, 0.50)
-			tag_pill.position = Vector2(-46, -100 if is_village_merchant else (-90 if is_hub_merchant else -86))
+			tag_pill.position = MERCHANT_TAG_POS
 			tag_pill.custom_minimum_size = Vector2(180, 30)
 			tag_pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.z_index = 6
 			var tag := Label.new()
-			_register_interact_tag(tag, "補給商人 [%s]")
+			_register_interact_tag(tag, "補給商人", "交易")
 			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			tag.material = unshaded_mat
@@ -2242,8 +2308,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag.add_theme_constant_override("outline_size", 3)
 			tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.add_child(tag)
+			PixelCamera.sharpen_control(tag_pill, 0.50, PixelCamera.zoom_for(self))
 			node.add_child(tag_pill)
-			tag_pill_node = tag_pill
 		elif kind == "pillar_intact" or kind == "pillar_broken":
 			spr.position = Vector2(0, -8)
 		elif kind == "crate" and tex_key == "crate_stack":
@@ -2338,10 +2404,6 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		"collider": collider_shape,
 		"opened": false,
 	}
-	if click_area.has_area():
-		prop_entry["click_area"] = Rect2(node.position + click_area.position, click_area.size)
-	if tag_pill_node != null:
-		prop_entry["tag_rect"] = _pill_world_rect(node, tag_pill_node)
 	placed_props[cell] = prop_entry
 	update_nav_cell(cell)
 
@@ -2394,23 +2456,21 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	plate.material = unshaded
 
 	var label := Label.new()
-	var tpl := "%s [點擊對話 / %%s]" % meta.get("instructor_name", "教官")
+	var tag_name := str(meta.get("instructor_name", "教官"))
 	if guide:
-		tpl = "星環引導者 [點擊對話 / %s]"
+		tag_name = "星環引導者"
 	elif travel:
-		tpl = "領域傳送師 [點擊傳送 / %s]"
-	_register_interact_tag(label, tpl)
+		tag_name = "領域傳送師"
+	_register_interact_tag(label, tag_name, "傳送" if travel else "對話")
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 17)
 	label.add_theme_color_override("font_color", Color("#f0f6ff"))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.use_parent_material = true
 	plate.add_child(label)
+	PixelCamera.sharpen_control(plate, 0.52, PixelCamera.zoom_for(self))
 	node.add_child(plate)
 	return sprite
-
-func is_near_core(world_pos: Vector2) -> bool:
-	return is_instance_valid(core_node) and tile_to_world(CORE_TILE).distance_to(world_pos) <= 92.0
 
 func interact_core(player: Node) -> bool:
 	if not is_instance_valid(core_node):

@@ -45,6 +45,7 @@ $unitScripts = @(
     'tools/verify_save_v3.gd',
     'tools/verify_combat_math.gd',
     'tools/verify_input_bindings.gd',
+    'tools/verify_f_key_interact.gd',
     'tools/verify_login_flow.gd',
     'tools/verify_stats_and_lv150.gd',
     'tools/verify_ux_and_six_jobs.gd',
@@ -74,6 +75,7 @@ $unitScripts = @(
     'tools/verify_debug_tools.gd',
     'tools/verify_wild_maps.gd',
     'tools/verify_camera_portal_scale.gd',
+    'tools/verify_pixel_sharp.gd',
     'tools/verify_safe_zones.gd'
 )
 $benchScripts = @(

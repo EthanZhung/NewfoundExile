@@ -9,8 +9,7 @@ const GROUP := "hit_numbers"
 const GAP_PX := 1.0
 const NAME_GAP_PX := 2.0
 const DEFAULT_TOP := -30.0
-## Text is drawn at the camera zoom and scaled back, so it stays sharp while it pops.
-const DRAW_ZOOM := 2.8
+const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 
 ## Oldest first: {node, size, t, x, y (bottom edge), pop, fresh (not drawn yet)}
 var _lines: Array[Dictionary] = []
@@ -35,11 +34,13 @@ func _follow(monster: Node2D) -> void:
 	add_to_group(GROUP)
 
 func add_line(text: String, color: Color, is_crit: bool, pops: bool, shift_x: float = 0.0) -> void:
+	# Text is drawn at the camera zoom and scaled back, so it stays sharp while it pops.
+	var draw_zoom := PixelCamera.zoom_for(self)
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	label.add_theme_font_size_override("font_size", roundi(Tuning.num("number_crit_size" if is_crit else "number_size") * DRAW_ZOOM))
+	label.add_theme_font_size_override("font_size", roundi(Tuning.num("number_crit_size" if is_crit else "number_size") * draw_zoom))
 	label.add_theme_constant_override("outline_size", 9)
 	label.add_theme_color_override("font_outline_color", Color("#18202c"))
 	label.add_theme_color_override("font_color", color)
@@ -51,8 +52,8 @@ func add_line(text: String, color: Color, is_crit: bool, pops: bool, shift_x: fl
 	add_child(holder)
 	var full := label.get_combined_minimum_size()
 	label.size = full
-	label.scale = Vector2.ONE / DRAW_ZOOM
-	var shown := full / DRAW_ZOOM
+	label.scale = Vector2.ONE / draw_zoom
+	var shown := full / draw_zoom
 	label.position = Vector2(-shown.x * 0.5, -shown.y)
 	# Only the newest line pops: earlier ones finish growing at once and make room.
 	for line: Dictionary in _lines:
