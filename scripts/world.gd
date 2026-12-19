@@ -5,6 +5,7 @@ const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 
 const FloatingText = preload("res://scripts/floating_text.gd")
+const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 const RETURN_PORTAL_OFFSET := Vector2i(3, 2)
 const TRAVEL_NPC_OFFSET := Vector2i(-4, 0)
 const SKY_TRAVEL_NPC_OFFSET := Vector2i(-4, 1)
@@ -727,6 +728,7 @@ func _add_hub_tag(node: Node2D, tag_name: String, verb: String, accent: Color, c
 	tag.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.95))
 	tag.add_theme_constant_override("outline_size", 3)
 	pill.add_child(tag)
+	PixelCamera.sharpen_control(pill, tag_scale, PixelCamera.zoom_for(self))
 	node.add_child(pill)
 
 # ==============================================================================
@@ -1863,6 +1865,7 @@ func _show_interact_bubble(text: String) -> void:
 		_interact_bubble.add_theme_color_override("font_color", INTERACT_FOCUS_TINT)
 		_interact_bubble.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.95))
 		_interact_bubble.add_theme_constant_override("outline_size", 4)
+		PixelCamera.sharpen_control(_interact_bubble, PORTAL_TAG_SCALE, PixelCamera.zoom_for(self))
 		props_container.add_child(_interact_bubble)
 	_interact_bubble.visible = not text.is_empty()
 	if text.is_empty():
@@ -2151,6 +2154,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		tag.add_theme_constant_override("outline_size", 3)
 		tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		tag_pill.add_child(tag)
+		PixelCamera.sharpen_control(tag_pill, PORTAL_TAG_SCALE, PixelCamera.zoom_for(self))
 		node.add_child(tag_pill)
 
 		var sb := StaticBody2D.new()
@@ -2255,6 +2259,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag.add_theme_constant_override("outline_size", 3)
 			tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.add_child(tag)
+			PixelCamera.sharpen_control(tag_pill, 0.50, PixelCamera.zoom_for(self))
 			node.add_child(tag_pill)
 		elif kind == "shop_npc":
 			spr.position = MERCHANT_SPRITE_POS
@@ -2303,6 +2308,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag.add_theme_constant_override("outline_size", 3)
 			tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.add_child(tag)
+			PixelCamera.sharpen_control(tag_pill, 0.50, PixelCamera.zoom_for(self))
 			node.add_child(tag_pill)
 		elif kind == "pillar_intact" or kind == "pillar_broken":
 			spr.position = Vector2(0, -8)
@@ -2462,6 +2468,7 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.use_parent_material = true
 	plate.add_child(label)
+	PixelCamera.sharpen_control(plate, 0.52, PixelCamera.zoom_for(self))
 	node.add_child(plate)
 	return sprite
 

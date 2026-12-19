@@ -1,12 +1,14 @@
 extends SceneTree
-## Item 42 (Option C + NPC 1.2x player height): camera zoom (2.4 -> 2.8), portal scale / top clearance /
-## F interact reach (DEC-349), and all station NPCs scaled to ~1.2x player opaque height (~72 px).
+## Item 42 (Option C + NPC 1.2x player height): camera zoom (2.4 -> 2.8, rounded to 3.0 for whole-pixel
+## scale by DEC-350), portal scale / top clearance / F interact reach (DEC-349), and all station NPCs
+## scaled to ~1.2x player opaque height (~72 px). Tag plates are drawn at the camera zoom and shrunk back
+## (DEC-350), so their shown scale is measured from the 200 px base width.
 ## Merchants (DEC-351) are the exception: 1.0x, same 60 px opaque height as the player, feet on the player feet line.
 
 const Registry = preload("res://scripts/world_registry.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 
-const EXPECTED_ZOOM := 2.8
+const EXPECTED_ZOOM := 3.0
 const EXPECTED_THEMED_SCALE := 1.30
 const EXPECTED_CRYSTAL_SCALE := 1.35
 const EXPECTED_PURPLE_CRYSTAL_SCALE := 1.45
@@ -16,6 +18,7 @@ const PLAYER_REF_HEIGHT_PX := 60.0
 const PLAYER_FEET_Y := 7.0
 
 var _checks := 0
+var _zoom := EXPECTED_ZOOM
 var _failures := 0
 
 func _initialize() -> void:
@@ -54,6 +57,10 @@ func _sprite_vertical_span(spr: Sprite2D, scale_y: float) -> Vector2:
 	var bot_y := spr.position.y + (float(used.end.y) - half_h) * scale_y
 	return Vector2(top_y, bot_y)
 
+## World size of a 200 px wide tag plate over 200: the scale it shows at.
+func _shown_scale(pill: PanelContainer) -> float:
+	return pill.custom_minimum_size.x * pill.scale.x / 200.0
+
 func _pill_bottom_y(pill: PanelContainer) -> float:
 	var raw_h := maxf(pill.custom_minimum_size.y, pill.get_combined_minimum_size().y)
 	return pill.position.y + raw_h * pill.scale.y
@@ -78,8 +85,8 @@ func _verify_portal(world: Node2D, cell: Vector2i, expected_base_scale: float, l
 	var pill := _find_tag_pill(prop_node) if prop_node != null else null
 	_check(pill != null, "%s has tag_pill PanelContainer" % label)
 	if pill != null:
-		_check(_approx(pill.scale.x, EXPECTED_TAG_SCALE) and _approx(pill.scale.y, EXPECTED_TAG_SCALE),
-			"%s tag_pill scale is %.2f (got %s)" % [label, EXPECTED_TAG_SCALE, str(pill.scale)])
+		_check(_approx(_shown_scale(pill), EXPECTED_TAG_SCALE) and _approx(pill.scale.x * _zoom, 1.0),
+			"%s tag_pill shows at %.2f, drawn at zoom %.2f (got %.3f, scale %s)" % [label, EXPECTED_TAG_SCALE, _zoom, _shown_scale(pill), str(pill.scale)])
 		_check(_approx(pill.position.x, -60.0),
 			"%s tag_pill centered at x=-60 (got %.2f)" % [label, pill.position.x])
 
@@ -168,8 +175,10 @@ func _run() -> void:
 	var enemy_data_script: GDScript = load("res://scripts/enemies/enemy_data.gd")
 	var skill_data_script: GDScript = load("res://scripts/skills/skill_data.gd")
 	var player_script: GDScript = load("res://scripts/player.gd")
-	_check(_approx(float(hit_numbers_script.get_script_constant_map().get("DRAW_ZOOM", 0.0)), EXPECTED_ZOOM), "HitNumbers.DRAW_ZOOM == 2.8")
-	_check(_approx(float(wild_enemy_script.get_script_constant_map().get("LABEL_ZOOM", 0.0)), EXPECTED_ZOOM), "WildEnemy.LABEL_ZOOM == 2.8")
+	# Text follows the live camera zoom now (DEC-350, checked in verify_pixel_sharp.gd).
+	_check(not hit_numbers_script.get_script_constant_map().has("DRAW_ZOOM"), "HitNumbers has no fixed DRAW_ZOOM")
+	_check(not wild_enemy_script.get_script_constant_map().has("LABEL_ZOOM"), "WildEnemy has no fixed LABEL_ZOOM")
+	root.size = Vector2i(1280, 720) # default window; the headless window starts at 64x64
 
 	var game: Node2D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
@@ -179,13 +188,14 @@ func _run() -> void:
 
 	var cam: Camera2D = player.get_node_or_null("Camera2D") as Camera2D
 	_check(cam != null and _approx(cam.zoom.x, EXPECTED_ZOOM) and _approx(cam.zoom.y, EXPECTED_ZOOM),
-		"Player scene Camera2D.zoom is 2.8 (got %s)" % str(cam.zoom if cam != null else Vector2.ZERO))
+		"Player scene Camera2D.zoom is 3.0 (got %s)" % str(cam.zoom if cam != null else Vector2.ZERO))
+	_zoom = cam.zoom.x if cam != null else EXPECTED_ZOOM
 
 	var fallback_player: CharacterBody2D = player_script.new()
 	root.add_child(fallback_player)
 	var fb_cam: Camera2D = fallback_player.get_node_or_null("Camera2D") as Camera2D
 	_check(fb_cam != null and _approx(fb_cam.zoom.x, EXPECTED_ZOOM) and _approx(fb_cam.zoom.y, EXPECTED_ZOOM),
-		"Player fallback Camera2D.zoom is 2.8 (got %s)" % str(fb_cam.zoom if fb_cam != null else Vector2.ZERO))
+		"Player fallback Camera2D.zoom is 3.0 (got %s)" % str(fb_cam.zoom if fb_cam != null else Vector2.ZERO))
 	fallback_player.free()
 
 	# 2. Star Ring Origin: guide NPC + city portal
@@ -212,12 +222,12 @@ func _run() -> void:
 	_verify_portal(world, world.get_scene_landmark_cell("origin"), EXPECTED_THEMED_SCALE, "star_ring_city origin portal", true, false)
 	var atlas_cell: Vector2i = world.get_scene_landmark_cell("atlas")
 	var atlas_pill := _find_tag_pill(world.placed_props[atlas_cell].node as Node)
-	_check(atlas_pill != null and _approx(atlas_pill.scale.x, EXPECTED_TAG_SCALE) and _approx(atlas_pill.position.x, -60.0),
+	_check(atlas_pill != null and _approx(_shown_scale(atlas_pill), EXPECTED_TAG_SCALE) and _approx(atlas_pill.position.x, -60.0),
 		"Star Ring City atlas_portal tag uses scale 0.60 and x=-60")
 	_verify_npc(world, world.get_scene_landmark_cell("stash"), Vector2(24, 17), 70.0, 77.0, "star_ring_city stash NPC")
 	_verify_merchant(world, world.get_scene_landmark_cell("merchant"), "star_ring_city supply merchant NPC")
 	var stash_pill := _find_tag_pill(world.placed_props[world.get_scene_landmark_cell("stash")].node as Node)
-	_check(stash_pill != null and _approx(stash_pill.scale.x, 0.52), "Star Ring City stash_npc tag scale stays 0.52")
+	_check(stash_pill != null and _approx(_shown_scale(stash_pill), 0.52), "Star Ring City stash_npc tag scale stays 0.52")
 
 	# 6. Dungeon & Sky City: crystal return portals + travel_npc + procedural shop_npc
 	_check(_approx(float(world.PORTAL_PURPLE_CRYSTAL_SCALE), EXPECTED_PURPLE_CRYSTAL_SCALE),
