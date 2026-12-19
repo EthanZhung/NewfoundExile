@@ -22,6 +22,7 @@ var rarity := "normal"
 var definition: Dictionary = {}
 
 var _clip: Dictionary = {}
+var _title_font_px := 10.0
 var _scale := 1.0
 var _facing_x := 1.0
 var _feet := FEET_Y
@@ -140,12 +141,20 @@ func _build_labels(head_y: float) -> void:
 
 ## Names are drawn at the camera zoom and scaled back, so small Chinese text stays sharp.
 func _place_title(title: Label, font_px: float, top_y: float) -> void:
-	var label_zoom := PixelCamera.zoom_for(self)
-	title.add_theme_font_size_override("font_size", roundi(font_px * label_zoom))
-	title.scale = Vector2.ONE / label_zoom
-	title.size.x = 220.0 * label_zoom
+	_title_font_px = font_px
 	title.position = Vector2(-110, top_y)
 	nameplate_top = top_y
+	add_to_group(PixelCamera.ZOOM_GROUP)
+	apply_pixel_zoom(PixelCamera.zoom_for(self))
+
+## Redraws the name at a new camera zoom (window resized or full screen toggled).
+func apply_pixel_zoom(label_zoom: float) -> void:
+	var title := get_node_or_null("Title") as Label
+	if title == null:
+		return
+	title.add_theme_font_size_override("font_size", roundi(_title_font_px * label_zoom))
+	title.scale = Vector2.ONE / label_zoom
+	title.size.x = 220.0 * label_zoom
 
 func get_body_box() -> Rect2:
 	return HitFeedback.sprite_box(_sprite, _scale, Vector2(0, _feet))

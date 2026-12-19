@@ -1038,3 +1038,10 @@ Git commit 或差異位置（如有）：
   - 實機截圖（Forward+，`capture_pixel_sharp.gd`，存於 repo 外 `D:\dev\NewfoundExile\evidence\pixel_sharp\`，未提交）：改動前（origin/master）與改動後，1280×720 與 1920×1080（全螢幕）各有站立、走動、傷害數字與 3 倍特寫，另有改動後星環城 1280×720。走動逐幀量測（約 1.5 秒）：改動後兩種尺寸地面 0 次回跳、玩家穩定在同一位置（僅停下後回中）；改動前未開對齊時也 0 次，對照組「舊鏡頭＋開對齊」玩家回跳 26 次。
 - 回歸與存檔：存檔格式、戰鬥數值、角色與怪物 `sprite_scale 0.84`、素材未改；HUD 截圖與改動前一致。F 鍵互動相關程式未動（`world.gd` 只在五處標籤建好後各加一行）。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `play_pixel_sharp*.cmd` 手動試玩；角色與怪物因 0.84 縮放仍非整數像素（負責人指定不動）；遊戲實際視窗由 `main.gd` 設為螢幕 85%（1080p 螢幕約 1541×866，2 倍），此時看到的範圍比舊版寬約 12%，1280×720 與 1920×1080 則拉近約 7%；1280×720 下 HUD 小字因整體縮小本來就偏軟（本次未改）；144 Hz 等高更新率螢幕與 HiDPI 縮放未實測。
+
+### LOG-056 補充｜2026-12-19｜審查修正（PR #43）
+
+- 視窗改變或 F11 全螢幕後，已在場上的標籤原本不會重算（實測 1541×866 載入星環城後改 1920×1080，鏡頭 3.0、標籤仍 2.493）。`PixelCamera.sharpen_control()` 第一次執行時記下原始字型、邊框、圓角、留白與最小尺寸並加入 `pixel_zoom_text` 群組；`fit_zoom()` 在 zoom 變動時依記下的原值重套整組標籤，怪物與 BOSS 名稱改由 `apply_pixel_zoom()` 重新計算。
+- `verify_pixel_sharp.gd` 新增：1600×900 載入星環城與怪物後改成 1920×1080，既有標籤 scale 等於 1/3 且地圖上寬度不變、既有怪物名稱 scale 與字級跟著 zoom 3.0。
+- `capture_visual_evidence.gd`、`record_showcase_20261205.gd`、`capture_scene_art.gd`、`capture_star_ring_city.gd` 改呼叫鏡頭的 `snap_to_player()`（`reset_smoothing()` 對新鏡頭無效）；`DECISIONS.md` DEC-350 補上「影響模組」欄；`play_camera_portal.cmd` 註解更新。
+- 驗證（Godot 4.7.2 headless，每支加 240～280 秒逾時、隔離 APPDATA）：`--import` 無腳本錯誤；`verify_pixel_sharp` 37/37、`verify_camera_portal_scale` 476/476、`verify_wild_monsters` 96/96、`verify_input_bindings` 53/53、`verify_onboarding` 163/163、`verify_skeleton_mage` 20/20。啟動視窗為螢幕 85% 的行為未改，待負責人決定。

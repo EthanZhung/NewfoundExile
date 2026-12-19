@@ -541,3 +541,4 @@
 - **目標**：修正進入遊戲畫面模糊（負責人拍板方案 A，`DEC-350`）：畫面實際倍率改為整數並開啟 2D 像素對齊，走動不抖。
 - **主要異動檔案**：新增 `scripts/core/pixel_camera.gd`；`project.godot`、`scenes/player.tscn`、`scripts/player.gd`（備用鏡頭）、`scripts/combat/hit_numbers.gd`、`scripts/enemies/wild_enemy.gd`、`scripts/floating_text.gd`、`scripts/world.gd`（五處標籤各一行）；新增 `tools/verify_pixel_sharp.gd`、`tools/capture_pixel_sharp.gd`、`tools/play_pixel_sharp.gd`／`.cmd`／`_1080.cmd`，更新 `verify_camera_portal_scale.gd`、`capture_visual_evidence.gd`、`play_warrior.gd`、`run_all_checks.ps1`。
 - **驗證**：`verify_pixel_sharp.gd` 34/34、`verify_camera_portal_scale` 476/476 等 5 支相關測試通過；`verify_basic_attacks` 1 項失敗與 master 相同。實機截圖與走動抖動量測見 PROGRESS_LOG LOG-056。
+- **2026-12-19 審查修正**：改視窗或全螢幕時，已在場上的標籤與怪物名稱依新 zoom 重繪（`pixel_zoom_text` 群組）；截圖工具改用 `snap_to_player()`；DEC-350 表格補欄。見 LOG-056 補充。

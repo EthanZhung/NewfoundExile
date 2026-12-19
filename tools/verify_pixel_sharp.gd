@@ -28,6 +28,16 @@ func _approx(a: float, b: float, eps: float = 0.001) -> bool:
 func _is_whole(v: float) -> bool:
 	return absf(v - roundf(v)) <= 0.001
 
+func _tag_plates(world: Node) -> Array[PanelContainer]:
+	var out: Array[PanelContainer] = []
+	for cell: Vector2i in world.placed_props:
+		var node: Node = world.placed_props[cell].get("node")
+		if is_instance_valid(node):
+			for c: Node in node.get_children():
+				if c is PanelContainer:
+					out.append(c)
+	return out
+
 func _resize(size: Vector2i) -> void:
 	root.size = size
 	await process_frame
@@ -154,18 +164,14 @@ func _run() -> void:
 		and floating_label.get_theme_font_size("font_size") == roundi(16 * z), "overhead text drawn at zoom %.2f" % z)
 
 	world.load_scene("star_ring_city")
-	var pills := 0
-	var pills_ok := 0
-	for cell: Vector2i in world.placed_props:
-		var node: Node = world.placed_props[cell].get("node")
-		if not is_instance_valid(node):
-			continue
-		for c: Node in node.get_children():
-			if c is PanelContainer:
-				pills += 1
-				if _approx((c as PanelContainer).scale.x, 1.0 / z):
-					pills_ok += 1
-	_check(pills > 0 and pills == pills_ok, "tag plates drawn at zoom %.2f (%d / %d)" % [z, pills_ok, pills])
+	var plates := _tag_plates(world)
+	var shown_widths: Array[float] = []
+	var plates_ok := 0
+	for plate: PanelContainer in plates:
+		shown_widths.append(plate.custom_minimum_size.x * plate.scale.x)
+		if _approx(plate.scale.x, 1.0 / z):
+			plates_ok += 1
+	_check(not plates.is_empty() and plates_ok == plates.size(), "tag plates drawn at zoom %.2f (%d / %d)" % [z, plates_ok, plates.size()])
 
 	var enemy: Node2D = (load("res://scripts/enemies/wild_enemy.gd") as GDScript).new()
 	var monster_ids: Array = (load("res://scripts/enemies/enemy_data.gd") as GDScript).call("monsters").keys()
@@ -178,6 +184,21 @@ func _run() -> void:
 	else:
 		_check(false, "could not build a wild monster to check its name label")
 		enemy.free()
+
+	# 7. Text already on the map is redrawn when the window changes (1600x900 -> 1920x1080)
+	await _resize(Vector2i(1920, 1080))
+	var z2 := cam.zoom.x
+	_check(_approx(z2, 3.0), "zoom is 3.0 after growing the window (got %.2f)" % z2)
+	var refit := 0
+	for i in range(plates.size()):
+		var plate: PanelContainer = plates[i]
+		if _approx(plate.scale.x, 1.0 / z2) and absf(plate.custom_minimum_size.x * plate.scale.x - shown_widths[i]) < 0.5:
+			refit += 1
+	_check(refit == plates.size(), "existing tag plates redrawn at zoom %.2f, same size on the map (%d / %d)" % [z2, refit, plates.size()])
+	if is_instance_valid(enemy) and enemy.is_inside_tree():
+		var title2 := enemy.get_node_or_null("Title") as Label
+		_check(title2 != null and _approx(title2.scale.x, 1.0 / z2) and title2.get_theme_font_size("font_size") == roundi(10.0 * z2),
+			"existing monster name redrawn at zoom %.2f" % z2)
 
 	await _resize(Vector2i(1280, 720))
 	game.queue_free()
