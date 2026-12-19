@@ -557,3 +557,7 @@
 - Windows Godot 4.7.2 headless，tools/run_all_checks.ps1 -Only verify_safe_zones：半徑 59 格案例修正前失敗，修正後 23/23。暫將計時器縮至 0.001 秒驗證 exit 1，已恢復 90 秒。正常及逾時各保留隔離目錄中 6 個模擬檔案。實際帳號存檔及備份 SHA-256 前後相同。
 - tools/run_all_checks.ps1 首輪 34/38 通過，含 verify_save_v3 52/52、verify_login_flow 62/62、verify_wild_maps 1520/1520。用 -Only 重跑 4 支，bench_baseline 更新過時預期後通過。
 - 對照 978a0fd 與修正後的遊戲程式，兩邊皆重現 verify_warrior_flame_sweep 起手跟隨、verify_basic_attacks 影分身跟打及 verify_warrior_whirlwind 橫掃參數失敗。首輪火焰橫掃失敗點為 170 ms 結算。未修改戰鬥邏輯，尚待另查，未進行圖形介面試玩。
+
+### 2026-12-20｜SK-WAR-SPIN-02｜劍士冷卻與旋風斬
+
+Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋轉 7 秒，手動再按可停。自動施放持續追敵，停轉收劍後才接其他技能。首圈 1.8 倍、後續 0.7 倍。詳見 DEC-354 與 LOG-060。

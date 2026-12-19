@@ -880,8 +880,10 @@ func get_skill_cast_context(skill: Dictionary) -> Dictionary:
 		"live_summons": skill_executor.count_live_summons(sid) if skill_executor != null else 0,
 	}
 
-func try_cast_engine_slot(slot_id: String) -> bool:
+func try_cast_engine_slot(slot_id: String, automatic := false) -> bool:
 	var slot := slot_id.to_upper()
+	if slot == "W" and skill_executor.is_spinning():
+		return not automatic and skill_executor.request_spin_stop()
 	var sid := get_engine_skill_id(slot)
 	if sid.is_empty():
 		var tier := SkillDataScript.get_slot_tier(slot)
@@ -899,7 +901,7 @@ func try_cast_engine_slot(slot_id: String) -> bool:
 	var aim := get_skill_aim_point()
 	if aim == Vector2.INF:
 		aim = global_position + _facing_vector() * 80.0
-	var res: Dictionary = skill_executor.execute(skill, aim)
+	var res: Dictionary = skill_executor.execute(skill, aim, automatic)
 	if not bool(res.get("ok", false)):
 		var fail_msg := str(res.get("message", ""))
 		if fail_msg != "":
@@ -1076,7 +1078,7 @@ func get_slam_fist(skill_id: String) -> Dictionary:
 		return {}
 	return SkillVfxScript.get_fist_points(skill_id, gender, _facing)
 
-## Body of a held spin: <clip>ready_<dir> -> <clip>_<dir> for each of the 8 directions ->
+## Body of a timed spin: <clip>ready_<dir> -> <clip>_<dir> for each of the 8 directions ->
 ## <clip>end_<dir>. A direction or gender without that art shows the matching moment of the normal
 ## sword swing.
 func _show_spin_pose(pose: Dictionary) -> void:
@@ -1162,7 +1164,7 @@ func _skill_clip_frame_at(anim: String, t: float) -> int:
 			return i
 	return last
 
-## True from the start of a wind-up skill, held spin or melee basic attack to the end of its swing.
+## True from the start of a wind-up skill, timed spin or melee basic attack to the end of its swing.
 func is_skill_swinging() -> bool:
 	return (skill_executor != null and skill_executor.is_spinning()) or _skill_swing_hit >= 0.0 and _swing_timer > 0.0
 
