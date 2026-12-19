@@ -1,6 +1,7 @@
 extends SceneTree
 ## Item 42 (Option C + NPC 1.2x player height): camera zoom (2.4 -> 2.8), portal scale / top clearance /
 ## inside+outside click_area boundaries, and all station NPCs scaled to ~1.2x player opaque height (~72 px).
+## Merchants (DEC-351) are the exception: 1.0x, same 60 px opaque height as the player, feet on the player feet line.
 
 const Registry = preload("res://scripts/world_registry.gd")
 const Saves = preload("res://scripts/save_manager.gd")
@@ -12,6 +13,7 @@ const EXPECTED_PURPLE_CRYSTAL_SCALE := 1.45
 const EXPECTED_TAG_SCALE := 0.60
 const EXPECTED_PLAYER_SCALE := 0.84
 const PLAYER_REF_HEIGHT_PX := 60.0
+const PLAYER_FEET_Y := 7.0
 
 var _checks := 0
 var _failures := 0
@@ -169,6 +171,15 @@ func _verify_npc(world: Node2D, cell: Vector2i, expected_collider: Vector2, min_
 	_check(hit_tag.get("cell", Vector2i(-999, -999)) == cell,
 		"%s clicking tag center hits NPC (got %s)" % [label, str(hit_tag)])
 
+func _verify_merchant(world: Node2D, cell: Vector2i, label: String) -> void:
+	_verify_npc(world, cell, Vector2(24, 20), PLAYER_REF_HEIGHT_PX, PLAYER_REF_HEIGHT_PX, label)
+	var spr := (world.placed_props.get(cell, {}) as Dictionary).get("sprite", null) as Sprite2D
+	if spr == null:
+		return
+	_check(_approx(spr.scale.x, 1.0) and _approx(spr.scale.y, 1.0), "%s sprite scale is 1.0 (got %s)" % [label, str(spr.scale)])
+	_check(spr.texture.get_size() == Vector2(64, 72), "%s texture is 64x72 (got %s)" % [label, str(spr.texture.get_size())])
+	_check(_approx(_sprite_vertical_span(spr, 1.0).y, PLAYER_FEET_Y), "%s anchor (32, 66) sits on the player feet line" % label)
+
 func _run() -> void:
 	Saves.save_path = "user://verify_camera_portal_scale_%d.json" % Time.get_ticks_usec()
 	Saves.account_path = "user://verify_camera_portal_scale_acc_%d.json" % Time.get_ticks_usec()
@@ -204,12 +215,12 @@ func _run() -> void:
 	_verify_npc(world, world.get_scene_landmark_cell("guide"), Vector2(24, 17), 70.0, 77.0, "star_ring_origin guide NPC")
 	_verify_portal(world, world.get_scene_landmark_cell("city"), EXPECTED_THEMED_SCALE, "star_ring_origin city portal", true, true)
 
-	# 3. All 6 villages: every instructor + merchant stall + themed portals (incl. peak-pulse top clearance)
+	# 3. All 6 villages: every instructor + merchant + themed portals (incl. peak-pulse top clearance)
 	for vmeta: Dictionary in Registry.VILLAGES:
 		var sid: String = str(vmeta.scene_id)
 		world.load_scene(sid)
 		_verify_npc(world, world.get_scene_landmark_cell("instructor"), Vector2(24, 17), 70.0, 77.0, "%s instructor NPC" % sid)
-		_verify_npc(world, world.get_scene_landmark_cell("merchant"), Vector2(24, 20), 72.0, 92.0, "%s merchant stall" % sid)
+		_verify_merchant(world, world.get_scene_landmark_cell("merchant"), "%s merchant" % sid)
 		_verify_portal(world, world.get_scene_landmark_cell("dungeon"), EXPECTED_THEMED_SCALE, "%s dungeon portal" % sid, false, false)
 		_verify_portal(world, world.get_scene_landmark_cell("return"), EXPECTED_THEMED_SCALE, "%s return portal" % sid, false, false)
 		_verify_portal(world, world.get_scene_landmark_cell("city"), EXPECTED_THEMED_SCALE, "%s city portal" % sid, sid == "village_warrior", false)
@@ -226,7 +237,7 @@ func _run() -> void:
 	_check(atlas_pill != null and _approx(atlas_pill.scale.x, EXPECTED_TAG_SCALE) and _approx(atlas_pill.position.x, -60.0),
 		"Star Ring City atlas_portal tag uses scale 0.60 and x=-60")
 	_verify_npc(world, world.get_scene_landmark_cell("stash"), Vector2(24, 17), 70.0, 77.0, "star_ring_city stash NPC")
-	_verify_npc(world, world.get_scene_landmark_cell("merchant"), Vector2(24, 20), 70.0, 77.0, "star_ring_city supply merchant NPC")
+	_verify_merchant(world, world.get_scene_landmark_cell("merchant"), "star_ring_city supply merchant NPC")
 	var stash_pill := _find_tag_pill(world.placed_props[world.get_scene_landmark_cell("stash")].node as Node)
 	_check(stash_pill != null and _approx(stash_pill.scale.x, 0.52), "Star Ring City stash_npc tag scale stays 0.52")
 
@@ -236,12 +247,12 @@ func _run() -> void:
 	world.load_scene(Registry.SCENE_DUNGEON)
 	_verify_portal(world, world.CORE_TILE + world.RETURN_PORTAL_OFFSET, EXPECTED_CRYSTAL_SCALE, "dungeon return portal", true, false)
 	_verify_npc(world, world.CORE_TILE + world.TRAVEL_NPC_OFFSET, Vector2(24, 17), 70.0, 77.0, "dungeon travel_npc")
-	_verify_npc(world, world.CORE_TILE + world.SHOP_OFFSET, Vector2(24, 20), 70.0, 77.0, "dungeon shop_npc")
+	_verify_merchant(world, world.CORE_TILE + world.SHOP_OFFSET, "dungeon shop_npc")
 
 	world.load_scene(Registry.SCENE_SKY_CITY)
 	_verify_portal(world, world.CORE_TILE + world.RETURN_PORTAL_OFFSET, EXPECTED_CRYSTAL_SCALE, "sky_city return portal", true, false)
 	_verify_npc(world, world.CORE_TILE + world.SKY_TRAVEL_NPC_OFFSET, Vector2(24, 17), 70.0, 77.0, "sky_city travel_npc")
-	_verify_npc(world, world.CORE_TILE + world.SHOP_OFFSET, Vector2(24, 20), 70.0, 77.0, "sky_city shop_npc")
+	_verify_merchant(world, world.CORE_TILE + world.SHOP_OFFSET, "sky_city shop_npc")
 
 	# 7. Non-regression: player sprite_scale, bot companions, enemy sprite_scale, skill radius untouched
 	var player_spr: AnimatedSprite2D = player.get_node_or_null("Sprite") as AnimatedSprite2D

@@ -33,12 +33,17 @@ const PORTAL_THEMED_CLICK_AREA := Rect2(-60, -96, 120, 114)
 const PORTAL_CRYSTAL_CLICK_AREA := Rect2(-60, -90, 120, 112)
 const NPC_HUMANOID_SCALE := 1.45
 const NPC_DRUID_INSTRUCTOR_SCALE := 1.60
-const NPC_MERCHANT_STALL_SCALE := 1.32
-const NPC_SHOP_FALLBACK_SCALE := 1.47
 const NPC_STORY_CLICK_AREA := Rect2(-62, -98, 124, 108)
 const NPC_HUB_CLICK_AREA := Rect2(-54, -96, 108, 106)
-const NPC_MERCHANT_STALL_CLICK_AREA := Rect2(-46, -104, 92, 116)
-const NPC_SHOP_FALLBACK_CLICK_AREA := Rect2(-46, -90, 92, 102)
+# Merchant v2 sprites are 64x72 at 1.0x; texture anchor (32, 66) sits on the player's feet line (y = 7).
+const MERCHANT_SPRITE_POS := Vector2(0, -23)
+const MERCHANT_TAG_POS := Vector2(-46, -72)
+const MERCHANT_CLICK_AREA := Rect2(-34, -74, 68, 86)
+const SCENE_MERCHANT_KEYS := {
+	SCENE_HUB: "star_ring_supply_merchant",
+	SCENE_DUNGEON: "dungeon_supply_merchant",
+	SCENE_SKY_CITY: "sky_city_supply_merchant",
+}
 
 enum TileIdx {
 	FLOOR_DIRT = 0,
@@ -2131,8 +2136,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tex_key = str(village_theme["altar_key"])
 		elif kind == "shop_npc" and not village_theme.is_empty() and str(village_theme.get("merchant_key", "")) != "":
 			tex_key = str(village_theme["merchant_key"])
-		elif kind == "shop_npc" and current_scene == SCENE_HUB:
-			tex_key = "star_ring_supply_merchant"
+		elif kind == "shop_npc" and SCENE_MERCHANT_KEYS.has(current_scene):
+			tex_key = SCENE_MERCHANT_KEYS[current_scene]
 		spr.texture = PixelArt.get_tex(tex_key)
 
 		if kind == "job_shrine":
@@ -2183,20 +2188,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_pill.add_child(tag)
 			node.add_child(tag_pill)
 		elif kind == "shop_npc":
-			var is_hub_merchant := tex_key == "star_ring_supply_merchant"
-			var is_village_merchant := tex_key != "shop_npc" and not is_hub_merchant
-			if is_village_merchant:
-				spr.position = Vector2(0, -31)
-				spr.scale = Vector2(NPC_MERCHANT_STALL_SCALE, NPC_MERCHANT_STALL_SCALE)
-				click_area = NPC_MERCHANT_STALL_CLICK_AREA
-			elif is_hub_merchant:
-				spr.position = Vector2(0, -32)
-				spr.scale = Vector2(NPC_HUMANOID_SCALE, NPC_HUMANOID_SCALE)
-				click_area = NPC_HUB_CLICK_AREA
-			else:
-				spr.position = Vector2(0, -25)
-				spr.scale = Vector2(NPC_SHOP_FALLBACK_SCALE, NPC_SHOP_FALLBACK_SCALE)
-				click_area = NPC_SHOP_FALLBACK_CLICK_AREA
+			spr.position = MERCHANT_SPRITE_POS
+			click_area = MERCHANT_CLICK_AREA
 			var shop_light := PointLight2D.new()
 			shop_light.texture = PixelArt.get_light_texture()
 			shop_light.color = Color("#fde047")
@@ -2227,7 +2220,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			tag_pill.add_theme_stylebox_override("panel", pill_sb)
 			tag_pill.material = unshaded_mat
 			tag_pill.scale = Vector2(0.50, 0.50)
-			tag_pill.position = Vector2(-46, -100 if is_village_merchant else (-90 if is_hub_merchant else -86))
+			tag_pill.position = MERCHANT_TAG_POS
 			tag_pill.custom_minimum_size = Vector2(180, 30)
 			tag_pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tag_pill.z_index = 6
