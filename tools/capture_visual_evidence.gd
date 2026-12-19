@@ -2,6 +2,7 @@ extends SceneTree
 
 const Registry = preload("res://scripts/world_registry.gd")
 const Saves = preload("res://scripts/save_manager.gd")
+const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 
 const OUT_DIR := "res://tools/evidence/v20261205"
 
@@ -45,7 +46,7 @@ func _run() -> void:
 	# 01. Star Ring Origin opening (male novice, tutorial arrow badges, rune, guide, organic edges)
 	player.global_position = world.tile_to_world(world.get_scene_landmark_cell("rune") + Vector2i(-2, 2))
 	if cam != null:
-		cam.reset_smoothing()
+		cam.call("snap_to_player")
 	_snap_prep_camera(cam, Vector2(2.0, 2.0))
 	await _snap("01_star_ring_origin_tutorial.png")
 
@@ -53,7 +54,7 @@ func _run() -> void:
 	player.toggle_gender()
 	player.global_position = world.tile_to_world(world.get_scene_landmark_cell("guide") + Vector2i(-2, 1))
 	if cam != null:
-		cam.reset_smoothing()
+		cam.call("snap_to_player")
 	hud.open_star_guide()
 	await _snap("02_star_guide_dialogue_female.png")
 	hud._set_panel(null)
@@ -110,7 +111,8 @@ func _run() -> void:
 	player._refresh_offhand_sprite()
 	world.spawn_loot("copper_sword", 1, player.global_position + Vector2(36, 8))
 	world.spawn_loot("scimitar", 1, player.global_position + Vector2(-36, 8))
-	_snap_prep_camera(cam, Vector2(2.8, 2.8))
+	# Default in-game zoom: whole-number scale for this window (DEC-350).
+	_snap_prep_camera(cam, Vector2.ONE * PixelCamera.integer_zoom(PixelCamera.BASE_ZOOM, PixelCamera.stretch_of(root)))
 	hud._refresh_all()
 	await _snap("10_weapons_battle_axe_dungeon.png")
 
@@ -122,4 +124,4 @@ func _snap_prep_camera(cam: Camera2D, zoom_val: Vector2) -> void:
 	if cam == null:
 		return
 	cam.zoom = zoom_val
-	cam.reset_smoothing()
+	cam.call("snap_to_player")

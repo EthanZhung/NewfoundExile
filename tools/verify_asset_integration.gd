@@ -104,7 +104,7 @@ func _expected_assets() -> Dictionary:
 		assets["instructor_%s" % vk] = Vector2i(48, 56)
 		assets["village_%s_lantern" % vk] = Vector2i(48, 56)
 		assets["village_%s_altar" % vk] = Vector2i(64, 64)
-		assets["village_%s_merchant" % vk] = Vector2i(72, 72)
+		assets["village_%s_merchant" % vk] = Vector2i(64, 72)
 		assets["village_%s_landmark" % vk] = Vector2i(72, 88)
 		assets["village_%s_return_portal" % vk] = Vector2i(64, 72)
 		assets["village_%s_dungeon_portal" % vk] = Vector2i(64, 72)
@@ -289,7 +289,7 @@ func _verify_layouts_and_scenes() -> void:
 	for pdata: Dictionary in world.placed_props.values():
 		if str(pdata.get("kind", "")) == "job_shrine":
 			d_has_shrine = true
-	_check(d_shop.texture == pixel_art.call("get_tex", "shop_npc") and d_travel_kind == "travel_npc"
+	_check(d_shop.texture == pixel_art.call("get_tex", "dungeon_supply_merchant") and d_travel_kind == "travel_npc"
 		and d_hub_kind == "portal_to_hub" and not d_has_shrine,
 		"Dungeon has shop_npc, travel_npc, return portal, and no job_shrine")
 
@@ -301,7 +301,7 @@ func _verify_layouts_and_scenes() -> void:
 	for pdata: Dictionary in world.placed_props.values():
 		if str(pdata.get("kind", "")) == "job_shrine":
 			s_has_shrine = true
-	_check(s_shop.texture == pixel_art.call("get_tex", "shop_npc") and s_travel_kind == "travel_npc"
+	_check(s_shop.texture == pixel_art.call("get_tex", "sky_city_supply_merchant") and s_travel_kind == "travel_npc"
 		and s_hub_kind == "portal_to_hub" and not s_has_shrine,
 		"Sky City has shop_npc, travel_npc, return portal, and no job_shrine")
 

@@ -1040,6 +1040,54 @@ Git commit 或差異位置（如有）：
 - 回歸與存檔：存檔格式未改；舊存檔若曾自訂互動鍵，只存鍵盤鍵，載入後仍有效。技能、戰鬥數值、HUD 版面未改。
 - 尚未驗證／風險：未跑全套舊測試；未實際手動雙擊 `tools/play_f_key_interact.cmd` 遊玩；`G` 同時是「職業轉職指引」固定鍵，把互動改綁成 `G` 會兩者一起觸發（改前就有，不在本次範圍）；右鍵目前沒有拾取功能（拾取仍為自動吸取）。
 
+## 紀錄 LOG-056｜2026-12-19｜畫面清晰：整數倍率鏡頭與 2D 像素對齊（`PIXEL-SHARP-01`、`DEC-350`）
+
+- 任務 ID：`PIXEL-SHARP-01`（新增 → `REVIEW`），依賴 `CAM-PORTAL-01`。
+- 修改前狀況：設計解析度 1920×1080、stretch `canvas_items`／`expand`，鏡頭 zoom 寫死 2.8，畫面實際倍率為 2.8×s（1280×720 時 1.867 倍、1920×1080 時 2.8 倍），每個像素被放大成寬窄不一；沒開 2D 對齊；頭頂文字與傷害數字依 2.8 繪製，傳送門／NPC 標籤用 18 px 字縮小後再被鏡頭放大。
+- 實作摘要：
+  - 新增 `scripts/core/pixel_camera.gd`（掛在 `scenes/player.tscn` 的 Camera2D，`player.gd` 的備用鏡頭也改用它）：`integer_zoom()` 算 `round(2.8×s)/s`（上限 4.0），`_ready` 與 `size_changed`（改視窗、F11 全螢幕）時重算。
+  - `project.godot` 開啟 `snap_2d_transforms_to_pixel`、`snap_2d_vertices_to_pixel`。
+  - 平滑：實測對齊開啟後舊鏡頭（內建平滑）走動時玩家來回 1 px（每 1.5 秒 26 次）。原因是 Godot 依父節點單位取整，玩家取整到世界單位，鏡頭取整到螢幕像素。改為每個繪製幀把鏡頭放在玩家內插位置取整後的世界單位，加上同樣取整的平滑落後量（與舊設定同為速度 9.0、同一條曲線），並且不朝移動反方向退；跳過 96 單位以上或 `Player.teleport_to()`（`reset_physics_interpolation`）時立即對準。地圖邊界仍由 Camera2D limits 處理。
+  - 文字：`hit_numbers.gd`、`wild_enemy.gd`（含 BOSS 名稱）、`floating_text.gd` 依 `PixelCamera.zoom_for()` 的實際 zoom 放大繪製再縮回；`world.gd` 五處標籤底板（傳送門、城中站點、NPC、商人、祭壇）用 `PixelCamera.sharpen_control()` 依 zoom 放大字型、邊框、圓角、留白再縮回，世界中顯示大小與位置不變。
+  - 測試與工具：新增 `tools/verify_pixel_sharp.gd`（登記於 `run_all_checks.ps1`）；`verify_camera_portal_scale.gd` 改驗 zoom 3.0 與標籤顯示比例；`capture_visual_evidence.gd` 第 10 張改用整數 zoom；新增 `tools/capture_pixel_sharp.gd`（站立、走動、傷害數字截圖與 3 倍特寫，並以兩個色塊逐幀量走動抖動）；`play_warrior.gd` 加 `_save_tag`；新增 `tools/play_pixel_sharp.gd`、`play_pixel_sharp.cmd`（1280×720）、`play_pixel_sharp_1080.cmd`（全螢幕）。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `verify_pixel_sharp.gd` 34/34：兩項對齊設定已開、預設視窗仍 1280×720；換算表（2/3→3.0／2 倍、1→3.0／3 倍、1600×900→2.4／2 倍、2560×1440→3.0／4 倍）；實際改視窗 1280×720→1920×1080→1600×900→2560×1440→1280×720 每次重算；備用鏡頭；走動時鏡頭在整數像素、落後量只增不退、停下後歸位、傳送與 `teleport_to()` 立即對準、邊界不露出；1600×900 下傷害數字、浮動文字、怪物名稱、星環城全部標籤依 zoom 2.4 繪製。
+  - `verify_camera_portal_scale` 476/476、`verify_wild_monsters` 96/96、`verify_input_bindings` 53/53、`verify_onboarding` 163/163。
+  - `verify_basic_attacks` 216/217：「the shadow echoes that blow once」失敗；同一測試在 origin/master（cbef52bc）同樣失敗，非本次造成。
+  - `Godot --headless --path . --import`：無腳本錯誤。
+  - 實機截圖（Forward+，`capture_pixel_sharp.gd`，存於 repo 外 `D:\dev\NewfoundExile\evidence\pixel_sharp\`，未提交）：改動前（origin/master）與改動後，1280×720 與 1920×1080（全螢幕）各有站立、走動、傷害數字與 3 倍特寫，另有改動後星環城 1280×720。走動逐幀量測（約 1.5 秒）：改動後兩種尺寸地面 0 次回跳、玩家穩定在同一位置（僅停下後回中）；改動前未開對齊時也 0 次，對照組「舊鏡頭＋開對齊」玩家回跳 26 次。
+- 回歸與存檔：存檔格式、戰鬥數值、角色與怪物 `sprite_scale 0.84`、素材未改；HUD 截圖與改動前一致。F 鍵互動相關程式未動（`world.gd` 只在五處標籤建好後各加一行）。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `play_pixel_sharp*.cmd` 手動試玩；角色與怪物因 0.84 縮放仍非整數像素（負責人指定不動）；遊戲實際視窗由 `main.gd` 設為螢幕 85%（1080p 螢幕約 1541×866，2 倍），此時看到的範圍比舊版寬約 12%，1280×720 與 1920×1080 則拉近約 7%；1280×720 下 HUD 小字因整體縮小本來就偏軟（本次未改）；144 Hz 等高更新率螢幕與 HiDPI 縮放未實測。
+
+### LOG-056 補充｜2026-12-19｜審查修正（PR #43）
+
+- 視窗改變或 F11 全螢幕後，已在場上的標籤原本不會重算（實測 1541×866 載入星環城後改 1920×1080，鏡頭 3.0、標籤仍 2.493）。`PixelCamera.sharpen_control()` 第一次執行時記下原始字型、邊框、圓角、留白與最小尺寸並加入 `pixel_zoom_text` 群組；`fit_zoom()` 在 zoom 變動時依記下的原值重套整組標籤，怪物與 BOSS 名稱改由 `apply_pixel_zoom()` 重新計算。
+- `verify_pixel_sharp.gd` 新增：1600×900 載入星環城與怪物後改成 1920×1080，既有標籤 scale 等於 1/3 且地圖上寬度不變、既有怪物名稱 scale 與字級跟著 zoom 3.0。
+- `capture_visual_evidence.gd`、`record_showcase_20261205.gd`、`capture_scene_art.gd`、`capture_star_ring_city.gd` 改呼叫鏡頭的 `snap_to_player()`（`reset_smoothing()` 對新鏡頭無效）；`DECISIONS.md` DEC-350 補上「影響模組」欄；`play_camera_portal.cmd` 註解更新。
+- 驗證（Godot 4.7.2 headless，每支加 240～280 秒逾時、隔離 APPDATA）：`--import` 無腳本錯誤；`verify_pixel_sharp` 37/37、`verify_camera_portal_scale` 476/476、`verify_wild_monsters` 96/96、`verify_input_bindings` 53/53、`verify_onboarding` 163/163、`verify_skeleton_mage` 20/20。啟動視窗為螢幕 85% 的行為未改，待負責人決定。
+- 合併 origin/master（PR #41 F 鍵互動、PR #42 商人 v2）：F 鍵提示泡泡 `_show_interact_bubble` 改經 `sharpen_control()` 依實際 zoom 繪製並加入 `pixel_zoom_text`，改視窗或 F11 時重繪；商人「補給商人 [F] 交易」焦點名牌是既有標籤底板，已跟著 zoom。`sharpen_control()` 也處理本身就是 Label 的控制項。
+- 合併後驗證（每支 240～290 秒逾時、隔離 APPDATA）：`--import` 無腳本錯誤；`verify_pixel_sharp` 41/41（新增 BOSS 名稱與 F 鍵泡泡改視窗後跟著 zoom）、`verify_camera_portal_scale` 443/443、`verify_f_key_interact` 43/43、`verify_asset_integration` 319/319、`verify_onboarding` 164/164、`verify_world_map_and_hub` 176/176、`verify_input_bindings` 55/55、`verify_wild_monsters` 96/96。
+- 第三輪審查：F 鍵泡泡是 Label，沒有自己的 panel 樣式，原本 `sharpen_control()` 會改到全專案共用的 `ThemeDB.fallback_stylebox`（每次改視窗再放大一次）。改為只在控制項有自己的 panel 樣式時才記錄與修改；`verify_pixel_sharp` 42/42（新增共用樣式不變的檢查，舊程式會失敗），`verify_f_key_interact` 43/43、`verify_camera_portal_scale` 443/443、`--import` 無腳本錯誤。
+
+## 紀錄 LOG-057｜2026-12-19｜商人統一重畫 v2 接入與商人同玩家身高（`MERCHANT-V2`、`DEC-351`）
+
+- 任務 ID：`MERCHANT-V2`（新增 → `REVIEW`），依賴 `CAM-PORTAL-01`。
+- 修改前狀況：六村商人是 72×72 攤棚＋人物組合圖並放大 `1.32×`（實心 72.6–89.8 px）；星環城商人 48×56 放大 `1.45×`；地下城與天空之城用程式繪製的攤位商人放大 `1.47×`，都比玩家（約 60 px）高。
+- 素材：只從正式歸檔 `角色/NPC/補給商人/商人統一重畫_2026-12-19_v2` 匯入，匯入前讀對照表並逐張計算 SHA-256（對照表沒有雜湊欄，以歸檔原檔為準，複製後雜湊相同）；9 張皆 64×72 RGBA、Alpha≥128 實心高 60 px（y=6–65）、腳底下緣 y=66。
+  - 星環城 → `merchant_v2_star_ring_city.png`（69d79972…）；地下城 → `merchant_v2_dungeon.png`（474b2031…）；天空之城舊區 → `merchant_v2_sky_city.png`（73641386…）
+  - 鐵誓營地 v2 → `merchant_v2_village_warrior.png`（51168cd5…）；風矛前哨 → `merchant_v2_village_lancer.png`（b889ffcb…）；星塔村 → `merchant_v2_village_mage.png`（72578531…）
+  - 暮影聚落 v2 → `merchant_v2_village_ninja.png`（930c76e1…）；古木庇護所 → `merchant_v2_village_druid.png`（a51803a7…）；銅輪工坊 → `merchant_v2_village_mechanist.png`（ae9b8a23…）
+- 實作摘要：
+  - `scripts/pixel_art.gd`：`village_*_merchant` 與 `star_ring_supply_merchant` 改指向新圖；新增 `dungeon_supply_merchant`、`sky_city_supply_merchant`。舊圖保留未刪。
+  - `scripts/world.gd`（只動商人）：新增 `SCENE_MERCHANT_KEYS`（星環城／地下城／天空之城）；商人三種放大分支合為一種：1.0×、`MERCHANT_SPRITE_POS (0, -23)`（錨點 (32, 66) 落在玩家腳底線 y=+7）、`MERCHANT_TAG_POS (-46, -72)`；合併 #41（DEC-349）後不設滑鼠點擊區，名牌用 `_register_interact_tag(tag, "補給商人", "交易")`；移除 `NPC_MERCHANT_STALL_*`、`NPC_SHOP_FALLBACK_*`。其他 NPC、F 鍵互動與鏡頭未動。
+  - 測試：`verify_camera_portal_scale.gd` 新增 `_verify_merchant`（實心高 = 60 px、縮放 1.0、貼圖 64×72、錨點在玩家腳底線，並沿用名牌在頭頂上方、碰撞盒 24×20；合併 #41 後改驗 F 鍵：站在前方與站在旁邊一格都能選中、超出半徑選不到）；`verify_asset_integration.gd` 六村商人尺寸改 64×72、地下城／天空之城商人改驗新貼圖。
+  - 新增 `tools/play_merchant_v2.gd`／`.cmd`（獨立存檔 `user://playtest_merchant_v2.json`，`--scene=` 指定場景、F6 換下一個有商人的場景、`--shots=<dir>` 逐場景截圖）。
+- 全專案商人引用處：`world.gd`（`_place_prop` 商人貼圖選擇與尺寸、`SHOP_OFFSET` 地下城 1078／天空之城 1493 行、版面 `merchant` 地標 535／598 行、`shop_npc_interacted`）、`world_registry.gd`（六村 `merchant_key`）、`pixel_art.gd`（貼圖鍵；`shop_npc` 程式繪製圖保留但已無場景使用）、`main.gd`／`hud.gd`（商店介面，不受影響）、六村與星環城版面 JSON 的 `merchant` 座標、`world_config.json` 的 `shop_npc` 種類、`tools/build_star_ring_city.py`（仍會重產舊 `supply_merchant.png`，遊戲已不讀）。
+- 驗證結果（Windows 本機、Godot 4.7.2、`run_all_checks.ps1 -Only`）：`verify_camera_portal_scale` 503/503、`verify_asset_integration` 319/319、`verify_onboarding` 163/163、`verify_world_map_and_hub` 143/143、`verify_safe_zones` 23/23；`--import` 新圖無錯誤；headless 載入專案與 `play_merchant_v2.gd --check-only` 無腳本錯誤。
+- 實機截圖（Forward+，玩家站在商人旁同框）：9 個場景各一張，存於 `D:\dev\NewfoundExile\evidence\merchant_v2\`（repo 外、未提交）。
+- 回歸與存檔：存檔格式、商店商品與價格、戰鬥數值、其他 NPC 尺寸、鏡頭倍率、F 鍵互動未改。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_merchant_v2.cmd` 實際按 F 開商店（F 鍵選中由測試驗證）；星環城地圖底圖本身畫有攤位（非 NPC），不在此次範圍。
+
 ## 紀錄 LOG-058｜2026-12-19｜六村教官換成去半透修正版貼圖（`INSTRUCTOR-ALPHA-01`、`DEC-352`）
 
 - 任務 ID：`INSTRUCTOR-ALPHA-01`（新增 → `REVIEW`），依賴 `CAM-PORTAL-01`。
@@ -1052,13 +1100,13 @@ Git commit 或差異位置（如有）：
   - `instructor_mechanist.png`（銅輪工坊）：`bb0d39aa5ce04dd7eed2bd255f7386b1d93dd7a1703ee99c332e94f0851de801`，舊圖半透明率 92.0% → 新圖 0%。
   - `instructor_ninja.png`（暮影聚落）：`5811075051a18713c5d072d89380080fb4daaf82f214738c5adbb12307c15762`，舊圖半透明率 89.7% → 新圖 0%。
   - `instructor_warrior.png`（鐵誓營地）：`4ee4c2af063b7e0a65db9440d28349e14a08568eff0ef55db9b554c73ad9df05`，舊圖半透明率 91.2% → 新圖 0%。
-  - 腳底：新舊圖最後一列不透明像素都是 y=53（下緣 y=54），左右範圍也相同，因此不做對位修正；`NPC_HUMANOID_SCALE`、`NPC_DRUID_INSTRUCTOR_SCALE`、名牌、碰撞盒、互動範圍與 F 鍵、鏡頭程式都沒動。
+  - 腳底：新舊圖最後一列不透明像素都是 y=53（下緣 y=54），外框相同、原半透明腳影已移除，因此不做對位修正；`NPC_HUMANOID_SCALE`、`NPC_DRUID_INSTRUCTOR_SCALE`、名牌、碰撞盒、互動範圍與 F 鍵、鏡頭程式都沒動。
   - `tools/verify_asset_integration.gd`：新增 `_verify_instructor_alpha()`，直接讀 PNG 原檔檢查六張都是 48×56、沒有半透明像素、腳底下緣 y=54。
   - 新增 `tools/play_instructor_alpha.cmd`／`.gd`：獨立存檔 `user://playtest_instructor_alpha.json`，以初心者站在教官左側 4 格，`--scene=village_mage` 等可直接進指定村；`--shots=<資料夾>` 依序拍六村後結束（截圖用）。
 - 驗證結果（Windows 本機、Godot 4.7.2，`run_all_checks.ps1 -Only`）：
   - `verify_asset_integration` 337/337；把舊德魯伊圖換回時新檢查失敗（1225 個半透明像素），確認檢查有效。
-  - `verify_camera_portal_scale` 407/407（六村教官高度 70～77 px、腳底、名牌在頭上、碰撞盒 24×17 不變）。
-  - `verify_ux_and_six_jobs` 17/17（教官轉職）、`verify_onboarding_assets` 23/23、`verify_f_key_interact` 43/43（合併 master 後）（教官 48×56）。
+  - `verify_camera_portal_scale` 443/443（六村教官高度 70～77 px、腳底、名牌在頭上、碰撞盒 24×17 不變）。
+  - `verify_ux_and_six_jobs` 17/17（教官轉職）、`verify_onboarding_assets` 23/23、`verify_f_key_interact` 43/43、`verify_pixel_sharp` 42/42（合併 master 28ff1053 後）（教官 48×56）。
   - headless `--import` 與 `--quit`：Exit 0，無錯誤（只有 Godot 結束時固定的 resources still in use 訊息）。
   - 實機截圖（Forward+）：六村各一張教官與玩家同框（`new/`），同位置舊圖（`old_shots/`），左右對照 `compare_village_*.png` 與 6 倍放大對照 `compare_sprites_6x.png`，存於 repo 外 `D:/dev/NewfoundExile/evidence/instructor_alpha/`（不 commit）。
 - 回歸與存檔：存檔格式未改；其他 NPC、商人、其他素材未改。

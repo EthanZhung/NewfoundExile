@@ -39,7 +39,7 @@ func _run() -> void:
 			["gate_south", Vector2i(0, 9)], ["gate_northwest", Vector2i(-14, -4)], ["gate_southeast", Vector2i(14, 5)],
 			["behind_goddess", Vector2i(12, -4)]]:
 		player.teleport_to(world.tile_to_world(world.CORE_TILE + (spot[1] as Vector2i)))
-		(player.get_node("Camera2D") as Camera2D).reset_smoothing()
+		player.get_node("Camera2D").call("snap_to_player")
 		await _save(spot[0])
 	hud.call("open_world_map")
 	await _save("world_map")
@@ -48,7 +48,7 @@ func _run() -> void:
 	var cam := player.get_node("Camera2D") as Camera2D
 	cam.zoom = Vector2(1.18, 1.18)
 	player.teleport_to(world.tile_to_world(world.CORE_TILE + Vector2i(0, 3)))
-	cam.reset_smoothing()
+	cam.call("snap_to_player")
 	await _save("overview")
 	game.free()
 	Saves.delete_save()
