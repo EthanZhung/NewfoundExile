@@ -13,8 +13,7 @@ const REACH_SLACK := 1.3
 const MOVE_FPS := 8.0
 const IDLE_FPS := 3.0
 const HIT_POSE_SEC := 0.2
-## Names are drawn at the camera zoom and scaled back, so small Chinese text stays sharp.
-const LABEL_ZOOM := 2.8
+const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 
 var monster_id := ""
 var monster_name := ""
@@ -139,10 +138,12 @@ func _build_labels(head_y: float) -> void:
 	_health_bar.hide()
 	add_child(_health_bar)
 
+## Names are drawn at the camera zoom and scaled back, so small Chinese text stays sharp.
 func _place_title(title: Label, font_px: float, top_y: float) -> void:
-	title.add_theme_font_size_override("font_size", roundi(font_px * LABEL_ZOOM))
-	title.scale = Vector2.ONE / LABEL_ZOOM
-	title.size.x = 220.0 * LABEL_ZOOM
+	var label_zoom := PixelCamera.zoom_for(self)
+	title.add_theme_font_size_override("font_size", roundi(font_px * label_zoom))
+	title.scale = Vector2.ONE / label_zoom
+	title.size.x = 220.0 * label_zoom
 	title.position = Vector2(-110, top_y)
 	nameplate_top = top_y
 

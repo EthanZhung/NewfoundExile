@@ -2,6 +2,7 @@ extends SceneTree
 
 const Registry = preload("res://scripts/world_registry.gd")
 const Saves = preload("res://scripts/save_manager.gd")
+const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 
 const OUT_DIR := "res://tools/evidence/v20261205"
 
@@ -110,7 +111,8 @@ func _run() -> void:
 	player._refresh_offhand_sprite()
 	world.spawn_loot("copper_sword", 1, player.global_position + Vector2(36, 8))
 	world.spawn_loot("scimitar", 1, player.global_position + Vector2(-36, 8))
-	_snap_prep_camera(cam, Vector2(2.8, 2.8))
+	# Default in-game zoom: whole-number scale for this window (DEC-350).
+	_snap_prep_camera(cam, Vector2.ONE * PixelCamera.integer_zoom(PixelCamera.BASE_ZOOM, PixelCamera.stretch_of(root)))
 	hud._refresh_all()
 	await _snap("10_weapons_battle_axe_dungeon.png")
 

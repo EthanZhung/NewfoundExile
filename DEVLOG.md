@@ -536,3 +536,8 @@
 - Windows Godot 4.7.2 headless，tools/run_all_checks.ps1 -Only verify_safe_zones：半徑 59 格案例修正前失敗，修正後 23/23。暫將計時器縮至 0.001 秒驗證 exit 1，已恢復 90 秒。正常及逾時各保留隔離目錄中 6 個模擬檔案。實際帳號存檔及備份 SHA-256 前後相同。
 - tools/run_all_checks.ps1 首輪 34/38 通過，含 verify_save_v3 52/52、verify_login_flow 62/62、verify_wild_maps 1520/1520。用 -Only 重跑 4 支，bench_baseline 更新過時預期後通過。
 - 對照 978a0fd 與修正後的遊戲程式，兩邊皆重現 verify_warrior_flame_sweep 起手跟隨、verify_basic_attacks 影分身跟打及 verify_warrior_whirlwind 橫掃參數失敗。首輪火焰橫掃失敗點為 170 ms 結算。未修改戰鬥邏輯，尚待另查，未進行圖形介面試玩。
+
+### 2026-12-19 — PIXEL-SHARP-01：畫面清晰（整數倍率鏡頭與 2D 像素對齊）
+- **目標**：修正進入遊戲畫面模糊（負責人拍板方案 A，`DEC-350`）：畫面實際倍率改為整數並開啟 2D 像素對齊，走動不抖。
+- **主要異動檔案**：新增 `scripts/core/pixel_camera.gd`；`project.godot`、`scenes/player.tscn`、`scripts/player.gd`（備用鏡頭）、`scripts/combat/hit_numbers.gd`、`scripts/enemies/wild_enemy.gd`、`scripts/floating_text.gd`、`scripts/world.gd`（五處標籤各一行）；新增 `tools/verify_pixel_sharp.gd`、`tools/capture_pixel_sharp.gd`、`tools/play_pixel_sharp.gd`／`.cmd`／`_1080.cmd`，更新 `verify_camera_portal_scale.gd`、`capture_visual_evidence.gd`、`play_warrior.gd`、`run_all_checks.ps1`。
+- **驗證**：`verify_pixel_sharp.gd` 34/34、`verify_camera_portal_scale` 476/476 等 5 支相關測試通過；`verify_basic_attacks` 1 項失敗與 master 相同。實機截圖與走動抖動量測見 PROGRESS_LOG LOG-056。
