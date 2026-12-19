@@ -136,7 +136,8 @@ func _walk(to: Vector2i, context: String) -> void:
 func _walk_through(portal: Vector2i, target: String) -> void:
 	var from: String = world.current_scene
 	await _walk(portal, "in %s to the portal to %s" % [from, target])
-	_check(world.try_interact_prop(portal, player), "The portal to %s reacts" % target)
+	_check(world.find_interact_target(player.global_position).get("cell", Vector2i.ZERO) == portal and world.interact_nearest(player),
+		"F at the portal to %s uses it" % target)
 	await _wait_transition()
 	for i in range(30):
 		await physics_frame
@@ -184,6 +185,13 @@ func _check_data(meta: Dictionary) -> void:
 	_check(planned.get("is_boss_map", false) != meta.has("next"), "Only boss maps are the end of the road: " + id)
 	_check(not Registry.is_safe_scene(id), "Wild map is not a safe scene: " + id)
 
+## DEC-349: some reachable tile lets F pick exactly this target.
+func _f_reaches(seen: Dictionary, target: Vector2i) -> bool:
+	for cell: Vector2i in seen:
+		if world.find_interact_target(world.tile_to_world(cell)).get("cell", Vector2i.ZERO) == target:
+			return true
+	return false
+
 func _check_portals(meta: Dictionary) -> void:
 	var id: String = meta.scene_id
 	game._change_scene(Registry.SCENE_HUB)
@@ -192,6 +200,7 @@ func _check_portals(meta: Dictionary) -> void:
 	var gate: Vector2i = world.CORE_TILE + (meta.gate as Vector2i) if in_village else _cell("next")
 	var seen := _reachable(world.get_spawn_tile())
 	_check(world.portal_cells.get(gate, "") == id and _next_to(seen, gate), "Gate can be reached in the village: " + id)
+	_check(_f_reaches(seen, gate), "F reaches the gate from a walkable tile: " + id)
 	for key: String in ["instructor", "merchant", "return", "dungeon", "city"] if in_village else []:
 		_check(_next_to(seen, _cell(key)), "The gate does not block %s" % key)
 	await _picture("%s_gate" % id, gate)
@@ -206,11 +215,10 @@ func _check_portals(meta: Dictionary) -> void:
 	for key: String in ["return", "next"] if meta.has("next") else ["return"]:
 		_check(world.get_floor_type(_cell(key)) != -1 and not world.has_wall(_cell(key)) and not world.has_barrier(_cell(key)), "The portal %s is not inside a wall: %s" % [key, id])
 	seen = _reachable(world.get_spawn_tile())
-	_check(_next_to(seen, _cell("return")), "Return portal can be reached: " + id)
-	_check(not meta.has("next") or _next_to(seen, _cell("next")), "The way on can be reached: " + id)
+	_check(_next_to(seen, _cell("return")) and _f_reaches(seen, _cell("return")), "Return portal can be reached and used with F: " + id)
+	_check(not meta.has("next") or (_next_to(seen, _cell("next")) and _f_reaches(seen, _cell("next"))), "The way on can be reached and used with F: " + id)
 	if meta.has("next") and not Registry.is_valid_scene(meta.next):
-		var hit: Dictionary = world.find_clickable_npc_at(world.tile_to_world(_cell("next")))
-		_check(hit.get("kind", "") == "wild_locked", "The closed way on can be clicked")
+		_check(world.placed_props[_cell("next")].kind == "wild_locked", "The closed way on is marked as locked")
 		_check(world.try_interact_prop(_cell("next"), player) and not game._is_transitioning, "The closed way on does not teleport")
 	_check(world.try_interact_prop(_cell("return"), player), "Return portal reacts")
 	await _wait_transition()

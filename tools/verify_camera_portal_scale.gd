@@ -1,6 +1,6 @@
 extends SceneTree
 ## Item 42 (Option C + NPC 1.2x player height): camera zoom (2.4 -> 2.8), portal scale / top clearance /
-## inside+outside click_area boundaries, and all station NPCs scaled to ~1.2x player opaque height (~72 px).
+## F interact reach (DEC-349), and all station NPCs scaled to ~1.2x player opaque height (~72 px).
 ## Merchants (DEC-351) are the exception: 1.0x, same 60 px opaque height as the player, feet on the player feet line.
 
 const Registry = preload("res://scripts/world_registry.gd")
@@ -90,36 +90,15 @@ func _verify_portal(world: Node2D, cell: Vector2i, expected_base_scale: float, l
 		_check(pill_bot <= peak_span.x,
 			"%s tag_pill bottom (%.1f) clears peak-pulse top (%.1f)" % [label, pill_bot, peak_span.x])
 
-	_check(data.has("click_area") and (data["click_area"] as Rect2).has_area(), "%s has non-empty click_area" % label)
-	if spr != null:
-		var hit_spr: Dictionary = world.find_clickable_npc_at(spr.global_position)
-		_check(hit_spr.get("cell", Vector2i(-999, -999)) == cell,
-			"%s clicking sprite center hits portal (got %s)" % [label, str(hit_spr)])
-	if pill != null and prop_node != null:
-		var pill_center := prop_node.global_position + pill.position + Vector2(60.0, 9.0)
-		var hit_tag: Dictionary = world.find_clickable_npc_at(pill_center)
-		_check(hit_tag.get("cell", Vector2i(-999, -999)) == cell,
-			"%s clicking tag_pill center hits portal (got %s)" % [label, str(hit_tag)])
-
-	# Inside / outside click_area boundary verification (open ground around portal)
-	if check_outside and data.has("click_area"):
-		var area: Rect2 = data["click_area"]
-		var in_top_left := area.position + Vector2(2.0, 2.0)
-		var in_bot_right := area.end - Vector2(2.0, 2.0)
-		_check(world.find_clickable_npc_at(in_top_left).get("cell", Vector2i(-999, -999)) == cell,
-			"%s inside click_area top-left hits portal" % label)
-		_check(world.find_clickable_npc_at(in_bot_right).get("cell", Vector2i(-999, -999)) == cell,
-			"%s inside click_area bottom-right hits portal" % label)
-		# Points safely outside click_area and >34px click_radius from cell/sprite center
-		var out_pts: Array[Vector2] = [
-			Vector2(area.position.x - 10.0, area.get_center().y),
-			Vector2(area.end.x + 10.0, area.get_center().y),
-			Vector2(area.get_center().x, area.position.y - 10.0),
-			Vector2(area.get_center().x, area.end.y + 24.0),
-		]
-		for pt: Vector2 in out_pts:
-			var miss: Dictionary = world.find_clickable_npc_at(pt)
-			_check(miss.is_empty(), "%s outside click_area %s returns empty (got %s)" % [label, str(pt), str(miss)])
+	# DEC-349: F reaches the portal from just in front of it and not from beyond the portal radius
+	var anchor: Vector2 = world.tile_to_world(cell)
+	_check(world.find_interact_target(anchor + Vector2(0, 24)).get("cell", Vector2i(-999, -999)) == cell,
+		"%s is the F target in front of it" % label)
+	if check_outside:
+		var beyond := float(root.get_node("GameConfig").get_section("world").interaction.portal_radius) + 10.0
+		for dir: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			var miss: Dictionary = world.find_interact_target(anchor + dir * beyond)
+			_check(miss.get("cell", Vector2i(-999, -999)) != cell, "%s is out of F reach at %s (got %s)" % [label, str(dir * beyond), str(miss)])
 
 	# Step pulse animation across multiple phases to verify it oscillates around expected_base_scale
 	if check_pulse and spr != null:
@@ -160,16 +139,12 @@ func _verify_npc(world: Node2D, cell: Vector2i, expected_collider: Vector2, min_
 	_check(col != null and col.shape is RectangleShape2D and (col.shape as RectangleShape2D).size == expected_collider,
 		"%s collider stays %s" % [label, str(expected_collider)])
 
-	_check(data.has("click_area") and (data["click_area"] as Rect2).has_area(), "%s has click_area" % label)
-	var hit_spr: Dictionary = world.find_clickable_npc_at(spr.global_position)
-	_check(hit_spr.get("cell", Vector2i(-999, -999)) == cell,
-		"%s clicking sprite center hits NPC (got %s)" % [label, str(hit_spr)])
-	var pill_w := maxf(pill.custom_minimum_size.x, pill.get_combined_minimum_size().x) * pill.scale.x
-	var pill_h := maxf(pill.custom_minimum_size.y, pill.get_combined_minimum_size().y) * pill.scale.y
-	var pill_center := prop_node.global_position + pill.position + Vector2(pill_w * 0.5, pill_h * 0.5)
-	var hit_tag: Dictionary = world.find_clickable_npc_at(pill_center)
-	_check(hit_tag.get("cell", Vector2i(-999, -999)) == cell,
-		"%s clicking tag center hits NPC (got %s)" % [label, str(hit_tag)])
+	var anchor: Vector2 = world.tile_to_world(cell)
+	_check(world.find_interact_target(anchor + Vector2(0, 24)).get("cell", Vector2i(-999, -999)) == cell,
+		"%s is the F target in front of it" % label)
+	var beyond := float(root.get_node("GameConfig").get_section("world").interaction.npc_radius) + 10.0
+	_check(world.find_interact_target(anchor + Vector2(0, beyond)).get("cell", Vector2i(-999, -999)) != cell,
+		"%s is out of F reach %.0f px below it" % [label, beyond])
 
 func _verify_merchant(world: Node2D, cell: Vector2i, label: String) -> void:
 	_verify_npc(world, cell, Vector2(24, 20), PLAYER_REF_HEIGHT_PX, PLAYER_REF_HEIGHT_PX, label)
@@ -179,6 +154,9 @@ func _verify_merchant(world: Node2D, cell: Vector2i, label: String) -> void:
 	_check(_approx(spr.scale.x, 1.0) and _approx(spr.scale.y, 1.0), "%s sprite scale is 1.0 (got %s)" % [label, str(spr.scale)])
 	_check(spr.texture.get_size() == Vector2(64, 72), "%s texture is 64x72 (got %s)" % [label, str(spr.texture.get_size())])
 	_check(_approx(_sprite_vertical_span(spr, 1.0).y, PLAYER_FEET_Y), "%s anchor (32, 66) sits on the player feet line" % label)
+	var beside: Vector2 = world.tile_to_world(cell) + Vector2(world.TILE_SIZE, 0)
+	_check(world.find_interact_target(beside).get("cell", Vector2i(-999, -999)) == cell,
+		"%s is the F target for a player standing beside it" % label)
 
 func _run() -> void:
 	Saves.save_path = "user://verify_camera_portal_scale_%d.json" % Time.get_ticks_usec()
@@ -225,7 +203,7 @@ func _run() -> void:
 		_verify_portal(world, world.get_scene_landmark_cell("return"), EXPECTED_THEMED_SCALE, "%s return portal" % sid, false, false)
 		_verify_portal(world, world.get_scene_landmark_cell("city"), EXPECTED_THEMED_SCALE, "%s city portal" % sid, sid == "village_warrior", false)
 
-	# 4. Wild map portal + inside/outside click_area boundary test in open space
+	# 4. Wild map portal + F reach boundary test in open space
 	world.load_scene("wild_red_rock_1")
 	_verify_portal(world, world.get_scene_landmark_cell("return"), EXPECTED_THEMED_SCALE, "wild_red_rock_1 return portal", true, true)
 
