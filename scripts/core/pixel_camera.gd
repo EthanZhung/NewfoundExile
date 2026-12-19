@@ -64,7 +64,8 @@ static func sharpen_control(control: Control, shown_scale: float, zoom: float) -
 	var k: float = float(base["shown"]) * zoom
 	control.scale = Vector2.ONE / zoom
 	control.custom_minimum_size = (base["min"] as Vector2) * k
-	var style := control.get_theme_stylebox("panel") as StyleBoxFlat
+	# Only a panel of our own: without an override this is the theme default shared by every control.
+	var style := control.get_theme_stylebox("panel") as StyleBoxFlat if control.has_theme_stylebox_override("panel") else null
 	if style != null:
 		for side: int in 4:
 			style.set_border_width(side, roundi(float(base["borders"][side]) * k))
@@ -79,7 +80,8 @@ static func sharpen_control(control: Control, shown_scale: float, zoom: float) -
 
 static func _unscaled_sizes(control: Control, shown_scale: float) -> Dictionary:
 	var base := {"shown": shown_scale, "min": control.custom_minimum_size, "borders": [], "margins": [], "radii": [], "labels": []}
-	var style := control.get_theme_stylebox("panel") as StyleBoxFlat
+	# Only a panel of our own: without an override this is the theme default shared by every control.
+	var style := control.get_theme_stylebox("panel") as StyleBoxFlat if control.has_theme_stylebox_override("panel") else null
 	if style != null:
 		for side: int in 4: # SIDE_* and CORNER_* both run 0..3
 			base["borders"].append(style.get_border_width(side))

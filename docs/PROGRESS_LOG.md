@@ -1067,6 +1067,7 @@ Git commit 或差異位置（如有）：
 - 驗證（Godot 4.7.2 headless，每支加 240～280 秒逾時、隔離 APPDATA）：`--import` 無腳本錯誤；`verify_pixel_sharp` 37/37、`verify_camera_portal_scale` 476/476、`verify_wild_monsters` 96/96、`verify_input_bindings` 53/53、`verify_onboarding` 163/163、`verify_skeleton_mage` 20/20。啟動視窗為螢幕 85% 的行為未改，待負責人決定。
 - 合併 origin/master（PR #41 F 鍵互動、PR #42 商人 v2）：F 鍵提示泡泡 `_show_interact_bubble` 改經 `sharpen_control()` 依實際 zoom 繪製並加入 `pixel_zoom_text`，改視窗或 F11 時重繪；商人「補給商人 [F] 交易」焦點名牌是既有標籤底板，已跟著 zoom。`sharpen_control()` 也處理本身就是 Label 的控制項。
 - 合併後驗證（每支 240～290 秒逾時、隔離 APPDATA）：`--import` 無腳本錯誤；`verify_pixel_sharp` 41/41（新增 BOSS 名稱與 F 鍵泡泡改視窗後跟著 zoom）、`verify_camera_portal_scale` 443/443、`verify_f_key_interact` 43/43、`verify_asset_integration` 319/319、`verify_onboarding` 164/164、`verify_world_map_and_hub` 176/176、`verify_input_bindings` 55/55、`verify_wild_monsters` 96/96。
+- 第三輪審查：F 鍵泡泡是 Label，沒有自己的 panel 樣式，原本 `sharpen_control()` 會改到全專案共用的 `ThemeDB.fallback_stylebox`（每次改視窗再放大一次）。改為只在控制項有自己的 panel 樣式時才記錄與修改；`verify_pixel_sharp` 42/42（新增共用樣式不變的檢查，舊程式會失敗），`verify_f_key_interact` 43/43、`verify_camera_portal_scale` 443/443、`--import` 無腳本錯誤。
 
 ## 紀錄 LOG-057｜2026-12-19｜商人統一重畫 v2 接入與商人同玩家身高（`MERCHANT-V2`、`DEC-351`）
 

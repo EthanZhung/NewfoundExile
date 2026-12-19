@@ -28,6 +28,16 @@ func _approx(a: float, b: float, eps: float = 0.001) -> bool:
 func _is_whole(v: float) -> bool:
 	return absf(v - roundf(v)) <= 0.001
 
+## Borders, margins and corner radii of a stylebox, to see that nobody resized it.
+func _stylebox_sizes(box: StyleBox) -> Array:
+	var out := []
+	for side in 4:
+		out.append(box.get_content_margin(side))
+		if box is StyleBoxFlat:
+			out.append((box as StyleBoxFlat).get_border_width(side))
+			out.append((box as StyleBoxFlat).get_corner_radius(side))
+	return out
+
 func _tag_plates(world: Node) -> Array[PanelContainer]:
 	var out: Array[PanelContainer] = []
 	for cell: Vector2i in world.placed_props:
@@ -194,6 +204,8 @@ func _run() -> void:
 	_check(boss_title != null and _approx(boss_title.scale.x, 1.0 / z), "boss name drawn at zoom %.2f" % z)
 
 	# F-key hint bubble over an untagged target (door, chest, core altar)
+	var shared := ThemeDB.fallback_stylebox
+	var shared_before := _stylebox_sizes(shared)
 	world.set("_interact_focus", {"position": Vector2(1000, 1000)})
 	world.call("_show_interact_bubble", "[F] 開門")
 	var bubble := world.get("_interact_bubble") as Label
@@ -218,6 +230,8 @@ func _run() -> void:
 		"existing boss name redrawn at zoom %.2f" % z2)
 	_check(bubble != null and _approx(bubble.scale.x, 1.0 / z2) and absf(bubble.custom_minimum_size.x * bubble.scale.x - bubble_width) < 0.5
 		and bubble.get_theme_font_size("font_size") == roundi(18.0 * 0.6 * z2), "existing F bubble redrawn at zoom %.2f, same width on the map" % z2)
+	_check(_stylebox_sizes(shared) == shared_before,
+		"the shared theme stylebox keeps its borders and margins (%s, was %s)" % [str(_stylebox_sizes(shared)), str(shared_before)])
 
 	await _resize(Vector2i(1280, 720))
 	game.queue_free()
