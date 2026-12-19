@@ -10,6 +10,8 @@ const Saves = preload("res://scripts/save_manager.gd")
 
 ## Overridden by the launchers of the other jobs (play_ninja.gd).
 var _job := "warrior"
+## Save file name tag; empty uses the job (user://playtest_<job>.json).
+var _save_tag := ""
 var _hint := "按住 W 旋風斬　Q 橫掃　R 震地"
 var _gender := "male"
 var _scene := "wild_red_rock_1"
@@ -31,8 +33,9 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	Saves.save_path = "user://playtest_%s.json" % _job
-	Saves.account_path = "user://playtest_%s_account.json" % _job
+	var tag := _save_tag if _save_tag != "" else _job
+	Saves.save_path = "user://playtest_%s.json" % tag
+	Saves.account_path = "user://playtest_%s_account.json" % tag
 	Saves.delete_save()
 	Saves.delete_account_save()
 	var game: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()

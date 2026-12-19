@@ -278,12 +278,8 @@ func _ready() -> void:
 	_light.texture = PixelArt.get_light_texture()
 
 	if not has_node("Camera2D"):
-		var cam := Camera2D.new()
+		var cam: Camera2D = (load("res://scripts/core/pixel_camera.gd") as GDScript).new()
 		cam.name = "Camera2D"
-		cam.zoom = Vector2(2.8, 2.8)
-		cam.position_smoothing_enabled = true
-		cam.position_smoothing_speed = 9.0
-		cam.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS # required by physics interpolation
 		add_child(cam)
 
 	reset_new_character()

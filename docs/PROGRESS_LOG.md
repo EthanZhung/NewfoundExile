@@ -1019,3 +1019,22 @@ Git commit 或差異位置（如有）：
   - 實機截圖（Forward+，`capture_ninja_skills_polish.gd`）：男女 × `Q` 東、`Q` 斜 45°（72 px，紫斬與光點在怪物身上）、`W` 南（分身出手）、`E` 北（離手）、`R` 西（撐地），存於 `tools/evidence/ninja_skills_polish/`（`sheet.png` 為總表）。
 - 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_skills_polish.cmd`；新姿勢髮型衣飾細微差異的連播觀感、特效疊在怪物上的層次與實機手感留待負責人試玩；非匕首武器的忍者只播舊特效（未截圖）。
+
+## 紀錄 LOG-056｜2026-12-19｜畫面清晰：整數倍率鏡頭與 2D 像素對齊（`PIXEL-SHARP-01`、`DEC-350`）
+
+- 任務 ID：`PIXEL-SHARP-01`（新增 → `REVIEW`），依賴 `CAM-PORTAL-01`。
+- 修改前狀況：設計解析度 1920×1080、stretch `canvas_items`／`expand`，鏡頭 zoom 寫死 2.8，畫面實際倍率為 2.8×s（1280×720 時 1.867 倍、1920×1080 時 2.8 倍），每個像素被放大成寬窄不一；沒開 2D 對齊；頭頂文字與傷害數字依 2.8 繪製，傳送門／NPC 標籤用 18 px 字縮小後再被鏡頭放大。
+- 實作摘要：
+  - 新增 `scripts/core/pixel_camera.gd`（掛在 `scenes/player.tscn` 的 Camera2D，`player.gd` 的備用鏡頭也改用它）：`integer_zoom()` 算 `round(2.8×s)/s`（上限 4.0），`_ready` 與 `size_changed`（改視窗、F11 全螢幕）時重算。
+  - `project.godot` 開啟 `snap_2d_transforms_to_pixel`、`snap_2d_vertices_to_pixel`。
+  - 平滑：實測對齊開啟後舊鏡頭（內建平滑）走動時玩家來回 1 px（每 1.5 秒 26 次）。原因是 Godot 依父節點單位取整，玩家取整到世界單位，鏡頭取整到螢幕像素。改為每個繪製幀把鏡頭放在玩家內插位置取整後的世界單位，加上同樣取整的平滑落後量（與舊設定同為速度 9.0、同一條曲線），並且不朝移動反方向退；跳過 96 單位以上或 `Player.teleport_to()`（`reset_physics_interpolation`）時立即對準。地圖邊界仍由 Camera2D limits 處理。
+  - 文字：`hit_numbers.gd`、`wild_enemy.gd`（含 BOSS 名稱）、`floating_text.gd` 依 `PixelCamera.zoom_for()` 的實際 zoom 放大繪製再縮回；`world.gd` 五處標籤底板（傳送門、城中站點、NPC、商人、祭壇）用 `PixelCamera.sharpen_control()` 依 zoom 放大字型、邊框、圓角、留白再縮回，世界中顯示大小與位置不變。
+  - 測試與工具：新增 `tools/verify_pixel_sharp.gd`（登記於 `run_all_checks.ps1`）；`verify_camera_portal_scale.gd` 改驗 zoom 3.0 與標籤顯示比例；`capture_visual_evidence.gd` 第 10 張改用整數 zoom；新增 `tools/capture_pixel_sharp.gd`（站立、走動、傷害數字截圖與 3 倍特寫，並以兩個色塊逐幀量走動抖動）；`play_warrior.gd` 加 `_save_tag`；新增 `tools/play_pixel_sharp.gd`、`play_pixel_sharp.cmd`（1280×720）、`play_pixel_sharp_1080.cmd`（全螢幕）。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `verify_pixel_sharp.gd` 34/34：兩項對齊設定已開、預設視窗仍 1280×720；換算表（2/3→3.0／2 倍、1→3.0／3 倍、1600×900→2.4／2 倍、2560×1440→3.0／4 倍）；實際改視窗 1280×720→1920×1080→1600×900→2560×1440→1280×720 每次重算；備用鏡頭；走動時鏡頭在整數像素、落後量只增不退、停下後歸位、傳送與 `teleport_to()` 立即對準、邊界不露出；1600×900 下傷害數字、浮動文字、怪物名稱、星環城全部標籤依 zoom 2.4 繪製。
+  - `verify_camera_portal_scale` 476/476、`verify_wild_monsters` 96/96、`verify_input_bindings` 53/53、`verify_onboarding` 163/163。
+  - `verify_basic_attacks` 216/217：「the shadow echoes that blow once」失敗；同一測試在 origin/master（cbef52bc）同樣失敗，非本次造成。
+  - `Godot --headless --path . --import`：無腳本錯誤。
+  - 實機截圖（Forward+，`capture_pixel_sharp.gd`，存於 repo 外 `D:\dev\NewfoundExile\evidence\pixel_sharp\`，未提交）：改動前（origin/master）與改動後，1280×720 與 1920×1080（全螢幕）各有站立、走動、傷害數字與 3 倍特寫，另有改動後星環城 1280×720。走動逐幀量測（約 1.5 秒）：改動後兩種尺寸地面 0 次回跳、玩家穩定在同一位置（僅停下後回中）；改動前未開對齊時也 0 次，對照組「舊鏡頭＋開對齊」玩家回跳 26 次。
+- 回歸與存檔：存檔格式、戰鬥數值、角色與怪物 `sprite_scale 0.84`、素材未改；HUD 截圖與改動前一致。F 鍵互動相關程式未動（`world.gd` 只在五處標籤建好後各加一行）。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `play_pixel_sharp*.cmd` 手動試玩；角色與怪物因 0.84 縮放仍非整數像素（負責人指定不動）；遊戲實際視窗由 `main.gd` 設為螢幕 85%（1080p 螢幕約 1541×866，2 倍），此時看到的範圍比舊版寬約 12%，1280×720 與 1920×1080 則拉近約 7%；1280×720 下 HUD 小字因整體縮小本來就偏軟（本次未改）；144 Hz 等高更新率螢幕與 HiDPI 縮放未實測。
