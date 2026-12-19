@@ -202,10 +202,34 @@ func is_walkable_point(p: Vector2) -> bool:
 	var world := w as Node
 	return bool(world.call("is_cell_walkable_for_bot", world.call("world_to_tile", p)))
 
+## True when the whole body circle (radius less 1 px, so touching a wall is fine) stands on cells the
+## player can stand on: centre and 8 points of the rim.
+func body_fits(p: Vector2) -> bool:
+	if not is_walkable_point(p):
+		return false
+	var r := maxf(0.0, _body_radius() - 1.0)
+	for k in range(8):
+		if not is_walkable_point(p + Vector2.RIGHT.rotated(TAU * float(k) / 8.0) * r):
+			return false
+	return true
+
+func _body_radius() -> float:
+	var body := player.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	return (body.shape as CircleShape2D).radius if body != null and body.shape is CircleShape2D else 10.0
+
+## Velocity of one physics step with a skill dash in it, cut down to what plan_dash() allows from
+## where the player stands now (walking and knock-back included).
+func clamp_motion_velocity(vel: Vector2) -> Vector2:
+	var dt := player.get_physics_process_delta_time()
+	var dist := vel.length() * dt
+	if dist <= 0.0:
+		return vel
+	return vel * (float(plan_dash(vel, dist)["dist"]) / dist)
+
 ## How far a skill dash of `dist` px in `dir` may really go: 2 px (runtime.motion.dash_wall_margin_px)
-## short of a wall or prop the body would hit, before the first cell nobody can stand on (off a sky
-## bridge, water, the map edge; these may have no collider) and, with `stop_before_enemy`, in front
-## of the first enemy on the way. Shorter than `min_px` means no dash at all.
+## short of a wall or prop the body would hit, before the body circle reaches a cell nobody can stand
+## on (off a sky bridge, water, the map edge; these may have no collider) and, with
+## `stop_before_enemy`, in front of the first enemy on the way. Shorter than `min_px` means no dash.
 ## Returns {"dist": px, "stop": "" / "wall" / "cell" / "enemy" / "short"}.
 func plan_dash(dir: Vector2, dist: float, stop_before_enemy: bool = false, min_px: float = 0.0) -> Dictionary:
 	var out := {"dist": 0.0, "stop": ""}
@@ -214,11 +238,9 @@ func plan_dash(dir: Vector2, dist: float, stop_before_enemy: bool = false, min_p
 	dir = dir.normalized()
 	var origin := player.global_position
 	var reach := dist
-	var radius := 10.0
+	var radius := _body_radius()
 	var body := player.get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if body != null and body.shape != null:
-		if body.shape is CircleShape2D:
-			radius = (body.shape as CircleShape2D).radius
 		var q := PhysicsShapeQueryParameters2D.new()
 		q.shape = body.shape
 		q.transform = body.global_transform
@@ -229,20 +251,19 @@ func plan_dash(dir: Vector2, dist: float, stop_before_enemy: bool = false, min_p
 		if safe.size() == 2 and safe[0] < 1.0:
 			reach = maxf(0.0, dist * safe[0] - SkillDataScript.rt_float("motion.dash_wall_margin_px", 2.0))
 			out["stop"] = "wall"
-	# The front edge of the body must stay on cells the player can stand on.
-	var step := maxf(1.0, SkillDataScript.rt_float("motion.dash_probe_step_px", 4.0))
+	# The whole body must stay on cells the player can stand on, at every probe along the way.
+	var step := maxf(0.5, SkillDataScript.rt_float("motion.dash_probe_step_px", 2.0))
 	var ok := 0.0
-	var s := 0.0
-	while true:
-		var probe := minf(s, reach)
-		if not is_walkable_point(origin + dir * (probe + radius)):
+	var s := minf(step, reach)
+	while s > 0.0:
+		if not body_fits(origin + dir * s):
 			reach = ok
 			out["stop"] = "cell"
 			break
-		ok = probe
-		if probe >= reach:
+		ok = s
+		if s >= reach:
 			break
-		s += step
+		s = minf(s + step, reach)
 	if stop_before_enemy:
 		var gap := ENEMY_BODY_RADIUS + radius
 		for e: Node2D in get_enemies():
@@ -439,11 +460,12 @@ func _clip_dir(dir: Vector2) -> String:
 
 ## Background (and afterimages) of the polished art in direction `d`, centred on the body.
 func _play_clip_art(skill_id: String, d: String, follow: bool, with_ghost: bool) -> Node2D:
-	var centre := (player.get("_sprite") as Node2D).position
-	var opts := {"follow": player, "offset": centre} if follow else {}
+	# Follows the body art itself, so it moves with BodyRoot (lift, lean) as well as the feet.
+	var body: Node2D = player.get("_sprite")
+	var opts := {"follow": body, "offset": Vector2.ZERO} if follow else {}
 	if with_ghost:
-		play_body_art(skill_id, "ghost", "ghost_%s_%s" % [str(player.get("gender")), d], player.global_position + centre, opts)
-	return play_body_art(skill_id, "back", "back_" + d, player.global_position + centre, opts)
+		play_body_art(skill_id, "ghost", "ghost_%s_%s" % [str(player.get("gender")), d], body.global_position, opts)
+	return play_body_art(skill_id, "back", "back_" + d, body.global_position, opts)
 
 ## Hit flash of the polished art on the enemy, wherever it stands (DEC-346). Null when missing.
 func _play_hit_art(skill_id: String, target: Node2D) -> Node2D:
@@ -828,7 +850,7 @@ func _land_stab(index: int) -> void:
 	if not _in_reach(target, reach):
 		if polished:
 			if is_instance_valid(art):
-				art.call("pin", player.global_position + (player.get("_sprite") as Node2D).position)
+				art.call("pin", (player.get("_sprite") as Node2D).global_position)
 		else:
 			play_art(sid, entry, player.global_position + swing * 40.0 + Vector2(0, -12), {"dir": swing})
 		_miss(skill)

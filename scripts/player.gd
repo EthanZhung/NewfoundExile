@@ -988,7 +988,7 @@ func _tick_engine_skills(delta: float) -> void:
 		return
 	if ui_modal_open or transition_locked:
 		skill_executor.interrupt_strike() # before the tick, so it cannot land under an opened UI
-		if skill_executor.is_spinning():
+		if skill_executor.is_spinning() or skill_executor.is_leaping(): # a leap would land and hit
 			skill_executor.interrupt("ui")
 	var hold := false
 	var ch_slot := skill_executor.get_channel_slot()
@@ -2182,7 +2182,13 @@ func _physics_process(delta: float) -> void:
 		_move_vel = _move_vel.move_toward(Vector2.ZERO, decel * delta) if decel > 0.0 else Vector2.ZERO
 	velocity = _move_vel + _knock_vel + _skill_motion_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 620.0 * delta)
+	var dashing := _skill_motion_vel != Vector2.ZERO and skill_executor != null
+	var before_step := global_position
+	if dashing: # the whole step of a skill dash, walking included, is checked from here
+		velocity = skill_executor.clamp_motion_velocity(velocity)
 	move_and_slide()
+	if dashing and not skill_executor.body_fits(global_position):
+		global_position = before_step # sliding along a wall must not end on a cell with no floor
 	# Drop the velocity component pushing into walls so releasing input doesn't "unstick" with a lurch
 	if get_slide_collision_count() > 0:
 		for ci in range(get_slide_collision_count()):

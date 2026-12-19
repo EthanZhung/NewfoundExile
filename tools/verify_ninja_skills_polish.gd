@@ -63,7 +63,7 @@ var _failures := 0
 var _seen: Dictionary = {}
 ## Middle of the Q slashes on screen, every tick: [sec, world position].
 var _blade: Array = []
-## Where the player stood before the last manual step: followers moved to it on the engine's tick.
+## Where the body art was before the last manual step: followers moved to it on the engine's tick.
 var _followed := Vector2.ZERO
 
 func _initialize() -> void:
@@ -104,7 +104,7 @@ func _record() -> void:
 func _tick_to(sec: float) -> void:
 	while _now < sec - 0.0001:
 		await physics_frame
-		_followed = player.global_position
+		_followed = (player.get("_sprite") as Node2D).global_position
 		player._physics_process(DT)
 		_now += DT
 		_record()
@@ -329,7 +329,6 @@ func _test_q(g: String) -> void:
 		var deg: int = case[0]
 		var d: String = case[2]
 		var target := _dummy(Vector2.RIGHT.rotated(deg_to_rad(float(deg))) * float(case[1]))
-		var sprite: AnimatedSprite2D = player.get("_sprite")
 		var log: Array = []
 		if not _cast("q", target.global_position):
 			bad.append("%d: refused" % deg)
@@ -338,7 +337,7 @@ func _test_q(g: String) -> void:
 		await _probe_clip("doublestrike", d, log, 0.32, SkillMotion.forward_dash_px(SkillData.get_skill("SK-NIN-01")), aim)
 		var backs := _arts("SK-NIN-01", "back")
 		var hits := _arts("SK-NIN-01", "hit")
-		if backs.size() != 1 or backs[0][2] != "back_" + d or (backs[0][3] as Vector2).distance_to((backs[0][5] as Vector2) + sprite.position) > 0.5:
+		if backs.size() != 1 or backs[0][2] != "back_" + d or (backs[0][3] as Vector2).distance_to(backs[0][5] as Vector2) > 0.5:
 			log.append("back %s" % str(backs))
 		if hits.size() != 2 or (target.get("hits") as Array).size() != 2:
 			log.append("%d flashes" % hits.size())

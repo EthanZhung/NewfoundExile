@@ -42,7 +42,7 @@ var world: Node2D
 var player: CharacterBody2D
 var dummy_script: GDScript
 var _now := 0.0
-## Where the player stood before the last manual step: followers moved to it on the engine's tick.
+## Where the body art was before the last manual step: followers moved to it on the engine's tick.
 var _followed := Vector2.ZERO
 var _checks := 0
 var _failures := 0
@@ -73,7 +73,7 @@ func _cleanup() -> void:
 func _tick_to(sec: float) -> void:
 	while _now < sec - 0.0001:
 		await physics_frame
-		_followed = player.global_position
+		_followed = (player.get("_sprite") as Node2D).global_position
 		player._physics_process(DT)
 		_now += DT
 
@@ -276,7 +276,7 @@ func _test_runtime() -> void:
 							log.append("hit flash off the enemy (%s)" % str(art[2] - target.global_position))
 					"back":
 						backs += 1
-						if art[1] != "back_" + str(AIMS[deg]) or art[2].distance_to(art[3] + sprite.position) > 0.5:
+						if art[1] != "back_" + str(AIMS[deg]) or art[2].distance_to(art[3]) > 0.5:
 							log.append("%s at %s" % [art[1], str(art[2] - art[3])])
 					_:
 						log.append("old %s art" % art[0])

@@ -134,6 +134,7 @@ func _test_q() -> void:
 	await _tick_to(0.21)
 	_check(_n(d) == 1, "Q: second stab not before 0.22 s")
 	player.auto_battle.toggle()
+	await _tick_to(0.216) # MOTION-1: the second 8 px step lands by 0.215 s; reach counts from there
 	player.call("teleport_to", player.global_position) # auto-battle walked: stand still again
 	d.global_position = player.global_position + Vector2(107, 0)
 	await _tick_to(0.24)
@@ -147,7 +148,7 @@ func _test_q() -> void:
 	_setup()
 	d = _dummy(Vector2(50, 0))
 	_cast("q", d.global_position)
-	await _tick_to(0.07)
+	await _tick_to(0.216) # after the second step, just before the 0.22 s stab
 	d.global_position = player.global_position + Vector2(109, 0)
 	await _tick_to(0.4)
 	_check(_n(d) == 1, "Q: second stab misses beyond 108 px")

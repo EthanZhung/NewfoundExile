@@ -100,9 +100,16 @@ func _run() -> void:
 	await _test_cancel()
 	await _test_leap()
 	await _test_double_strike()
+	await _test_diagonal_double()
+	await _test_last_step_lock()
+	await _test_obstacle_changes()
+	await _test_dash_budget()
+	await _test_ui_leap()
 	await _switch("sky_city")
 	player.set_physics_process(false)
 	await _test_sky_bridge()
+	await _test_bridge_corner()
+	await _test_release()
 
 	Engine.time_scale = 1.0
 	_cleanup()
@@ -305,11 +312,15 @@ func _test_auto_reach() -> void:
 	var sk := _motion_skill({"tracks": [
 		{"on": "cast", "type": "dash", "dist_px": 30.0, "dur": 0.1},
 		{"on": "hit", "type": "dash", "dist_px": 10.0, "dur": 0.1, "dir": "back"},
-	]})
+	]}, {"shape": "line_pierce"})
 	_check(is_equal_approx(float(auto.call("_skill_reach", sk)), 130.0), "auto-battle reach = range 100 + forward dash 30 (a back step does not count)")
+	_check(is_equal_approx(float(auto.call("_skill_reach", _motion_skill(sk["mechanics"]["motion"]))), maxf(100.0, float(player.call("get_primary_attack_range")))),
+		"a skill that picks its target within range_px first gets no dash bonus")
 	_check(is_equal_approx(float(auto.call("_skill_reach", _motion_skill({"tracks": []}, {"auto_range_px": 80.0}))) * 0.95, 80.0), "auto_range_px wins over range + dash")
-	_check(is_equal_approx(float(auto.call("_skill_reach", SkillData.get_skill("SK-NIN-01"))) * 0.95, 72.0),
-		"雙重打擊 keeps its 72 px auto reach (targets are picked within range_px)")
+	_setup("ninja")
+	var basic := float(player.call("get_primary_attack_range"))
+	_check(is_equal_approx(float(auto.call("_skill_reach", SkillData.get_skill("SK-NIN-01"))), maxf(72.0, basic)),
+		"雙重打擊 auto reach is the old max(72, basic %.0f) (its target is picked before the steps)" % basic)
 	_check(is_equal_approx(float(auto.call("_skill_reach", SkillData.get_skill("SK-WAR-03"))), 220.0), "躍擊 auto reach unchanged (220 px, no dash)")
 
 func _test_move_modes() -> void:
@@ -503,3 +514,172 @@ func _test_sky_bridge() -> void:
 	# Off the map: the first cell outside the map stops it the same way.
 	var map_w := int(world.get("MAP_W")) if world.get("MAP_W") != null else 121
 	_check(not bool(world.call("is_cell_walkable_for_bot", Vector2i(map_w, 5))), "cells outside the map count as not walkable for the dash")
+
+## The step in which a dash moves for the last time is still locked: walking and knock-back added in
+## that step would never have been planned.
+func _test_last_step_lock() -> void:
+	_setup("warrior")
+	var spot := _open_spot(80.0)
+	player.call("teleport_to", spot)
+	await _step(0.02)
+	player.skill_executor.motion.start(_motion_skill({"move": "lock", "tracks": [{"on": "cast", "type": "dash", "dist_px": 40.0, "dur": 0.1}]}), EAST)
+	var last_locked := true
+	while not bool(player.skill_executor.motion.is_idle()):
+		player.set("_knock_vel", Vector2(0, 600)) # hit from above in every step of the dash
+		var prev := player.global_position
+		await _step(DT)
+		if player.global_position.distance_to(prev) > 0.0001: # this step moved: it was locked
+			last_locked = last_locked and bool(player.skill_executor.locks_movement())
+	_check(last_locked, "walking stays locked in the step of the last dash movement")
+	_check(absf(player.global_position.y - spot.y) < 0.01 and absf(player.global_position.x - spot.x - 40.0) < 0.3,
+		"knock-back in every step, the last one too, never adds to the dash (moved %s)" % str(player.global_position - spot))
+	player.set("_knock_vel", Vector2.ZERO)
+	await _step(0.02)
+
+## Something appears in the way after the dash was planned: a new wall stops it like move_and_slide
+## does; a cell that loses its floor (no collider) stops it as well, checked every step.
+func _test_obstacle_changes() -> void:
+	_setup("warrior")
+	var spot := _open_spot(120.0)
+	var sk := _motion_skill({"move": "lock", "tracks": [{"on": "cast", "type": "dash", "dist_px": 90.0, "dur": 0.3}]})
+	player.call("teleport_to", spot)
+	await _step(0.02)
+	player.skill_executor.motion.start(sk, EAST)
+	await _step(0.05)
+	var wall := StaticBody2D.new()
+	wall.collision_layer = 1
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(16, 64)
+	shape.shape = rect
+	wall.add_child(shape)
+	world.add_child(wall)
+	wall.global_position = spot + Vector2(60, 0)
+	await _step(0.35)
+	_check(player.global_position.x + 10.0 <= spot.x + 52.0 + 0.5 and player.global_position.x > spot.x + 30.0,
+		"a wall put in the way during the dash stops it in front (body edge %.1f, wall %.1f)" % [player.global_position.x + 10.0 - spot.x, 52.0])
+	wall.free()
+	player.call("teleport_to", spot)
+	await _step(0.02)
+	var cells: Dictionary = world.get("water_cells")
+	var cell: Vector2i = world.call("world_to_tile", spot + Vector2(64, 0))
+	var edge_x := float(cell.x * 32)
+	player.skill_executor.motion.start(sk, EAST)
+	await _step(0.05)
+	cells[cell] = true
+	var always_fits := true
+	for i in range(70):
+		await _step(DT)
+		always_fits = always_fits and bool(player.skill_executor.body_fits(player.global_position))
+	cells.erase(cell)
+	_check(always_fits and player.global_position.x + 10.0 <= edge_x + 0.01 and player.global_position.x + 10.0 > edge_x - 4.0,
+		"a cell that turns to water mid-dash (no collider) stops it at its edge (body edge %.1f, cell %.1f)" % [player.global_position.x + 10.0, edge_x])
+
+## The dash budget is for the whole cast: a dash on every hit, or two at once, stop at max_dash_px.
+func _test_dash_budget() -> void:
+	_setup("warrior")
+	var spot := _open_spot(200.0)
+	var limit := SkillData.rt_float("motion.max_dash_px", 96.0)
+	for case: Array in [["hit", [{"on": "hit", "type": "dash", "dist_px": 60.0, "dur": 0.05}]],
+			["parallel", [{"on": "cast", "type": "dash", "dist_px": 60.0, "dur": 0.05}, {"on": "cast", "type": "dash", "dist_px": 60.0, "dur": 0.05}]]]:
+		player.call("teleport_to", spot)
+		await _step(0.02)
+		player.skill_executor.motion.start(_motion_skill({"tracks": case[1]}), EAST)
+		if case[0] == "hit":
+			player.skill_executor.motion.emit("hit")
+			player.skill_executor.motion.emit("hit")
+		await _step(0.15)
+		_check(absf(player.global_position.x - spot.x - limit) < 0.3, "%s: dashes of one cast stop at %.0f px together (%.1f)" % [case[0], limit, player.global_position.x - spot.x])
+
+## Opening a panel the step before the leap lands: the real UI path drops the leap before it moves.
+func _test_ui_leap() -> void:
+	for flag: String in ["ui_modal_open", "transition_locked"]:
+		_setup("warrior")
+		var spot := _open_spot(170.0)
+		player.call("teleport_to", spot)
+		await _step(0.02)
+		var d := _dummy(spot + Vector2(150, 0))
+		player.skill_aim_override = d.global_position
+		_check(bool(player.call("try_cast_engine_slot", "e")), "%s: 躍擊 casts" % flag)
+		await _step(0.375)
+		var before := player.global_position
+		player.set(flag, true)
+		await _step(DT)
+		_check((d.get("hits") as Array).is_empty() and player.global_position.distance_to(before) < 0.01 and not bool(player.skill_executor.is_leaping()) and _at_rest(),
+			"%s one step before landing: no landing move, no damage, body at rest" % flag)
+		player.set(flag, false)
+		await _step(0.1)
+		_check((d.get("hits") as Array).is_empty(), "%s: the dropped leap never lands later" % flag)
+		d.free()
+
+## Diagonal 雙重打擊: the exact steps along the 45 degree line.
+func _test_diagonal_double() -> void:
+	_setup("ninja")
+	var aim := Vector2(1, 1).normalized()
+	var spot := _open_spot(100.0)
+	_check(_walkable(spot + aim * 90.0) and _walkable(spot + aim * 45.0), "open ground on the 45 degree line")
+	player.call("teleport_to", spot)
+	await _step(0.02)
+	var d := _dummy(spot + aim * 60.0)
+	player.skill_caster.reset_all()
+	player.skill_aim_override = d.global_position
+	_check(bool(player.call("try_cast_engine_slot", "q")), "雙重打擊 casts at an enemy 60 px away at 45 degrees")
+	await _step(0.055)
+	var first := player.global_position - spot
+	await _step(0.16)
+	var second := player.global_position - spot
+	await _step(0.15)
+	_check(first.distance_to(aim * 12.0) < 0.3 and second.distance_to(aim * 20.0) < 0.3,
+		"45 degrees: 12 px then 20 px exactly along the aim (%s, %s)" % [str(first), str(second)])
+	_check((d.get("hits") as Array).size() == 2 and _at_rest(), "45 degrees: both stabs land, body at rest after")
+	d.free()
+
+## Sky city: dash diagonally into the corner of a walkway with the arrow keys held and no colliders:
+## every step and every landing keeps the whole body on the walkway.
+func _test_bridge_corner() -> void:
+	_setup("warrior")
+	var cells: Dictionary = world.get("sky_walkable_cells")
+	var corner := Vector2i(-999, -999)
+	for c: Vector2i in cells.keys():
+		var off := func(d: Vector2i) -> bool: return not _walkable(world.call("tile_to_world", c + d))
+		if off.call(Vector2i(1, 0)) and off.call(Vector2i(0, 1)) and off.call(Vector2i(1, 1)) and off.call(Vector2i(2, 2)) \
+				and _walkable(world.call("tile_to_world", c - Vector2i(1, 1))) and _walkable(world.call("tile_to_world", c - Vector2i(1, 0))) \
+				and _walkable(world.call("tile_to_world", c - Vector2i(0, 1))) and _walkable(world.call("tile_to_world", c)):
+			corner = c
+			break
+	_check(corner.x > -999, "found a south-east walkway corner over open sky (%s)" % str(corner))
+	if corner.x <= -999:
+		return
+	player.call("teleport_to", world.call("tile_to_world", corner - Vector2i(1, 1)))
+	await _step(0.02)
+	var mask := player.collision_mask
+	player.collision_mask = 0 # as if the void had no barrier collider
+	Input.action_press("move_right")
+	Input.action_press("move_down")
+	player.skill_executor.motion.start(_motion_skill({"move": "free", "tracks": [{"on": "cast", "type": "dash", "dist_px": 90.0, "dur": 0.2}]}), Vector2(1, 1).normalized())
+	var fits := true
+	for i in range(80):
+		await _step(DT)
+		fits = fits and bool(player.skill_executor.body_fits(player.global_position))
+		if player.skill_executor.motion.is_idle():
+			break
+	var stop := player.global_position
+	Input.action_release("move_right")
+	Input.action_release("move_down")
+	player.collision_mask = mask
+	await _step(0.05)
+	var corner_px := Vector2((corner + Vector2i(1, 1)) * 32)
+	_check(fits and stop.x + 9.0 <= corner_px.x + 0.01 and stop.y + 9.0 <= corner_px.y + 0.01 and stop.x + 9.0 >= corner_px.x - 2.5,
+		"diagonal dash with the keys held stops inside the corner, the body on the walkway every step (%s, corner %s)" % [str(stop), str(corner_px)])
+
+## The executor and its motion are freed with the player (no strong cycle between them).
+func _test_release() -> void:
+	var p: CharacterBody2D = (load("res://scenes/player.tscn") as PackedScene).instantiate()
+	root.add_child(p)
+	await process_frame
+	var ex: WeakRef = weakref(p.get("skill_executor"))
+	var mo: WeakRef = weakref((p.get("skill_executor") as RefCounted).get("motion"))
+	(p.get("skill_executor") as RefCounted).get("motion").call("start", _motion_skill(ALL_TRACKS), EAST)
+	p.free()
+	await process_frame
+	_check(ex.get_ref() == null and mo.get_ref() == null, "freeing the player frees its skill executor and motion")

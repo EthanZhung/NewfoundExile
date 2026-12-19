@@ -18,7 +18,7 @@
       "max_shake_px": 4.0,
       "shadow_full_lift_px": 20.0,
       "dash_wall_margin_px": 2.0,
-      "dash_probe_step_px": 4.0
+      "dash_probe_step_px": 2.0
     },
     "blink_offset_px": 26.0,
     "projectile_speed_px_s": 560.0,
@@ -255,7 +255,6 @@
       "mechanics": {
         "shape": "single_target",
         "independent_hit_rolls": true,
-        "auto_range_px": 72.0,
         "motion": {
           "move": "lock",
           "tracks": [

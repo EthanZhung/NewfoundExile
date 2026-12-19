@@ -23,11 +23,13 @@ extends RefCounted
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const TIME_EPS := 0.0001
-## Tracks that move the body; only these keep `move` in force after lock_sec.
+## Tracks that move the body; only these keep `move` in force after lock_sec (and the step in
+## which a dash moves for the last time).
 const BODY_TRACKS: Array[String] = ["dash", "lift", "spin_facing"]
 
 var player: Node2D
-var executor: RefCounted
+## The executor owns this motion; a weak link back, so the two are freed with the player.
+var _executor: WeakRef
 var clock := 0.0
 var _cfg: Dictionary = {}
 var _dir := Vector2.RIGHT
@@ -37,14 +39,29 @@ var _live: Array[Dictionary] = []
 var _fired: Dictionary = {}
 var _alt_sign: Dictionary = {}
 var _at_rest := true
+## A dash moved the body in this step: walking stays locked until the step has been played.
+var _stepping := false
+## Dash pixels this cast may still plan (runtime.motion.max_dash_px for every cast together).
+var _dash_budget := 0.0
 ## Plan of the last dash that started (read by tests): {"dist", "stop"}.
 var last_plan: Dictionary = {}
 
 func _init(p_player: Node2D, p_executor: RefCounted) -> void:
 	player = p_player
-	executor = p_executor
+	_executor = weakref(p_executor)
 
-## Forward distance (px) the dashes of `skill` cover, for the reach of auto-battle.
+## Behaviours that pick their target within range_px before any dash: a dash does not lengthen
+## how far they can be cast from (SkillExecutor.pick_target callers).
+const TARGET_FIRST: Array[String] = [
+	"single_target", "projectile_chain", "chain_lightning", "leap_slam", "blink_strike",
+	"charged_single_target", "ranged_projectile", "single_target_tri_element",
+]
+
+## Extra reach a forward dash gives `skill` in auto-battle: none for skills that pick the target first.
+static func reach_bonus_px(skill: Dictionary) -> float:
+	return 0.0 if SkillDataScript.get_behaviour(skill) in TARGET_FIRST else forward_dash_px(skill)
+
+## Forward distance (px) the dashes of `skill` cover.
 static func forward_dash_px(skill: Dictionary) -> float:
 	var total := 0.0
 	for tr: Variant in (SkillDataScript.get_mech(skill, "motion", {}) as Dictionary).get("tracks", []):
@@ -93,6 +110,7 @@ func start(skill: Dictionary, dir: Vector2) -> void:
 	_dir = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
 	_tint = SkillDataScript.get_vfx_color(str(skill.get("id", "")), Color.WHITE)
 	_cast_at = clock
+	_dash_budget = SkillDataScript.rt_float("motion.max_dash_px", 96.0)
 	emit("cast")
 
 func emit(phase: String) -> void:
@@ -115,7 +133,7 @@ func emit(phase: String) -> void:
 func is_moving_body() -> bool:
 	if _cfg.is_empty():
 		return false
-	if clock - _cast_at < float(_cfg.get("lock_sec", 0.0)) - TIME_EPS:
+	if _stepping or clock - _cast_at < float(_cfg.get("lock_sec", 0.0)) - TIME_EPS:
 		return true
 	for live: Dictionary in _live:
 		if str((live["tr"] as Dictionary).get("type", "")) in BODY_TRACKS:
@@ -136,6 +154,7 @@ func is_idle() -> bool:
 
 func tick(delta: float) -> void:
 	clock += delta
+	_stepping = false
 	if _live.is_empty():
 		if not _at_rest:
 			_rest()
@@ -179,6 +198,7 @@ func tick(delta: float) -> void:
 		if not finished:
 			keep.append(live)
 	_live = keep
+	_stepping = step != Vector2.ZERO
 	var lim_min := SkillDataScript.rt_float("motion.squash_min", 0.85)
 	var lim_max := SkillDataScript.rt_float("motion.squash_max", 1.2)
 	var max_lean := deg_to_rad(SkillDataScript.rt_float("motion.max_lean_deg", 12.0))
@@ -188,8 +208,9 @@ func tick(delta: float) -> void:
 	player.call("apply_skill_motion", lift, squash, clampf(lean, -max_lean, max_lean), step / dt if dt > 0.0 else Vector2.ZERO)
 	_at_rest = false
 
-## Pixels this dash moves in this step. Planned when it starts, so it never runs into a wall,
-## off a bridge or (with stop_before_enemy) through the first enemy.
+## Pixels this dash moves in this step. Planned when it starts (within the dash budget of the
+## cast), so it does not run into a wall, off a bridge or (with stop_before_enemy) through the first
+## enemy; the player checks every step again from where it stands (Player._physics_process).
 func _dash_step(live: Dictionary, k: float) -> Vector2:
 	var tr: Dictionary = live["tr"]
 	if not live.has("vec"):
@@ -199,7 +220,11 @@ func _dash_step(live: Dictionary, k: float) -> Vector2:
 				dir = -_dir
 			"side_alt":
 				dir = _dir.orthogonal() * float(live["sign"])
-		var plan: Dictionary = executor.call("plan_dash", dir, float(tr.get("dist_px", 0.0)), bool(tr.get("stop_before_enemy", false)), float(tr.get("min_px", 0.0)))
+		var executor: RefCounted = _executor.get_ref()
+		var plan: Dictionary = {"dist": 0.0, "stop": ""}
+		if executor != null:
+			plan = executor.call("plan_dash", dir, minf(float(tr.get("dist_px", 0.0)), _dash_budget), bool(tr.get("stop_before_enemy", false)), float(tr.get("min_px", 0.0)))
+		_dash_budget -= float(plan["dist"])
 		live["vec"] = dir * float(plan["dist"])
 		last_plan = plan
 	var p := _dash_progress(str(tr.get("ease", "linear")), k)
@@ -227,6 +252,7 @@ func _rest() -> void:
 ## Interrupt, death, scene change, the next cast: the body is put back at once.
 func cancel() -> void:
 	_cfg = {}
+	_stepping = false
 	_live.clear()
 	_fired.clear()
 	_alt_sign.clear()
