@@ -1019,3 +1019,23 @@ Git commit 或差異位置（如有）：
   - 實機截圖（Forward+，`capture_ninja_skills_polish.gd`）：男女 × `Q` 東、`Q` 斜 45°（72 px，紫斬與光點在怪物身上）、`W` 南（分身出手）、`E` 北（離手）、`R` 西（撐地），存於 `tools/evidence/ninja_skills_polish/`（`sheet.png` 為總表）。
 - 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_skills_polish.cmd`；新姿勢髮型衣飾細微差異的連播觀感、特效疊在怪物上的層次與實機手感留待負責人試玩；非匕首武器的忍者只播舊特效（未截圖）。
+
+## 紀錄 LOG-055｜2026-12-19｜NPC 與傳送門改為靠近按 F 互動（`INPUT-F-01`、`DEC-349`）
+
+- 任務 ID：`INPUT-F-01`（新增 → `REVIEW`）。決策：`DEC-349`（修訂 `DEC-302` 操作表、取代 `DEC-342` ④ 的點擊範圍）。
+- 修改前狀況：左鍵點 NPC／傳送門會互動，距離不夠時自動走過去再互動；`F`／右鍵先看滑鼠指向格、再看身邊 3×3、再看核心祭壇，都沒有時使用選中的消耗品；所有名牌一直寫「點擊對話 / F」或「[F]」。
+- 實作摘要：
+  - `scripts/world.gd`：新增 `find_interact_target()`（以角色位置找最近目標；NPC、傳送門、物件三組，距離差小於 `npc_priority_margin` 時 NPC → 物件 → 傳送門）、`interact_nearest()`（只對該目標呼叫既有 `try_interact_prop()`／`interact_core()`，沒有目標時發出「附近沒有可互動對象」）；每幀更新焦點，只有焦點名牌顯示「名稱 [鍵] 動作」並轉淡金色，其他名牌只留名稱；木門、未開寶箱、核心祭壇沒有名牌，改用頭上泡泡。移除 `find_clickable_npc_at()`、`click_area`、`tag_rect` 與 6 個點擊範圍常數。
+  - `scripts/player.gd`：移除 `_try_click_npc()`、自動走近互動（`_has_pending_interact`）、`NPC_CLICK_REACH`、右鍵互動與未再使用的 `_get_target_cell()`／`REACH_PX`；`_do_secondary_action()` 改呼叫 `world.interact_nearest()`，不再喝藥。
+  - `scripts/core/input_config.gd`、`project.godot`：`secondary_action` 只綁 `F`（標籤「互動 (靠近 NPC/傳送門)」），仍可重綁。
+  - `data/config/world_config.json`：新增 `interaction`（NPC 64、傳送門 72、物件 56、核心祭壇 92、優先差 8），`game_config.gd` 驗證與預設同步。
+  - 文字：`hud.gd` 操作說明與教學提示、`main.gd` 進場提示改為「靠近按 F 互動」。
+  - 新增 `tools/verify_f_key_interact.gd`（已登記 `run_all_checks.ps1`）、`tools/play_f_key_interact.{cmd,gd}`。
+  - 更新測試：`verify_input_bindings`（右鍵不再互動、左鍵點身旁 NPC 不開對話、只有焦點名牌有 [F]）、`verify_onboarding`（點引導者只移動、走近按 F 才開）、`verify_ux_and_six_jobs`（焦點名牌隨重綁更新）、`verify_world_map_and_hub` 與 `verify_wild_maps`（逐張地圖確認從可走格按 F 能選到每座大門與傳送門）、`verify_camera_portal_scale`（點擊範圍改為 F 範圍邊界）。
+- 驗證結果（Windows 本機、Godot 4.7.2，`run_all_checks.ps1 -Only`）：
+  - `verify_f_key_interact` 43/43：NPC 64／傳送門 72 四個方向邊界（差 1 px 內外）、NPC 與傳送門重疊時差 6 px NPC 優先與差 10 px 傳送門優先、左鍵點傳送門只移動且走到門上也不傳送、右鍵不互動、範圍外按 F 不傳送不喝藥並提示、焦點名牌與木門泡泡、改綁 H 後舊 F 失效且提示更新、星環城六座大門站在門底就是焦點。
+  - `verify_input_bindings` 55/55、`verify_onboarding` 164/164、`verify_ux_and_six_jobs` 17/17、`verify_world_map_and_hub` 176/176、`verify_wild_maps` 1536/1536、`verify_camera_portal_scale` 407/407；另跑直接呼叫 `try_interact_prop` 的 `verify_bots`、`verify_jobs_four_tiers` 137/137 與設定驗證 `verify_core_config` 67/67，全部通過。
+  - `Godot --headless --path . --quit-after 300`：無腳本錯誤。
+  - 實機截圖（Forward+，`play_f_key_interact.gd --shots=`）：星環城大門、倉庫管理員、原野傳送門、村莊教官與回城門的 [F] 焦點，地下城木門泡泡，範圍外按 F 的提示，存於 repo 外 `D:\dev\NewfoundExile\evidence\f_key_interact\`（不 commit）。
+- 回歸與存檔：存檔格式未改；舊存檔若曾自訂互動鍵，只存鍵盤鍵，載入後仍有效。技能、戰鬥數值、HUD 版面未改。
+- 尚未驗證／風險：未跑全套舊測試；未實際手動雙擊 `tools/play_f_key_interact.cmd` 遊玩；`G` 同時是「職業轉職指引」固定鍵，把互動改綁成 `G` 會兩者一起觸發（改前就有，不在本次範圍）；右鍵目前沒有拾取功能（拾取仍為自動吸取）。
