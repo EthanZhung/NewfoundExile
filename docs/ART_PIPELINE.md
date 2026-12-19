@@ -227,6 +227,24 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 
 **注意**：素材庫在 2026-12-12 已把忍者、劍士、槍騎兵、機械師的預設 `走路`／`跳躍`／`攻擊`／`死亡` 資料夾換成持武器版（空手原稿在 `素材盤點/持武器檢查_2026-12-12/替換前空手版.zip`）。在這四職業上重跑 `import_v2_jobs.py` 會把專案內的空手圖蓋成持武器圖，使切換藥水、材料時仍拿著武器；重跑前須先改用空手原稿。
 
+### 商人統一重畫 v2（DEC-351，2026-12-19）
+
+來源（正式歸檔，只從這裡取）：`角色/NPC/補給商人/商人統一重畫_2026-12-19_v2/`，對照表 `對照_2026-12-19_v2.csv`。9 張 64×72 透明 PNG，實心高（Alpha≥128）60 px 與玩家同高，腳底下緣 y=66，錨點 (32, 66)，遊戲內 1.0× 顯示。以新檔名複製，不覆寫舊圖（舊的 `assets/villages/props/village_*_merchant.png` 攤棚組合與 `assets/star_ring_city/supply_merchant.png` 保留但不再使用）。
+
+| 來源檔 | 專案路徑 | 貼圖鍵 | SHA-256 |
+|---|---|---|---|
+| `星環城_2026-12-19.png` | `assets/npc_merchants/merchant_v2_star_ring_city.png` | `star_ring_supply_merchant` | `69d7997240485b83a06802bf150bb91ec71c2ccef0169a4002241c30ce8c3c30` |
+| `地下城_2026-12-19.png` | `assets/npc_merchants/merchant_v2_dungeon.png` | `dungeon_supply_merchant` | `474b20313bc793a2fd8d69c804b1f61082f9a9e4aa7d091ba3c6fbe001de7088` |
+| `天空之城舊區_2026-12-19.png` | `assets/npc_merchants/merchant_v2_sky_city.png` | `sky_city_supply_merchant` | `7364138603e454db5455001acd9b459d3c440c8764adca7b90dfe6da3ee8706c` |
+| `鐵誓營地_2026-12-19_v2.png` | `assets/npc_merchants/merchant_v2_village_warrior.png` | `village_warrior_merchant` | `51168cd59e24c69d9d5d7c4f7727e87ea4432842719f1a232bd7be50d88f686b` |
+| `風矛前哨_2026-12-19.png` | `assets/npc_merchants/merchant_v2_village_lancer.png` | `village_lancer_merchant` | `b889ffcb60455a77f97d2879aec8f8ff17b0a655741918264c1ed6c0c2a32552` |
+| `星塔村_2026-12-19.png` | `assets/npc_merchants/merchant_v2_village_mage.png` | `village_mage_merchant` | `72578531c6516e6c5f21a596297c0d6d0436b890a36a596662f79850e03fab0f` |
+| `暮影聚落_2026-12-19_v2.png` | `assets/npc_merchants/merchant_v2_village_ninja.png` | `village_ninja_merchant` | `930c76e1dd564b48f59901d15a3c3f51fd2f9ad776c35943abdd504dac3432c1` |
+| `古木庇護所_2026-12-19.png` | `assets/npc_merchants/merchant_v2_village_druid.png` | `village_druid_merchant` | `a51803a7c7a7775546565bda01f433a79008f788da96901cdd8a6d5e4122c5f4` |
+| `銅輪工坊_2026-12-19.png` | `assets/npc_merchants/merchant_v2_village_mechanist.png` | `village_mechanist_merchant` | `ae9b8a23a90f5b895bcd0625818a6fc55eb55833d18302e9061ea0c1f2c11b02` |
+
+`tools/build_star_ring_city.py` 仍會重產舊的 `supply_merchant.png`，遊戲已不讀它。
+
 ### 單件素材交付紀錄模板
 
 | 欄位 | 填寫 |

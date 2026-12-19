@@ -59,6 +59,10 @@
 
 ## 詳細日誌紀錄
 
+### 2026-12-19（民國 115-12-19）— MERCHANT-V2 商人統一重畫 v2 接入與商人同玩家身高（`DEC-351`）
+- **目標**：把負責人核准的 9 位新商人接進遊戲，並讓商人和玩家一樣高。
+- **主要異動**：新增 `assets/npc_merchants/merchant_v2_*.png`（9 張 64×72）；`scripts/pixel_art.gd` 商人貼圖鍵改指新圖並新增地下城、天空之城商人；`scripts/world.gd` 商人一律 1.0×、錨點 (32, 66) 對齊玩家腳底、名牌與點擊區同步，取消 1.32×／1.45×／1.47× 放大；六村攤棚組合不再使用；其他 NPC 不動。更新 `verify_camera_portal_scale`、`verify_asset_integration`；新增 `tools/play_merchant_v2.cmd`。
+- **驗證結果**：`verify_camera_portal_scale` 503/503、`verify_asset_integration` 319/319、`verify_onboarding` 163/163、`verify_world_map_and_hub` 143/143、`verify_safe_zones` 23/23，headless 載入無錯誤；9 個場景實機截圖在 `D:\dev\NewfoundExile\evidence\merchant_v2\`。詳見 PROGRESS_LOG LOG-057。
 ### 2026-12-19（民國 115-12-19）— INPUT-F-01 NPC 與傳送門改為靠近按 F 互動（`DEC-349`）
 - **目標**：依負責人拍板的方案 1，取消滑鼠點擊與右鍵互動，NPC、傳送門、祭壇、木門一律走近按 `F`。
 - **主要異動**：`scripts/world.gd`（最近目標搜尋、焦點名牌與泡泡、移除點擊範圍）、`scripts/player.gd`（移除點擊互動與自動走近、`F` 不再喝藥）、`scripts/core/input_config.gd`、`project.godot`、`data/config/world_config.json`、`scripts/core/game_config.gd`、`scripts/hud.gd`、`scripts/main.gd`；新增 `tools/verify_f_key_interact.gd`、`tools/play_f_key_interact.{cmd,gd}`；更新 6 支相關測試。

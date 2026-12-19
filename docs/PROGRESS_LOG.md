@@ -1039,3 +1039,22 @@ Git commit 或差異位置（如有）：
   - 實機截圖（Forward+，`play_f_key_interact.gd --shots=`）：星環城大門、倉庫管理員、原野傳送門、村莊教官與回城門的 [F] 焦點，地下城木門泡泡，範圍外按 F 的提示，存於 repo 外 `D:\dev\NewfoundExile\evidence\f_key_interact\`（不 commit）。
 - 回歸與存檔：存檔格式未改；舊存檔若曾自訂互動鍵，只存鍵盤鍵，載入後仍有效。技能、戰鬥數值、HUD 版面未改。
 - 尚未驗證／風險：未跑全套舊測試；未實際手動雙擊 `tools/play_f_key_interact.cmd` 遊玩；`G` 同時是「職業轉職指引」固定鍵，把互動改綁成 `G` 會兩者一起觸發（改前就有，不在本次範圍）；右鍵目前沒有拾取功能（拾取仍為自動吸取）。
+
+## 紀錄 LOG-057｜2026-12-19｜商人統一重畫 v2 接入與商人同玩家身高（`MERCHANT-V2`、`DEC-351`）
+
+- 任務 ID：`MERCHANT-V2`（新增 → `REVIEW`），依賴 `CAM-PORTAL-01`。
+- 修改前狀況：六村商人是 72×72 攤棚＋人物組合圖並放大 `1.32×`（實心 72.6–89.8 px）；星環城商人 48×56 放大 `1.45×`；地下城與天空之城用程式繪製的攤位商人放大 `1.47×`，都比玩家（約 60 px）高。
+- 素材：只從正式歸檔 `角色/NPC/補給商人/商人統一重畫_2026-12-19_v2` 匯入，匯入前讀對照表並逐張計算 SHA-256（對照表沒有雜湊欄，以歸檔原檔為準，複製後雜湊相同）；9 張皆 64×72 RGBA、Alpha≥128 實心高 60 px（y=6–65）、腳底下緣 y=66。
+  - 星環城 → `merchant_v2_star_ring_city.png`（69d79972…）；地下城 → `merchant_v2_dungeon.png`（474b2031…）；天空之城舊區 → `merchant_v2_sky_city.png`（73641386…）
+  - 鐵誓營地 v2 → `merchant_v2_village_warrior.png`（51168cd5…）；風矛前哨 → `merchant_v2_village_lancer.png`（b889ffcb…）；星塔村 → `merchant_v2_village_mage.png`（72578531…）
+  - 暮影聚落 v2 → `merchant_v2_village_ninja.png`（930c76e1…）；古木庇護所 → `merchant_v2_village_druid.png`（a51803a7…）；銅輪工坊 → `merchant_v2_village_mechanist.png`（ae9b8a23…）
+- 實作摘要：
+  - `scripts/pixel_art.gd`：`village_*_merchant` 與 `star_ring_supply_merchant` 改指向新圖；新增 `dungeon_supply_merchant`、`sky_city_supply_merchant`。舊圖保留未刪。
+  - `scripts/world.gd`（只動商人）：新增 `SCENE_MERCHANT_KEYS`（星環城／地下城／天空之城）；商人三種放大分支合為一種：1.0×、`MERCHANT_SPRITE_POS (0, -23)`（錨點 (32, 66) 落在玩家腳底線 y=+7）、`MERCHANT_TAG_POS (-46, -72)`；合併 #41（DEC-349）後不設滑鼠點擊區，名牌用 `_register_interact_tag(tag, "補給商人", "交易")`；移除 `NPC_MERCHANT_STALL_*`、`NPC_SHOP_FALLBACK_*`。其他 NPC、F 鍵互動與鏡頭未動。
+  - 測試：`verify_camera_portal_scale.gd` 新增 `_verify_merchant`（實心高 = 60 px、縮放 1.0、貼圖 64×72、錨點在玩家腳底線，並沿用名牌在頭頂上方、碰撞盒 24×20；合併 #41 後改驗 F 鍵：站在前方與站在旁邊一格都能選中、超出半徑選不到）；`verify_asset_integration.gd` 六村商人尺寸改 64×72、地下城／天空之城商人改驗新貼圖。
+  - 新增 `tools/play_merchant_v2.gd`／`.cmd`（獨立存檔 `user://playtest_merchant_v2.json`，`--scene=` 指定場景、F6 換下一個有商人的場景、`--shots=<dir>` 逐場景截圖）。
+- 全專案商人引用處：`world.gd`（`_place_prop` 商人貼圖選擇與尺寸、`SHOP_OFFSET` 地下城 1078／天空之城 1493 行、版面 `merchant` 地標 535／598 行、`shop_npc_interacted`）、`world_registry.gd`（六村 `merchant_key`）、`pixel_art.gd`（貼圖鍵；`shop_npc` 程式繪製圖保留但已無場景使用）、`main.gd`／`hud.gd`（商店介面，不受影響）、六村與星環城版面 JSON 的 `merchant` 座標、`world_config.json` 的 `shop_npc` 種類、`tools/build_star_ring_city.py`（仍會重產舊 `supply_merchant.png`，遊戲已不讀）。
+- 驗證結果（Windows 本機、Godot 4.7.2、`run_all_checks.ps1 -Only`）：`verify_camera_portal_scale` 503/503、`verify_asset_integration` 319/319、`verify_onboarding` 163/163、`verify_world_map_and_hub` 143/143、`verify_safe_zones` 23/23；`--import` 新圖無錯誤；headless 載入專案與 `play_merchant_v2.gd --check-only` 無腳本錯誤。
+- 實機截圖（Forward+，玩家站在商人旁同框）：9 個場景各一張，存於 `D:\dev\NewfoundExile\evidence\merchant_v2\`（repo 外、未提交）。
+- 回歸與存檔：存檔格式、商店商品與價格、戰鬥數值、其他 NPC 尺寸、鏡頭倍率、F 鍵互動未改。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_merchant_v2.cmd` 實際按 F 開商店（F 鍵選中由測試驗證）；星環城地圖底圖本身畫有攤位（非 NPC），不在此次範圍。
