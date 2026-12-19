@@ -58,6 +58,11 @@
 
 ## 詳細日誌紀錄
 
+### 2026-12-19（民國 115-12-19）— MERCHANT-V2 商人統一重畫 v2 接入與商人同玩家身高（`DEC-351`）
+- **目標**：把負責人核准的 9 位新商人接進遊戲，並讓商人和玩家一樣高。
+- **主要異動**：新增 `assets/npc_merchants/merchant_v2_*.png`（9 張 64×72）；`scripts/pixel_art.gd` 商人貼圖鍵改指新圖並新增地下城、天空之城商人；`scripts/world.gd` 商人一律 1.0×、錨點 (32, 66) 對齊玩家腳底、名牌與點擊區同步，取消 1.32×／1.45×／1.47× 放大；六村攤棚組合不再使用；其他 NPC 不動。更新 `verify_camera_portal_scale`、`verify_asset_integration`；新增 `tools/play_merchant_v2.cmd`。
+- **驗證結果**：`verify_camera_portal_scale` 503/503、`verify_asset_integration` 319/319、`verify_onboarding` 163/163、`verify_world_map_and_hub` 143/143、`verify_safe_zones` 23/23，headless 載入無錯誤；9 個場景實機截圖在 `D:\dev\NewfoundExile\evidence\merchant_v2\`。詳見 PROGRESS_LOG LOG-057。
+
 ### 2026-12-16（民國 115-12-16）— WP-011 忍者四招美化版接入（`SK-NIN-01`～`04`、`DEC-346`）
 - **目標**：把負責人核准的忍者四招美化版（新動作與方向特效）接進遊戲，並修正雙重打擊打斜向敵人時火花畫在面向直線上的問題；數值、冷卻、範圍不動。
 - **主要異動**：每次施放先判斷新版圖層是否齊全，整套新版或整套舊版、不混播（`W` 施放與每次追擊各自判斷；同一幀一刀打中多名敵人只騰空一次，每名敵人都有追擊傷害與命中光點）；`Q` 紫斬與命中光點在命中時都落在敵人身上（PR #35 審查）；`tools/import_armed_sets.py --clip` 寫檔前驗證格數一致（PR #35 審查漏修，新增 `tools/verify_import_armed_sets.py`）；新增 `tools/import_ninja_skill_vfx.py` 與產生檔 `data/config/skill_vfx_ninja_clips.json`、`assets/vfx/skills/sk_nin_0N_{back,flight,ghost,hit}_*.png`（36 張圖集）；新增 `assets/characters/v2/ninja/{male,female}_dagger_{bunshin,blink}/`（96 張 110×99）；`data/config/{skills_config,skill_vfx,weapon_hold_styles}.json`；`scripts/skills/{skill_vfx,skill_effect,skill_executor}.gd`、`scripts/player.gd`；新增 `tools/verify_ninja_skills_polish.gd`、`tools/capture_ninja_skills_polish.gd`、`tools/play_ninja_skills_polish.cmd`；更新 `verify_ninja_double_strike`、`verify_ninja_shuriken_art`、`verify_skill_vfx`（忍者美化圖集另列 14 MB 預算，其餘職業維持 32 MB）、`verify_warrior_strikes`、`run_all_checks.ps1`。
