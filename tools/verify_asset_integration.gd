@@ -120,6 +120,7 @@ func _run() -> void:
 		return
 
 	_verify_static_assets(pixel_art)
+	_verify_instructor_alpha()
 	_verify_novice_and_portraits(pixel_art)
 	_verify_skills_and_summons(pixel_art)
 	_verify_weapon_grips_and_combat(pixel_art)
@@ -139,6 +140,28 @@ func _verify_static_assets(pixel_art: Node) -> void:
 		var img := tex.get_image() if tex != null else null
 		_check(has_key and tex != null and img != null and img.get_size() == expected_size and _has_visible_pixels(img),
 			"Asset %s loads with size %s and visible pixels" % [key, expected_size])
+
+# DEC-352: instructors are hard-edged (alpha 0 or 255 only) and stand on the same foot line (bottom edge y=54).
+func _verify_instructor_alpha() -> void:
+	for vk: String in VILLAGE_KEYS:
+		var path := "res://assets/villages/props/instructor_%s.png" % vk
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img == null:
+			_check(false, "Instructor %s source PNG loads" % vk)
+			continue
+		img.convert(Image.FORMAT_RGBA8)
+		var semi := 0
+		var bottom_edge := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var a8 := img.get_pixel(x, y).a8
+				if a8 > 0 and a8 < 255:
+					semi += 1
+				if a8 > 0:
+					bottom_edge = y + 1
+		_check(img.get_size() == Vector2i(48, 56), "Instructor %s is 48x56 (got %s)" % [vk, img.get_size()])
+		_check(semi == 0, "Instructor %s has no semi-transparent pixels (got %d)" % [vk, semi])
+		_check(bottom_edge == 54, "Instructor %s foot bottom edge is y=54 (got %d)" % [vk, bottom_edge])
 
 func _verify_novice_and_portraits(pixel_art: Node) -> void:
 	var male_sf := pixel_art.call("get_character_sprite_frames", "novice", "male", false) as SpriteFrames

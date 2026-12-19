@@ -1019,3 +1019,27 @@ Git commit 或差異位置（如有）：
   - 實機截圖（Forward+，`capture_ninja_skills_polish.gd`）：男女 × `Q` 東、`Q` 斜 45°（72 px，紫斬與光點在怪物身上）、`W` 南（分身出手）、`E` 北（離手）、`R` 西（撐地），存於 `tools/evidence/ninja_skills_polish/`（`sheet.png` 為總表）。
 - 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_skills_polish.cmd`；新姿勢髮型衣飾細微差異的連播觀感、特效疊在怪物上的層次與實機手感留待負責人試玩；非匕首武器的忍者只播舊特效（未截圖）。
+
+## 紀錄 LOG-058｜2026-12-19｜六村教官換成去半透修正版貼圖（`INSTRUCTOR-ALPHA-01`、`DEC-352`）
+
+- 任務 ID：`INSTRUCTOR-ALPHA-01`（新增 → `REVIEW`），依賴 `CAM-PORTAL-01`。
+- 修改前狀況：六張教官貼圖邊緣與內部大量半透明（可見像素 89～93%），在場景上顯得發灰、透出地面。
+- 實作摘要：
+  - 從素材庫 `角色/NPC/村莊導師/村莊導師透明修正_2026-12-19/`（只讀，未改任何素材庫檔案）複製六張到 `assets/villages/props/`，匯入前核對 48×56 與 SHA-256，換入後 repo 內檔案雜湊與來源一致：
+  - `instructor_druid.png`（古木庇護所）：`ac11d010397d5b95de6d4e2af1192e51fb5b9225c391b272185a919ca44c14dd`，舊圖半透明率 90.7% → 新圖 0%。
+  - `instructor_lancer.png`（風矛前哨）：`5822d7223e27d4013d50e8c7a3d0150ffe66c6ab39e7831e9176791aef31fbf0`，舊圖半透明率 88.7% → 新圖 0%。
+  - `instructor_mage.png`（星塔村）：`10fa2285106ad219851610521de2a72c9dd293424c86c65d943b9422e25204e4`，舊圖半透明率 93.4% → 新圖 0%。
+  - `instructor_mechanist.png`（銅輪工坊）：`bb0d39aa5ce04dd7eed2bd255f7386b1d93dd7a1703ee99c332e94f0851de801`，舊圖半透明率 92.0% → 新圖 0%。
+  - `instructor_ninja.png`（暮影聚落）：`5811075051a18713c5d072d89380080fb4daaf82f214738c5adbb12307c15762`，舊圖半透明率 89.7% → 新圖 0%。
+  - `instructor_warrior.png`（鐵誓營地）：`4ee4c2af063b7e0a65db9440d28349e14a08568eff0ef55db9b554c73ad9df05`，舊圖半透明率 91.2% → 新圖 0%。
+  - 腳底：新舊圖最後一列不透明像素都是 y=53（下緣 y=54），左右範圍也相同，因此不做對位修正；`NPC_HUMANOID_SCALE`、`NPC_DRUID_INSTRUCTOR_SCALE`、名牌、碰撞盒、互動範圍與 F 鍵、鏡頭程式都沒動。
+  - `tools/verify_asset_integration.gd`：新增 `_verify_instructor_alpha()`，直接讀 PNG 原檔檢查六張都是 48×56、沒有半透明像素、腳底下緣 y=54。
+  - 新增 `tools/play_instructor_alpha.cmd`／`.gd`：獨立存檔 `user://playtest_instructor_alpha.json`，以初心者站在教官左側 4 格，`--scene=village_mage` 等可直接進指定村；`--shots=<資料夾>` 依序拍六村後結束（截圖用）。
+- 驗證結果（Windows 本機、Godot 4.7.2，`run_all_checks.ps1 -Only`）：
+  - `verify_asset_integration` 337/337；把舊德魯伊圖換回時新檢查失敗（1225 個半透明像素），確認檢查有效。
+  - `verify_camera_portal_scale` 476/476（六村教官高度 70～77 px、腳底、名牌在頭上、碰撞盒 24×17 不變）。
+  - `verify_ux_and_six_jobs` 17/17（教官轉職）、`verify_onboarding_assets` 23/23（教官 48×56）。
+  - headless `--import` 與 `--quit`：Exit 0，無錯誤（只有 Godot 結束時固定的 resources still in use 訊息）。
+  - 實機截圖（Forward+）：六村各一張教官與玩家同框（`new/`），同位置舊圖（`old_shots/`），左右對照 `compare_village_*.png` 與 6 倍放大對照 `compare_sprites_6x.png`，存於 repo 外 `D:/dev/NewfoundExile/evidence/instructor_alpha/`（不 commit）。
+- 回歸與存檔：存檔格式未改；其他 NPC、商人、其他素材未改。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_instructor_alpha.cmd` 手動走動；夜間或特效疊加下的觀感未看。
