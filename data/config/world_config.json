@@ -347,6 +347,13 @@
     "walk_anim_scale_min": 0.6,
     "walk_anim_scale_max": 1.6
   },
+  "interaction": {
+    "npc_radius": 64,
+    "portal_radius": 72,
+    "object_radius": 56,
+    "core_radius": 92,
+    "npc_priority_margin": 8
+  },
   "safe_zones": {
     "dungeon": {
       "radius_tiles": 9

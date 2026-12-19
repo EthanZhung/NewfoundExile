@@ -42,7 +42,7 @@ const ACTION_SPECS: Dictionary = {
 	"move_left": {"label": "向左移動", "keys": [KEY_LEFT], "mouse_buttons": []},
 	"move_right": {"label": "向右移動", "keys": [KEY_RIGHT], "mouse_buttons": []},
 	"primary_action": {"label": "移動 / 攻擊", "keys": [], "mouse_buttons": [MOUSE_BUTTON_LEFT]},
-	"secondary_action": {"label": "互動 (NPC/傳送門/拾取)", "keys": [KEY_F], "mouse_buttons": [MOUSE_BUTTON_RIGHT]},
+	"secondary_action": {"label": "互動 (靠近 NPC/傳送門)", "keys": [KEY_F], "mouse_buttons": []},
 	"skill_q": {"label": "一轉技能 (Q)", "keys": [KEY_Q], "mouse_buttons": []},
 	"skill_w": {"label": "二轉技能 (W)", "keys": [KEY_W], "mouse_buttons": []},
 	"skill_e": {"label": "三轉技能 (E)", "keys": [KEY_E], "mouse_buttons": []},
