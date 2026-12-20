@@ -1229,3 +1229,4 @@ Git commit 或差異位置（如有）：
 - 測試調整：verify_lancer_skills_polish 改以 POSES 釘住每招實際顯示的動作與格（含 R 雙數輪），Q／W 允許前衝移動腳底，E 的「身體抬起」改看動作時間軸實際抬升；verify_skill_motion 的「槍騎兵尚無 motion」改為四招 motion 皆有效。
 - 視窗實機截圖（男女各 8 張＋總表）在 D:/dev/NewfoundExile/evidence/lancer-motion/，以 tools/capture_lancer_motion.gd 產生。試玩：tools/play_lancer_motion.cmd（存檔 user://playtest_lancer_motion*.json）。
 - 未測：人工手感試玩、全套 run_all_checks、自動戰鬥長時間實戰、其他職業回歸（未改動）。
+- 2026-12-20 審查修正（PR #48）：①Q 貫穿線起點改為施放當下的位置，前衝不再把手動射程拉到 175 px 以上（正東 120／135 px 中、145／175 px 不中，與 base 相同）；②Q、W、E 的 motion 改 `move: "free"`，`locks_movement()` 時序回到 base（Q、E 不鎖，W 只鎖集氣 1000 ms），原紀錄「E 鎖到 280 ms」作廢；③verify_lancer_motion 新增 Q 射程、Q/E/W 走路鎖時序與中斷後無傷害斷言，41/41。DEC-355 同步更正。

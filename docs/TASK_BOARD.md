@@ -288,3 +288,6 @@ PR #36：隔離測試存檔、逾時回報失敗、地下城野外 BOSS 排除�
 
 ### MOTION-2｜2026-12-20｜REVIEW
 槍騎兵、動作時間軸、握持與新增 verify_lancer_motion 測試通過，實機截圖在 repo 外。待負責人試玩手感（tools/play_lancer_motion.cmd）。見 LOG-062、DEC-355。
+
+### MOTION-2｜2026-12-20｜REVIEW（審查修正）
+Q 手動射程與 Q/E/W 走路鎖時序改回與 base 相同，W 命中後前衝保留；測試補齊。見 LOG-062、DEC-355。

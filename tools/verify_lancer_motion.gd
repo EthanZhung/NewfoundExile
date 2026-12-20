@@ -6,6 +6,9 @@ extends SceneTree
 ##   lunges up to 28 px; E 龍捲風 floats 10 px around its 100 ms column; R 槍連擊 leans left and right
 ##   in turn and never moves the feet.
 ## - Hit times are those of DEC-347; auto-battle reach of the four is unchanged.
+## - The thrust of Q starts where the cast started, so the lunge does not lengthen it (120 / 135 px
+##   hit, 145 / 175 px miss, as before the motion). Walking is locked exactly as before: never by Q
+##   and E, by W only while it charges (1000 ms); the W lunge after the blow does not lock it.
 ## - An opened window, death or a scene change puts BodyRoot, the dash and the camera back at once.
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
@@ -95,6 +98,8 @@ func _run() -> void:
 
 	_test_config()
 	await _test_q()
+	await _test_q_range()
+	await _test_locks()
 	await _test_w()
 	await _test_e()
 	await _test_r()
@@ -181,7 +186,7 @@ func _test_config() -> void:
 func _test_q() -> void:
 	_setup()
 	var from := player.global_position
-	var far := _dummy(Vector2(150, 0))
+	var far := _dummy(Vector2(120, 0))
 	_check(_cast("q", far.global_position), "Q casts")
 	await _tick_to(0.08)
 	var leaning := _body().rotation > 0.0 and _body().scale.x > 1.0
@@ -203,6 +208,32 @@ func _test_q() -> void:
 	await _tick_to(0.4)
 	moved = player.global_position - from
 	_check(moved.x <= 18.0 + 0.6 and _hits(near) == 1, "Q: an enemy 40 px ahead stops the lunge in front of it (moved %.1f px) and is hit" % moved.x)
+
+## Q hits along the line from where it was cast: 120 and 135 px east are hit, 145 and 175 px are not.
+func _test_q_range() -> void:
+	var got: Array = []
+	for dist: float in [120.0, 135.0, 145.0, 175.0]:
+		_setup()
+		var d := _dummy(Vector2(dist, 0))
+		_cast("q", d.global_position)
+		await _tick_to(0.4)
+		got.append(_hits(d))
+	_check(got == [1, 1, 0, 0], "Q: an enemy 120 / 135 / 145 / 175 px east takes %s hits (want [1, 1, 0, 0], as before the lunge)" % str(got))
+
+## Walking lock of each cast sampled every step, as before the motion: Q and E never, W while charging.
+func _test_locks() -> void:
+	for spec: Array in [["q", 0.0, 0.4], ["e", 0.0, 0.5], ["w", 1.0, 1.4]]:
+		_setup()
+		var t := _dummy(Vector2(100, 0))
+		_cast(str(spec[0]), t.global_position)
+		var bad: Array = []
+		while _now < float(spec[2]) - 0.0001:
+			var want := _now < float(spec[1]) - 0.0001
+			if bool(player.skill_executor.call("locks_movement")) != want:
+				bad.append("%.3f" % _now)
+			await _tick_to(_now + DT)
+		_check(bad.is_empty(), "%s: walking locked %s (wrong at %s)" % [str(spec[0]).to_upper(), "never" if float(spec[1]) == 0.0 else "until %d ms" % int(float(spec[1]) * 1000.0), str(bad.slice(0, 4))])
+		player.skill_executor.interrupt("reset")
 
 ## W: the body crouches in two steps while charging (overlordcharge frames 1 and 2), the blow lands
 ## at 1000 ms, then a lunge that stops in front of the target.
@@ -296,9 +327,12 @@ func _test_cancel() -> void:
 					player.call("on_scene_changing")
 			var rest := _at_rest()
 			var at := player.global_position
-			await _tick_to(_now + 0.2)
-			_check(busy and rest and player.global_position.distance_to(at) < 0.01 and _at_rest(),
-				"%s during %s: BodyRoot, dash and camera back at once, nothing moves after" % [how, slot.to_upper()])
+			var dealt := _hits(t)
+			await _tick_to(_now + 1.0)
+			# Q and W are cut before their blow; E's column has risen, and like before only death ends it.
+			var want_hits := dealt if slot != "e" or how == "death" else _hits(t)
+			_check(busy and rest and player.global_position.distance_to(at) < 0.01 and _at_rest() and _hits(t) == want_hits and (slot == "e" or dealt == 0),
+				"%s during %s: BodyRoot, dash and camera back at once, nothing moves after, no damage after it (%d then %d)" % [how, slot.to_upper(), dealt, _hits(t)])
 			player.ui_modal_open = false
 			if how == "death":
 				player.call("_respawn_at_core")

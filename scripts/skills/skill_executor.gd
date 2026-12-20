@@ -1034,6 +1034,7 @@ func _cast_line(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary
 	var dir := aim_direction(aim_world)
 	var polished := _lancer_polish(skill, [_clip_dir(dir)])
 	_begin_combo(skill, null, dir, _land_line)
+	_combo["origin"] = player.global_position # the lunge of its motion (DEC-355) does not lengthen the thrust
 	_combo["art"] = polished
 	_combo["col"] = col
 	if polished:
@@ -1048,7 +1049,7 @@ func _land_line(_index: int) -> void:
 	var length := SkillDataScript.get_mech_float(skill, "length_px", float(skill.get("range_px", 120.0)))
 	var width := SkillDataScript.get_mech_float(skill, "width_px", float(skill.get("radius_px", 22.0)) * 2.0)
 	var dir: Vector2 = _combo["dir"]
-	var origin := player.global_position
+	var origin: Vector2 = _combo["origin"]
 	var polished := bool(_combo["art"])
 	var landed := _strike_line(skill, origin, dir, length, width, 260.0, _combo["attack"], polished, _combo.get("slash"))
 	if not polished and play_art(str(skill["id"]), "once", origin + Vector2(0, -12), {"size": length, "dir": dir}) == null:
