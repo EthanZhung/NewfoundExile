@@ -1,0 +1,254 @@
+extends SceneTree
+
+## Verification for the swordsman repaired action pack (劍士動作修正版_v2):
+## 1. Warrior 3-stage pink basic combo (combo1/2/3 + SK-WAR-BASIC front/back VFX, 4 dirs x 2 genders)
+## 2. Q sweep 33-frame blue-white VFX + 6-pose body sync (4 dirs x 2 genders)
+## 3. W golden whirlwind 12-angle body + 24-frame gold_back/gold_front VFX (2 genders)
+## 4. Monster hit 12-frame slash spark (normal/crit x default/flipped alternation + reduced frame 3)
+
+const JobSystem = preload("res://scripts/core/job_system.gd")
+const SkillVfx = preload("res://scripts/skills/skill_vfx.gd")
+const HitSpark = preload("res://scripts/combat/hit_spark.gd")
+const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const Saves = preload("res://scripts/save_manager.gd")
+
+const DT := 1.0 / 60.0
+const DIRS4: Array[String] = ["e", "w", "n", "s"]
+const DIR_VEC := {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}
+const DUMMY_SRC := """extends CharacterBody2D
+var hp: int = 1000000
+var max_hp: int = 1000000
+var hits: int = 0
+func _ready() -> void:
+	add_to_group("enemies")
+	collision_layer = 0
+	collision_mask = 0
+func get_combat_stats(_lv: int = -1) -> Dictionary:
+	return {"level": 1, "defense": 0, "evasion": 0, "crit_resist": 0.0, "hp": hp}
+func take_damage(_amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node = null) -> void:
+	hits += 1
+"""
+
+var game: Node2D
+var world: Node2D
+var player: CharacterBody2D
+var dummy_script: GDScript
+var _checks := 0
+var _failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+	create_timer(120.0).timeout.connect(func():
+		printerr("[FAIL] verify_warrior_actions_v2 timed out")
+		_cleanup()
+		quit(1)
+	)
+
+func _check(ok: bool, context: String) -> void:
+	_checks += 1
+	if ok:
+		print("  ok  %s" % context)
+	else:
+		_failures += 1
+		printerr("[FAIL] %s" % context)
+
+func _cleanup() -> void:
+	EquipmentInstance.reduced_ancient_vfx = false
+	SkillVfx.set_enabled(true)
+	if is_instance_valid(game):
+		game.free()
+	game = null
+	Saves.delete_save()
+	Saves.delete_account_save()
+
+func _run() -> void:
+	await process_frame
+	var stamp := Time.get_ticks_usec()
+	Saves.save_path = "user://verify_warrior_actions_v2_%d.json" % stamp
+	Saves.account_path = "user://verify_warrior_actions_v2_account_%d.json" % stamp
+	dummy_script = GDScript.new()
+	dummy_script.source_code = DUMMY_SRC
+	dummy_script.reload()
+	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	world = game.get_node("World")
+	player = game.get_node("Player")
+	for i in range(3):
+		await physics_frame
+	var rt: Variant = game.get("_respawn_timer")
+	if rt is Timer:
+		(rt as Timer).stop()
+	game.call("switch_scene", "village_warrior")
+	for i in range(3):
+		await physics_frame
+	player.set_physics_process(false)
+
+	await _test_basic_combo()
+	await _test_q_sweep_vfx()
+	await _test_w_gold_whirl()
+	await _test_hit_spark_v2()
+
+	_cleanup()
+	print("VERIFY_WARRIOR_ACTIONS_V2 %d checks, %d failures" % [_checks, _failures])
+	quit(0 if _failures == 0 else 1)
+
+func _tick(n: int = 1) -> void:
+	for i in range(n):
+		await physics_frame
+		player._physics_process(DT)
+
+func _setup(gender: String = "male") -> void:
+	for e in get_nodes_in_group("enemies"):
+		e.free()
+	for c in (world.get("projectile_container") as Node).get_children():
+		c.free()
+	SkillVfx.set_enabled(true)
+	player.set("_is_dead", false)
+	player.ui_modal_open = false
+	player.transition_locked = false
+	player.call("set_character", "warrior", gender)
+	player.level = 100
+	player.job_tier = 4
+	player.unlocked_skill_ids = JobSystem.expected_unlocked_skills("warrior", 4)
+	player.equipment_slots["weapon"] = null
+	player.call("select_slot", 0)
+	player.call("recalculate_stats")
+	player.hp = player.max_hp
+	player.set("_invuln_timer", 0.0)
+	player.set("_action_cd", 0.0)
+	player.call("clear_mouse_move_target")
+	player.call("teleport_to", world.call("get_spawn_world_pos"))
+	await _tick(2)
+
+func _dummy(offset: Vector2) -> Node2D:
+	var d := CharacterBody2D.new()
+	d.set_script(dummy_script)
+	(world.get("enemy_container") as Node).add_child(d)
+	d.global_position = player.global_position + offset
+	return d
+
+func _arts() -> Array:
+	return (world.get("projectile_container") as Node).get_children().filter(func(c: Node) -> bool:
+		return not c.is_queued_for_deletion() and c is SkillVfx)
+
+func _sprite() -> AnimatedSprite2D:
+	return player.get("_sprite")
+
+func _test_basic_combo() -> void:
+	var expected_offsets := [0, 12, 20]
+	var expected_hits := [2, 1, 3]
+	var expected_clips := ["combo1", "combo2", "combo3"]
+	for g: String in ["male", "female"]:
+		for d: String in DIRS4:
+			await _setup(g)
+			var dir_v: Vector2 = DIR_VEC[d]
+			var target := _dummy(dir_v * 40.0)
+			var ok := true
+			for stage in range(4):
+				var idx := stage % 3
+				player.set("_action_cd", 0.0)
+				player.call("_do_primary_action", player.global_position + dir_v * 50.0)
+				var arts := _arts()
+				var want_z := 3 if d == "n" else 6
+				ok = ok and _sprite().animation == "%s_%s" % [expected_clips[idx], d]
+				ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
+				ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
+				await _tick(6)
+				ok = ok and _sprite().frame == expected_hits[idx]
+				ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + expected_hits[idx]
+				ok = ok and int(target.get("hits")) == stage + 1
+			await _tick(40)
+			ok = ok and _arts().is_empty()
+			_check(ok, "%s %s: 3-stage pink combo cycles 1->2->3->1 with lockstep VFX (z=%d) and cleans up" % [g, d, 3 if d == "n" else 6])
+
+	await _setup("female")
+	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
+	_check(_sprite().animation == &"combo1_e", "combo starts at stage 1")
+	await _tick(80)
+	player.set("_action_cd", 0.0)
+	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
+	_check(_sprite().animation == &"combo1_e", "combo resets to stage 1 after >1.2 s idle")
+
+	player.call("trigger_jump")
+	await process_frame
+	_check(_arts().is_empty(), "jumping mid-combo frees pink combo VFX cleanly")
+
+func _test_q_sweep_vfx() -> void:
+	for g: String in ["male", "female"]:
+		var bad: Array[String] = []
+		for d: String in DIRS4:
+			await _setup(g)
+			var dir_v: Vector2 = DIR_VEC[d]
+			player.skill_aim_override = player.global_position + dir_v * 80.0
+			var cast_ok := bool(player.call("try_use_skill_slot", "q"))
+			var arts := _arts()
+			var want_z := 3 if d == "n" else 6
+			if not cast_ok or arts.size() != 1 or (arts[0].get("_starts") as Array).size() - 1 != 33 or (arts[0] as Node2D).z_index != want_z:
+				bad.append("%s_start" % d)
+				continue
+			player._physics_process(0.170)
+			if _sprite().animation != "sweep_" + d or _sprite().frame != 3 or int(arts[0].call("get_frame")) != 12:
+				bad.append("%s_hit(%s,%d,%d)" % [d, _sprite().animation, _sprite().frame, int(arts[0].call("get_frame"))])
+			player._physics_process(0.260)
+			await process_frame
+			if not _arts().is_empty():
+				bad.append("%s_cleanup" % d)
+		_check(bad.is_empty(), "%s: Q sweep 33f blue-white VFX + 6-pose body sync across 4 cardinal dirs (bad=%s)" % [g, str(bad)])
+
+func _test_w_gold_whirl() -> void:
+	for g: String in ["male", "female"]:
+		await _setup(g)
+		var sf := _sprite().sprite_frames
+		var have12 := true
+		for i in range(12):
+			var anim := "whirl12_%d" % i
+			have12 = have12 and sf.has_animation(anim) and sf.get_frame_texture(anim, 0).get_size() == Vector2(110, 99)
+		_check(have12, "%s: all 12 whirl12_0..11 110x99 body animations exist" % g)
+		player.set("_facing", "s")
+		_check(bool(player.call("try_use_skill_slot", "w")), "%s: W golden whirlwind casts" % g)
+		var arts := _arts()
+		_check(arts.size() == 2 and (arts[0] as Node2D).z_index == 3 and (arts[1] as Node2D).z_index == 6 \
+			and (arts[0].get("_starts") as Array).size() - 1 == 24 and (arts[1].get("_starts") as Array).size() - 1 == 24,
+			"%s: gold_back (z=3, 24f) and gold_front (z=6, 24f) spawn" % g)
+		var seen12 := {}
+		var seen24 := {}
+		for step in range(48):
+			await _tick()
+			if _sprite().animation.begins_with("whirl12_"):
+				seen12[String(_sprite().animation)] = true
+			if arts[0].visible:
+				seen24[int(arts[0].call("get_frame"))] = true
+		player.call("try_use_skill_slot", "w")
+		for step in range(40):
+			await _tick()
+		_check(seen12.size() == 12 and seen24.size() == 24 and _arts().is_empty(),
+			"%s: covers all 12 body angles (%d) and all 24 golden VFX frames (%d) and cleans up" % [g, seen12.size(), seen24.size()])
+
+func _test_hit_spark_v2() -> void:
+	await _setup("male")
+	var m := (load("res://scripts/enemies/wild_enemy.gd") as GDScript).new() as Node2D
+	m.call("setup_wild", "masked_swordsman", 1, "normal", player.global_position + Vector2(45, 0), world)
+	(world.get("enemy_container") as Node).add_child(m)
+	m.set_physics_process(false)
+	m.set("max_hp", 1000000)
+	m.set("hp", 1000000)
+
+	var clips_ok := true
+	for key: String in ["normal", "normal_flipped", "crit", "crit_flipped"]:
+		var c := HitSpark.clip(key.begins_with("crit"), key.ends_with("flipped"))
+		clips_ok = clips_ok and int(c.get("frames", 0)) == 12 and int(c.get("frame_ms", 0)) == 30
+	_check(clips_ok, "HitSpark loads all 4 12-frame x 30 ms clips (normal/crit x default/flipped)")
+
+	m.call("take_damage", 10, Vector2.ZERO, false, player)
+	var tex1: Texture2D = (m.get_meta("hit_spark") as Node).get("_tex")
+	await _tick()
+	m.call("take_damage", 10, Vector2.ZERO, false, player)
+	var tex2: Texture2D = (m.get_meta("hit_spark") as Node).get("_tex")
+	_check(tex1 != null and tex2 != null and tex1 != tex2, "consecutive hits alternate default and flipped slash sheets")
+
+	EquipmentInstance.reduced_ancient_vfx = true
+	await _tick()
+	m.call("take_damage", 10, Vector2.ZERO, true, player)
+	var sp: Node2D = m.get_meta("hit_spark")
+	_check(int(sp.call("frame")) == 3, "reduced effects holds peak starburst frame 3")
+	EquipmentInstance.reduced_ancient_vfx = false

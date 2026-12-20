@@ -39,7 +39,11 @@ func _test_data() -> void:
 	var pixels := 0
 	# Each job's per-direction polish (ninja DEC-346, lancer DEC-347) has a budget of its own, so it
 	# never hides growth elsewhere. Path -> MB.
-	var budgets := {SkillVfx.POLISH_CLIPS_PATHS[0]: 14, SkillVfx.POLISH_CLIPS_PATHS[1]: 28}
+	var budgets := {
+		SkillVfx.POLISH_CLIPS_PATHS[0]: 14,
+		SkillVfx.POLISH_CLIPS_PATHS[1]: 28,
+		SkillVfx.POLISH_CLIPS_PATHS[2]: 12,
+	}
 	var polish_of: Dictionary = {} # "sid/clip" -> path
 	var polish_pixels: Dictionary = {}
 	for path: String in SkillVfx.POLISH_CLIPS_PATHS:
@@ -49,16 +53,22 @@ func _test_data() -> void:
 		for sid: String in clips:
 			for clip: String in clips[sid]:
 				polish_of["%s/%s" % [sid, clip]] = path
+	var all_sids: Array[String] = []
 	for sid: Variant in skills.keys():
-		var layout: Dictionary = (SkillVfx._layout["skills"] as Dictionary).get(str(sid), {})
-		if not layout.is_empty():
+		all_sids.append(str(sid))
+	for extra_sid: Variant in SkillVfx._clips.keys():
+		if not all_sids.has(str(extra_sid)):
+			all_sids.append(str(extra_sid))
+	for sid: String in all_sids:
+		var layout: Dictionary = (SkillVfx._layout["skills"] as Dictionary).get(sid, {})
+		if skills.has(sid) and not layout.is_empty():
 			with_art += 1
 		for entry: String in layout.keys():
-			if not SkillVfx.has_entry(str(sid), entry):
+			if not SkillVfx.has_entry(sid, entry):
 				bad.append("%s.%s" % [sid, entry])
-		for clip: String in (SkillVfx._clips.get(str(sid), {}) as Dictionary).keys():
-			var c := SkillVfx.get_clip(str(sid), clip)
-			var tex := SkillVfx.get_sheet(str(sid), clip)
+		for clip: String in (SkillVfx._clips.get(sid, {}) as Dictionary).keys():
+			var c := SkillVfx.get_clip(sid, clip)
+			var tex := SkillVfx.get_sheet(sid, clip)
 			var cols := int(c["cols"])
 			var rows := ceili(float(c["frames"]) / float(cols))
 			if tex == null or tex.get_size() != Vector2(float(c["cell"][0]) * cols, float(c["cell"][1]) * rows):

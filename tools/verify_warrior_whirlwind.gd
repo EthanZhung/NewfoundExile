@@ -502,7 +502,7 @@ func _test_hotbar_switch() -> void:
 func _arts() -> Array:
 	return (world.get("projectile_container") as Node).get_children().filter(func(c: Node) -> bool: return c is SkillVfx and not c.is_queued_for_deletion())
 
-## Both genders, 8 directions: wind-up, flame start, loop, flame tail, finish, idle.
+## Both genders, 8 directions: wind-up, 12-angle gold spin loop, finish, idle.
 func _test_body_and_art() -> void:
 	for g: String in ["male", "female"]:
 		for start in range(8):
@@ -510,9 +510,11 @@ func _test_body_and_art() -> void:
 			player.set("_facing", DIRS[start])
 			_press()
 			var arts := _arts()
-			var layers: bool = arts.size() == 2 and arts[0].z_index < 3 and arts[1].z_index > 5
+			var layers: bool = arts.size() == 2 and arts[0].z_index < 4 and arts[1].z_index > 5
 			var bad: Array[String] = []
 			var seen: Array[String] = [String(_sprite().animation)]
+			var start12: int = int(player.skill_executor._channel["start12"])
+			var last_gframe := 0
 			while _spinning() and _t < 3.0:
 				if _t > WINDUP + LAP * 1.5 and _t <= WINDUP + LAP * 1.5 + _dt:
 					_stop_manual()
@@ -521,9 +523,10 @@ func _test_body_and_art() -> void:
 					break
 				if seen.back() != String(_sprite().animation):
 					seen.append(String(_sprite().animation))
-				var step := int((_t - WINDUP) / STEP + 0.01)
-				var dir := (start + step) % 8
-				var want := -1 if _t < WINDUP - 0.001 else (dir * 2 + step if step < 2 else 16 + dir)
+				var step12 := int((_t - WINDUP) / (LAP / 12.0) + 0.001)
+				var want := -1 if _t < WINDUP - 0.001 else (start12 + step12) % 24
+				if want >= 0:
+					last_gframe = want
 				_check_art(arts, want, bad)
 			var last := DIRS.find(str(player.get("_facing")))
 			var stop := _t
@@ -531,15 +534,15 @@ func _test_body_and_art() -> void:
 				if _sprite().animation != "whirlend_" + DIRS[last]:
 					bad.append("finish %s" % _sprite().animation)
 				var since: float = player.skill_executor._spin_end["t"]
-				_check_art(arts, 24 + last * 2 + int(since / STEP + 0.01) if since < 0.0799 else -1, bad)
+				_check_art(arts, last_gframe if since < 0.0399 else -1, bad)
 				await _tick()
 			_check(_t - stop <= RECOVER + 0.0001 + _dt and _arts().is_empty(), "%s %s: the art is gone with the recovery" % [g, DIRS[start]])
 			await _tick(2)
 			var order: Array[String] = ["whirlready_" + DIRS[start]]
 			for i in range(seen.size() - 1):
-				order.append("whirl_" + DIRS[(start + i) % 8])
+				order.append("whirl12_%d" % ((start12 + i) % 12))
 			_check(layers and bad.is_empty() and seen == order and String(_sprite().animation) == "idle_" + DIRS[last],
-				"%s %s: wind-up, turn, finish and idle with one matching flame picture (%d poses, then %s, bad %s)" % [g, DIRS[start], seen.size(), _sprite().animation, str(bad.slice(0, 4))])
+				"%s %s: wind-up, 12-angle turn, finish and idle with matching gold vortex (%d poses, then %s, bad %s)" % [g, DIRS[start], seen.size(), _sprite().animation, str(bad.slice(0, 4))])
 
 func _check_art(arts: Array, want: int, bad: Array[String]) -> void:
 	for a: Variant in arts:
@@ -568,7 +571,7 @@ func _test_pictures() -> void:
 	_check(sizes.keys() == [Vector2i(110, 99)], "48 spin pictures share the 110x99 canvas")
 	_check(off.is_empty(), "their boots stand on the same line (off: %s)" % str(off.map(func(k: String) -> String: return "%s=%d" % [k, feet[k]])))
 
-## The full timed loop: always one picture, never longer than its 40 ms.
+## The full timed loop: always one picture, never longer than its 26.7 ms step.
 func _test_full_loop() -> void:
 	await _setup()
 	_press()
@@ -578,6 +581,7 @@ func _test_full_loop() -> void:
 	var since := 0.0
 	var changes := 0
 	var longest := 0.0
+	var step12 := LAP / 12.0
 	while _spinning() and _t < 11.0:
 		await _tick()
 		if not _spinning() or _t < WINDUP - 0.001:
@@ -589,11 +593,11 @@ func _test_full_loop() -> void:
 			changes += 1
 			since = _t
 			shown = arts[0].get_frame()
-		if shown >= 16 and _sprite().animation != "whirl_" + DIRS[shown - 16]:
-			bad.append("%.3f body" % _t)
+		if _sprite().animation != "whirl12_%d" % (shown % 12):
+			bad.append("%.3f body(%s!=whirl12_%d)" % [_t, _sprite().animation, shown % 12])
 	_stop_manual()
-	_check(bad.is_empty() and changes == 175 and longest < STEP + _dt + 0.0001,
-		"7 s loop: %d pictures, none longer than %.0f ms, none missing, body and flame agree (bad %s)" % [changes, longest * 1000.0, str(bad.slice(0, 4))])
+	_check(bad.is_empty() and changes in [262, 263] and longest < step12 + _dt + 0.0001,
+		"7 s loop: %d pictures, none longer than %.0f ms, none missing, 12-angle body and gold vortex agree (bad %s)" % [changes, longest * 1000.0, str(bad.slice(0, 4))])
 
 func _test_missing_art() -> void:
 	await _setup()
