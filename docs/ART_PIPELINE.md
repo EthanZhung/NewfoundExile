@@ -299,4 +299,4 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 - Q 拔劍橫掃：`assets/characters/v2/warrior/{male,female}_sword_sweep/`（男女各 24 張 PNG + `sprite_frames.tres`，`70/50/50/90/90/70 ms`）＋`assets/vfx/skills/sk_war_02_sweep_{front_e,front_w,front_s,back_n}.png`。
 - W 金色旋風斬：`assets/characters/v2/warrior/{male,female}_sword_whirl/`（更新 8 向蓄勢／旋轉／收劍並新增 `whirl12_0..11`）＋`assets/vfx/skills/sk_war_01_gold_{back,front}.png`。
 - 怪物受擊斜斬：`assets/vfx/hit/{normal,normal_flipped,crit,crit_flipped}.png`（400×400 縮至 200×200，12 幀 × 30 ms）＋`data/config/hit_spark_clips.json`。
-- 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `7.53 MB`）。
+- 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `8.45 MB`；WP-014 將 W 金色內圈刀光改為水平鏡射順時針、`220×198` 2 倍解析度增亮，並將 Q 橫掃姿勢時長更新為 `130/130/100/160/150/130 ms`，W 12 向身體圖同步鏡射為順時針）。

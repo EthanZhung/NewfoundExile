@@ -341,7 +341,7 @@ func _test_warrior() -> void:
 	var back := _dummy(-_dir * 70.0)
 	_check(_cast("q", _dir * 120.0), "SK-WAR-02 橫掃 casts")
 	_check(_events(front).is_empty(), "橫掃 deals no damage on the key press")
-	await _wait(0.20)
+	await _wait(0.42)
 	_check(_events(front).size() == 1 and _events(back).is_empty(), "橫掃 hits the front only (front %d, back %d)" % [_events(front).size(), _events(back).size()])
 	var first: Dictionary = _events(front)[0] if not _events(front).is_empty() else {}
 	var expect := int(floor(atk * 2.0))
@@ -656,7 +656,7 @@ func _test_q_skills() -> void:
 	_check(_cast("w", _dir * 80.0), "SK-WAR-01 旋風斬 casts on W")
 	_check(_cd("SK-WAR-01") == 0.0, "旋風斬 has no cooldown while it turns")
 	_check(_cast("w", _dir * 80.0), "second W stops after one lap")
-	await _wait(0.5)
+	await _wait(0.75)
 	_check(is_equal_approx(_cd_total("SK-WAR-01"), 1.5) and _cd("SK-WAR-01") > 1.0, "旋風斬 cooldown 1.5 s from the stop")
 	_check(_events(in_front).size() == 1 and _events(in_back).size() == 1 and _events(outside).is_empty(), "旋風斬 hits all around within 108 px only")
 	var amt := int((_events(in_front)[0] as Dictionary)["amount"]) if not _events(in_front).is_empty() else 0
@@ -933,7 +933,7 @@ func _test_hud() -> void:
 	_check(((ui["w"] as Dictionary)["icon"] as TextureRect).texture != null, "HUD W slot shows the imported skill icon")
 	_cast("w", _dir * 60.0)
 	_cast("w", _dir * 60.0)
-	await _wait(0.7) # one lap and the recovery
+	await _wait(0.95) # one lap and the recovery (0.18 + 0.48 + 0.22 = 0.88 s)
 	await process_frame
 	var w_status := ((ui["w"] as Dictionary)["status"] as Label).text
 	_check(w_status.contains("冷卻"), "HUD W slot shows the running cooldown (%s)" % w_status)
@@ -952,7 +952,7 @@ func _test_hud() -> void:
 	await process_frame
 	_check(q_status.text.contains("冷卻"), "HUD Q panel shows the engine Q cooldown (%s)" % q_status.text)
 	var q_btn: Button = hud.get("_skill_btn")
-	await _wait(0.48) # Q recovery (0.42 s)
+	await _wait(0.86) # Q recovery (0.80 s)
 	player.skill_caster.reset_all()
 	await process_frame
 	q_btn.emit_signal("pressed")

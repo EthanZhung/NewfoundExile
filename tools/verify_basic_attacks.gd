@@ -33,7 +33,7 @@ func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node
 	last_damage = amount
 """
 ## job -> [attack interval, contact time]; intervals are the ones from before this change.
-const MELEE := {"novice": [0.30, 0.10], "warrior": [0.30, 0.10], "ninja": [0.20, 0.08], "lancer": [0.27, 0.10]}
+const MELEE := {"novice": [0.30, 0.10], "warrior": [0.42, 0.15], "ninja": [0.20, 0.08], "lancer": [0.27, 0.10]}
 const CONTACT := 3
 
 var game: Node2D
@@ -378,7 +378,7 @@ func _test_skill_right_after() -> void:
 	await _tick(2)
 	player.skill_aim_override = d.global_position
 	_check(bool(player.call("try_use_skill_slot", "q")), "a skill can follow a swing right away")
-	await _tick(20)
+	await _tick(30)
 	_check(d.get("hits") == 2, "the swing and the skill both land (%d hits)" % d.get("hits"))
 
 func _test_moving() -> void:
@@ -387,7 +387,7 @@ func _test_moving() -> void:
 	var from := player.global_position
 	Input.action_press("move_right")
 	_swing()
-	await _tick(_ticks(0.10))
+	await _tick(_ticks(0.15))
 	Input.action_release("move_right")
 	_check(player.global_position.x > from.x + 1.0 and d.get("hits") == 1, "a swing lands while walking (%.1f px)" % (player.global_position.x - from.x))
 
@@ -520,7 +520,7 @@ func _test_feedback_same_step() -> void:
 	var b := _monster(Vector2(30, 35))
 	player.computed_stats["hit"] = 1000000
 	_swing()
-	await _tick(_ticks(0.10) - 1)
+	await _tick(_ticks(0.15) - 1)
 	_check(_stacks().is_empty() and _sparks().is_empty() and not HitFeedback.is_flashing(a.get("_sprite")), "no number, spark or flash before contact")
 	await _tick()
 	_check(a.get("hp") < a.get("max_hp") and b.get("hp") < b.get("max_hp"), "both monsters in reach are hurt")

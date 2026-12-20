@@ -1237,3 +1237,15 @@ Git commit 或差異位置（如有）：
 - 另順帶修正 `verify_basic_attacks.gd` `_test_shadow()` 因 `origin/master` 改由 `skill_executor._tick_shadow_hits` 驅動卻未推進物理步的測試陳舊問題。
 - Forward+ 實機渲染（NVIDIA GeForce RTX 4060 Laptop GPU）擷取 12 張男女普攻三段（含女北向背影下砸）、Q 橫掃命中與收招（含女東向劍尖與女南向右手收招）、W 金色旋風斬與怪物正反斜斬暴擊截圖，逐張目視確認對位、前後圖層與修圖結果無異常。
 - 尚未驗證／風險：未執行 `tools/run_all_checks.ps1` 全套 45 支腳本，亦未人工操作鍵鼠連續試玩手感。存檔格式、技能冷卻與戰鬥傷害公式均未變動。
+
+## 紀錄 LOG-063｜2026-12-20｜WP-014｜REVIEW
+
+依負責人於 `play_warrior.gd` 實機試玩後之回饋與核准計畫（DEC-356），調整新接入的三組劍士動作節奏、恢復 W 外圈大旋風特效並將旋風斬全面轉為順時針：
+- Q 拔劍橫掃（`SK-WAR-02`）：6 姿勢時長由 `70/50/50/90/90/70 ms`（`420 ms`）放慢至 `130/130/100/160/150/130 ms`（`800 ms`），`hit_sec` 調為 `0.36 s`、`recover_sec`/`action_unlock_sec` 調為 `0.80 s`、`body_clip_hit_hold_sec` 調為 `0.16 s`，33 幀藍白特效時間戳同步拉開至 `0..800 ms`（命中於第 12 格 `360 ms`），拔刀出鞘姿勢清晰可見。
+- W 旋風斬（`SK-WAR-01`）：`tick_interval_sec` 由 `0.32 s` 放慢至 `0.48 s`（`windup_sec` `0.18 s`、`recover_sec` `0.22 s`、`SPIN_TAIL_FRAME_SEC` `0.06 s`）；`import_warrior_actions_v2.py` 將 12 向身體圖與 24 幀金色刀光水平鏡射為順時針，並將金色刀光升至 `220×198`（2 倍解析度）＋增亮加飽和（總劍士特效記憶體 `8.45 MB < 12 MB`）；`skill_vfx.gd` 新增 `"flip_x": true` 支援，使既有的 `216 px` 外圈旋風（`spin_back` `z=2`、`spin_front` `z=12`）與內圈金色刀光（`gold_back` `z=3`、`gold_front` `z=6`，`scale: 0.65`）同步以順時針雙層呈現；`skill_executor.gd` `SPIN_DIRS` 改為 `["s", "sw", "w", "nw", "n", "ne", "e", "se"]` 且 `_spin_hits()` 改為順時針掃描。
+- 劍士普攻三段連斬：`item_db.gd` `warrior.atk_cd` 由 `0.30 s` 調至 `0.42 s`，`combat_config.json` `basic_attack.hit_sec.warrior` 由 `0.10 s` 調至 `0.15 s`，`player.gd` `BASIC_COMBO_SPECS` 放慢至 `0.48 / 0.44 / 0.82 s`（連段窗 `1.5 s`）。E 躍擊與 R 震地不變。
+
+測試與實機證據（Windows 本機、Godot 4.7.2、`tools/run_all_checks.ps1 -Only`）：
+- `verify_warrior_actions_v2` 24/24 PASS、`verify_skill_vfx` 20/20 PASS、`verify_basic_attacks` 217/217 PASS、`verify_warrior_flame_sweep` 60/60 PASS、`verify_warrior_strikes` 181/181 PASS、`verify_warrior_whirlwind` 207/207 PASS、`verify_armed_sets` 354/354 PASS、`verify_motion_grip` 2496/2496 PASS、`verify_engine_skills` 212/212 PASS、`verify_warrior_f6` 7/7 PASS、`verify_save_v3` 52/52 PASS（全部 11 支 0 失敗、0 腳本錯誤）。
+- Forward+ Vulkan 實機渲染（NVIDIA GeForce RTX 4060 Laptop GPU）於 `wild_red_rock_1` 擷取 8 張對照圖，目視確認 Q 橫掃 `150 ms` 拔刀出鞘、`370 ms` 藍白橫掃、`560 ms` 收招，以及 W 旋風斬雙層特效（外圈 216 px 火焰環＋內圈 2 倍增亮金色刀光）於男女角色皆清晰呈現並依序 **南 → 西 → 北 → 東（順時針）** 旋轉。
+- 尚未驗證／風險：待負責人於 `play_warrior.gd` 再次實玩確認新節奏與雙層旋風視覺；未執行全套 45 支腳本。存檔格式、技能冷卻與傷害倍率均未變動。

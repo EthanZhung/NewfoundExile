@@ -153,21 +153,21 @@ func _test_basic_combo() -> void:
 				ok = ok and _sprite().animation == "%s_%s" % [expected_clips[idx], d]
 				ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
 				ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
-				await _tick(6)
+				await _tick(9)
 				ok = ok and _sprite().frame == expected_hits[idx]
 				ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + expected_hits[idx]
 				ok = ok and int(target.get("hits")) == stage + 1
-			await _tick(40)
+			await _tick(55)
 			ok = ok and _arts().is_empty()
 			_check(ok, "%s %s: 3-stage pink combo cycles 1->2->3->1 with lockstep VFX (z=%d) and cleans up" % [g, d, 3 if d == "n" else 6])
 
 	await _setup("female")
 	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
 	_check(_sprite().animation == &"combo1_e", "combo starts at stage 1")
-	await _tick(80)
+	await _tick(100)
 	player.set("_action_cd", 0.0)
 	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
-	_check(_sprite().animation == &"combo1_e", "combo resets to stage 1 after >1.2 s idle")
+	_check(_sprite().animation == &"combo1_e", "combo resets to stage 1 after >1.5 s idle")
 
 	player.call("trigger_jump")
 	await process_frame
@@ -186,14 +186,17 @@ func _test_q_sweep_vfx() -> void:
 			if not cast_ok or arts.size() != 1 or (arts[0].get("_starts") as Array).size() - 1 != 33 or (arts[0] as Node2D).z_index != want_z:
 				bad.append("%s_start" % d)
 				continue
-			player._physics_process(0.170)
+			player._physics_process(0.140)
+			if _sprite().animation != "sweep_" + d or _sprite().frame != 1:
+				bad.append("%s_draw(%s,%d)" % [d, _sprite().animation, _sprite().frame])
+			player._physics_process(0.220)
 			if _sprite().animation != "sweep_" + d or _sprite().frame != 3 or int(arts[0].call("get_frame")) != 12:
 				bad.append("%s_hit(%s,%d,%d)" % [d, _sprite().animation, _sprite().frame, int(arts[0].call("get_frame"))])
-			player._physics_process(0.260)
+			player._physics_process(0.450)
 			await process_frame
 			if not _arts().is_empty():
 				bad.append("%s_cleanup" % d)
-		_check(bad.is_empty(), "%s: Q sweep 33f blue-white VFX + 6-pose body sync across 4 cardinal dirs (bad=%s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: Q sweep 800 ms draw-sword + 33f blue-white VFX + 6-pose sync across 4 cardinal dirs (bad=%s)" % [g, str(bad)])
 
 func _test_w_gold_whirl() -> void:
 	for g: String in ["male", "female"]:
@@ -205,24 +208,36 @@ func _test_w_gold_whirl() -> void:
 			have12 = have12 and sf.has_animation(anim) and sf.get_frame_texture(anim, 0).get_size() == Vector2(110, 99)
 		_check(have12, "%s: all 12 whirl12_0..11 110x99 body animations exist" % g)
 		player.set("_facing", "s")
-		_check(bool(player.call("try_use_skill_slot", "w")), "%s: W golden whirlwind casts" % g)
+		_check(bool(player.call("try_use_skill_slot", "w")), "%s: W dual-layer clockwise whirlwind casts" % g)
 		var arts := _arts()
-		_check(arts.size() == 2 and (arts[0] as Node2D).z_index == 3 and (arts[1] as Node2D).z_index == 6 \
-			and (arts[0].get("_starts") as Array).size() - 1 == 24 and (arts[1].get("_starts") as Array).size() - 1 == 24,
-			"%s: gold_back (z=3, 24f) and gold_front (z=6, 24f) spawn" % g)
+		var zs: Array[int] = []
+		for a: Node2D in arts:
+			zs.append(a.z_index)
+		zs.sort()
+		var gold_arts := arts.filter(func(a: Node2D) -> bool: return a.z_index in [3, 6])
+		var spin_arts := arts.filter(func(a: Node2D) -> bool: return a.z_index in [2, 12])
+		_check(arts.size() == 4 and zs == [2, 3, 6, 12] \
+			and (spin_arts[0].get("_starts") as Array).size() - 1 == 40 \
+			and (gold_arts[0].get("_starts") as Array).size() - 1 == 24,
+			"%s: outer 216px spin (z=2,12, 40f) and inner gold (z=3,6, 24f) spawn together (zs=%s)" % [g, str(zs)])
 		var seen12 := {}
 		var seen24 := {}
-		for step in range(48):
+		var cw_dirs: Array[String] = []
+		for step in range(74):
 			await _tick()
 			if _sprite().animation.begins_with("whirl12_"):
 				seen12[String(_sprite().animation)] = true
-			if arts[0].visible:
-				seen24[int(arts[0].call("get_frame"))] = true
+			var facing := str(player.get("_facing"))
+			if cw_dirs.is_empty() or cw_dirs.back() != facing:
+				cw_dirs.append(facing)
+			if gold_arts[0].visible:
+				seen24[int(gold_arts[0].call("get_frame"))] = true
 		player.call("try_use_skill_slot", "w")
-		for step in range(40):
+		for step in range(45):
 			await _tick()
-		_check(seen12.size() == 12 and seen24.size() == 24 and _arts().is_empty(),
-			"%s: covers all 12 body angles (%d) and all 24 golden VFX frames (%d) and cleans up" % [g, seen12.size(), seen24.size()])
+		var cw_ok := cw_dirs.slice(0, 8) == ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
+		_check(cw_ok and seen12.size() == 12 and seen24.size() == 24 and _arts().is_empty(),
+			"%s: clockwise spin (%s), 12 body angles (%d), 24 gold frames (%d), clean end" % [g, str(cw_dirs.slice(0, 8)), seen12.size(), seen24.size()])
 
 func _test_hit_spark_v2() -> void:
 	await _setup("male")

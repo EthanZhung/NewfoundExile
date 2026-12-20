@@ -27,7 +27,7 @@ func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node
 """
 ## slot -> [skill id, hit_sec, recover_sec, action_unlock_sec, cooldown, radius, rooted]
 const SPEC := {
-	"q": ["SK-WAR-02", 0.17, 0.42, 0.42, 1.5, 145.0, false],
+	"q": ["SK-WAR-02", 0.36, 0.80, 0.80, 1.5, 145.0, false],
 	"r": ["SK-WAR-04", 1.0, 1.46, 1.24, 6.0, 170.0, true],
 }
 
@@ -35,9 +35,9 @@ const SPEC := {
 const BODY := {"q": "sweep_", "r": "slam_"}
 const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const DIRS4: Array[String] = ["e", "w", "s", "n"]
-const SWEEP_MS: Array[int] = [70, 50, 50, 90, 90, 70]
-## Start of F1-F6 in the game: 70/50/50/90/90/70 ms, total 420 ms.
-const SWEEP_AT: Array[float] = [0.0, 0.07, 0.12, 0.17, 0.26, 0.35]
+const SWEEP_MS: Array[int] = [130, 130, 100, 160, 150, 130]
+## Start of F1-F6 in the game: 130/130/100/160/150/130 ms, total 800 ms (DEC-356).
+const SWEEP_AT: Array[float] = [0.0, 0.13, 0.26, 0.36, 0.52, 0.67]
 
 var game: Node2D
 var world: Node2D
@@ -423,7 +423,7 @@ func _test_quake_root_and_followup() -> void:
 	_cast("r")
 	await _tick(_ticks(1.24))
 	player.call("_do_primary_action", d.global_position)
-	await _tick(_ticks(0.1) + 1)
+	await _tick(_ticks(0.15) + 1)
 	_check(d.get("hits") == 2 and (String(sprite.animation).begins_with("attack_") or String(sprite.animation).begins_with("combo")), "a basic attack can follow from 1.24 s")
 	await _setup()
 	_cast("r")
@@ -540,7 +540,7 @@ func _test_sweep_angles() -> void:
 		_cast("q", aim)
 		# Turning the mouse after the key press must not turn the sweep.
 		player.skill_aim_override = player.global_position - aim * 80.0
-		await _tick(_ticks(0.17))
+		await _tick(_ticks(0.36))
 		var bad: Array = []
 		for a: float in expect:
 			if ds[a].get("hits") != expect[a]:
@@ -653,7 +653,7 @@ func _test_sweep_frames() -> void:
 		for diag: String in ["ne", "nw", "se", "sw"]:
 			if sf.has_animation("sweep_" + diag):
 				bad.append("stale_" + diag)
-		_check(bad.is_empty(), "%s: 4 sweep directions x 6 frames, 110x99, 70/50/50/90/90/70 ms (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: 4 sweep directions x 6 frames, 110x99, 130/130/100/160/150/130 ms (bad: %s)" % [g, str(bad)])
 		var same := not plain.has_animation("sweep_e") and Array(sf.get_animation_names()).filter(func(n: String) -> bool: return not n.begins_with("whirl") and not n.begins_with("slam") and not n.begins_with("combo")).size() == plain.get_animation_names().size() + 4
 		for anim: StringName in plain.get_animation_names():
 			for i in range(plain.get_frame_count(anim)):
@@ -703,7 +703,7 @@ func _test_sweep_body() -> void:
 			var seen: Array[int] = [sprite.frame]
 			var held := 0
 			var ok := sprite.animation == want and sprite.frame == 0
-			for i in range(1, 26):
+			for i in range(1, 48):
 				await _tick()
 				var t := i * DT + 0.0005
 				var expect := 0
@@ -715,11 +715,11 @@ func _test_sweep_body() -> void:
 				if not seen.has(sprite.frame):
 					seen.append(sprite.frame)
 			await _tick(2)
-			ok = ok and held == 5 and seen == [0, 1, 2, 3, 4, 5] and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
+			ok = ok and held == 10 and seen == [0, 1, 2, 3, 4, 5] and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
 			_move_key(false)
 			if not ok:
 				bad.append("%s %s" % [want, str(seen)])
-		_check(bad.is_empty(), "%s: all 8 aims map to 4 cardinal sweeps F1-F6 on time (70/50/50/90/90/70 ms), F4 shows on damage step and stays 0.083 s, then idle / walk (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: all 8 aims map to 4 cardinal sweeps F1-F6 on time (130/130/100/160/150/130 ms), F4 shows on damage step and stays 0.16 s, then idle / walk (bad: %s)" % [g, str(bad)])
 	await _setup()
 	player.call("set_character", "warrior", "male")
 
@@ -744,7 +744,7 @@ func _test_sweep_only() -> void:
 	# A basic attack right after the sweep starts from the first swing frame.
 	await _setup()
 	_cast("q")
-	await _tick(_ticks(0.42) + 1)
+	await _tick(_ticks(0.80) + 1)
 	player.call("_do_primary_action", player.global_position + _dir * 50.0)
 	_check((String(sprite.animation).begins_with("combo1_") and sprite.frame == 0) or (String(sprite.animation).begins_with("attack_") and sprite.frame == 1), "a basic attack after the sweep starts with its wind-up")
 	# Missing art: the normal swing is used and the hit still lines up.
@@ -753,7 +753,7 @@ func _test_sweep_only() -> void:
 	sprite.sprite_frames = _plain_sword_frames("male")
 	var d2 := _dummy(_dir * 60.0)
 	_cast("q")
-	await _tick(_ticks(0.17))
+	await _tick(_ticks(0.36))
 	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 3 and d2.get("hits") == 1, "without sweep art 橫掃 falls back to the normal swing")
 	sprite.sprite_frames = full
 	_check(root.get_node("PixelArt").get_armed_sprite_frames(_sweep_config()["frames"], "male", "res://no_such/%s.tres") != null, "a missing clip file does not break the armed set")
