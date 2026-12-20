@@ -243,7 +243,7 @@ func _run() -> void:
 	_verify_merchant(world, world.CORE_TILE + world.SHOP_OFFSET, "sky_city shop_npc")
 
 	# 7. Non-regression: player sprite_scale, bot companions, enemy sprite_scale, skill radius untouched
-	var player_spr: AnimatedSprite2D = player.get_node_or_null("Sprite") as AnimatedSprite2D
+	var player_spr: AnimatedSprite2D = player.get_node_or_null("BodyRoot/Sprite") as AnimatedSprite2D
 	_check(player_spr != null and _approx(player_spr.scale.x, EXPECTED_PLAYER_SCALE) and _approx(player_spr.scale.y, EXPECTED_PLAYER_SCALE),
 		"Player Sprite scale stays 0.84")
 	var pixel_art: Node = root.get_node("PixelArt")

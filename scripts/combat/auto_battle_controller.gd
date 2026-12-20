@@ -24,6 +24,7 @@ extends Node
 
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const SkillMotionScript = preload("res://scripts/skills/skill_motion.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 
 signal enabled_changed(enabled: bool)
@@ -400,6 +401,8 @@ func _skill_reach(skill: Dictionary) -> float:
 	var rng := float(skill.get("range_px", 0.0))
 	if rng <= 0.0:
 		rng = float(skill.get("radius_px", 0.0))
+	# A skill that dashes forward before it hits reaches that much further (MOTION-1).
+	rng += SkillMotionScript.reach_bonus_px(skill)
 	var basic := float(player.call("get_primary_attack_range")) if player.has_method("get_primary_attack_range") else 70.0
 	return maxf(rng, basic)
 

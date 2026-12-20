@@ -76,7 +76,9 @@ $unitScripts = @(
     'tools/verify_wild_maps.gd',
     'tools/verify_camera_portal_scale.gd',
     'tools/verify_pixel_sharp.gd',
-    'tools/verify_safe_zones.gd'
+    'tools/verify_safe_zones.gd',
+    'tools/verify_skill_motion.gd',
+    'tools/verify_motion_grip.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

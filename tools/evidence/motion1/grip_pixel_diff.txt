@@ -1,0 +1,6 @@
+warrior: identical (2496x1728 px)
+ninja: identical (2496x1728 px)
+lancer: identical (2496x1728 px)
+mechanist: identical (2496x1728 px)
+druid: identical (2496x1728 px)
+mage: identical (2496x1728 px)

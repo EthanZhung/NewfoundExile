@@ -49,6 +49,7 @@
 | **CAM-PORTAL-01 — 全地圖鏡頭縮放（`2.4→2.8`）、傳送點放大與 NPC 放大至玩家 1.2×** | 方案 C＋補充需求：全地圖 `Camera2D.zoom` 統一由 `2.4` 調至 `2.8`（同步 `DRAW_ZOOM`/`LABEL_ZOOM`）；主題傳送門 `1.30×`、水晶傳送門 `1.35×`／`1.45×`，標籤 `0.60×` 置中且上移清出 `+6%` 脈動頂端間距、補上 `click_area` 與 `tag_rect` 精準點選；全地圖站點 NPC 放大至玩家實心高度約 `1.2×`（`72–75 px`，攤位商人 `73–90 px`）並同步腳底、頭頂標籤與點擊區、不動同伴與怪物；新增 `tools/play_camera_portal.cmd` 與 `verify_camera_portal_scale.gd`（476/476 PASS） | REVIEW |
 | **WP-010 — 忍者雙重打擊四向專用動作（`SK-NIN-01`）** | 匯入男女 4 向 × 8 格（64 格），`Q` 改播新動作（30/30/50/40/70/40/20/20 ms），第 3、6 格命中，斜向取最近 4 方位，紫刃對準出刀方向 | REVIEW |
 | **WP-011 — 忍者四招美化版接入（`SK-NIN-01`～`04`）** | `Q` 紫斬後景、`W` 分身騰空動作與影霧殘影、`E` 冰藍飛行拖尾、`R` 撐地落地動作與金紅疾光殘影，命中光點畫在敵人身上，四招只用東西南北 | REVIEW |
+| **MOTION-1 — 技能動作時間軸引擎（方案 B 第一階段）** | `mechanics.motion` 軌道（dash／lift／squash／lean／spin_facing／shake／afterimage）掛在施放階段上；BodyRoot 視覺根節點、位移走物理並在牆／浮橋邊緣／怪物前停下、中斷全部歸位、鏡頭震動；樣本躍擊騰空弧線與雙重打擊兩段前衝 | REVIEW |
 | **INPUT-F-01 — NPC 與傳送門改為靠近按 F 互動** | 左鍵點 NPC／傳送門只移動；`F` 對角色身邊最近目標互動（NPC 64、傳送門 72 px，距離差 < 8 px NPC 優先），範圍外只提示不喝藥；只有焦點名牌顯示「[F] 動作」；右鍵不再互動 | REVIEW |
 | **PIXEL-SHARP-01 — 畫面清晰（整數倍率鏡頭與 2D 像素對齊）** | 鏡頭 zoom 依視窗算成整數倍率（1280×720 為 2 倍、1920×1080 為 3 倍），開啟 2D 對齊，鏡頭自帶整數單位平滑避免走動抖動；世界文字跟著實際 zoom 繪製 | 🔎 待審查 |
 | **INSTRUCTOR-ALPHA-01 — 六村教官去半透貼圖** | 六張教官貼圖換成負責人核准的硬邊版（alpha 只有 0／255），尺寸與腳底不變，倍率、名牌、互動範圍不動 | REVIEW |
@@ -60,6 +61,11 @@
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-20（民國 115-12-20）— MOTION-1 審查修正與合併 #41～#46（`DEC-348`）
+- **目標**：修完 PR #39 審查的三項必修（落點保護、開介面中止躍擊、互相強引用），並合併 F 鍵互動、商人 v2、像素鏡頭、村莊導師、七隻怪物動作、旋風斬 7 秒。
+- **主要異動**：`skill_executor.gd`（`body_fits()`、`clamp_motion_velocity()`、每步重算）、`skill_motion.gd`（弱參照、dash 預算、最後一步鎖定、`reach_bonus_px()`）、`player.gd`（躍擊遇介面中止、滑牆落點退回、鏡頭跟隨旗標、震動取整）、`pixel_camera.gd`（`follow_tight`）、雙重打擊移除 `auto_range_px: 72`。
+- **驗證結果**：`verify_skill_motion` 133/133、`verify_motion_grip` 2496 姿勢 0 差異、劍士（含旋風斬 207/207、火焰橫掃 60/60）／忍者相關測試、`verify_engine_skills` 211/211、`verify_f_key_interact` 43/43、`verify_pixel_sharp` 42/42、`verify_camera_portal_scale` 443/443，詳見 PROGRESS_LOG LOG-054。
 
 ### 2026-12-19（民國 115-12-19）— INSTRUCTOR-ALPHA-01 六村教官去半透貼圖（`DEC-352`）
 - **目標**：把負責人核准的六張「村莊導師去半透修正版」換進遊戲，只換貼圖。
@@ -78,6 +84,11 @@
 - **目標**：依負責人拍板的方案 1，取消滑鼠點擊與右鍵互動，NPC、傳送門、祭壇、木門一律走近按 `F`。
 - **主要異動**：`scripts/world.gd`（最近目標搜尋、焦點名牌與泡泡、移除點擊範圍）、`scripts/player.gd`（移除點擊互動與自動走近、`F` 不再喝藥）、`scripts/core/input_config.gd`、`project.godot`、`data/config/world_config.json`、`scripts/core/game_config.gd`、`scripts/hud.gd`、`scripts/main.gd`；新增 `tools/verify_f_key_interact.gd`、`tools/play_f_key_interact.{cmd,gd}`；更新 6 支相關測試。
 - **驗證結果**：`verify_f_key_interact` 43/43、`verify_input_bindings` 55/55、`verify_onboarding` 164/164、`verify_ux_and_six_jobs` 17/17、`verify_world_map_and_hub` 176/176、`verify_wild_maps` 1536/1536、`verify_camera_portal_scale` 407/407，headless 載入無錯誤；截圖在 repo 外 `evidence/f_key_interact/`。全套舊測試未跑。詳見 PROGRESS_LOG LOG-055。
+
+### 2026-12-18（民國 115-12-18）— MOTION-1 技能動作時間軸引擎（`DEC-348`）
+- **目標**：依負責人選定的方案 B，做出各職業共用的技能身體動作引擎（位移、騰空、壓縮、傾斜、換面向、鏡頭震動、殘影），先用劍士躍擊與忍者雙重打擊當樣本；技能數值、槍騎兵、HUD、存檔不動。
+- **主要異動**：新增 `scripts/skills/skill_motion.gd`；`skill_data.gd`（`validate_motion()`）、`skill_executor.gd`（施放階段事件、`plan_dash()`、中斷歸位）、`player.gd`（BodyRoot、動作速度進 `move_and_slide`、影子、鏡頭震動）、`auto_battle_controller.gd`（施放距離加前衝）、`skills_config.json`（`runtime.motion` 與兩招樣本）；新增 `verify_skill_motion.gd`、`verify_motion_grip.gd`、`capture_skill_motion.gd`、`make_motion_sheet.py`、`play_skill_motion.cmd`。
+- **驗證結果**：`verify_skill_motion` 104/104、`verify_motion_grip` 2496 個姿勢 0 差異、`verify_warrior_strikes` 181/181、`verify_ninja_double_strike` 18/18、`verify_ninja_skills_polish` 31/31、`verify_engine_skills` 210/210、`verify_camera_portal_scale` 476/476，headless `--quit` 無腳本錯誤；截圖總表 `tools/evidence/motion1/sheet.png`。詳見 `docs/PROGRESS_LOG.md` LOG-054。
 
 ### 2026-12-16（民國 115-12-16）— WP-011 忍者四招美化版接入（`SK-NIN-01`～`04`、`DEC-346`）
 - **目標**：把負責人核准的忍者四招美化版（新動作與方向特效）接進遊戲，並修正雙重打擊打斜向敵人時火花畫在面向直線上的問題；數值、冷卻、範圍不動。
