@@ -147,7 +147,7 @@
         "anim_hit_frame": 3,
         "body_clip": "sweep",
         "body_clip_4dir": true,
-        "body_clip_hit_frame": 2,
+        "body_clip_hit_frame": 3,
         "body_clip_hit_hold_sec": 0.09
       }
     },

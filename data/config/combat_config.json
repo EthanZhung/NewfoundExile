@@ -102,7 +102,7 @@
     "number_crit_color": "#ffd21f",
     "spark_width_mult": 1.6,
     "spark_max_px": 150.0,
-    "reduced_spark_frame": 2
+    "reduced_spark_frame": 3
   },
   "exp_curve": {
     "base": 60,

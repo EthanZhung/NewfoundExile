@@ -6,12 +6,20 @@
   "front_z": 12,
   "range_hint_alpha": 0.35,
   "skills": {
+    "SK-WAR-BASIC": {
+      "front": {"clip": "front_e", "z": 6},
+      "back": {"clip": "back_n", "z": 3}
+    },
     "SK-WAR-01": {
       "spin_back": {"anchor": [192, 192]},
-      "spin_front": {"anchor": [192, 192], "layer": "front"}
+      "spin_front": {"anchor": [192, 192], "layer": "front"},
+      "gold_back": {"clip": "gold_back", "z": 3},
+      "gold_front": {"clip": "gold_front", "z": 6}
     },
     "SK-WAR-02": {
-      "once": {"anchor": [160, 160], "ref": 145, "directional": true, "no_flip_y": true}
+      "once": {"anchor": [160, 160], "ref": 145, "directional": true, "no_flip_y": true},
+      "sweep_front": {"clip": "sweep_front_e", "z": 6},
+      "sweep_back": {"clip": "sweep_back_n", "z": 3}
     },
     "SK-WAR-03": {
       "once": {"anchor": [96, 112], "ref": 58, "start": 6}

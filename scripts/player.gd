@@ -147,6 +147,16 @@ var _skill_swing_keys: Array = []
 ## The same pairs for the skill's own clip, used instead when that clip is shown.
 var _skill_swing_clip_keys: Array = []
 var _skill_swing_clip_hold: float = 0.0
+const BASIC_COMBO_WINDOW_SEC := 1.2
+const BASIC_COMBO_SPECS := [
+	{"clip": "combo1", "hit_frame": 2, "dur": 0.36, "vfx_offset": 0},
+	{"clip": "combo2", "hit_frame": 1, "dur": 0.34, "vfx_offset": 12},
+	{"clip": "combo3", "hit_frame": 3, "dur": 0.62, "vfx_offset": 20},
+]
+var _basic_combo_step: int = 0
+var _basic_combo_reset_timer: float = 0.0
+var _basic_combo_vfx: Node2D = null
+var _basic_combo_vfx_offset: int = 0
 var _held_tool_stale: bool = false
 var _swing_aim_dir: Vector2 = Vector2.DOWN
 var _swing_duration: float = TOOL_SWING_DURATION
@@ -638,6 +648,9 @@ func set_character(new_job_id: String, new_gender: String = "") -> void:
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
 	_swing_arc_spawned = false
+	_basic_combo_step = 0
+	_basic_combo_reset_timer = 0.0
+	_end_skill_swing()
 	_sync_default_weapon_slot()
 	_reset_skill_state()
 	_reset_engine_skills()
@@ -681,6 +694,7 @@ func trigger_jump() -> void:
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
 	_swing_arc_spawned = false
+	_end_skill_swing()
 	_jump_timer = JUMP_DURATION
 	_play_anim("jump_" + _facing, 1.0, true)
 
@@ -1096,6 +1110,12 @@ func _show_spin_pose(pose: Dictionary) -> void:
 		return
 	_facing = str(pose["dir"])
 	var phase := str(pose["phase"])
+	if phase == "spin" and pose.has("idx12"):
+		var anim12 := "%s12_%d" % [pose["clip"], int(pose["idx12"])]
+		if _sprite.sprite_frames.has_animation(anim12):
+			_play_anim(anim12, 0.0)
+			_sprite.set_frame_and_progress(0, 0.0)
+			return
 	var anim := "%s%s_%s" % [pose["clip"], "" if phase == "spin" else phase, _facing]
 	if _sprite.sprite_frames.has_animation(anim):
 		var n := _sprite.sprite_frames.get_frame_count(anim)
@@ -1139,6 +1159,7 @@ func _show_skill_swing_frame() -> void:
 	if has_clip:
 		_play_anim(clip_anim, 0.0)
 		_sprite.set_frame_and_progress(_skill_clip_frame_at(clip_anim, _swing_elapsed()), 0.0)
+		_sync_basic_combo_vfx()
 		return
 	var anim := "attack_" + _facing
 	_play_anim(anim, 0.0)
@@ -1185,7 +1206,18 @@ func stop_skill_swing() -> void:
 	_swing_arc_spawned = false
 	_end_skill_swing()
 
+func _sync_basic_combo_vfx() -> void:
+	if is_instance_valid(_basic_combo_vfx) and _sprite != null:
+		_basic_combo_vfx.call("show_frame", _basic_combo_vfx_offset + _sprite.frame)
+
+func _clear_basic_combo_vfx() -> void:
+	if is_instance_valid(_basic_combo_vfx):
+		_basic_combo_vfx.queue_free()
+	_basic_combo_vfx = null
+	_basic_combo_vfx_offset = 0
+
 func _end_skill_swing() -> void:
+	_clear_basic_combo_vfx()
 	if _skill_swing_hit >= 0.0:
 		_skill_swing_hit = -1.0
 		_swing_blow = null
@@ -2015,6 +2047,10 @@ func _physics_process(delta: float) -> void:
 
 	if _action_cd > 0.0:
 		_action_cd -= delta
+	if _basic_combo_reset_timer > 0.0:
+		_basic_combo_reset_timer = maxf(0.0, _basic_combo_reset_timer - delta)
+		if _basic_combo_reset_timer <= 0.0:
+			_basic_combo_step = 0
 	_tick_engine_skills(delta)
 	var skill_ticked := false
 	if skill_cd > 0.0:
@@ -2043,6 +2079,7 @@ func _physics_process(delta: float) -> void:
 		_sprite.modulate = Color.WHITE
 
 	if ui_modal_open or transition_locked:
+		_clear_basic_combo_vfx()
 		if skill_executor != null and skill_executor.locks_movement():
 			skill_executor.interrupt("ui")
 		clear_mouse_move_target()
@@ -2253,6 +2290,9 @@ func _respawn_at_core() -> void:
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
 	_swing_arc_spawned = false
+	_basic_combo_step = 0
+	_basic_combo_reset_timer = 0.0
+	_end_skill_swing()
 	_facing = "s"
 	_reset_skill_state()
 	recalculate_stats()
@@ -2356,12 +2396,30 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	_apply_character_frames(false)
 	var hit_sec := DelayedHit.basic_hit_sec(job_id, _action_cd)
 	var attack := snapshot_attack()
+	var dir4 := vec_to_dir4(aim_dir, _facing)
+	var use_combo := job_id == "warrior" and not _armed_set.is_empty() and has_skill_clip("combo1", dir4)
+	var combo_entry := "back" if dir4 == "n" else "front"
+	var combo_clip := "%s_%s" % [combo_entry, dir4]
+	var has_combo_vfx := use_combo and SkillVfxScript.has_entry("SK-WAR-BASIC", combo_entry, combo_clip)
+	if has_combo_vfx:
+		arc = {}
 	var land := func() -> void:
 		if not arc.is_empty():
 			_spawn_swing_arc(str(arc["item"]), float(arc["scale"]), arc["tint"], aim_dir)
 		with_shadow_echo("basic", _land_melee_attack.bind(aim_dir, reach, dot_thresh, kb_force, attack))
 	var blow: DelayedHit = skill_executor.begin_basic_hit(hit_sec, land)
-	_begin_timed_swing(aim_dir, hit_sec, minf(ATTACK_DURATION, _action_cd + 0.12), DelayedHit.basic_contact_frame(), "", 0, blow)
+	if use_combo:
+		var c_spec: Dictionary = BASIC_COMBO_SPECS[_basic_combo_step]
+		_basic_combo_step = (_basic_combo_step + 1) % BASIC_COMBO_SPECS.size()
+		_basic_combo_reset_timer = BASIC_COMBO_WINDOW_SEC
+		_begin_timed_swing(aim_dir, hit_sec, float(c_spec["dur"]), DelayedHit.basic_contact_frame(), str(c_spec["clip"]), int(c_spec["hit_frame"]), blow, [], true)
+		if has_combo_vfx:
+			_basic_combo_vfx = skill_executor.play_body_art("SK-WAR-BASIC", combo_entry, combo_clip, global_position + _sprite.position, {"follow": self, "offset": _sprite.position})
+			_basic_combo_vfx_offset = int(c_spec["vfx_offset"])
+			_sync_basic_combo_vfx()
+	else:
+		_basic_combo_step = 0
+		_begin_timed_swing(aim_dir, hit_sec, minf(ATTACK_DURATION, _action_cd + 0.12), DelayedHit.basic_contact_frame(), "", 0, blow)
 	_swing_arc_spawned = true # drawn by `land`, not by the weapon pose
 	_update_held_tool_pose(false)
 
