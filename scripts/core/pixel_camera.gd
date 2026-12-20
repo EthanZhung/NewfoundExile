@@ -33,6 +33,9 @@ var _last_target := Vector2.INF
 ## Smoothed view centre and placed camera position of the last drawn frame.
 var _last_centre := Vector2.INF
 var _placed := Vector2.INF
+## Set by the player while a skill leap or dash carries the body: the view moves with it instead of
+## trailing further behind (MOTION-1). Lag left from walking still dies down as usual.
+var follow_tight := false
 
 ## Zoom that turns `base_zoom` into a whole-number scale on screen for this window stretch.
 static func integer_zoom(base_zoom: float, stretch: float) -> float:
@@ -129,7 +132,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_prev_lag = _lag
 	# Same curve as Camera2D smoothing: close a fixed share of the gap every tick.
-	_lag -= target - _last_target
+	if not follow_tight:
+		_lag -= target - _last_target
 	_lag *= 1.0 - minf(1.0, SMOOTHING_SPEED * delta)
 	_prev_target = _last_target
 	_last_target = target

@@ -273,28 +273,42 @@ func _test_walk_frames() -> void:
 		_check(e._sprite.frame < row, "%s stands still in its idle picture" % id)
 	_clear()
 
-## Monsters with five delivered frame groups: every group plays with the times of the delivery notes,
+## Seven monsters with new sprite sheets: every group plays with the times of the delivery notes,
 ## and the hit lands exactly on the strike pose (the third attack frame).
 func _test_frame_groups() -> void:
-	var notes := {
-		"rogue_robot": {"idle": [170, 170, 170, 170], "move": [210, 190, 210, 190], "attack": [250, 250, 80, 180]},
-		"masked_assassin": {"idle": [170, 170, 170, 170], "move": [160, 90, 160, 90], "attack": [150, 150, 80, 160]},
-	}
-	for id: String in notes:
+	var attacks := {"rogue_robot": [250, 250, 80, 180], "masked_assassin": [150, 150, 80, 160]}
+	var loop := []
+	loop.resize(30)
+	loop.fill(100)
+	for id: String in ["rogue_robot", "masked_assassin", "smiling_monkey", "fierce_monkey", "wild_spellbook", "angry_sprite", "apprentice_skeleton"]:
 		_clear()
 		var e := _monster(id, Vector2.ZERO)
-		for anim: String in ["idle", "move", "attack", "hit", "die"]:
-			var want: Array = notes[id].get(anim, {"hit": [50, 80, 110, 120], "die": [90, 110, 120, 550]}.get(anim))
-			var clip: Dictionary = e._clip["anims"].get(anim, {})
-			_check(int(clip.get("frames", 0)) == 4 and clip.get("ms", []).map(func(v: float) -> int: return int(v)) == want, "%s has four %s frames with the delivered times" % [id, anim])
-		_check(is_equal_approx(e._windup, (notes[id]["attack"][0] + notes[id]["attack"][1]) / 1000.0), "%s strikes when the third attack frame starts" % id)
-		_check(_play(e, "idle", func(_t: float) -> void: pass) == notes[id]["idle"], "%s plays the idle group in time" % id)
+		var groups: Dictionary = e._clip["anims"]
+		_check(int(groups["attack"]["frames"]) == 4 and e._has_anim("die") == attacks.has(id), "%s attack and death groups" % id)
+		_check(_play(e, "idle", func(_t: float) -> void: pass) == loop, "%s idle at 10 fps" % id)
 		e.velocity = Vector2(e.move_speed, 0)
-		_check(_play(e, "move", func(_t: float) -> void: pass) == notes[id]["move"], "%s plays the walk group in time at full speed" % id)
+		_check(_play(e, "move", func(_t: float) -> void: pass) == loop, "%s walk at full speed" % id)
 		e.velocity *= 0.5
-		_check(_play(e, "move", func(_t: float) -> void: pass) == notes[id]["move"].map(func(v: int) -> int: return v * 2), "%s takes slower steps at half speed" % id)
+		_check(_play(e, "move", func(_t: float) -> void: pass) == loop.map(func(v: int) -> int: return v * 2), "%s takes slower steps at half speed" % id)
 		e.velocity = Vector2.ZERO
-		_check(_play(e, "attack", func(t: float) -> void: e._attack_time = t) == notes[id]["attack"], "%s plays the attack group in time" % id)
+		if not attacks.has(id):
+			var moments := [0.0, e._windup * 0.75, e._windup, e._windup + e._recover * 0.9]
+			for index in range(moments.size()):
+				e._attack_time = moments[index]
+				e._animate(0.0)
+				_check(e._sprite.frame_coords == Vector2i(index, int(groups["attack"]["row"])), "%s attack %d" % [id, index])
+			e._attack_time = -1.0
+			for index in range(3):
+				e._hit_pose = e._hit_pose_sec() * (1.0 - (index + 0.5) / 3.0)
+				e._animate(0.0)
+				_check(e._sprite.frame_coords == Vector2i(index, int(groups["hit"]["row"])), "%s hit reaction %d" % [id, index])
+			continue
+		var expected := {"attack": attacks[id], "hit": [50, 80, 110, 120], "die": [90, 110, 120, 550]}
+		for anim: String in expected:
+			var clip: Dictionary = groups[anim]
+			_check(int(clip["frames"]) == 4 and clip["ms"].map(func(v: float) -> int: return int(v)) == expected[anim], "%s keeps %s timing" % [id, anim])
+		_check(is_equal_approx(e._windup, (attacks[id][0] + attacks[id][1]) / 1000.0), "%s strikes when the third attack frame starts" % id)
+		_check(_play(e, "attack", func(t: float) -> void: e._attack_time = t) == attacks[id], "%s plays the attack group in time" % id)
 		e._attack_time = -1.0
 		e.take_damage(1, Vector2.ZERO, false, player)
 		var flinch: float = e._hit_pose
@@ -322,7 +336,9 @@ func _test_frame_groups() -> void:
 ## Runs one round of a group in 5 ms steps and returns how many ms each frame was shown.
 func _play(e: CharacterBody2D, anim: String, set_time: Callable) -> Array:
 	var row := int(e._clip["anims"][anim]["row"])
-	var shown := [0, 0, 0, 0]
+	var shown := []
+	shown.resize(int(e._clip["anims"][anim]["frames"]))
+	shown.fill(0)
 	e._anim_time = -0.0025
 	e._walk_time = -0.0025 * e.velocity.length() / e.move_speed
 	var total := 0

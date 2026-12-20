@@ -50,6 +50,7 @@
 | **WP-010 — 忍者雙重打擊四向專用動作（`SK-NIN-01`）** | 匯入男女 4 向 × 8 格（64 格），`Q` 改播新動作（30/30/50/40/70/40/20/20 ms），第 3、6 格命中，斜向取最近 4 方位，紫刃對準出刀方向 | REVIEW |
 | **WP-012 — 槍騎兵四招美化版接入（`SK-LAN-01`～`04`）** | `Q` 青藍雙流線、`W` 冠形金光、`E` 綠色風柱、`R` 紅色速度線，四招專用動作與男女殘影，命中光點畫在敵人身上，只用東西南北 | REVIEW |
 | **WP-011 — 忍者四招美化版接入（`SK-NIN-01`～`04`）** | `Q` 紫斬後景、`W` 分身騰空動作與影霧殘影、`E` 冰藍飛行拖尾、`R` 撐地落地動作與金紅疾光殘影，命中光點畫在敵人身上，四招只用東西南北 | REVIEW |
+| **MOTION-1 — 技能動作時間軸引擎（方案 B 第一階段）** | `mechanics.motion` 軌道（dash／lift／squash／lean／spin_facing／shake／afterimage）掛在施放階段上；BodyRoot 視覺根節點、位移走物理並在牆／浮橋邊緣／怪物前停下、中斷全部歸位、鏡頭震動；樣本躍擊騰空弧線與雙重打擊兩段前衝 | REVIEW |
 | **INPUT-F-01 — NPC 與傳送門改為靠近按 F 互動** | 左鍵點 NPC／傳送門只移動；`F` 對角色身邊最近目標互動（NPC 64、傳送門 72 px，距離差 < 8 px NPC 優先），範圍外只提示不喝藥；只有焦點名牌顯示「[F] 動作」；右鍵不再互動 | REVIEW |
 | **PIXEL-SHARP-01 — 畫面清晰（整數倍率鏡頭與 2D 像素對齊）** | 鏡頭 zoom 依視窗算成整數倍率（1280×720 為 2 倍、1920×1080 為 3 倍），開啟 2D 對齊，鏡頭自帶整數單位平滑避免走動抖動；世界文字跟著實際 zoom 繪製 | 🔎 待審查 |
 | **INSTRUCTOR-ALPHA-01 — 六村教官去半透貼圖** | 六張教官貼圖換成負責人核准的硬邊版（alpha 只有 0／255），尺寸與腳底不變，倍率、名牌、互動範圍不動 | REVIEW |
@@ -62,6 +63,10 @@
 
 ## 詳細日誌紀錄
 
+### 2026-12-20（民國 115-12-20）— WP-012 合併 master（含 #39 動作時間軸）與 `R` 冷卻 4 秒（`DEC-347` ⑨）
+- **目標**：PR #40 合併已含 #39 的 `origin/master` 並解衝突，保留動作時間軸與 `R` 切換式；`R` 冷卻 6 → 4 秒。
+- **主要異動**：`skill_executor.gd`（`_tick_skills()`＋`motion.tick()`、刺擊時發 `stab`、身體圖層跟 `BodyRoot`）、`player.gd`（`W`／`R` 再按停止並存、移除失焦放開）、`auto_battle_controller.gd`、`skills_config.json`（`SK-LAN-04` 冷卻 4 秒）、`capture_hit_feedback.gd`／`capture_skill_vfx.gd` 改再按停止。
+- **驗證結果**：`verify_lancer_skills_polish` 90/90＋57/57、`verify_engine_skills` 212/212、`verify_loot_and_auto` 68/68、`verify_skill_motion` 133/133、`verify_motion_grip` 0 差異、`verify_warrior_whirlwind` 207/207，headless 無腳本錯誤。見 LOG-053 補充。
 ### 2026-12-20（民國 115-12-20）— WP-012 槍騎兵 `R` 槍連擊改切換式（`DEC-347` ⑧）
 - **目標**：負責人試玩後改規格，`R` 由按住改為按一下開始、再按一下停止。
 - **主要異動**：`scripts/skills/skill_executor.gd`（`request_channel_stop()`、手動施放不看按鍵、至少刺一次才停、失焦不再停止）、`scripts/player.gd`（`try_cast_engine_slot(slot, automatic)` 先處理再按）、`scripts/combat/auto_battle_controller.gd`（以 `automatic` 施放，按住／放開不變）；`docs/GAME_SPEC_FINAL.md` 槍連擊列；測試與 `tools/play_lancer.gd` 提示。沒有 MP 消耗，沿用 5 秒上限。Q/W/E、其他職業、HUD、存檔格式未動。
@@ -70,6 +75,11 @@
 - **目標**：PR #40 合併最新 `origin/master`（F 鍵互動、商人 v2、像素對齊鏡頭、村莊導師），確認槍騎兵四招不受影響、也不覆蓋這四個 PR。
 - **主要異動**：合併衝突只在 `DEVLOG.md`、`docs/{DECISIONS,PROGRESS_LOG,TASK_BOARD}.md`，兩邊都保留並依編號排列；程式無衝突。槍騎兵特效都是世界座標的貼圖，沒有寫死鏡頭倍率，不需改成跟 `PixelCamera`。`tools/verify_lancer_skills_polish.gd` 新增可選的 `-- --part=1|2`，不帶參數仍整支跑完。
 - **驗證結果**：`verify_lancer_skills_polish.gd` 110/110（分 `--part=1` 74 項、`--part=2` 55 項，共用的 19 項兩段都跑）、`verify_engine_skills`、`verify_skill_vfx`、`verify_warrior_strikes`、`verify_ninja_skills_polish`、`verify_ninja_skills`、`verify_f_key_interact`、`verify_pixel_sharp`、`verify_camera_portal_scale` 皆通過（`run_all_checks.ps1 -Only`），headless `--quit` 無腳本錯誤；合併後實機截圖在 repo 外 `D:/dev/NewfoundExile/evidence/lancer_skills_polish/`。見 LOG-053 補充。
+### 2026-12-20（民國 115-12-20）— MOTION-1 審查修正與合併 #41～#46（`DEC-348`）
+- **目標**：修完 PR #39 審查的三項必修（落點保護、開介面中止躍擊、互相強引用），並合併 F 鍵互動、商人 v2、像素鏡頭、村莊導師、七隻怪物動作、旋風斬 7 秒。
+- **主要異動**：`skill_executor.gd`（`body_fits()`、`clamp_motion_velocity()`、每步重算）、`skill_motion.gd`（弱參照、dash 預算、最後一步鎖定、`reach_bonus_px()`）、`player.gd`（躍擊遇介面中止、滑牆落點退回、鏡頭跟隨旗標、震動取整）、`pixel_camera.gd`（`follow_tight`）、雙重打擊移除 `auto_range_px: 72`。
+- **驗證結果**：`verify_skill_motion` 133/133、`verify_motion_grip` 2496 姿勢 0 差異、劍士（含旋風斬 207/207、火焰橫掃 60/60）／忍者相關測試、`verify_engine_skills` 211/211、`verify_f_key_interact` 43/43、`verify_pixel_sharp` 42/42、`verify_camera_portal_scale` 443/443，詳見 PROGRESS_LOG LOG-054。
+
 ### 2026-12-19（民國 115-12-19）— INSTRUCTOR-ALPHA-01 六村教官去半透貼圖（`DEC-352`）
 - **目標**：把負責人核准的六張「村莊導師去半透修正版」換進遊戲，只換貼圖。
 - **主要異動**：`assets/villages/props/instructor_{druid,lancer,mage,mechanist,ninja,warrior}.png` 換成素材庫 `角色/NPC/村莊導師/村莊導師透明修正_2026-12-19/` 原檔（SHA-256 一致，舊圖可見像素 89～93% 為半透明，新圖 0%）；腳底下緣同為 y=54，未改對位與倍率。`tools/verify_asset_integration.gd` 新增教官硬邊與腳底檢查；新增試玩檔 `tools/play_instructor_alpha.cmd`／`.gd`。
@@ -92,6 +102,11 @@
 - **主要異動**：`tools/import_skill_polish_vfx.py`（由忍者版改為通用）、`assets/characters/v2/lancer/*_spear_{pierce,overlord,tornado,rush}/`、`assets/vfx/skills/sk_lan_0*`、`data/config/{skill_vfx_lancer_clips,skill_vfx,skills_config,weapon_hold_styles}.json`、`scripts/skills/{skill_executor,skill_vfx}.gd`、`scripts/player.gd`、`tools/verify_lancer_skills_polish.gd` 等；每次施放判斷一次新版是否齊全，整套新版或整套舊版，並帶到龍捲風 20 次與槍連擊每一輪。
 - **審查修正**：死亡時停止龍捲風與風柱；`R` 每輪身體與圖層跟著該輪實際時間（60 Hz 不錯格）；`Q` 用按下時的攻擊快照。
 - **驗證結果**：`verify_lancer_skills_polish.gd` 110/110、`verify_engine_skills` 210/210、`verify_skill_vfx` 19/19、`verify_ninja_skills_polish` 31/31、`verify_ninja_skills` 26/26，headless 載入無腳本錯誤；截圖在 `tools/evidence/lancer_skills_polish/`。全套舊測試未跑，待負責人試玩。
+
+### 2026-12-18（民國 115-12-18）— MOTION-1 技能動作時間軸引擎（`DEC-348`）
+- **目標**：依負責人選定的方案 B，做出各職業共用的技能身體動作引擎（位移、騰空、壓縮、傾斜、換面向、鏡頭震動、殘影），先用劍士躍擊與忍者雙重打擊當樣本；技能數值、槍騎兵、HUD、存檔不動。
+- **主要異動**：新增 `scripts/skills/skill_motion.gd`；`skill_data.gd`（`validate_motion()`）、`skill_executor.gd`（施放階段事件、`plan_dash()`、中斷歸位）、`player.gd`（BodyRoot、動作速度進 `move_and_slide`、影子、鏡頭震動）、`auto_battle_controller.gd`（施放距離加前衝）、`skills_config.json`（`runtime.motion` 與兩招樣本）；新增 `verify_skill_motion.gd`、`verify_motion_grip.gd`、`capture_skill_motion.gd`、`make_motion_sheet.py`、`play_skill_motion.cmd`。
+- **驗證結果**：`verify_skill_motion` 104/104、`verify_motion_grip` 2496 個姿勢 0 差異、`verify_warrior_strikes` 181/181、`verify_ninja_double_strike` 18/18、`verify_ninja_skills_polish` 31/31、`verify_engine_skills` 210/210、`verify_camera_portal_scale` 476/476，headless `--quit` 無腳本錯誤；截圖總表 `tools/evidence/motion1/sheet.png`。詳見 `docs/PROGRESS_LOG.md` LOG-054。
 
 ### 2026-12-16（民國 115-12-16）— WP-011 忍者四招美化版接入（`SK-NIN-01`～`04`、`DEC-346`）
 - **目標**：把負責人核准的忍者四招美化版（新動作與方向特效）接進遊戲，並修正雙重打擊打斜向敵人時火花畫在面向直線上的問題；數值、冷卻、範圍不動。
@@ -571,3 +586,13 @@
 - Windows Godot 4.7.2 headless，tools/run_all_checks.ps1 -Only verify_safe_zones：半徑 59 格案例修正前失敗，修正後 23/23。暫將計時器縮至 0.001 秒驗證 exit 1，已恢復 90 秒。正常及逾時各保留隔離目錄中 6 個模擬檔案。實際帳號存檔及備份 SHA-256 前後相同。
 - tools/run_all_checks.ps1 首輪 34/38 通過，含 verify_save_v3 52/52、verify_login_flow 62/62、verify_wild_maps 1520/1520。用 -Only 重跑 4 支，bench_baseline 更新過時預期後通過。
 - 對照 978a0fd 與修正後的遊戲程式，兩邊皆重現 verify_warrior_flame_sweep 起手跟隨、verify_basic_attacks 影分身跟打及 verify_warrior_whirlwind 橫掃參數失敗。首輪火焰橫掃失敗點為 170 ms 結算。未修改戰鬥邏輯，尚待另查，未進行圖形介面試玩。
+
+### 2026-12-20｜WILD-ANIM-07｜七隻怪物動作
+七組圖集更新，名牌避開浮空特效，保留戰鬥節奏與舊倒下動畫。五組回歸均通過，實機待機與走路各顯示 210／210 格。循環換腳與測試範圍見 LOG-059。
+
+### 2026-12-20｜SK-WAR-SPIN-02｜劍士冷卻與旋風斬
+
+Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋轉 7 秒，手動再按可停。自動施放持續追敵，停轉收劍後才接其他技能。首圈 1.8 倍、後續 0.7 倍。詳見 DEC-354 與 LOG-060。
+
+### 2026-12-20｜PLAY-WAR-F6-07｜劍士試玩七怪
+按 F6 分散召喚七種新版怪物各一隻，重召保留原生怪。Godot 回歸與旋風斬視窗截圖通過，見 LOG-061。

@@ -24,6 +24,7 @@ extends Node
 
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const SkillMotionScript = preload("res://scripts/skills/skill_motion.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 
 signal enabled_changed(enabled: bool)
@@ -400,16 +401,20 @@ func _skill_reach(skill: Dictionary) -> float:
 	var rng := float(skill.get("range_px", 0.0))
 	if rng <= 0.0:
 		rng = float(skill.get("radius_px", 0.0))
+	# A skill that dashes forward before it hits reaches that much further (MOTION-1).
+	rng += SkillMotionScript.reach_bonus_px(skill)
 	var basic := float(player.call("get_primary_attack_range")) if player.has_method("get_primary_attack_range") else 70.0
 	return maxf(rng, basic)
 
 func _tick_skills(tgt: Node2D, delta: float) -> void:
 	var executor: Variant = player.get("skill_executor")
+	if executor != null and bool(executor.call("is_spinning")):
+		return
 	# Hold a channelled skill (lancer R) while the target lives, then let go.
 	if executor != null and str(executor.call("get_channel_slot")) != "":
 		_channel_time += delta
 		player.set("skill_aim_override", tgt.global_position)
-		var keep := _keep_spinning(executor, tgt) if bool(executor.call("is_spinning")) else _channel_time < float(settings.get("channel_max_sec", 3.0))
+		var keep := _channel_time < float(settings.get("channel_max_sec", 3.0))
 		player.set("skill_hold_override", keep)
 		_holding_channel = keep
 		return
@@ -419,7 +424,7 @@ func _tick_skills(tgt: Node2D, delta: float) -> void:
 	var caster: Variant = player.get("skill_caster")
 	if caster == null:
 		return
-	# A job may set its own order: the warrior's held spin blocks the rest, so it comes last.
+	# A job may set its own order: the warrior's spin blocks the rest, so it comes last.
 	var order: Array = settings.get("skill_priority", SLOTS)
 	var job_order: Variant = JobSystemScript.get_job_data(str(player.get("job_id"))).get("auto_skill_priority", null)
 	if job_order is Array and not (job_order as Array).is_empty():
@@ -434,7 +439,7 @@ func _tick_skills(tgt: Node2D, delta: float) -> void:
 			continue
 		player.set("skill_aim_override", tgt.global_position)
 		var ok := bool(player.call("try_cast_engine_slot", slot, true))
-		if ok and executor != null and str(executor.call("get_channel_slot")) != "":
+		if ok and executor != null and str(executor.call("get_channel_slot")) != "" and not bool(executor.call("is_spinning")):
 			_channel_time = 0.0
 			_holding_channel = true
 			player.set("skill_hold_override", true)
@@ -454,31 +459,6 @@ func _usable_skill(slot: String, dist: float) -> Dictionary:
 		return {}
 	var skill := SkillDataScript.get_skill(sid)
 	return {} if skill.is_empty() or dist > _skill_reach(skill) * 0.95 else skill
-
-## Turning on costs all other attacks, so the key is held only against a group of normal monsters and
-## until a stronger skill is ready. Letting go during the first lap still finishes that lap.
-func _keep_spinning(executor: Object, tgt: Node2D) -> bool:
-	var spin: Dictionary = executor.call("get_channel_skill")
-	if spin.is_empty() or tgt.is_in_group("bosses"):
-		return false
-	if int(executor.call("count_spin_targets")) < int(SkillDataScript.get_mech_float(spin, "auto_hold_min_targets", 3.0)):
-		return false
-	var caster: Object = player.get("skill_caster")
-	var own_slot := str(executor.call("get_channel_slot"))
-	var dist := player.global_position.distance_to(tgt.global_position)
-	for slot: String in SLOTS:
-		var skill := _usable_skill(slot, dist)
-		if slot == own_slot:
-			if skill.is_empty(): # unticked meanwhile
-				return false
-			continue
-		if skill.is_empty() or float(caster.call("get_cooldown_remaining", str(skill["id"]))) > 0.0:
-			continue
-		# "busy" is the spin itself; unlock and weapon were checked before it.
-		var chk: Dictionary = caster.call("check_cast", skill, player.call("get_skill_cast_context", skill))
-		if bool(chk.get("ok", false)) or str(chk.get("reason", "")) == "busy":
-			return false
-	return true
 
 # --- pickup ----------------------------------------------------------------------------------
 

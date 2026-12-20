@@ -111,7 +111,6 @@ func _capture_job(job: String) -> void:
 			(world.get("enemy_container") as Node).add_child(d)
 		await _wait(0.5)
 		player.skill_aim_override = player.global_position + _aim * 70.0
-		player.skill_hold_override = true
 		Engine.time_scale = _slow
 		var t0 := Time.get_ticks_msec()
 		if slots[row] == "basic":
@@ -129,7 +128,8 @@ func _capture_job(job: String) -> void:
 			var cell := img.get_region(src)
 			cell.resize(CELL.x, CELL.y, Image.INTERPOLATE_BILINEAR)
 			sheet.blit_rect(cell, Rect2i(Vector2i.ZERO, CELL), Vector2i(col * CELL.x, row * CELL.y))
-		player.skill_hold_override = false
+		if slots[row] != "basic":
+			_press_again(player, slots[row])
 		Engine.time_scale = 1.0
 	sheet.save_png("%s/%s.png" % [_out, job])
 	print("saved %s" % job)
@@ -138,3 +138,8 @@ func _capture_job(job: String) -> void:
 func _basic() -> void:
 	var sk: Dictionary = player.call("get_basic_attack_skill")
 	player.call("_spawn_wind_projectile", _aim, 10, false, {"projectile_range": 280.0, "vfx_id": str(sk.get("id", ""))}, 1.0)
+
+## A second press of `slot` stops its toggled skill (lancer R, warrior W) if it is still running.
+func _press_again(player: Node, slot: String) -> void:
+	if str((player.get("skill_executor") as Object).call("get_channel_slot")) == slot.to_upper():
+		player.call("try_use_skill_slot", slot)
