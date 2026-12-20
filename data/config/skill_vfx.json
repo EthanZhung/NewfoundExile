@@ -11,10 +11,10 @@
       "back": {"clip": "back_n", "z": 3}
     },
     "SK-WAR-01": {
-      "spin_back": {"anchor": [192, 192]},
-      "spin_front": {"anchor": [192, 192], "layer": "front"},
-      "gold_back": {"clip": "gold_back", "z": 3},
-      "gold_front": {"clip": "gold_front", "z": 6}
+      "spin_back": {"anchor": [192, 192], "flip_x": true},
+      "spin_front": {"anchor": [192, 192], "layer": "front", "flip_x": true},
+      "gold_back": {"clip": "gold_back", "z": 3, "scale": 0.65},
+      "gold_front": {"clip": "gold_front", "z": 6, "scale": 0.65}
     },
     "SK-WAR-02": {
       "once": {"anchor": [160, 160], "ref": 145, "directional": true, "no_flip_y": true},

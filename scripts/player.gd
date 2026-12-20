@@ -147,11 +147,11 @@ var _skill_swing_keys: Array = []
 ## The same pairs for the skill's own clip, used instead when that clip is shown.
 var _skill_swing_clip_keys: Array = []
 var _skill_swing_clip_hold: float = 0.0
-const BASIC_COMBO_WINDOW_SEC := 1.2
+const BASIC_COMBO_WINDOW_SEC := 1.5
 const BASIC_COMBO_SPECS := [
-	{"clip": "combo1", "hit_frame": 2, "dur": 0.36, "vfx_offset": 0},
-	{"clip": "combo2", "hit_frame": 1, "dur": 0.34, "vfx_offset": 12},
-	{"clip": "combo3", "hit_frame": 3, "dur": 0.62, "vfx_offset": 20},
+	{"clip": "combo1", "hit_frame": 2, "dur": 0.48, "vfx_offset": 0},
+	{"clip": "combo2", "hit_frame": 1, "dur": 0.44, "vfx_offset": 12},
+	{"clip": "combo3", "hit_frame": 3, "dur": 0.82, "vfx_offset": 20},
 ]
 var _basic_combo_step: int = 0
 var _basic_combo_reset_timer: float = 0.0

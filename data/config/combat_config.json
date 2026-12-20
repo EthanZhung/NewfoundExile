@@ -79,7 +79,7 @@
     "hit_sec": {
       "default": 0.1,
       "novice": 0.1,
-      "warrior": 0.1,
+      "warrior": 0.15,
       "lancer": 0.1,
       "ninja": 0.08
     }
