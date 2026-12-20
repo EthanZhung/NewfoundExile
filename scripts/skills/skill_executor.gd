@@ -501,7 +501,7 @@ func _announce(skill: Dictionary, col: Color, detail: String) -> String:
 func execute(skill: Dictionary, aim_world: Vector2, automatic := false) -> Dictionary:
 	if not is_instance_valid(player) or not player.is_inside_tree():
 		return {"ok": false, "reason": "no_player", "message": ""}
-	var res := _run_behaviour(skill, aim_world)
+	var res := _run_behaviour(skill, aim_world, automatic)
 	if bool(res.get("ok", false)):
 		var target: Variant = res.get("target")
 		var to := (target as Node2D).global_position if target is Node2D and is_instance_valid(target) else aim_world
@@ -512,7 +512,7 @@ func execute(skill: Dictionary, aim_world: Vector2, automatic := false) -> Dicti
 			motion.emit("stab") # the first stab came with the cast
 	return res
 
-func _run_behaviour(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+func _run_behaviour(skill: Dictionary, aim_world: Vector2, automatic: bool) -> Dictionary:
 	var behaviour := SkillDataScript.get_behaviour(skill)
 	var col := SkillDataScript.get_vfx_color(str(skill.get("id", "")))
 	match behaviour:

@@ -62,10 +62,10 @@
 
 ## 詳細日誌紀錄
 
-### 2026-12-20（民國 115-12-20）— MOTION-1 審查修正與合併 #41～#44（`DEC-348`）
-- **目標**：修完 PR #39 審查的三項必修（落點保護、開介面中止躍擊、互相強引用），並合併 F 鍵互動、商人 v2、像素鏡頭、村莊導師。
+### 2026-12-20（民國 115-12-20）— MOTION-1 審查修正與合併 #41～#46（`DEC-348`）
+- **目標**：修完 PR #39 審查的三項必修（落點保護、開介面中止躍擊、互相強引用），並合併 F 鍵互動、商人 v2、像素鏡頭、村莊導師、七隻怪物動作、旋風斬 7 秒。
 - **主要異動**：`skill_executor.gd`（`body_fits()`、`clamp_motion_velocity()`、每步重算）、`skill_motion.gd`（弱參照、dash 預算、最後一步鎖定、`reach_bonus_px()`）、`player.gd`（躍擊遇介面中止、滑牆落點退回、鏡頭跟隨旗標、震動取整）、`pixel_camera.gd`（`follow_tight`）、雙重打擊移除 `auto_range_px: 72`。
-- **驗證結果**：`verify_skill_motion` 133/133、`verify_motion_grip` 2496 姿勢 0 差異、劍士／忍者相關測試、`verify_f_key_interact` 43/43、`verify_pixel_sharp` 42/42、`verify_camera_portal_scale` 443/443，詳見 PROGRESS_LOG LOG-054。
+- **驗證結果**：`verify_skill_motion` 133/133、`verify_motion_grip` 2496 姿勢 0 差異、劍士（含旋風斬 207/207、火焰橫掃 60/60）／忍者相關測試、`verify_engine_skills` 211/211、`verify_f_key_interact` 43/43、`verify_pixel_sharp` 42/42、`verify_camera_portal_scale` 443/443，詳見 PROGRESS_LOG LOG-054。
 
 ### 2026-12-19（民國 115-12-19）— INSTRUCTOR-ALPHA-01 六村教官去半透貼圖（`DEC-352`）
 - **目標**：把負責人核准的六張「村莊導師去半透修正版」換進遊戲，只換貼圖。
