@@ -1219,3 +1219,21 @@ Git commit 或差異位置（如有）：
 - tools/run_all_checks.ps1 -Only verify_warrior_f6 以隔離存檔載入赤岩峽谷 I，確認七種各一、可受擊、重召保留原生怪、旋風斬能命中且再按可停，0 失敗。
 - 以暫時的視窗測試入口呼叫 play_warrior.gd --shot，確認同一召喚函式與 W 效果同框。實機證據在 D:/dev/NewfoundExile/evidence/warrior-f6-seven/。正式測試入口僅新增 verify_warrior_f6。
 - 開啟獨立四轉劍士試玩視窗。未自動操作實體 F6，未跑全套或逐招重測 Q、E、R。沒有修改正式遊戲生怪、技能、存檔格式或素材。
+
+## 紀錄 LOG-062｜2026-12-20｜WP-013｜REVIEW
+
+逐格審查 `D:/dev/遊戲素材/角色/職業角色/劍士/動作/劍士動作修正版` 全部 26 份預覽圖與 864 張身體圖／1,728 張特效圖，檢出女劍士 3 處異常：① 北向普攻三段連斬第 24～31 幀誤為正面站姿；② 南向 Q 橫掃第 18～25 幀收招反手朝左且左手殘留鞘口；③ 東西向 Q 橫掃第 18～33 幀劍尖於畫布邊緣裁切並在對側出現捲繞浮島。依負責人指示保留原資料夾不變，於旁建立 `劍士動作修正版_v2` 逐格修復並重建預覽圖，自動掃描 `V2_AUDIT_ISSUES=0` 且目視通過。
+
+以 `tools/import_warrior_actions_v2.py` 匯入全部 4 組素材並依 DEC-355 接線：
+- 普攻粉紅三段連斬：男女四向 `assets/characters/v2/warrior/{male,female}_sword_combo/`（各 32 張去重 110×99 PNG）與 `SK-WAR-BASIC` 四向粉紅特效（E/W/S `z=6`、N `z=3`），1.2 秒連段窗循環 `combo1 -> combo2 -> combo3 -> combo1`，維持 0.30 秒間隔與 0.10 秒命中，不改既有 `warrior/{male,female}_sword/attack_*`。
+- Q 拔劍橫掃（`SK-WAR-02`）：男女四向 6 姿勢更新至 `70/50/50/90/90/70 ms`（總長 420 ms、第 4 姿勢於 170 ms 命中並停留 90 ms）與 33 幀藍白同步特效 `sweep_front_<e|w|s>`／`sweep_back_n`，保留 270 度扇形、145 px 半徑、2.0 倍傷害與 1.5 秒冷卻。
+- W 金色旋風斬（`SK-WAR-01`）：新增 `whirl12_0..11` 12 角度順暢旋轉並同步更新 8 向蓄勢／收劍，搭配 24 幀 `gold_back`（`z=3`）與 `gold_front`（`z=6`）隨起始朝向對齊刀尖，保留 7 秒旋轉、0.32 秒／圈、1.8x／0.7x 與手動／自動邏輯。
+- 怪物受擊特效（`HitSpark`）：更新為 12 幀 × 30 ms（`0.36 s`），新增 `normal_flipped`／`crit_flipped` 並於連續受擊間正反交替；精簡模式定格於第 3 幀爆發星芒。
+- 劍士特效圖集統一採 1:1 像素密度（110×99），總 RGBA 記憶體 `7.53 MB`（低於 `12 MB` 上限）。
+
+測試與實機證據（Windows 本機、Godot 4.7.2、`tools/run_all_checks.ps1 -Only`）：
+- `verify_warrior_actions_v2` 24/24 PASS、`verify_skill_vfx` 20/20 PASS、`verify_warrior_flame_sweep` 60/60 PASS、`verify_warrior_strikes` 181/181 PASS、`verify_basic_attacks` 217/217 PASS、`verify_warrior_whirlwind` 207/207 PASS、`verify_armed_sets` 354/354 PASS、`verify_motion_grip` 2496/2496 PASS、`verify_engine_skills` 212/212 PASS、`verify_warrior_f6` 7/7 PASS、`verify_save_v3` 52/52 PASS（以上皆 0 失敗、0 腳本錯誤）。
+- `verify_art_paths` 100 checks 中 `import_warrior_actions_v2.py` 通過；唯一失敗項目為 `origin/master` 既有的 `make_motion_sheet.py`，本輪未改動該檔。
+- 另順帶修正 `verify_basic_attacks.gd` `_test_shadow()` 因 `origin/master` 改由 `skill_executor._tick_shadow_hits` 驅動卻未推進物理步的測試陳舊問題。
+- Forward+ 實機渲染（NVIDIA GeForce RTX 4060 Laptop GPU）擷取 12 張男女普攻三段（含女北向背影下砸）、Q 橫掃命中與收招（含女東向劍尖與女南向右手收招）、W 金色旋風斬與怪物正反斜斬暴擊截圖，逐張目視確認對位、前後圖層與修圖結果無異常。
+- 尚未驗證／風險：未執行 `tools/run_all_checks.ps1` 全套 45 支腳本，亦未人工操作鍵鼠連續試玩手感。存檔格式、技能冷卻與戰鬥傷害公式均未變動。

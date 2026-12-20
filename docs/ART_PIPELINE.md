@@ -287,3 +287,16 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
     python tools/import_wild_monsters.py "D:\dev\遊戲素材\怪物" --motion-only
 
 需 NumPy、Pillow、同一素材庫下的「素材盤點／七隻怪物動作_2026-12-19」及版控內現有兩張含倒下動畫的圖集與 enemy_clips.json。立繪朝右，母檔保持 640 × 360。只在匯入時依身高與腳底縮小一次。
+
+## WP-013｜2026-12-20｜ART-WP013-01 劍士動作修正版 v2 四組動作與特效
+
+來源位於素材庫 `角色/職業角色/劍士/動作/劍士動作修正版_v2`（原始 `劍士動作修正版` 完整保留未動；v2 修復女劍士北向普攻第 3 段背影、南向 Q 橫掃右向收招與去鞘口、東西向 Q 橫掃劍尖邊界裁切與捲繞島）。重製遊戲內圖資時執行：
+
+    python tools/import_warrior_actions_v2.py
+
+產出項目（身體圖與技能特效均為 640×576 縮放至 110×99 的 1:1 像素密度，僅需 Pillow）：
+- 普攻三段連斬：`assets/characters/v2/warrior/{male,female}_sword_combo/`（男女各 32 張去重 PNG + `sprite_frames.tres`）＋`assets/vfx/skills/sk_war_basic_{front_e,front_w,front_s,back_n}.png`。
+- Q 拔劍橫掃：`assets/characters/v2/warrior/{male,female}_sword_sweep/`（男女各 24 張 PNG + `sprite_frames.tres`，`70/50/50/90/90/70 ms`）＋`assets/vfx/skills/sk_war_02_sweep_{front_e,front_w,front_s,back_n}.png`。
+- W 金色旋風斬：`assets/characters/v2/warrior/{male,female}_sword_whirl/`（更新 8 向蓄勢／旋轉／收劍並新增 `whirl12_0..11`）＋`assets/vfx/skills/sk_war_01_gold_{back,front}.png`。
+- 怪物受擊斜斬：`assets/vfx/hit/{normal,normal_flipped,crit,crit_flipped}.png`（400×400 縮至 200×200，12 幀 × 30 ms）＋`data/config/hit_spark_clips.json`。
+- 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `7.53 MB`）。
