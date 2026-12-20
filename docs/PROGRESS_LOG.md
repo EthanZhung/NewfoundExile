@@ -1111,3 +1111,12 @@ Git commit 或差異位置（如有）：
   - 實機截圖（Forward+）：六村各一張教官與玩家同框（`new/`），同位置舊圖（`old_shots/`），左右對照 `compare_village_*.png` 與 6 倍放大對照 `compare_sprites_6x.png`，存於 repo 外 `D:/dev/NewfoundExile/evidence/instructor_alpha/`（不 commit）。
 - 回歸與存檔：存檔格式未改；其他 NPC、商人、其他素材未改。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_instructor_alpha.cmd` 手動走動；夜間或特效疊加下的觀感未看。
+
+## 紀錄 LOG-059｜2026-12-20｜WILD-ANIM-07｜REVIEW
+
+依 DEC-353 將兩種面具猴、魔法書、小精靈、蒙面黑衣人、不受控機器人與學徒小骷髏接入既有圖集。原速待機與移動各 30 格，攻擊 4 格，第 3 格命中，受擊按原時長選 3 或 4 格。保留機器人與黑衣人倒下圖，重製前後各 4 格相對腳底的像素一致。四種遠程怪重新對準出彈位置。不改戰鬥數值、地圖或存檔格式。
+
+- tools/run_all_checks.ps1 -Only verify_wild_monsters,verify_skeleton_mage,verify_wild_maps,verify_pixel_sharp,verify_save_v3 在隔離存檔下分別通過 149、20、1536、42、52 項。未跑全套。
+- 實機發現魔法書光效碰到名稱，改用待機與走動最高輪廓計算名牌和血條高度。重跑 capture_monster_motion、verify_wild_monsters、verify_pixel_sharp、verify_skeleton_mage 均通過。
+- Godot 4.7.2，RTX 4060 Laptop，1541 × 866。赤岩峽谷固定站位，七隻共用野外敵人播放邏輯，依實際經過時間驅動，待機和全速走路各 3.2 秒，各 210／210 格。畫面間隔第 95 百分位分別為 17.547、21.548 ms，最大 18.802、25.076 ms，走路含截圖成本。攻擊與受擊定格檢視輪廓、刀光、魔法及煙霧。召喚行為另由骷髏法師測試覆蓋。
+- 實機證據存於 D:/dev/NewfoundExile/evidence/monster_motion_1797696696/。黑衣人與兩猴循環換腳可見，保留原畫順序。未測大量同屏、不同硬體或全程人工操作。機器人和黑衣人圖寬超過 4096，其他平台需確認貼圖上限。
