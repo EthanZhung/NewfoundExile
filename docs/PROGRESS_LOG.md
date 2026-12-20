@@ -1249,3 +1249,15 @@ Git commit 或差異位置（如有）：
 - `verify_warrior_actions_v2` 24/24 PASS、`verify_skill_vfx` 20/20 PASS、`verify_basic_attacks` 217/217 PASS、`verify_warrior_flame_sweep` 60/60 PASS、`verify_warrior_strikes` 181/181 PASS、`verify_warrior_whirlwind` 207/207 PASS、`verify_armed_sets` 354/354 PASS、`verify_motion_grip` 2496/2496 PASS、`verify_engine_skills` 212/212 PASS、`verify_warrior_f6` 7/7 PASS、`verify_save_v3` 52/52 PASS（全部 11 支 0 失敗、0 腳本錯誤）。
 - Forward+ Vulkan 實機渲染（NVIDIA GeForce RTX 4060 Laptop GPU）於 `wild_red_rock_1` 擷取 8 張對照圖，目視確認 Q 橫掃 `150 ms` 拔刀出鞘、`370 ms` 藍白橫掃、`560 ms` 收招，以及 W 旋風斬雙層特效（外圈 216 px 火焰環＋內圈 2 倍增亮金色刀光）於男女角色皆清晰呈現並依序 **南 → 西 → 北 → 東（順時針）** 旋轉。
 - 尚未驗證／風險：待負責人於 `play_warrior.gd` 再次實玩確認新節奏與雙層旋風視覺；未執行全套 45 支腳本。存檔格式、技能冷卻與傷害倍率均未變動。
+
+## 紀錄 LOG-064｜2026-12-20｜WP-015｜REVIEW
+
+依負責人第二輪實機試玩回饋（DEC-357），重做 Q 拔刀橫掃 33 幀連續動作以消除重複靜止格，並收束 W 外圈火焰貼近刀鋒：
+- Q 拔刀橫掃素材重做（`D:/dev/遊戲素材/角色/職業角色/劍士/動作/劍士動作修正版_v2`，原始 `劍士動作修正版` 完整保留未動）：為男女 `E_東`／`S_南`／`N_北` 補齊 6 組中間姿勢（起手下蹲、半拔刀出鞘、出鞘蓄勢、揮擊中段、收招過渡、站定緩衝），共 12 組完整姿勢（72/72 格自動審核 0 警告、0 紫邊、鞋底鎖定 `y=510`），同步清除女劍士東向原稿左側殘留劍尖並統一女劍士南向收招髮髻位置；套用腳底固定之微幅重心與衝刺漸變產出 33 張連續幀並鏡射 `E_東 -> W_西`，重建全 8 組 `preview.png` 與 `preview.gif`。
+- 遊戲內匯入與同步：`tools/import_warrior_actions_v2.py` 改為匯入全部 33 幀（`warrior/{male,female}_sword_sweep/` 各 132 張 `110×99` PNG），每格時長對齊 `starts_ms`（前 12 格合計 `360 ms`、後 21 格合計 `440 ms`，總長 `800 ms`）；`data/config/skills_config.json` 將 `SK-WAR-02` 設為 `body_clip_hit_frame = 12`、`body_clip_hit_hold_sec = 0.0`，角色與 33 幀藍白特效全程 1:1 鎖步推進無卡停。
+- W 旋風斬外圈火焰收束：`data/config/skill_vfx.json` 將 `SK-WAR-01.spin_back` 與 `spin_front` 加上 `"scale": 0.48`，使火焰核心精準貼合 36 px 刀尖位置與內圈金色刀光融合；傷害半徑 `108 px` 與順時針判定不變。
+
+測試與實機證據（Windows 本機、Godot 4.7.2、`tools/run_all_checks.ps1 -Only`）：
+- `verify_warrior_actions_v2` 24/24 PASS、`verify_skill_vfx` 20/20 PASS、`verify_basic_attacks` 217/217 PASS、`verify_warrior_flame_sweep` 60/60 PASS、`verify_warrior_strikes` 181/181 PASS、`verify_warrior_whirlwind` 207/207 PASS、`verify_armed_sets` 354/354 PASS、`verify_motion_grip` 2496/2496 PASS、`verify_engine_skills` 212/212 PASS、`verify_warrior_f6` 7/7 PASS、`verify_save_v3` 52/52 PASS（全部 11 支 0 失敗），另以 `Godot --headless --path . --quit` 確認 0 啟動錯誤。
+- Forward+ Vulkan 實機渲染（NVIDIA GeForce RTX 4060 Laptop GPU）於 `wild_red_rock_1` 擷取 13 張實機截圖（男東向 Q 80/230/340/370/460/600 ms、女南向 Q 230/460/600 ms、男女 W 順時針貼刃火焰），逐張目視確認拔刀出鞘、中段揮擊、收招連續過渡與貼刃外圈火焰皆清晰無紫邊。
+- 尚未驗證／風險：待負責人於 `play_warrior.gd` 實玩驗證新 33 幀連續手感與貼刃旋風火焰；未執行全套 45 支腳本。存檔格式、技能冷卻與傷害倍率未變動。

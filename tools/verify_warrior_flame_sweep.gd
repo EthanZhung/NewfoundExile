@@ -26,7 +26,7 @@ func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node
 
 const DIRS4: Array[String] = ["e", "w", "s", "n"]
 const DIAG_DIRS: Array[String] = ["ne", "nw", "se", "sw"]
-const SWEEP_MS: Array[int] = [130, 130, 100, 160, 150, 130]
+const SWEEP_MS: Array[int] = [22, 21, 22, 22, 21, 22, 43, 44, 43, 33, 34, 33, 32, 32, 32, 32, 32, 19, 19, 18, 19, 19, 18, 19, 19, 16, 16, 17, 16, 16, 17, 16, 16]
 const STARTS_MS: Array[int] = [0, 90, 170, 260, 320, 380, 420]
 
 var game: Node2D
@@ -161,10 +161,10 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 		var bad: Array[String] = []
 		for d: String in DIRS4:
 			var anim := "sweep_" + d
-			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 6 or sf.get_animation_loop(anim):
+			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 33 or sf.get_animation_loop(anim):
 				bad.append(anim)
 				continue
-			for i in range(6):
+			for i in range(33):
 				var tex := sf.get_frame_texture(anim, i)
 				var ms := roundi(sf.get_frame_duration(anim, i) / sf.get_animation_speed(anim) * 1000.0)
 				var want_path := "res://assets/characters/v2/warrior/%s_sword_sweep/%s_%d.png" % [g, anim, i]
@@ -173,7 +173,7 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 		for diag: String in DIAG_DIRS:
 			if sf.has_animation("sweep_" + diag):
 				bad.append("stale_diag_" + diag)
-		_check(bad.is_empty(), "%s: 4 cardinal sweep dirs x 6 frames, 110x99, 130/130/100/160/150/130 ms, no diagonal clips (bad=%s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: 4 cardinal sweep dirs x 33 continuous frames, 110x99, 800 ms total, no diagonal clips (bad=%s)" % [g, str(bad)])
 
 	# 8-dir center mapping table & zero-vector fallback
 	var expected_map := {"e": "e", "ne": "e", "se": "e", "w": "w", "nw": "w", "sw": "w", "n": "n", "s": "s"}
@@ -298,41 +298,41 @@ func _test_group2_frame_boundaries_and_step_over() -> void:
 	_check(is_equal_approx(player.skill_caster.get_cooldown_remaining("SK-WAR-02"), 1.5),
 		"cooldown 1.5 s starts immediately on cast")
 
-	# 129 ms -> still F1; 130 ms -> F2 (draw sword from scabbard)
+	# 129 ms -> frame 5; 130 ms -> frame 6 (crouch grip -> draw sword from scabbard)
 	player._physics_process(0.129)
-	_check(sprite.frame == 0 and art.get_frame() == int(art.call("frame_at", 0.129)) and d.get("hits") == 0, "129 ms: still F1, 0 damage")
+	_check(sprite.frame == 5 and art.get_frame() == 5 and d.get("hits") == 0, "129 ms: frame 5 body & VFX 1:1 synced, 0 damage")
 	player._physics_process(0.001)
-	_check(sprite.frame == 1 and art.get_frame() == int(art.call("frame_at", 0.130)) and d.get("hits") == 0, "130 ms: F2 draw-sword body & synced VFX, 0 damage")
+	_check(sprite.frame == 6 and art.get_frame() == 6 and d.get("hits") == 0, "130 ms: frame 6 crouch-grip body & VFX 1:1 synced, 0 damage")
 
-	# 260 ms -> F3, 0 damage
+	# 260 ms -> frame 9 (half-drawn -> unsheathing), 0 damage
 	player._physics_process(0.130)
-	_check(sprite.frame == 2 and art.get_frame() == int(art.call("frame_at", 0.260)) and d.get("hits") == 0, "260 ms: F3 windup body & synced VFX, 0 damage")
+	_check(sprite.frame == 9 and art.get_frame() == 9 and d.get("hits") == 0, "260 ms: frame 9 draw-out body & VFX 1:1 synced, 0 damage")
 
-	# 359 ms -> still F3, 0 damage
+	# 359 ms -> frame 11 (coiled whip windup), 0 damage
 	player._physics_process(0.099)
-	_check(sprite.frame == 2 and art.get_frame() == int(art.call("frame_at", 0.359)) and d.get("hits") == 0 \
+	_check(sprite.frame == 11 and art.get_frame() == 11 and d.get("hits") == 0 \
 		and bool(player.skill_executor.is_strike_pending()),
-		"359 ms: F3, 0 damage, strike still pending")
+		"359 ms: frame 11, 0 damage, strike still pending")
 
-	# 360 ms -> F4 (pose#4 wide sweep), exactly 1 hit
+	# 360 ms -> frame 12 (slash launch), exactly 1 hit
 	player._physics_process(0.001)
-	_check(sprite.frame == 3 and art.get_frame() == int(art.call("frame_at", 0.360)) and d.get("hits") == 1 \
+	_check(sprite.frame == 12 and art.get_frame() == 12 and d.get("hits") == 1 \
 		and not bool(player.skill_executor.is_strike_pending()),
-		"360 ms: F4 body & synced VFX, exactly 1 hit (hits=%d)" % d.get("hits"))
+		"360 ms: frame 12 body & VFX 1:1 synced, exactly 1 hit (hits=%d)" % d.get("hits"))
 
-	# 519 ms -> still F4, still 1 hit
+	# 519 ms -> frame 16 (mid-slash sweep), still 1 hit
 	player._physics_process(0.159)
-	_check(sprite.frame == 3 and art.get_frame() == int(art.call("frame_at", 0.519)) and d.get("hits") == 1,
-		"519 ms: still F4 body & synced VFX, still 1 hit")
+	_check(sprite.frame == 16 and art.get_frame() == 16 and d.get("hits") == 1,
+		"519 ms: frame 16 body & VFX 1:1 synced, still 1 hit")
 
-	# 520 ms -> F5
+	# 520 ms -> frame 17 (follow-through)
 	player._physics_process(0.001)
-	_check(sprite.frame == 4 and art.get_frame() == int(art.call("frame_at", 0.520)) and d.get("hits") == 1,
-		"520 ms: F5 body & synced VFX, still 1 hit")
+	_check(sprite.frame == 17 and art.get_frame() == 17 and d.get("hits") == 1,
+		"520 ms: frame 17 body & VFX 1:1 synced, still 1 hit")
 
-	# 670 ms -> F6
+	# 670 ms -> frame 25 (guard settle)
 	player._physics_process(0.150)
-	_check(sprite.frame == 5 and art.get_frame() == int(art.call("frame_at", 0.670)), "670 ms: F6 body & synced VFX")
+	_check(sprite.frame == 25 and art.get_frame() == 25, "670 ms: frame 25 body & VFX 1:1 synced")
 
 	# 799 ms -> still locked (no basic attack, skill, jump, or hotbar cancel)
 	player._physics_process(0.129)
@@ -341,9 +341,9 @@ func _test_group2_frame_boundaries_and_step_over() -> void:
 	player.call("_do_primary_action", d.global_position)
 	var blocked_skill := bool(player.call("try_use_skill_slot", "r"))
 	player.call("select_slot", 2)
-	_check(locked_before and sprite.animation == &"sweep_e" and sprite.frame == 5 and art.get_frame() == 32 \
+	_check(locked_before and sprite.animation == &"sweep_e" and sprite.frame == 32 and art.get_frame() == 32 \
 		and not blocked_skill and float(player.get("_jump_timer")) <= 0.0 and d.get("hits") == 1,
-		"799 ms: still F6 & locked (VFX frame 32); jump/basic/skill/hotbar cannot cancel")
+		"799 ms: still frame 32 & locked (body & VFX 1:1); jump/basic/skill/hotbar cannot cancel")
 	player.call("select_slot", 0)
 
 	# 800 ms -> unlocked & cleared
@@ -360,7 +360,7 @@ func _test_group2_frame_boundaries_and_step_over() -> void:
 	var d2 := _dummy(Vector2(80.0, 0.0))
 	_cast_q(Vector2.RIGHT)
 	player._physics_process(0.450)
-	_check(d2.get("hits") == 1 and sprite.frame == 3, "single 450 ms step crossing 360 ms hits exactly once (F4)")
+	_check(d2.get("hits") == 1 and sprite.frame == 14, "single 450 ms step crossing 360 ms hits exactly once (frame 14 mid-slash)")
 	player._physics_process(0.450)
 	await process_frame
 	_check(d2.get("hits") == 1 and not bool(player.skill_executor.strike_locks_actions()) and _arts().is_empty(),

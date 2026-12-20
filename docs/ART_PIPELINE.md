@@ -296,7 +296,7 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 
 產出項目（身體圖與技能特效均為 640×576 縮放至 110×99 的 1:1 像素密度，僅需 Pillow）：
 - 普攻三段連斬：`assets/characters/v2/warrior/{male,female}_sword_combo/`（男女各 32 張去重 PNG + `sprite_frames.tres`）＋`assets/vfx/skills/sk_war_basic_{front_e,front_w,front_s,back_n}.png`。
-- Q 拔劍橫掃：`assets/characters/v2/warrior/{male,female}_sword_sweep/`（男女各 24 張 PNG + `sprite_frames.tres`，`70/50/50/90/90/70 ms`）＋`assets/vfx/skills/sk_war_02_sweep_{front_e,front_w,front_s,back_n}.png`。
-- W 金色旋風斬：`assets/characters/v2/warrior/{male,female}_sword_whirl/`（更新 8 向蓄勢／旋轉／收劍並新增 `whirl12_0..11`）＋`assets/vfx/skills/sk_war_01_gold_{back,front}.png`。
+- Q 拔劍橫掃：`assets/characters/v2/warrior/{male,female}_sword_sweep/`（WP-015 升級為男女各 132 張 33 幀連續補間 `110×99` PNG + `sprite_frames.tres`，與 33 幀藍白特效 `0..800 ms` 1:1 鎖步，第 12 格 `360 ms` 命中）＋`assets/vfx/skills/sk_war_02_sweep_{front_e,front_w,front_s,back_n}.png`。
+- W 金色旋風斬：`assets/characters/v2/warrior/{male,female}_sword_whirl/`（更新 8 向蓄勢／旋轉／收劍並新增 `whirl12_0..11`）＋`assets/vfx/skills/sk_war_01_gold_{back,front}.png`（WP-015 同步於 `skill_vfx.json` 將外圈 `spin_back`/`spin_front` 收束至 `scale: 0.48` 緊貼刀尖）。
 - 怪物受擊斜斬：`assets/vfx/hit/{normal,normal_flipped,crit,crit_flipped}.png`（400×400 縮至 200×200，12 幀 × 30 ms）＋`data/config/hit_spark_clips.json`。
-- 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `8.45 MB`；WP-014 將 W 金色內圈刀光改為水平鏡射順時針、`220×198` 2 倍解析度增亮，並將 Q 橫掃姿勢時長更新為 `130/130/100/160/150/130 ms`，W 12 向身體圖同步鏡射為順時針）。
+- 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `8.45 MB`；WP-014 將 W 金色內圈刀光改為水平鏡射順時針、`220×198` 2 倍解析度增亮，W 12 向身體圖同步鏡射為順時針；WP-015 將 Q 拔劍橫掃身體圖全面重做為 33 幀連續動作並於 `劍士動作修正版_v2` 重建預覽）。

@@ -35,9 +35,9 @@ const SPEC := {
 const BODY := {"q": "sweep_", "r": "slam_"}
 const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const DIRS4: Array[String] = ["e", "w", "s", "n"]
-const SWEEP_MS: Array[int] = [130, 130, 100, 160, 150, 130]
-## Start of F1-F6 in the game: 130/130/100/160/150/130 ms, total 800 ms (DEC-356).
-const SWEEP_AT: Array[float] = [0.0, 0.13, 0.26, 0.36, 0.52, 0.67]
+const SWEEP_MS: Array[int] = [22, 21, 22, 22, 21, 22, 43, 44, 43, 33, 34, 33, 32, 32, 32, 32, 32, 19, 19, 18, 19, 19, 18, 19, 19, 16, 16, 17, 16, 16, 17, 16, 16]
+## Start of F1-F33 in the game: continuous 33-frame draw-sword sweep over 800 ms, hit on frame 12 at 360 ms (DEC-357).
+const SWEEP_AT: Array[float] = [0.0, 0.022, 0.043, 0.065, 0.087, 0.108, 0.130, 0.173, 0.217, 0.260, 0.293, 0.327, 0.360, 0.392, 0.424, 0.456, 0.488, 0.520, 0.539, 0.558, 0.576, 0.595, 0.614, 0.632, 0.651, 0.670, 0.686, 0.702, 0.719, 0.735, 0.751, 0.768, 0.784]
 
 var game: Node2D
 var world: Node2D
@@ -641,10 +641,10 @@ func _test_sweep_frames() -> void:
 		var bad: Array = []
 		for d: String in DIRS4:
 			var anim := "sweep_" + d
-			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 6 or sf.get_animation_loop(anim):
+			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 33 or sf.get_animation_loop(anim):
 				bad.append(anim)
 				continue
-			for i in range(6):
+			for i in range(33):
 				var tex := sf.get_frame_texture(anim, i)
 				var ms := roundi(sf.get_frame_duration(anim, i) / sf.get_animation_speed(anim) * 1000.0)
 				if tex == null or tex.get_size() != Vector2(110, 99) or ms != SWEEP_MS[i] \
@@ -653,7 +653,7 @@ func _test_sweep_frames() -> void:
 		for diag: String in ["ne", "nw", "se", "sw"]:
 			if sf.has_animation("sweep_" + diag):
 				bad.append("stale_" + diag)
-		_check(bad.is_empty(), "%s: 4 sweep directions x 6 frames, 110x99, 130/130/100/160/150/130 ms (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: 4 sweep directions x 33 continuous frames, 110x99, 800 ms total (bad: %s)" % [g, str(bad)])
 		var same := not plain.has_animation("sweep_e") and Array(sf.get_animation_names()).filter(func(n: String) -> bool: return not n.begins_with("whirl") and not n.begins_with("slam") and not n.begins_with("combo")).size() == plain.get_animation_names().size() + 4
 		for anim: StringName in plain.get_animation_names():
 			for i in range(plain.get_frame_count(anim)):
@@ -663,10 +663,10 @@ func _test_sweep_frames() -> void:
 		var off: Array = []
 		for d: String in DIRS4:
 			var rest := _boot_row(sf.get_frame_texture("attack_" + d, 0))
-			for i in range(6):
+			for i in range(33):
 				if absi(_boot_row(sf.get_frame_texture("sweep_" + d, i)) - rest) > 2:
 					off.append("%s_%d" % [d, i])
-		_check(off.is_empty(), "%s: boots stand on the same line as the normal swing (off: %s)" % [g, str(off)])
+		_check(off.is_empty(), "%s: boots stand on the same line as the normal swing across all 33 frames (off: %s)" % [g, str(off)])
 
 ## Lowest row with several boot-brown pixels.
 func _boot_row(tex: Texture2D) -> int:
@@ -701,25 +701,23 @@ func _test_sweep_body() -> void:
 			var want: String = "sweep_" + str(player.call("vec_to_dir4", aim_vec, DIRS8[k]))
 			_cast("q", aim_vec)
 			var seen: Array[int] = [sprite.frame]
-			var held := 0
 			var ok := sprite.animation == want and sprite.frame == 0
 			for i in range(1, 48):
 				await _tick()
-				var t := i * DT + 0.0005
+				var t := i * DT + 0.00001
 				var expect := 0
-				for f in range(6):
+				for f in range(33):
 					if t >= SWEEP_AT[f]:
 						expect = f
-				held += 1 if sprite.frame == 3 else 0
-				ok = ok and sprite.animation == want and sprite.frame == expect and (sprite.frame >= 3) == (d.get("hits") == 1)
+				ok = ok and sprite.animation == want and sprite.frame == expect and (sprite.frame >= 12) == (d.get("hits") == 1)
 				if not seen.has(sprite.frame):
 					seen.append(sprite.frame)
 			await _tick(2)
-			ok = ok and held == 10 and seen == [0, 1, 2, 3, 4, 5] and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
+			ok = ok and seen.size() >= 32 and seen.has(0) and seen.has(12) and seen.has(31) and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
 			_move_key(false)
 			if not ok:
 				bad.append("%s %s" % [want, str(seen)])
-		_check(bad.is_empty(), "%s: all 8 aims map to 4 cardinal sweeps F1-F6 on time (130/130/100/160/150/130 ms), F4 shows on damage step and stays 0.16 s, then idle / walk (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: all 8 aims map to 4 cardinal 33f continuous sweeps over 800 ms, frame 12 hits at 360 ms with no freeze, then idle / walk (bad: %s)" % [g, str(bad)])
 	await _setup()
 	player.call("set_character", "warrior", "male")
 

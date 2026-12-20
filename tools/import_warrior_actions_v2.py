@@ -169,6 +169,8 @@ def import_combo_body(src: Path) -> None:
 
 
 def import_sweep_body(src: Path) -> None:
+    sweep_starts = _sweep_starts_ms()
+    frame_ms = [sweep_starts[i + 1] - sweep_starts[i] for i in range(33)]
     for gender_id, gender_cn in GENDERS:
         folder = f"{gender_id}_sword_sweep"
         dst_dir = CHAR_ROOT / folder
@@ -180,21 +182,19 @@ def import_sweep_body(src: Path) -> None:
         next_id = 1
         for dir_id, dir_cn in DIRS4:
             bdir = src / gender_cn / "Q_拔劍橫掃_33幀" / dir_cn / "body"
-            unique_paths, _ = _dedup_body_frames(bdir, 33)
-            if len(unique_paths) != 6:
-                raise SystemExit(f"{bdir}: expected 6 unique sweep poses, got {len(unique_paths)}")
             frame_entries: list[str] = []
-            for p_idx, p in enumerate(unique_paths):
-                name = f"sweep_{dir_id}_{p_idx}.png"
+            for i in range(33):
+                p = bdir / f"{i + 1:02d}.png"
+                name = f"sweep_{dir_id}_{i}.png"
                 resize_clean(_load_master(p, (640, 576)), OUT_W, OUT_H).save(dst_dir / name, "PNG")
                 ext.append(f'[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/{folder}/{name}" id="{next_id}"]')
-                frame_entries.append(f'{{"duration": {SWEEP_POSE_MS[p_idx] / 10.0:.1f}, "texture": ExtResource("{next_id}")}}')
+                frame_entries.append(f'{{"duration": {frame_ms[i] / 10.0:.1f}, "texture": ExtResource("{next_id}")}}')
                 next_id += 1
             anims.append(f'{{"frames": [{", ".join(frame_entries)}], "loop": false, "name": &"sweep_{dir_id}", "speed": 100.0}}')
         tres = f'[gd_resource type="SpriteFrames" load_steps={next_id} format=3]\n\n'
         tres += "\n".join(ext) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
         (dst_dir / "sprite_frames.tres").write_text(tres, encoding="utf-8", newline="\n")
-        print(f"Imported warrior/{folder} ({next_id - 1} textures, 4 dirs x 6 poses)")
+        print(f"Imported warrior/{folder} ({next_id - 1} textures, 4 dirs x 33 continuous frames)")
 
 
 def import_whirl_body(src: Path) -> None:

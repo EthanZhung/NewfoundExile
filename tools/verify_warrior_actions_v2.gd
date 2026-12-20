@@ -187,16 +187,22 @@ func _test_q_sweep_vfx() -> void:
 				bad.append("%s_start" % d)
 				continue
 			player._physics_process(0.140)
-			if _sprite().animation != "sweep_" + d or _sprite().frame != 1:
-				bad.append("%s_draw(%s,%d)" % [d, _sprite().animation, _sprite().frame])
-			player._physics_process(0.220)
-			if _sprite().animation != "sweep_" + d or _sprite().frame != 3 or int(arts[0].call("get_frame")) != 12:
+			if _sprite().animation != "sweep_" + d or _sprite().frame != 6 or int(arts[0].call("get_frame")) != 6:
+				bad.append("%s_draw(%s,%d,%d)" % [d, _sprite().animation, _sprite().frame, int(arts[0].call("get_frame"))])
+			player._physics_process(0.085)
+			if _sprite().animation != "sweep_" + d or _sprite().frame != 8 or int(arts[0].call("get_frame")) != 8:
+				bad.append("%s_halfdraw(%s,%d,%d)" % [d, _sprite().animation, _sprite().frame, int(arts[0].call("get_frame"))])
+			player._physics_process(0.135)
+			if _sprite().animation != "sweep_" + d or _sprite().frame != 12 or int(arts[0].call("get_frame")) != 12:
 				bad.append("%s_hit(%s,%d,%d)" % [d, _sprite().animation, _sprite().frame, int(arts[0].call("get_frame"))])
-			player._physics_process(0.450)
+			player._physics_process(0.090)
+			if _sprite().animation != "sweep_" + d or _sprite().frame != 14 or int(arts[0].call("get_frame")) != 14:
+				bad.append("%s_midslash(%s,%d,%d)" % [d, _sprite().animation, _sprite().frame, int(arts[0].call("get_frame"))])
+			player._physics_process(0.360)
 			await process_frame
 			if not _arts().is_empty():
 				bad.append("%s_cleanup" % d)
-		_check(bad.is_empty(), "%s: Q sweep 800 ms draw-sword + 33f blue-white VFX + 6-pose sync across 4 cardinal dirs (bad=%s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: Q sweep 800 ms 33f continuous draw-sword body + 33f blue-white VFX 1:1 lockstep across 4 cardinal dirs (bad=%s)" % [g, str(bad)])
 
 func _test_w_gold_whirl() -> void:
 	for g: String in ["male", "female"]:
@@ -216,10 +222,13 @@ func _test_w_gold_whirl() -> void:
 		zs.sort()
 		var gold_arts := arts.filter(func(a: Node2D) -> bool: return a.z_index in [3, 6])
 		var spin_arts := arts.filter(func(a: Node2D) -> bool: return a.z_index in [2, 12])
+		var spin_back_scale := float(SkillVfx.get_layout("SK-WAR-01", "spin_back").get("scale", 1.0))
+		var spin_front_scale := float(SkillVfx.get_layout("SK-WAR-01", "spin_front").get("scale", 1.0))
 		_check(arts.size() == 4 and zs == [2, 3, 6, 12] \
 			and (spin_arts[0].get("_starts") as Array).size() - 1 == 40 \
-			and (gold_arts[0].get("_starts") as Array).size() - 1 == 24,
-			"%s: outer 216px spin (z=2,12, 40f) and inner gold (z=3,6, 24f) spawn together (zs=%s)" % [g, str(zs)])
+			and (gold_arts[0].get("_starts") as Array).size() - 1 == 24 \
+			and is_equal_approx(spin_back_scale, 0.48) and is_equal_approx(spin_front_scale, 0.48),
+			"%s: tightened outer blade-hugging flame (z=2,12, 40f, scale=%.2f/%.2f) and inner gold (z=3,6, 24f) spawn together (zs=%s)" % [g, spin_back_scale, spin_front_scale, str(zs)])
 		var seen12 := {}
 		var seen24 := {}
 		var cw_dirs: Array[String] = []
