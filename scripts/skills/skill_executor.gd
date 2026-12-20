@@ -23,7 +23,7 @@ const ENEMY_BODY_RADIUS := 12.0
 const ARC_POINT_BLANK_PX := 6.0
 const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
 const TIME_EPS := 0.0001
-## Turning order of a held spin, as drawn: counter-clockwise on screen.
+## Turning order of a timed spin, as drawn: counter-clockwise on screen.
 const SPIN_DIRS: Array[String] = ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
 ## First frames of the parts of a spin clip (tools/import_layered_vfx.py); start and tail hold two
 ## frames per direction.
@@ -40,7 +40,7 @@ var caster: RefCounted
 var _leap: Dictionary = {}
 var _charge: Dictionary = {}
 var _channel: Dictionary = {}
-## Recovery after a held spin: {"t", "dur", "dir", "skill", "arts"} ({} = none).
+## Recovery after a timed spin: {"t", "dur", "dir", "skill", "arts"} ({} = none).
 var _spin_end: Dictionary = {}
 var _spin_overshoot: float = 0.0
 ## Melee area skill between its cast and the end of its recovery, see _begin_strike().
@@ -251,7 +251,7 @@ func locks_movement() -> bool:
 func is_strike_pending() -> bool:
 	return not _strike.is_empty() and (_strike["blow"] as DelayedHit).is_pending()
 
-## True from the cast of a held spin to the end of its recovery. The player can walk meanwhile.
+## True from the cast of a timed spin to the end of its recovery. The player can walk meanwhile.
 func is_spinning() -> bool:
 	return _channel.has("spin") or not _spin_end.is_empty()
 
@@ -417,7 +417,7 @@ func _announce(skill: Dictionary, col: Color, detail: String) -> String:
 # Entry point
 # ---------------------------------------------------------------------------------------------
 
-func execute(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+func execute(skill: Dictionary, aim_world: Vector2, automatic := false) -> Dictionary:
 	if not is_instance_valid(player) or not player.is_inside_tree():
 		return {"ok": false, "reason": "no_player", "message": ""}
 	var behaviour := SkillDataScript.get_behaviour(skill)
@@ -450,7 +450,7 @@ func execute(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		"hold_channel_line":
 			return _cast_channel(skill, aim_world, col)
 		"hold_spin":
-			return _cast_spin(skill, col)
+			return _cast_spin(skill, col, automatic)
 		"ranged_projectile":
 			return _cast_ranged(skill, aim_world, col)
 		"lob_aoe":
@@ -1161,17 +1161,20 @@ func stop_channel(reason: String = "release") -> void:
 
 ## The key counts as released from now on, even if it is still held (window lost its focus).
 func release_channel() -> void:
-	if not _channel.is_empty():
+	if not _channel.is_empty() and not _channel.has("spin"):
 		_channel["released"] = true
 
 # ---------------------------------------------------------------------------------------------
-# Warrior W: hold to keep spinning (DEC-335). Same hold / release / cooldown path as the channel
-# above. Every time below is derived from one clock, so laps never drift with the frame rate.
-#   tick_interval_sec = one lap, max_channel_sec = longest hold (wind-up included)
-#   mechanics: windup_sec, recover_sec, repeat_damage_mult / repeat_knockback_px (from lap 2 on)
+# Warrior W: max_channel_sec counts only the active spin, after wind-up.
 # ---------------------------------------------------------------------------------------------
 
-func _cast_spin(skill: Dictionary, col: Color) -> Dictionary:
+func request_spin_stop() -> bool:
+	if not _channel.has("spin") or _channel["automatic"]:
+		return false
+	_channel["released"] = true
+	return true
+
+func _cast_spin(skill: Dictionary, col: Color, automatic: bool) -> Dictionary:
 	if is_leaping(): # the leap moves the player and ends in its own hit
 		return {"ok": false, "reason": "leaping", "message": "【%s】落地後才能施放" % str(skill.get("name", ""))}
 	var v: Vector2 = player.call("_facing_vector")
@@ -1190,7 +1193,7 @@ func _cast_spin(skill: Dictionary, col: Color) -> Dictionary:
 	})
 	_drop_spin_end()
 	_channel = {
-		"skill": skill, "spin": true, "t": 0.0, "end": -1.0, "released": false,
+		"skill": skill, "spin": true, "automatic": automatic, "t": 0.0, "end": -1.0, "released": false,
 		"windup": SkillDataScript.get_mech_float(skill, "windup_sec", 0.1), "lap_sec": lap,
 		"start": posmod(roundi((90.0 - rad_to_deg(v.angle())) / 45.0), 8), # index in SPIN_DIRS
 		"attack": player.call("snapshot_attack"), # the whole spin uses the stats of the key press
@@ -1199,16 +1202,15 @@ func _cast_spin(skill: Dictionary, col: Color) -> Dictionary:
 	caster.call("begin_busy", sid, "channeling")
 	if player.has_method("begin_skill_spin"):
 		player.call("begin_skill_spin")
-	return {"ok": true, "message": _announce(skill, col, "按住持續旋轉，放開停止")}
+	var detail := "自動旋轉" if automatic else "再次按 W 可提前停止"
+	return {"ok": true, "message": _announce(skill, col, detail)}
 
-func _tick_spin(delta: float, hold_pressed: bool) -> void:
+func _tick_spin(delta: float) -> void:
 	var ch := _channel
 	var windup := float(ch["windup"])
 	var lap_sec := float(ch["lap_sec"])
-	var longest := float((ch["skill"] as Dictionary).get("max_channel_sec", 10.0))
+	var longest := windup + float(ch["skill"]["max_channel_sec"])
 	var from := float(ch["t"])
-	if not hold_pressed:
-		ch["released"] = true
 	if bool(ch["released"]) and float(ch["end"]) < 0.0:
 		# Finish the turn to the next of the 8 directions, but at least one full lap.
 		var step := lap_sec / SPIN_DIRS.size()
@@ -1326,10 +1328,6 @@ func get_spin_pose() -> Dictionary:
 		return {"phase": "end", "dir": _spin_end["dir"], "k": clampf(float(_spin_end["t"]) / maxf(0.01, float(_spin_end["dur"])), 0.0, 1.0),
 			"clip": str(SkillDataScript.get_mech(_spin_end["skill"], "body_clip", ""))}
 	return {}
-
-## Enemies in range of the running spin (auto-battle decides by it how long to hold the key).
-func count_spin_targets() -> int:
-	return enemies_in_circle(player.global_position, float((_channel["skill"] as Dictionary).get("radius_px", 0.0))).size() if _channel.has("spin") else 0
 
 ## Skill of the running hold ({} = none).
 func get_channel_skill() -> Dictionary:
@@ -1611,7 +1609,7 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 	if not _spin_end.is_empty():
 		_tick_spin_end(delta)
 	if _channel.has("spin"):
-		_tick_spin(delta, hold_pressed)
+		_tick_spin(delta)
 		return
 	if not _channel.is_empty():
 		var sk2: Dictionary = _channel["skill"]
