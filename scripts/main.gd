@@ -125,7 +125,7 @@ func _ready() -> void:
 	if invalid_save:
 		hud.show_toast("存檔無法讀取，請於選單確認重新開始或手動儲存。")
 	elif world.current_scene != Registry.SCENE_TUTORIAL:
-		hud.show_toast("1 職業武器、Q/W/E/R 技能、%s 背包、%s 能力、%s 組隊、右鍵/%s 互動" % [
+		hud.show_toast("1 職業武器、Q/W/E/R 技能、%s 背包、%s 能力、%s 組隊、靠近按 %s 互動" % [
 			InputCfg.get_action_key_label("toggle_backpack"),
 			InputCfg.get_action_key_label("toggle_stats"),
 			InputCfg.get_action_key_label("toggle_party_panel"),

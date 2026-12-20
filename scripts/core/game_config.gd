@@ -347,6 +347,14 @@ func _validate_world(data: Dictionary) -> Array[String]:
 		var drop_rate: Variant = (atlas as Dictionary).get("drop_rate", null)
 		if not _SafeMath.is_finite_number(drop_rate) or float(drop_rate) <= 0.0 or float(drop_rate) > 1.0:
 			errors.append("world.atlas_dungeon.drop_rate must be in (0.0, 1.0]")
+	var interaction: Variant = data.get("interaction", null)
+	if not (interaction is Dictionary):
+		errors.append("world.interaction must be an object")
+	else:
+		for key: String in ["npc_radius", "portal_radius", "object_radius", "core_radius", "npc_priority_margin"]:
+			var n: Variant = (interaction as Dictionary).get(key, null)
+			if not _SafeMath.is_finite_number(n) or float(n) <= 0.0:
+				errors.append("world.interaction.%s must be > 0" % key)
 	var zones: Variant = data.get("safe_zones", {})
 	if not (zones is Dictionary):
 		errors.append("world.safe_zones must be an object")
@@ -480,6 +488,8 @@ func _default_domain(domain: String) -> Dictionary:
 			return {
 				"regions": regions,
 				"atlas_dungeon": {"drop_rate": 0.02},
+				"interaction": {"npc_radius": 64.0, "portal_radius": 72.0, "object_radius": 56.0,
+					"core_radius": 92.0, "npc_priority_margin": 8.0},
 				"safe_zones": {"dungeon": {"radius_tiles": 9}},
 				"dungeon_population": {"inner_green": 28, "outer": 24, "max_alive": 52,
 					"bosses": ["dungeon_king", "sky_king"], "boss_min_separation_tiles": 12},

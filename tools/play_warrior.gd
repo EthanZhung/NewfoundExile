@@ -10,6 +10,8 @@ const Saves = preload("res://scripts/save_manager.gd")
 
 ## Overridden by the launchers of the other jobs (play_ninja.gd).
 var _job := "warrior"
+## Save file name tag; empty uses the job (user://playtest_<job>.json).
+var _save_tag := ""
 var _hint := "按住 W 旋風斬　Q 橫掃　R 震地"
 ## Name of the save files when a launcher wants its own (play_skill_motion.gd); else the job.
 var _save_tag := ""

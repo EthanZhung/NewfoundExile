@@ -50,6 +50,9 @@
 | **WP-010 — 忍者雙重打擊四向專用動作（`SK-NIN-01`）** | 匯入男女 4 向 × 8 格（64 格），`Q` 改播新動作（30/30/50/40/70/40/20/20 ms），第 3、6 格命中，斜向取最近 4 方位，紫刃對準出刀方向 | REVIEW |
 | **WP-011 — 忍者四招美化版接入（`SK-NIN-01`～`04`）** | `Q` 紫斬後景、`W` 分身騰空動作與影霧殘影、`E` 冰藍飛行拖尾、`R` 撐地落地動作與金紅疾光殘影，命中光點畫在敵人身上，四招只用東西南北 | REVIEW |
 | **MOTION-1 — 技能動作時間軸引擎（方案 B 第一階段）** | `mechanics.motion` 軌道（dash／lift／squash／lean／spin_facing／shake／afterimage）掛在施放階段上；BodyRoot 視覺根節點、位移走物理並在牆／浮橋邊緣／怪物前停下、中斷全部歸位、鏡頭震動；樣本躍擊騰空弧線與雙重打擊兩段前衝 | REVIEW |
+| **INPUT-F-01 — NPC 與傳送門改為靠近按 F 互動** | 左鍵點 NPC／傳送門只移動；`F` 對角色身邊最近目標互動（NPC 64、傳送門 72 px，距離差 < 8 px NPC 優先），範圍外只提示不喝藥；只有焦點名牌顯示「[F] 動作」；右鍵不再互動 | REVIEW |
+| **PIXEL-SHARP-01 — 畫面清晰（整數倍率鏡頭與 2D 像素對齊）** | 鏡頭 zoom 依視窗算成整數倍率（1280×720 為 2 倍、1920×1080 為 3 倍），開啟 2D 對齊，鏡頭自帶整數單位平滑避免走動抖動；世界文字跟著實際 zoom 繪製 | 🔎 待審查 |
+| **INSTRUCTOR-ALPHA-01 — 六村教官去半透貼圖** | 六張教官貼圖換成負責人核准的硬邊版（alpha 只有 0／255），尺寸與腳底不變，倍率、名牌、互動範圍不動 | REVIEW |
 | **SMOOTH-001 — 角色移動與動畫流暢度** | 物理插值、加速／減速與點擊移動收速、八向切換緩衝、走路步伐不重播、按住滑鼠游標死區與統一 `teleport_to()`，`verify_movement_smoothness.gd` 19/19 與全套 13 支腳本通過（待實機手感驗收） | 🔍 審查中 |
 | **WILD-MON-01 — 通用怪物框架、11 種一般怪與 3 隻野外 BOSS** | 資料驅動的 `WildEnemy`／`WildBoss`、白藍黃變異、共用紅圈預警 `TelegraphOverlay`、震盪大地／狂暴威嚇／居合斬，先放進地下城（Lv.10 以上）試玩，`verify_wild_monsters.gd` 59/59 | 🔎 待審查（待實機試玩） |
 | **PR-18 — 中央主城「星環城」與 `M` 大地圖** | 以精修構圖製作可行走主城、六座城門雙向連通六村、倉庫管理員與補給商人、`WorldMapPanel` 標示主城／六村／18 張野外圖與玩家位置，`verify_world_map_and_hub.gd` 142/142 | 🔎 待審查（待負責人審視配置） |
@@ -58,6 +61,29 @@
 ---
 
 ## 詳細日誌紀錄
+
+### 2026-12-20（民國 115-12-20）— MOTION-1 審查修正與合併 #41～#44（`DEC-348`）
+- **目標**：修完 PR #39 審查的三項必修（落點保護、開介面中止躍擊、互相強引用），並合併 F 鍵互動、商人 v2、像素鏡頭、村莊導師。
+- **主要異動**：`skill_executor.gd`（`body_fits()`、`clamp_motion_velocity()`、每步重算）、`skill_motion.gd`（弱參照、dash 預算、最後一步鎖定、`reach_bonus_px()`）、`player.gd`（躍擊遇介面中止、滑牆落點退回、鏡頭跟隨旗標、震動取整）、`pixel_camera.gd`（`follow_tight`）、雙重打擊移除 `auto_range_px: 72`。
+- **驗證結果**：`verify_skill_motion` 133/133、`verify_motion_grip` 2496 姿勢 0 差異、劍士／忍者相關測試、`verify_f_key_interact` 43/43、`verify_pixel_sharp` 42/42、`verify_camera_portal_scale` 443/443，詳見 PROGRESS_LOG LOG-054。
+
+### 2026-12-19（民國 115-12-19）— INSTRUCTOR-ALPHA-01 六村教官去半透貼圖（`DEC-352`）
+- **目標**：把負責人核准的六張「村莊導師去半透修正版」換進遊戲，只換貼圖。
+- **主要異動**：`assets/villages/props/instructor_{druid,lancer,mage,mechanist,ninja,warrior}.png` 換成素材庫 `角色/NPC/村莊導師/村莊導師透明修正_2026-12-19/` 原檔（SHA-256 一致，舊圖可見像素 89～93% 為半透明，新圖 0%）；腳底下緣同為 y=54，未改對位與倍率。`tools/verify_asset_integration.gd` 新增教官硬邊與腳底檢查；新增試玩檔 `tools/play_instructor_alpha.cmd`／`.gd`。
+- **驗證結果**：`verify_asset_integration` 337/337（新增 18 項：六張 48×56、半透明像素 0、腳底下緣 y=54；換回舊德魯伊圖時該項失敗 1225 px）、`verify_camera_portal_scale` 443/443（六村教官高度、腳底、名牌、碰撞盒）、`verify_ux_and_six_jobs` 17/17（教官轉職）、`verify_onboarding_assets` 23/23、`verify_f_key_interact` 43/43、`verify_pixel_sharp` 42/42（合併 master 28ff1053 後），headless `--quit` 與 `--import` 無錯誤；六村實機截圖與舊圖對照在 `D:/dev/NewfoundExile/evidence/instructor_alpha/`。全套舊測試未跑。見 LOG-058。
+
+### 2026-12-19（民國 115-12-19）— MERCHANT-V2 商人統一重畫 v2 接入與商人同玩家身高（`DEC-351`）
+- **目標**：把負責人核准的 9 位新商人接進遊戲，並讓商人和玩家一樣高。
+- **主要異動**：新增 `assets/npc_merchants/merchant_v2_*.png`（9 張 64×72）；`scripts/pixel_art.gd` 商人貼圖鍵改指新圖並新增地下城、天空之城商人；`scripts/world.gd` 商人一律 1.0×、錨點 (32, 66) 對齊玩家腳底、名牌與點擊區同步，取消 1.32×／1.45×／1.47× 放大；六村攤棚組合不再使用；其他 NPC 不動。更新 `verify_camera_portal_scale`、`verify_asset_integration`；新增 `tools/play_merchant_v2.cmd`。
+- **驗證結果**：`verify_camera_portal_scale` 503/503、`verify_asset_integration` 319/319、`verify_onboarding` 163/163、`verify_world_map_and_hub` 143/143、`verify_safe_zones` 23/23，headless 載入無錯誤；9 個場景實機截圖在 `D:\dev\NewfoundExile\evidence\merchant_v2\`。詳見 PROGRESS_LOG LOG-057。
+### 2026-12-19（民國 115-12-19）— PIXEL-SHARP-01 畫面清晰：整數倍率鏡頭與 2D 像素對齊（`DEC-350`）
+- **目標**：修正進入遊戲畫面模糊（負責人拍板方案 A）：畫面實際倍率改為整數並開啟 2D 像素對齊，走動不抖。
+- **主要異動**：新增 `scripts/core/pixel_camera.gd`（zoom 依視窗算成整數倍率、改視窗或 F11 重算，鏡頭自帶整數單位平滑）；`project.godot` 開啟 2D 對齊；頭頂名稱、傷害數字、浮動文字、標籤底板與 F 鍵泡泡依實際 zoom 繪製，改視窗時既有的也重繪；新增 `verify_pixel_sharp.gd`、`capture_pixel_sharp.gd`、`play_pixel_sharp*.cmd`。
+- **驗證結果**：見 PROGRESS_LOG LOG-056。
+### 2026-12-19（民國 115-12-19）— INPUT-F-01 NPC 與傳送門改為靠近按 F 互動（`DEC-349`）
+- **目標**：依負責人拍板的方案 1，取消滑鼠點擊與右鍵互動，NPC、傳送門、祭壇、木門一律走近按 `F`。
+- **主要異動**：`scripts/world.gd`（最近目標搜尋、焦點名牌與泡泡、移除點擊範圍）、`scripts/player.gd`（移除點擊互動與自動走近、`F` 不再喝藥）、`scripts/core/input_config.gd`、`project.godot`、`data/config/world_config.json`、`scripts/core/game_config.gd`、`scripts/hud.gd`、`scripts/main.gd`；新增 `tools/verify_f_key_interact.gd`、`tools/play_f_key_interact.{cmd,gd}`；更新 6 支相關測試。
+- **驗證結果**：`verify_f_key_interact` 43/43、`verify_input_bindings` 55/55、`verify_onboarding` 164/164、`verify_ux_and_six_jobs` 17/17、`verify_world_map_and_hub` 176/176、`verify_wild_maps` 1536/1536、`verify_camera_portal_scale` 407/407，headless 載入無錯誤；截圖在 repo 外 `evidence/f_key_interact/`。全套舊測試未跑。詳見 PROGRESS_LOG LOG-055。
 
 ### 2026-12-18（民國 115-12-18）— MOTION-1 技能動作時間軸引擎（`DEC-348`）
 - **目標**：依負責人選定的方案 B，做出各職業共用的技能身體動作引擎（位移、騰空、壓縮、傾斜、換面向、鏡頭震動、殘影），先用劍士躍擊與忍者雙重打擊當樣本；技能數值、槍騎兵、HUD、存檔不動。

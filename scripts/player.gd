@@ -37,9 +37,7 @@ const BACKPACK_START := 8
 const MAX_LEVEL := 150
 const JOB_ADVANCE_LEVEL := 10
 const STAT_ALLOC_KEYS: Array[String] = ["attack", "defense", "max_hp", "hit", "evasion"]
-const NPC_CLICK_REACH := 128.0
 const HOTBAR_SLOTS := 8
-const REACH_PX := 82.0
 const JUMP_DURATION := 0.48
 const ATTACK_DURATION := 0.44
 const TOOL_SWING_DURATION := 0.36
@@ -209,9 +207,6 @@ var _shake_hz: float = 0.0
 var _move_target: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
 var _locked_target: WeakRef = null
-var _has_pending_interact: bool = false
-var _pending_interact_cell: Vector2i = Vector2i(-999, -999)
-var _pending_interact_pos: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
@@ -294,12 +289,8 @@ func _ready() -> void:
 	_light.texture = PixelArt.get_light_texture()
 
 	if not has_node("Camera2D"):
-		var cam := Camera2D.new()
+		var cam: Camera2D = (load("res://scripts/core/pixel_camera.gd") as GDScript).new()
 		cam.name = "Camera2D"
-		cam.zoom = Vector2(2.8, 2.8)
-		cam.position_smoothing_enabled = true
-		cam.position_smoothing_speed = 9.0
-		cam.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS # required by physics interpolation
 		add_child(cam)
 
 	reset_new_character()
@@ -777,7 +768,6 @@ func teleport_to(world_pos: Vector2) -> void:
 func clear_mouse_move_target() -> void:
 	_has_move_target = false
 	_locked_target = null
-	_has_pending_interact = false
 
 func command_move_to(world_pos: Vector2) -> void:
 	if _is_dead or ui_modal_open or transition_locked:
@@ -785,7 +775,6 @@ func command_move_to(world_pos: Vector2) -> void:
 	_move_target = world_pos
 	_has_move_target = true
 	_locked_target = null
-	_has_pending_interact = false
 
 func command_attack_target(enemy: Node2D) -> void:
 	if _is_dead or ui_modal_open or transition_locked:
@@ -794,7 +783,6 @@ func command_attack_target(enemy: Node2D) -> void:
 		return
 	_locked_target = weakref(enemy)
 	_has_move_target = false
-	_has_pending_interact = false
 
 func get_primary_attack_range() -> float:
 	var item_id := _get_displayed_weapon_id()
@@ -1266,7 +1254,8 @@ func _tick_camera_shake(delta: float) -> void:
 	if cam == null:
 		return
 	var t := (_shake_sec - _shake_left) * _shake_hz * TAU
-	cam.offset = Vector2(sin(t), cos(t * 1.37)) * _shake_amp * (_shake_left / _shake_sec)
+	# Whole world units, so the pixel camera's snapped scroll stays sharp (DEC-350).
+	cam.offset = (Vector2(sin(t), cos(t * 1.37)) * _shake_amp * (_shake_left / _shake_sec)).round()
 
 func grant_skill_invincible(sec: float) -> void:
 	if sec > 0.0 and is_finite(sec) and not _is_dead:
@@ -1409,9 +1398,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			var click_world: Vector2 = get_canvas_transform().affine_inverse() * event.position
-			if _try_click_npc(click_world):
-				get_viewport().set_input_as_handled()
-				return
 			auto_battle.notify_manual_input()
 			var clicked_enemy := find_clickable_enemy_at(click_world)
 			if clicked_enemy != null:
@@ -1420,10 +1406,6 @@ func _unhandled_input(event: InputEvent) -> void:
 					_do_primary_action(clicked_enemy.global_position)
 			else:
 				command_move_to(click_world)
-			get_viewport().set_input_as_handled()
-			return
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			_do_secondary_action()
 			get_viewport().set_input_as_handled()
 			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -1467,25 +1449,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			try_use_skill_slot("r")
 			get_viewport().set_input_as_handled()
 			return
-
-func _try_click_npc(click_world: Vector2) -> bool:
-	if world_ref == null or not world_ref.has_method("find_clickable_npc_at"):
-		return false
-	var hit: Dictionary = world_ref.find_clickable_npc_at(click_world)
-	if hit.is_empty():
-		return false
-	_await_world_release = true
-	if global_position.distance_to(hit.position) <= NPC_CLICK_REACH:
-		clear_mouse_move_target()
-		world_ref.try_interact_prop(hit.cell, self)
-	else:
-		_locked_target = null
-		_move_target = hit.position
-		_has_move_target = true
-		_has_pending_interact = true
-		_pending_interact_cell = hit.cell
-		_pending_interact_pos = hit.position
-	return true
 
 func select_slot(idx: int) -> void:
 	if skill_executor != null and skill_executor.is_combo_active() and idx != selected_slot:
@@ -2189,6 +2152,9 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if dashing and not skill_executor.body_fits(global_position):
 		global_position = before_step # sliding along a wall must not end on a cell with no floor
+	var cam := get_node_or_null("Camera2D")
+	if cam != null and "follow_tight" in cam: # a leap or dash carries the view along, no trailing
+		cam.set("follow_tight", dashing or (skill_executor != null and skill_executor.is_leaping()))
 	# Drop the velocity component pushing into walls so releasing input doesn't "unstick" with a lurch
 	if get_slide_collision_count() > 0:
 		for ci in range(get_slide_collision_count()):
@@ -2196,17 +2162,8 @@ func _physics_process(delta: float) -> void:
 			if _move_vel.dot(n) < 0.0:
 				_move_vel = _move_vel.slide(n)
 	_report_movement_actions(move_dir, get_position_delta())
-	if _has_pending_interact and world_ref != null and global_position.distance_to(_pending_interact_pos) <= NPC_CLICK_REACH - 8.0:
-		var interact_cell := _pending_interact_cell
-		clear_mouse_move_target()
-		velocity = Vector2.ZERO
-		_move_vel = Vector2.ZERO
-		world_ref.try_interact_prop(interact_cell, self)
-		return
-
 	if _has_move_target and not Input.is_action_pressed("primary_action") and get_position_delta().length() < 0.25:
 		_has_move_target = false
-		_has_pending_interact = false
 
 	if world_ref:
 		var cur_cell: Vector2i = world_ref.world_to_tile(global_position)
@@ -2313,15 +2270,6 @@ func _respawn_at_core() -> void:
 	_refresh_held_tool()
 	_refresh_offhand_sprite()
 	status_message.emit("你在冒險途中倒下了，已回到此區域的入口！")
-
-func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
-	var diff := mouse_pos - global_position
-	if diff.length() > REACH_PX:
-		diff = diff.normalized() * REACH_PX
-	var clamped_world := global_position + diff
-	if world_ref:
-		return world_ref.world_to_tile(clamped_world)
-	return Vector2i.ZERO
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
 	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
@@ -2714,35 +2662,11 @@ func _spawn_whirlwind_vfx() -> void:
 		tw.tween_property(arc, "modulate:a", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.chain().tween_callback(arc.queue_free)
 
+## DEC-349: the interact key uses the closest target around the player, never the mouse position.
 func _do_secondary_action() -> void:
 	if ui_modal_open or transition_locked or world_ref == null:
 		return
-	var mouse_pos := get_global_mouse_position()
-	var cell := _get_target_cell(mouse_pos)
-
-	if world_ref.has_method("try_interact_prop"):
-		if world_ref.try_interact_prop(cell, self):
-			return
-		var pcell: Vector2i = world_ref.world_to_tile(global_position)
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				var nc := pcell + Vector2i(dx, dy)
-				if world_ref.try_interact_prop(nc, self):
-					return
-
-	if world_ref.has_method("is_near_core") and world_ref.is_near_core(global_position):
-		if Vector2(cell - world_ref.CORE_TILE).length() <= 2.4:
-			world_ref.interact_core(self)
-			return
-
-	var item_id := get_selected_item_id()
-	if item_id == "":
-		return
-	var info := ItemDB.get_item(item_id)
-	var cat: String = str(info.get("category", ""))
-	if cat == "consumable":
-		use_slot_item(selected_slot)
-		return
+	world_ref.interact_nearest(self)
 
 func record_combat_hit(enemy: Node) -> void:
 	last_combat_target = weakref(enemy)

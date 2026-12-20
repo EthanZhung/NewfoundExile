@@ -105,6 +105,7 @@ func _run() -> void:
 	await _test_obstacle_changes()
 	await _test_dash_budget()
 	await _test_ui_leap()
+	await _test_camera_follow()
 	await _switch("sky_city")
 	player.set_physics_process(false)
 	await _test_sky_bridge()
@@ -611,6 +612,39 @@ func _test_ui_leap() -> void:
 		await _step(0.1)
 		_check((d.get("hits") as Array).is_empty(), "%s: the dropped leap never lands later" % flag)
 		d.free()
+
+## The pixel camera (DEC-350) is carried along by a leap or a dash instead of trailing behind it, so
+## the landing snap of teleport_to() does not pop the view; the landing shake stays on whole units.
+func _test_camera_follow() -> void:
+	var cam := player.get_node("Camera2D") as Camera2D
+	for case: String in ["leap", "dash"]:
+		_setup("warrior")
+		var spot := _open_spot(170.0)
+		player.call("teleport_to", spot)
+		await _step(0.05)
+		var d: Node2D = null
+		if case == "leap":
+			d = _dummy(spot + Vector2(150, 0))
+			player.skill_aim_override = d.global_position
+			_check(bool(player.call("try_cast_engine_slot", "e")), "camera: 躍擊 casts")
+		else:
+			player.skill_executor.motion.start(_motion_skill({"move": "lock", "tracks": [{"on": "cast", "type": "dash", "dist_px": 90.0, "dur": 0.15}]}), EAST)
+		var max_lag := 0.0
+		var whole_shake := true
+		var shook := false
+		var t := 0.0
+		while t < 0.8:
+			await _step(DT)
+			t += DT
+			max_lag = maxf(max_lag, (cam.get("_lag") as Vector2).length())
+			whole_shake = whole_shake and cam.offset == cam.offset.round()
+			shook = shook or cam.offset != Vector2.ZERO
+		_check(player.global_position.x - spot.x > 80.0, "camera %s: the body moved (%.1f px)" % [case, player.global_position.x - spot.x])
+		_check(max_lag < 1.0, "camera %s: the view moves with the body, no trailing to pop at the end (lag up to %.2f px)" % [case, max_lag])
+		_check(whole_shake and (shook or case == "dash"), "camera %s: the shake offset stays on whole world units" % case)
+		_check(not bool(cam.get("follow_tight")), "camera %s: trailing is back on after the move" % case)
+		if d != null:
+			d.free()
 
 ## Diagonal 雙重打擊: the exact steps along the 45 degree line.
 func _test_diagonal_double() -> void:
