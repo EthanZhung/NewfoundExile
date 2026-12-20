@@ -176,7 +176,7 @@ func _test_caster_rules() -> void:
 	var thrusts := SkillData.get_skill("SK-LAN-04")
 	c.commit_cast(thrusts)
 	_check(c.is_pending("SK-LAN-04") and c.get_cooldown_remaining("SK-LAN-04") == 0.0, "on_release skill waits for release before cooling down")
-	_check(c.resolve_pending(thrusts, "release") and is_equal_approx(c.get_cooldown_total("SK-LAN-04"), 6.0), "release starts the 6 s cooldown")
+	_check(c.resolve_pending(thrusts, "release") and is_equal_approx(c.get_cooldown_total("SK-LAN-04"), 4.0), "release starts the 4 s cooldown")
 	_check(not c.resolve_pending(thrusts, "release"), "a second release never restarts the cooldown")
 	# on_all_summons_dead
 	var bots := SkillData.get_skill("SK-MEC-03")
@@ -469,27 +469,24 @@ func _test_lancer() -> void:
 
 	await _setup_job("lancer")
 	var line := _dummy(_dir * 90.0)
-	player.skill_hold_override = true
-	_check(_cast("r", _dir * 90.0), "SK-LAN-04 槍連擊 starts while held")
+	_check(_cast("r", _dir * 90.0), "SK-LAN-04 槍連擊 starts on one press")
 	await _wait(0.95)
 	var n := _events(line).size()
-	_check(n >= 5 and n <= 7, "槍連擊 stabs every 0.18 s while held (%d in ~0.95 s)" % n)
+	_check(n >= 5 and n <= 7, "槍連擊 stabs every 0.18 s with no key held (%d in ~0.95 s)" % n)
 	_check(player.skill_caster.get_state("SK-LAN-04") == "channeling" and _cd("SK-LAN-04") == 0.0, "no cooldown while channeling")
-	player.skill_hold_override = false
+	_check(bool(player.call("try_use_skill_slot", "r")), "a second R press is taken")
 	await _frames(2)
-	_check(player.skill_caster.get_state("SK-LAN-04") == "cooldown" and is_equal_approx(_cd_total("SK-LAN-04"), 6.0), "releasing the key stops 槍連擊 and starts the 6 s cooldown")
+	_check(player.skill_caster.get_state("SK-LAN-04") == "cooldown" and is_equal_approx(_cd_total("SK-LAN-04"), 4.0), "the second press stops 槍連擊 and starts the 4 s cooldown")
 	var after := _events(line).size()
 	await _wait(0.4)
-	_check(_events(line).size() == after, "no stabs after release")
+	_check(_events(line).size() == after, "no stabs after the second press")
 	await _setup_job("lancer")
 	line = _dummy(_dir * 90.0)
-	player.skill_hold_override = true
 	Engine.time_scale = 4.0
 	_cast("r", _dir * 90.0)
 	await _wait(5.6)
 	Engine.time_scale = 1.0
-	player.skill_hold_override = false
-	_check(not bool(player.skill_executor.is_channeling()) and _cd("SK-LAN-04") > 0.0, "槍連擊 stops by itself after 5 s of holding")
+	_check(not bool(player.skill_executor.is_channeling()) and _cd("SK-LAN-04") > 0.0, "槍連擊 left on stops by itself after 5 s")
 	_check(_events(line).size() >= 26 and _events(line).size() <= 30, "槍連擊 capped at ~28 stabs (%d)" % _events(line).size())
 
 # -------------------------------------------------------------------------------------------
@@ -685,6 +682,7 @@ func _test_q_skills() -> void:
 	var l_side := _dummy(_dir * 80.0 + _perp * 70.0)
 	var l_back := _dummy(-_dir * 60.0)
 	_check(_cast("q", _dir * 120.0), "SK-LAN-01 突刺 casts")
+	await _wait(0.15) # the thrust lands 120 ms into the motion (DEC-347)
 	_check(_events(l_near).size() == 1 and _events(l_tip).size() == 1 and _events(l_side).is_empty() and _events(l_back).is_empty(),
 		"突刺 pierces every enemy on the 130 px line only (near %d, tip %d, side %d, back %d)" % [_events(l_near).size(), _events(l_tip).size(), _events(l_side).size(), _events(l_back).size()])
 	_check(is_equal_approx(_cd_total("SK-LAN-01"), 2.5), "突刺 cooldown 2.5 s")
@@ -891,13 +889,11 @@ func _test_slime_status_integration() -> void:
 func _test_interrupts_and_scene_change() -> void:
 	await _setup_job("lancer")
 	var d := _dummy(_dir * 90.0)
-	player.skill_hold_override = true
 	_cast("r", _dir * 90.0)
 	await _wait(0.3)
 	player.call("_apply_hp_loss", 999999, Vector2.ZERO, null)
 	await _frames(2)
 	_check(not bool(player.skill_executor.is_channeling()) and _cd("SK-LAN-04") > 0.0, "death stops 槍連擊 and starts its cooldown")
-	player.skill_hold_override = false
 	player.call("_respawn_at_core")
 	await _frames(2)
 	d.free()

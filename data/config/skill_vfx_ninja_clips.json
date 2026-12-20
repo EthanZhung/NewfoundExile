@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_by": "tools/import_ninja_skill_vfx.py",
+ "generated_by": "tools/import_skill_polish_vfx.py ninja",
  "source": "技能/戰鬥特效/忍者/<SK-NIN-0N>/美化版_2026-12-16",
  "clips": {
   "SK-NIN-01": {

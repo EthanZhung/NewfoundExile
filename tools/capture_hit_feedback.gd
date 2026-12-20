@@ -6,7 +6,7 @@ extends SceneTree
 ##   godot --path . --fixed-fps 30 --script res://tools/capture_hit_feedback.gd -- --out=C:/tmp/hit
 ## Options: --job=warrior --gender=male --scene=<id> --monster=<id> --boss --count=1 --crit
 ##          --slimes --pin (no knockback) --hp=<low: they die> --frames=32 --reduced --zoom=1.0 --perf
-##          --cast=<q|w|e|r> (a skill instead of the basic attack) --hold=<sec the key stays down> --fps=<same as --fixed-fps>
+##          --cast=<q|w|e|r> (a skill instead of the basic attack) --hold=<sec until the key is pressed again> --fps=<same as --fixed-fps>
 ##          --face=<s|se|e|...> --ring (monsters all around) --wide (the whole screen) --bare (no monsters)
 ## --perf with --cast: real frame times for `hold` seconds, without pictures (leave out --fixed-fps).
 
@@ -93,13 +93,14 @@ func _run() -> void:
 		pass
 	elif opt.has("cast"):
 		player.skill_aim_override = player.global_position + player.call("_facing_vector") * 60.0
-		player.skill_hold_override = true
 		player.call("try_use_skill_slot", opt["cast"])
 	else:
 		player.call("command_attack_target", monsters[count / 2])
+	var pressed_again := false
 	for f in range(int(opt["frames"])):
-		if opt.has("cast") and f / float(opt["fps"]) >= hold:
-			player.skill_hold_override = false
+		if opt.has("cast") and not pressed_again and f / float(opt["fps"]) >= hold:
+			pressed_again = true
+			_press_again(player, opt["cast"])
 		if opt.has("pin"):
 			for m: Variant in monsters:
 				if is_instance_valid(m):
@@ -144,7 +145,6 @@ func _frames(n: int) -> void:
 func _cast_perf(player: Node, hold: float) -> void:
 	for round: String in ["standing", "skill"]:
 		if round == "skill":
-			player.set("skill_hold_override", true)
 			player.call("try_use_skill_slot", opt["cast"])
 		var times: Array[float] = []
 		var lines := 0
@@ -160,7 +160,7 @@ func _cast_perf(player: Node, hold: float) -> void:
 		times.sort()
 		print("PERF %s: %d frames, median %.1f ms, 99%% under %.1f ms, slowest %.1f ms, over 25 ms: %d, most numbers %d" % [round, times.size(),
 			times[times.size() / 2], times[int(times.size() * 0.99)], times[-1], times.filter(func(t: float) -> bool: return t > 25.0).size(), lines])
-	player.set("skill_hold_override", false)
+	_press_again(player, opt["cast"])
 
 ## Cost of one step in which every monster is hit, and wall time per frame before and after it.
 func _perf(player: Node, monsters: Array[Node2D]) -> void:
@@ -183,3 +183,8 @@ func _frame_times() -> String:
 		sum += ms
 		worst = maxf(worst, ms)
 	return "average %.1f ms, slowest %.1f ms" % [sum / 12.0, worst]
+
+## A second press of `slot` stops its toggled skill (lancer R, warrior W) if it is still running.
+func _press_again(player: Node, slot: String) -> void:
+	if str((player.get("skill_executor") as Object).call("get_channel_slot")) == slot.to_upper():
+		player.call("try_use_skill_slot", slot)

@@ -221,10 +221,20 @@ python tools/import_armed_sets.py "角色/職業角色/忍者/動作/分身斬" 
 python tools/import_armed_sets.py "角色/職業角色/忍者/動作/閃現打擊" ninja dagger --clip blink --dirs e,w,n,s --durations blink=4,4,4,5,3.5,3.5
 ```
 
-忍者四招美化特效（DEC-346）來自 `技能/戰鬥特效/忍者/<SK-NIN-0N_名稱>/美化版_2026-12-16/`（後景／後景_v2、殘影、命中），每方向各一張圖，不旋轉。`tools/import_ninja_skill_vfx.py` 把 384×384（命中 144×144）縮為人物 110×99 的比例（×110/160），打包成 `assets/vfx/skills/sk_nin_0N_{back,flight,ghost_<性別>,hit}_<方向>.png` 與 `data/config/skill_vfx_ninja_clips.json`（產生檔，勿手改）。`連鎖手里劍` 動作與既有 `手里劍投擲` 東西南北逐格相同，不重新匯入。
+忍者四招美化特效（DEC-346）來自 `技能/戰鬥特效/忍者/<SK-NIN-0N_名稱>/美化版_2026-12-16/`（後景／後景_v2、殘影、命中），每方向各一張圖，不旋轉。`tools/import_skill_polish_vfx.py ninja` 把 384×384（命中 144×144）縮為人物 110×99 的比例（×110/160），打包成 `assets/vfx/skills/sk_nin_0N_{back,flight,ghost_<性別>,hit}_<方向>.png` 與 `data/config/skill_vfx_ninja_clips.json`（產生檔，勿手改）。`連鎖手里劍` 動作與既有 `手里劍投擲` 東西南北逐格相同，不重新匯入。
 
 ```powershell
-python tools/import_ninja_skill_vfx.py
+python tools/import_skill_polish_vfx.py ninja
+```
+
+槍騎兵四招美化版（DEC-347）：動作來自 `角色/職業角色/槍騎兵/動作/<突刺|霸王槍|龍捲風|槍連擊>/<男|女>/<方向>/`，各 6 格、只有東西南北；特效來自 `技能/戰鬥特效/槍騎兵/<SK-LAN-0N_名稱>/美化版_2026-12-16/`（後景、殘影、命中），縮放與忍者相同。`SK-LAN-03` 的後景是綠色風柱，跟著龍捲風而不是人物。逐格時間依 `素材盤點/槍騎兵四技美化_2026-12-16_重製01/交付規格_2026-12-16.md`（GIF 不用於量時間），原稿不匯入。
+
+```powershell
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/突刺" lancer spear --clip pierce --dirs e,w,n,s --durations pierce=4,4,4,6,6,6
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/霸王槍" lancer spear --clip overlord --dirs e,w,n,s --durations overlord=10,15,75,8,6,6
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風" lancer spear --clip tornado --dirs e,w,n,s --durations tornado=5,5,18,4,4,4
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/槍連擊" lancer spear --clip rush --dirs e,w,n,s --durations rush=2,2,2,4,4,4
+python tools/import_skill_polish_vfx.py lancer
 ```
 
 持續旋轉的動作（每方向的蓄勢、收劍，加共用的一圈）以 `--whirl` 匯入，震地以 `--slam` 匯入：

@@ -903,6 +903,8 @@ func try_cast_engine_slot(slot_id: String, automatic := false) -> bool:
 	var slot := slot_id.to_upper()
 	if slot == "W" and skill_executor.is_spinning():
 		return not automatic and skill_executor.request_spin_stop()
+	if not automatic and skill_executor.request_channel_stop(slot):
+		return true
 	var sid := get_engine_skill_id(slot)
 	if sid.is_empty():
 		var tier := SkillDataScript.get_slot_tier(slot)
@@ -997,23 +999,13 @@ func apply_enemy_slow(ratio: float, sec: float) -> void:
 	enemy_slow_timer = sec
 	_float_message("緩速", Color("#c084fc"), 15)
 
-## A window without focus gets no key release, so a held skill would never stop. Auto-battle holds by
-## itself and goes on.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if skill_executor != null and not skill_hold_override:
-			skill_executor.release_channel()
-
 ## Scene change (called by main before the new map loads): stop multi-frame skills, dismiss summons.
 func on_scene_changing() -> void:
 	auto_battle.on_scene_changing()
 	enemy_slow_timer = 0.0
 	if skill_executor != null:
 		skill_executor.interrupt("scene_change")
-	_swing_timer = 0.0
-	_swing_uses_body_attack = false
-	_swing_arc_spawned = false
-	_end_skill_swing()
+	stop_skill_swing()
 
 func deal_skill_tick_damage(enemy: Node, mult: float, _kind: String = "", _skill_id: String = "") -> void:
 	if skill_executor != null and enemy is Node2D:
@@ -1185,6 +1177,13 @@ func _skill_clip_frame_at(anim: String, t: float) -> int:
 ## True from the start of a wind-up skill, timed spin or melee basic attack to the end of its swing.
 func is_skill_swinging() -> bool:
 	return (skill_executor != null and skill_executor.is_spinning()) or _skill_swing_hit >= 0.0 and _swing_timer > 0.0
+
+## Ends the body swing of a skill now (a charge or hold stopped before its motion finished).
+func stop_skill_swing() -> void:
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	_end_skill_swing()
 
 func _end_skill_swing() -> void:
 	if _skill_swing_hit >= 0.0:

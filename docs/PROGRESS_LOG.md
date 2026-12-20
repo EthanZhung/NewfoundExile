@@ -1020,6 +1020,56 @@ Git commit 或差異位置（如有）：
 - 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_skills_polish.cmd`；新姿勢髮型衣飾細微差異的連播觀感、特效疊在怪物上的層次與實機手感留待負責人試玩；非匕首武器的忍者只播舊特效（未截圖）。
 
+## 紀錄 LOG-053｜2026-12-18｜槍騎兵四招美化版接入（`WP-012`、`DEC-347`）
+
+- 任務 ID：`WP-012`（新增 → `REVIEW`），依賴 `WP-011`。
+- 修改前狀況：槍騎兵四招只用長槍突刺的攻擊格與舊特效；`Q`、`R` 傷害在按下當下結算，看不到出槍的命中格。
+- 實作摘要：
+  - 素材（正式路徑，SHA-256 與盤點稿一致）：動作 `角色/職業角色/槍騎兵/動作/{突刺,霸王槍,龍捲風,槍連擊}` 以 `import_armed_sets.py --clip pierce|overlord|tornado|rush --dirs e,w,n,s` 匯入 `assets/characters/v2/lancer/{male,female}_spear_<clip>/`（192 張 110×99）；特效 `技能/戰鬥特效/槍騎兵/<SK-LAN-0N>/美化版_2026-12-16/{後景,殘影,命中}` 以 `tools/import_skill_polish_vfx.py lancer` 打包成 52 張圖集與 `data/config/skill_vfx_lancer_clips.json`。突刺動作與既有長槍突刺逐格相同，仍匯入為獨立 `pierce`，讓非長槍武器能整套退回。
+  - 共用：`tools/import_ninja_skill_vfx.py` 改名為 `tools/import_skill_polish_vfx.py <ninja|lancer>`（忍者輸出圖檔不變，只改 JSON 的 `generated_by`）；`SkillVfx` 改讀 `POLISH_CLIPS_PATHS`（忍者、槍騎兵各一檔）；`has_polish()`、`play_body_art()`、`_play_clip_art()` 沿用忍者版，`_play_hit_art()` 改收腳底座標。
+  - `scripts/skills/skill_executor.gd`：`Q` 改走 `_begin_combo`，120 ms 貫穿；`W` 集氣時後景與殘影跟著身體，1000 ms 命中時後景移到目標胸口並播命中光點，中斷時連同動作一起停；`E` 100 ms 生成龍捲風，綠色風柱跟著龍捲風循環到最後一擊，每一擊每名敵人各一個命中光點；`R` 每輪開頭播動作、速度線與殘影，60 ms 刺擊，放開即停。新的 `_body_clock` 讓動作在命中後照自己的時鐘播完；`_strike_line()` 讓 `Q`／`R` 對線上每名命中敵人各播一個光點、後景只移到最近一名。
+  - `scripts/player.gd`：新增 `stop_skill_swing()`（換場景原本的四行改呼叫它）。
+  - `data/config/skills_config.json`：`SK-LAN-01`～`04` 加 `body_clip*`、`hit_times_sec`（Q 0.12、E 0.1、R 0.06）、`recover_sec`（Q 0.12、E 0.1）；`weapon_hold_styles.json` 長槍組登記四組動作；`skill_vfx.json` 四招加 `back`／`ghost`／`hit`。
+  - 測試：新增 `tools/verify_lancer_skills_polish.gd`（登記於 `run_all_checks.ps1`）；`verify_skill_vfx` 槍騎兵圖集另列 28 MB 預算（忍者 14 MB、其他 32 MB 不變）；`verify_engine_skills` 的突刺檢查改為等 150 ms 再看；`verify_warrior_strikes` 的專用動作清單加入四招槍騎兵。
+  - 新增 `tools/capture_lancer_skills_polish.gd`、`tools/play_lancer.gd`、`tools/play_lancer_skills_polish.cmd`。
+- 驗證結果（Windows 本機、Godot 4.7.2）：
+  - `verify_lancer_skills_polish.gd`：**104 checks, 0 failures**（審查修正後 110/110）——四招逐格時間與總長、命中時間（Q 120、W 1000、E 600 起每 500 ms 共 20 次、R 60/240/420 ms）、男女 4 向動作載入、110×99、腳底與走路圖差 ≤1 px、斜向映射、Q／W／R 斜向（含 45°、72 px）光點與後景在敵人身上、揮空不播光點、W 集氣中斷、R 放開即停；退回逐案各一個檢查（拿劍、缺後景／殘影／命中／該方向動作、施放後補回圖層仍維持舊版；無關方向缺圖仍是新版，R 需四向）；多目標（Q 兩名敵人、E 東與南兩名，各兩種順序）；龍捲風期間換武器、死亡、換場景不殘留。
+  - `verify_engine_skills` 210/210、`verify_skill_vfx` 19/19、`verify_ninja_skills_polish` 31/31、`verify_ninja_skills` 26/26、`verify_ninja_double_strike` 18/18、`verify_loot_and_auto` 68/68、`verify_warrior_strikes` 181/181。
+  - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：無腳本錯誤。
+  - 實機截圖（Forward+，`capture_lancer_skills_polish.gd`）：男女 × `Q` 東命中、`Q` 斜 45° 72 px、`Q` 貫穿兩隻、`W` 集氣滿命中、`E` 風柱首擊、`R` 北向刺擊，存於 `tools/evidence/lancer_skills_polish/`（`sheet.png` 為總表）。
+- 回歸與存檔：存檔格式、技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。時點對齊：`Q` 傷害從施放當下改到 120 ms，`E` 龍捲風晚 100 ms 生成（最後一擊在 10.1 秒），`R` 每輪刺擊晚 60 ms（5 秒上限內仍是 28 次；按下不到 60 ms 就放開則不刺）。`Q` 施放後 120 ms、`E` 施放後 100 ms 內不能接別的動作。
+- PR #40 審查修正（2026-12-18）：①`E` 玩家死亡時（不必換場景）立即停止自己生成的龍捲風、風柱與舊版循環圖，之後不再追敵、傷害或播光點；換武器仍保留同一柱與原本判斷。②`R` 每輪的身體動作與速度線、殘影都從該輪實際已過的時間起播（含步長溢出的餘數），1/60 秒步長下每一刺都落在第 4 格；放開即停。③`Q` 120 ms 命中改用按下時的攻擊快照。新增測試：死亡後跨過下一個 500 ms 無新傷害與光點（新舊兩版）、60 Hz 連續 6 輪與中途放開、`Q` 攻擊快照；`verify_lancer_skills_polish.gd` 110/110（舊 head 上這 5 項皆失敗）。
+- 待負責人決定（未改）：`R` 按不到 60 ms 就放開時一刺都沒有，仍進 6 秒冷卻；`Q`、`E` 新增的 120、100 ms 動作鎖與這段期間可被打斷的時間窗。
+- 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_lancer_skills_polish.cmd`（`play_lancer.gd` 以 `--shot` 自動截圖啟動過）；新格盔甲與身形和舊格略有差異的連播觀感、冠形金光圖集較大（27 MB 貼圖記憶體）與實機手感待負責人試玩；人物位移與招式動作特性（突進、騰空等）不在本次範圍。
+
+### LOG-053 補充｜2026-12-20｜合併 master（#41～#44）與重測（PR #40）
+- 合併 `origin/master` 7da37c4f：衝突只在四份紀錄檔，兩邊都保留，`DEC-347` 排在 346 與 349 之間、`LOG-053` 排在 052 與 055 之間；程式、場景、資料自動合併。對 master 的程式差異仍只有槍騎兵相關（`skill_executor.gd`、`skill_vfx.gd`、`player.gd` 的 `stop_skill_swing()`），沒有帶回點擊互動、寫死 2.8 倍率、舊商人或舊教官圖。
+- 鏡頭倍率：槍騎兵特效、殘影與命中光點都是世界座標的貼圖，跟著鏡頭一起縮放；沒有新增螢幕文字或寫死倍率，不需接 `PixelCamera.sharpen_control`／`pixel_zoom_text`。
+- 測試：`verify_lancer_skills_polish.gd` 110/110（分 `--part=1` 74 項、`--part=2` 55 項，共用的 19 項兩段都跑）、`verify_engine_skills`、`verify_skill_vfx`、`verify_warrior_strikes`、`verify_ninja_skills_polish`、`verify_ninja_skills`、`verify_f_key_interact`、`verify_pixel_sharp`、`verify_camera_portal_scale` 皆通過（`run_all_checks.ps1 -Only`），headless `--quit` 無腳本錯誤。這台電腦同時有其他副本在跑 Godot，整支槍騎兵測試超過 300 秒上限（到 101/110 都通過時被截斷），所以新增可選的 `-- --part=1|2` 分兩段跑；不帶參數時行為不變。
+- 截圖：合併後重拍男女 × 六個時刻，存於 repo 外 `D:/dev/NewfoundExile/evidence/lancer_skills_polish/`（`sheet.png` 為總表）。
+- 手感待負責人確認（未改）：`Q` 出招 120 ms 後命中、`E` 100 ms 後生成龍捲風、`R` 每輪 60 ms 刺擊；`R` 按不到 60 ms 就放開時沒有刺擊，仍進 6 秒冷卻。
+- 尚未驗證：全套舊測試；實際雙擊 `tools/play_lancer_skills_polish.cmd` 試玩。
+
+### LOG-053 補充｜2026-12-20｜`R` 槍連擊改切換式（PR #40，`DEC-347` ⑧）
+- 負責人試玩後改規格：按一下 `R` 開始一輪接一輪刺擊（不用按住），施放中再按一下停止，停止後才進 6 秒冷卻；第一刺（60 ms）前再按，仍等第一刺落下才停，所以按下至少刺一次；死亡、換場景、開介面（含換裝備）照樣立即停止，不殘留特效或傷害；視窗失焦不再視為放開。原本「按不到 60 ms 放開沒有刺擊仍進冷卻」的情況已不存在。
+- 實作：`skill_executor.gd` 的 `_cast_channel()` 記下 `automatic`，新增 `request_channel_stop(slot)`；`physics_tick()` 手動施放不看按鍵、只看再按的要求，且至少刺一次才停；`release_channel()`（視窗失焦）只對戰士按住旋轉有效。`player.gd` 的 `try_cast_engine_slot(slot, automatic := false)` 先把再按交給 `request_channel_stop()`；`auto_battle_controller.gd` 以 `automatic` 施放，按住／放開不變。簽名與 master #46（戰士旋風斬切換）相同。
+- 資源：技能沒有 MP 消耗；沿用 `max_channel_sec` 5 秒上限自動停止並進冷卻，不另加規則。
+- 測試：`verify_lancer_skills_polish.gd` `--part=1` 90/90、`--part=2` 55/55（新增男女各 9 項＋2 項：開著不按鍵連刺、再按停止並進冷卻、冷卻中再按不重開、0／20 ms 再按仍刺一次、5 秒上限、自動戰鬥按住／放開、死亡／換場景／開介面立即停止且無殘留；既有 `R` 測試改用再按停止），`verify_engine_skills` 211/211、`verify_loot_and_auto` 68/68，headless `--quit` 無腳本錯誤。
+- 截圖（實際開遊戲，repo 外，未提交）：`D:/dev/NewfoundExile/evidence/lancer-r-toggle/`（開啟 0.3 s、1.3 s 不按鍵仍在刺、再按後停止並冷卻、冷卻中再按無效）。
+- 尚未驗證：負責人實際試玩手感；全套舊測試；`capture_hit_feedback.gd`／`capture_skill_vfx.gd` 仍以按住方式驅動 `R`，槍騎兵那列會刺到 5 秒上限（僅截圖工具）。
+
+### LOG-053 補充｜2026-12-20｜合併 master（含 #39 動作時間軸 7476a527）、`R` 冷卻 4 秒（PR #40，`DEC-347` ⑨）
+- 合併 `origin/master` 7476a527（#39 `MOTION-1`、#45～#47）。程式衝突與取捨：
+  - `skill_executor.gd`：保留 #39 的 `physics_tick()` → `_tick_skills()` ＋ `motion.tick()`，`_step_delta` 移到 `_tick_skills()` 開頭；槍連擊保留每輪 60 ms 刺擊的迴圈，`motion.emit("stab")` 改在每次實際刺擊後發（施放當下不再發，因為第一刺在 60 ms），刺擊造成換場景時不發。槍騎兵沒有 `mechanics.motion`，這些事件對它不產生動作，行為不變。
+  - 身體圖層：`_play_clip_layers()`／`_play_ghost()` 改照 #39 跟著身體圖（`BodyRoot` 底下的 `_sprite`），所以 `Q`／`W`／`R` 後景與殘影、`E` 殘影會隨身體抬起、傾斜；`E` 風柱跟著龍捲風本體，不掛身體。
+  - `player.gd`：`try_cast_engine_slot()` 先處理 #46 的戰士 `W` 再按停止，再處理槍騎兵 `R` 再按停止。`release_channel()` 與 `_notification()` 失焦放開已無作用（`R`、`W` 都是切換式，自動戰鬥按住時本來就不放開），一併移除。
+  - `auto_battle_controller.gd`：取 master 的 `not is_spinning()` 條件。
+  - 四份紀錄檔兩邊都保留，依編號排列（`DEC-347` 在 348 前、`LOG-053` 在 054 前、`WP-012` 在 `MOTION-1` 前）。
+- `R` 冷卻 6 → 4 秒（停止後開始計）；前搖不改。
+- `capture_hit_feedback.gd`、`capture_skill_vfx.gd` 不再用按住，改為到時間再按一次同鍵停止（`--hold` 改為「幾秒後再按一次」）。
+- 測試（headless，各 ≤300 秒）：`verify_lancer_skills_polish` `--part=1` 90/90、`--part=2` 57/57（新增：身體抬高 10 px 時 `R` 後景與殘影、`E` 殘影仍貼著身體圖），`verify_engine_skills` 212/212，`verify_loot_and_auto` 68/68，`verify_skill_motion` 133/133，`verify_motion_grip` 2496 姿勢 0 差異，`verify_warrior_whirlwind` 207/207，headless `--quit` 無腳本錯誤。
+- 尚未驗證：負責人實際試玩、全套舊測試；`capture_*` 工具本次未重拍。
+
 ## 紀錄 LOG-054｜2026-12-18｜技能動作時間軸引擎（`MOTION-1`、`DEC-348`）
 
 - 任務 ID：`MOTION-1`（新增 → `REVIEW`），依賴 `WP-011`。方案文件：`motion-traits-2026-12-18.md`（方案 B，第 2、4、6、7、10、12 節）。
