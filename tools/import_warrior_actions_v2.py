@@ -23,7 +23,7 @@ import math
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from art_paths import art_dir  # noqa: E402
@@ -40,22 +40,24 @@ DEFAULT_SRC = "角色/職業角色/劍士/動作/劍士動作修正版_v2"
 DIRS4 = (("e", "E_東"), ("w", "W_西"), ("n", "N_北"), ("s", "S_南"))
 WHIRL_DIRS8 = (
     ("s", 0),
-    ("se", 1),
-    ("e", 3),
-    ("ne", 4),
+    ("sw", 1),
+    ("w", 3),
+    ("nw", 4),
     ("n", 6),
-    ("nw", 7),
-    ("w", 9),
-    ("sw", 10),
+    ("ne", 7),
+    ("e", 9),
+    ("se", 10),
 )
 
 VFX_W = OUT_W      # 110 (1:1 pixel density with body sprite)
 VFX_H = OUT_H      # 99
+GOLD_W = OUT_W * 2 # 220 (2x crisp golden blade arc layered inside outer whirlwind ring)
+GOLD_H = OUT_H * 2 # 198
 HIT_SIZE = 200     # 400x400 -> 200x200
 HIT_FRAME_MS = 30
 
-# Q sweep: 6 unique poses mapped onto the 420 ms shared clock (hit at 170 ms on pose 3, held 90 ms).
-SWEEP_POSE_MS = (70, 50, 50, 90, 90, 70)
+# Q sweep: 6 unique poses mapped onto the 800 ms shared clock (visible draw-sword windup, hit at 360 ms on pose 3).
+SWEEP_POSE_MS = (130, 130, 100, 160, 150, 130)
 SWEEP_POSE_COUNTS = (6, 3, 3, 5, 8, 8)  # sums to 33
 
 # Basic attack 3 stages slicing the 51 frames (1-based: 1-12, 13-20, 21-51).
@@ -202,7 +204,7 @@ def import_whirl_body(src: Path) -> None:
         dst_dir.mkdir(parents=True, exist_ok=True)
         bdir = src / gender_cn / "W_金色旋風斬_24幀" / "S_南" / "body"
         scaled12 = [
-            resize_clean(_load_master(bdir / f"{i + 1:02d}.png", (640, 576)), OUT_W, OUT_H)
+            resize_clean(ImageOps.mirror(_load_master(bdir / f"{i + 1:02d}.png", (640, 576))), OUT_W, OUT_H)
             for i in range(12)
         ]
         entries: list[tuple[str, Image.Image]] = []
@@ -255,13 +257,15 @@ def import_warrior_vfx(src: Path) -> None:
             "starts_ms": sweep_starts,
         }
 
-    # 3) W whirlwind 24-frame golden VFX (shared across all 4 dirs and both genders)
+    # 3) W whirlwind 24-frame golden VFX (mirrored to clockwise, 2x crisp, brightened for visibility on terrain)
     for layer_id, folder_name in (("gold_back", "vfx_back"), ("gold_front", "vfx_front")):
         frames = [
-            resize_clean(_load_master(male_root / "W_金色旋風斬_24幀" / "S_南" / folder_name / f"{i:02d}.png", (640, 576)), VFX_W, VFX_H)
+            _boost_gold_vfx(
+                resize_clean(ImageOps.mirror(_load_master(male_root / "W_金色旋風斬_24幀" / "S_南" / folder_name / f"{i:02d}.png", (640, 576))), GOLD_W, GOLD_H)
+            )
             for i in range(1, 25)
         ]
-        clips["SK-WAR-01"][layer_id] = _pack_vfx(VFX_DIR, f"sk_war_01_{layer_id}", frames, VFX_W, VFX_H) | {"frame_ms": 27}
+        clips["SK-WAR-01"][layer_id] = _pack_vfx(VFX_DIR, f"sk_war_01_{layer_id}", frames, GOLD_W, GOLD_H) | {"frame_ms": 40}
 
     OUT_VFX_JSON.write_text(
         json.dumps(
@@ -284,6 +288,24 @@ def import_warrior_vfx(src: Path) -> None:
             rows = math.ceil(info["frames"] / cols)
             total_px += info["cell"][0] * cols * info["cell"][1] * rows
     print(f"Packed {sum(len(c) for c in clips.values())} warrior VFX sheets (RGBA mem = {total_px * 4 / 1048576:.2f} MB)")
+
+
+def _boost_gold_vfx(im: Image.Image) -> Image.Image:
+    """Boosts alpha and warm golden saturation so the inner blade arc reads clearly over terrain."""
+    out = im.copy()
+    px = out.load()
+    w, h = out.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            na = min(255, int(a * 1.45 + 24))
+            nr = min(255, int(r * 1.10 + 18))
+            ng = min(255, int(g * 1.04 + 10))
+            nb = max(0, int(b * 0.78))
+            px[x, y] = (nr, ng, nb, na)
+    return out
 
 
 def _warm_crit_tint(im: Image.Image) -> Image.Image:

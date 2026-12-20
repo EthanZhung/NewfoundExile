@@ -1,29 +1,29 @@
 [gd_resource type="SpriteFrames" load_steps=37 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_s.png" id="1"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_se.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_e.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_ne.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_sw.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_w.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_nw.png" id="4"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_n.png" id="5"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_nw.png" id="6"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_w.png" id="7"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_sw.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_ne.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_e.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_se.png" id="8"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_s.png" id="9"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_se.png" id="10"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_e.png" id="11"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_ne.png" id="12"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_sw.png" id="10"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_w.png" id="11"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_nw.png" id="12"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_n.png" id="13"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_nw.png" id="14"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_w.png" id="15"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_sw.png" id="16"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_ne.png" id="14"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_e.png" id="15"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl_se.png" id="16"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_s.png" id="17"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_se.png" id="18"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_e.png" id="19"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_ne.png" id="20"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_sw.png" id="18"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_w.png" id="19"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_nw.png" id="20"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_n.png" id="21"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_nw.png" id="22"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_w.png" id="23"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_sw.png" id="24"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_ne.png" id="22"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_e.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_se.png" id="24"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_0.png" id="25"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_1.png" id="26"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_2.png" id="27"]
@@ -40,29 +40,29 @@
 [resource]
 animations = [
 {"frames": [{"duration": 1.0, "texture": ExtResource("1")}], "loop": false, "name": &"whirlready_s", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("2")}], "loop": false, "name": &"whirlready_se", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("3")}], "loop": false, "name": &"whirlready_e", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("4")}], "loop": false, "name": &"whirlready_ne", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("2")}], "loop": false, "name": &"whirlready_sw", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("3")}], "loop": false, "name": &"whirlready_w", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("4")}], "loop": false, "name": &"whirlready_nw", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("5")}], "loop": false, "name": &"whirlready_n", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("6")}], "loop": false, "name": &"whirlready_nw", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("7")}], "loop": false, "name": &"whirlready_w", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("8")}], "loop": false, "name": &"whirlready_sw", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("6")}], "loop": false, "name": &"whirlready_ne", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("7")}], "loop": false, "name": &"whirlready_e", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("8")}], "loop": false, "name": &"whirlready_se", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("9")}], "loop": false, "name": &"whirl_s", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("10")}], "loop": false, "name": &"whirl_se", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("11")}], "loop": false, "name": &"whirl_e", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("12")}], "loop": false, "name": &"whirl_ne", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("10")}], "loop": false, "name": &"whirl_sw", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("11")}], "loop": false, "name": &"whirl_w", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("12")}], "loop": false, "name": &"whirl_nw", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("13")}], "loop": false, "name": &"whirl_n", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("14")}], "loop": false, "name": &"whirl_nw", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("15")}], "loop": false, "name": &"whirl_w", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("16")}], "loop": false, "name": &"whirl_sw", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("14")}], "loop": false, "name": &"whirl_ne", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("15")}], "loop": false, "name": &"whirl_e", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("16")}], "loop": false, "name": &"whirl_se", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("17")}], "loop": false, "name": &"whirlend_s", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("18")}], "loop": false, "name": &"whirlend_se", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("19")}], "loop": false, "name": &"whirlend_e", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("20")}], "loop": false, "name": &"whirlend_ne", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("18")}], "loop": false, "name": &"whirlend_sw", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("19")}], "loop": false, "name": &"whirlend_w", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("20")}], "loop": false, "name": &"whirlend_nw", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("21")}], "loop": false, "name": &"whirlend_n", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("22")}], "loop": false, "name": &"whirlend_nw", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("23")}], "loop": false, "name": &"whirlend_w", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("24")}], "loop": false, "name": &"whirlend_sw", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("22")}], "loop": false, "name": &"whirlend_ne", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("23")}], "loop": false, "name": &"whirlend_e", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("24")}], "loop": false, "name": &"whirlend_se", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("25")}], "loop": false, "name": &"whirl12_0", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("26")}], "loop": false, "name": &"whirl12_1", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("27")}], "loop": false, "name": &"whirl12_2", "speed": 100.0},
