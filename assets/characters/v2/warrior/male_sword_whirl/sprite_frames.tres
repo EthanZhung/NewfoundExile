@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=25 format=3]
+[gd_resource type="SpriteFrames" load_steps=37 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_s.png" id="1"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlready_se.png" id="2"]
@@ -24,6 +24,18 @@
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_nw.png" id="22"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_w.png" id="23"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirlend_sw.png" id="24"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_0.png" id="25"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_1.png" id="26"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_2.png" id="27"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_3.png" id="28"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_4.png" id="29"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_5.png" id="30"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_6.png" id="31"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_7.png" id="32"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_8.png" id="33"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_9.png" id="34"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_10.png" id="35"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/male_sword_whirl/whirl12_11.png" id="36"]
 
 [resource]
 animations = [
@@ -50,5 +62,17 @@ animations = [
 {"frames": [{"duration": 1.0, "texture": ExtResource("21")}], "loop": false, "name": &"whirlend_n", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("22")}], "loop": false, "name": &"whirlend_nw", "speed": 100.0},
 {"frames": [{"duration": 1.0, "texture": ExtResource("23")}], "loop": false, "name": &"whirlend_w", "speed": 100.0},
-{"frames": [{"duration": 1.0, "texture": ExtResource("24")}], "loop": false, "name": &"whirlend_sw", "speed": 100.0}
+{"frames": [{"duration": 1.0, "texture": ExtResource("24")}], "loop": false, "name": &"whirlend_sw", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("25")}], "loop": false, "name": &"whirl12_0", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("26")}], "loop": false, "name": &"whirl12_1", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("27")}], "loop": false, "name": &"whirl12_2", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("28")}], "loop": false, "name": &"whirl12_3", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("29")}], "loop": false, "name": &"whirl12_4", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("30")}], "loop": false, "name": &"whirl12_5", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("31")}], "loop": false, "name": &"whirl12_6", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("32")}], "loop": false, "name": &"whirl12_7", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("33")}], "loop": false, "name": &"whirl12_8", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("34")}], "loop": false, "name": &"whirl12_9", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("35")}], "loop": false, "name": &"whirl12_10", "speed": 100.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("36")}], "loop": false, "name": &"whirl12_11", "speed": 100.0}
 ]

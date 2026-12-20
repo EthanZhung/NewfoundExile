@@ -12,23 +12,23 @@
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_w_3.png" id="10"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_w_4.png" id="11"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_w_5.png" id="12"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_0.png" id="13"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_1.png" id="14"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_2.png" id="15"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_3.png" id="16"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_4.png" id="17"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_5.png" id="18"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_0.png" id="19"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_1.png" id="20"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_2.png" id="21"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_3.png" id="22"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_4.png" id="23"]
-[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_5.png" id="24"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_0.png" id="13"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_1.png" id="14"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_2.png" id="15"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_3.png" id="16"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_4.png" id="17"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_n_5.png" id="18"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_0.png" id="19"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_1.png" id="20"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_2.png" id="21"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_3.png" id="22"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_4.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/female_sword_sweep/sweep_s_5.png" id="24"]
 
 [resource]
 animations = [
-{"frames": [{"duration": 9.0, "texture": ExtResource("1")}, {"duration": 8.0, "texture": ExtResource("2")}, {"duration": 9.0, "texture": ExtResource("3")}, {"duration": 6.0, "texture": ExtResource("4")}, {"duration": 6.0, "texture": ExtResource("5")}, {"duration": 4.0, "texture": ExtResource("6")}], "loop": false, "name": &"sweep_e", "speed": 100.0},
-{"frames": [{"duration": 9.0, "texture": ExtResource("7")}, {"duration": 8.0, "texture": ExtResource("8")}, {"duration": 9.0, "texture": ExtResource("9")}, {"duration": 6.0, "texture": ExtResource("10")}, {"duration": 6.0, "texture": ExtResource("11")}, {"duration": 4.0, "texture": ExtResource("12")}], "loop": false, "name": &"sweep_w", "speed": 100.0},
-{"frames": [{"duration": 9.0, "texture": ExtResource("13")}, {"duration": 8.0, "texture": ExtResource("14")}, {"duration": 9.0, "texture": ExtResource("15")}, {"duration": 6.0, "texture": ExtResource("16")}, {"duration": 6.0, "texture": ExtResource("17")}, {"duration": 4.0, "texture": ExtResource("18")}], "loop": false, "name": &"sweep_s", "speed": 100.0},
-{"frames": [{"duration": 9.0, "texture": ExtResource("19")}, {"duration": 8.0, "texture": ExtResource("20")}, {"duration": 9.0, "texture": ExtResource("21")}, {"duration": 6.0, "texture": ExtResource("22")}, {"duration": 6.0, "texture": ExtResource("23")}, {"duration": 4.0, "texture": ExtResource("24")}], "loop": false, "name": &"sweep_n", "speed": 100.0}
+{"frames": [{"duration": 7.0, "texture": ExtResource("1")}, {"duration": 5.0, "texture": ExtResource("2")}, {"duration": 5.0, "texture": ExtResource("3")}, {"duration": 9.0, "texture": ExtResource("4")}, {"duration": 9.0, "texture": ExtResource("5")}, {"duration": 7.0, "texture": ExtResource("6")}], "loop": false, "name": &"sweep_e", "speed": 100.0},
+{"frames": [{"duration": 7.0, "texture": ExtResource("7")}, {"duration": 5.0, "texture": ExtResource("8")}, {"duration": 5.0, "texture": ExtResource("9")}, {"duration": 9.0, "texture": ExtResource("10")}, {"duration": 9.0, "texture": ExtResource("11")}, {"duration": 7.0, "texture": ExtResource("12")}], "loop": false, "name": &"sweep_w", "speed": 100.0},
+{"frames": [{"duration": 7.0, "texture": ExtResource("13")}, {"duration": 5.0, "texture": ExtResource("14")}, {"duration": 5.0, "texture": ExtResource("15")}, {"duration": 9.0, "texture": ExtResource("16")}, {"duration": 9.0, "texture": ExtResource("17")}, {"duration": 7.0, "texture": ExtResource("18")}], "loop": false, "name": &"sweep_n", "speed": 100.0},
+{"frames": [{"duration": 7.0, "texture": ExtResource("19")}, {"duration": 5.0, "texture": ExtResource("20")}, {"duration": 5.0, "texture": ExtResource("21")}, {"duration": 9.0, "texture": ExtResource("22")}, {"duration": 9.0, "texture": ExtResource("23")}, {"duration": 7.0, "texture": ExtResource("24")}], "loop": false, "name": &"sweep_s", "speed": 100.0}
 ]
