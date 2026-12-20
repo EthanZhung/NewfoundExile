@@ -1,6 +1,6 @@
 extends SceneTree
 
-## SK-WAR-02 / 04 hit timing (DEC-333; the held spin SK-WAR-01 has verify_warrior_whirlwind.gd): damage lands when the sword does, not on the key press.
+## SK-WAR-02 / 04 hit timing (DEC-333; the timed spin SK-WAR-01 has verify_warrior_whirlwind.gd): damage lands when the sword does, not on the key press.
 ## The player is stepped by hand at 60 Hz, so every "before / at the hit" check is exact. Dummies
 ## have no evasion and damage amounts are not compared, so nothing here depends on a dice roll.
 
@@ -27,8 +27,8 @@ func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node
 """
 ## slot -> [skill id, hit_sec, recover_sec, action_unlock_sec, cooldown, radius, rooted]
 const SPEC := {
-	"q": ["SK-WAR-02", 0.17, 0.42, 0.42, 5.0, 145.0, false],
-	"r": ["SK-WAR-04", 1.0, 1.46, 1.24, 12.0, 170.0, true],
+	"q": ["SK-WAR-02", 0.17, 0.42, 0.42, 1.5, 145.0, false],
+	"r": ["SK-WAR-04", 1.0, 1.46, 1.24, 6.0, 170.0, true],
 }
 
 ## Body animation of each skill (WP-008 / DEC-341).
@@ -202,7 +202,7 @@ func _test_config() -> void:
 		var m: Dictionary = sk["mechanics"]
 		_check(is_equal_approx(m["hit_sec"], s[1]) and is_equal_approx(m["recover_sec"], s[2]) and is_equal_approx(m["action_unlock_sec"], s[3]),
 			"%s timing is configured (%s / %s / %s)" % [s[0], m["hit_sec"], m["recover_sec"], m["action_unlock_sec"]])
-		_check(is_equal_approx(sk["cooldown_sec"], s[4]) and is_equal_approx(sk["radius_px"], s[5]) and int(sk["hits"]) == 1, "%s cooldown, radius and hit count are unchanged" % s[0])
+		_check(is_equal_approx(sk["cooldown_sec"], s[4]) and is_equal_approx(sk["radius_px"], s[5]) and int(sk["hits"]) == 1, "%s cooldown, radius and hit count match the spec" % s[0])
 	_check(is_equal_approx(SkillData.get_skill("SK-WAR-02")["mechanics"]["arc_degrees"], 270.0), "橫掃 covers 270 degrees")
 
 func _test_timing(slot: String) -> void:

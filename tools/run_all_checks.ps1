@@ -93,7 +93,7 @@ if ($Suite -eq 'all' -or $Suite -eq 'bench') {
 
 if ($Only.Count -gt 0) {
     $wanted = @($Only | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim() -replace '\.gd$', '' } | Where-Object { $_ })
-    $all = @($unitScripts + $benchScripts)
+    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd')
     $selected.Clear()
     foreach ($name in $wanted) {
         $match = @($all | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $name })
@@ -154,7 +154,11 @@ try {
         else {
             $prevPref = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
-            $rawOutput = & $GodotExe --headless --path $ProjectPath --script ("res://" + $rel) 2>&1
+            $displayArgs = @('--headless')
+            if ($rel -eq 'tools/capture_monster_motion.gd') {
+                $displayArgs = @('--resolution', '1280x720', '--max-fps', '60')
+            }
+            $rawOutput = & $GodotExe @displayArgs --path $ProjectPath --script ("res://" + $rel) 2>&1
             $exitCode = $LASTEXITCODE
             $ErrorActionPreference = $prevPref
 

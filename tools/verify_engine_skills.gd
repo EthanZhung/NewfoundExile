@@ -161,12 +161,12 @@ func _test_caster_rules() -> void:
 	noweap["weapon_ok"] = false
 	_check(str(c.check_cast(sweep, noweap)["reason"]) == "weapon", "missing job weapon is rejected")
 	c.commit_cast(sweep)
-	_check(is_equal_approx(c.get_cooldown_total("SK-WAR-02"), 5.0), "on_cast cooldown starts at the configured 5 s")
+	_check(is_equal_approx(c.get_cooldown_total("SK-WAR-02"), 1.5), "on_cast cooldown starts at the configured 1.5 s")
 	_check(str(c.check_cast(sweep, ctx)["reason"]) in ["cooldown", "cast_lock"], "immediate recast is blocked")
 	c.tick(0.31)
 	_check(str(c.check_cast(sweep, ctx)["reason"]) == "cooldown", "cooldown blocks recast after the cast lock")
-	c.tick(2.0)
-	_check(is_equal_approx(c.get_cooldown_remaining("SK-WAR-02"), 5.0 - 2.31), "cooldown counts down with tick()")
+	c.tick(0.5)
+	_check(is_equal_approx(c.get_cooldown_remaining("SK-WAR-02"), 1.5 - 0.81), "cooldown counts down with tick()")
 	c.tick(3.0)
 	_check(c.get_state("SK-WAR-02") == "ready" and bool(c.check_cast(sweep, ctx)["ok"]), "skill is ready again after its cooldown")
 	c.tick(NAN)
@@ -322,7 +322,7 @@ func _test_gates() -> void:
 	_check(_cast("w", _dir * 60.0), "W casts with the default job weapon even while another hotbar slot is selected")
 	player.selected_slot = 0
 	_check(_cast_signals.has("w:SK-WAR-01"), "engine_skill_cast reports slot and skill id")
-	_check(not _cast("w", _dir * 60.0), "pressing W twice casts once")
+	_check(_cast("w", _dir * 60.0) and _cast_signals.count("w:SK-WAR-01") == 1, "second W requests stop without recasting")
 	await _wait(0.7)
 	_check(_events(d).size() == 1, "the double press dealt damage only once")
 	player.set("_is_dead", true)
@@ -346,7 +346,7 @@ func _test_warrior() -> void:
 	var first: Dictionary = _events(front)[0] if not _events(front).is_empty() else {}
 	var expect := int(floor(atk * 2.0))
 	_check(int(first.get("amount", 0)) == expect or int(first.get("amount", 0)) >= int(floor(expect * 1.5)), "橫掃 deals 2.0x attack (%d vs %d)" % [int(first.get("amount", 0)), expect])
-	_check(is_equal_approx(_cd_total("SK-WAR-02"), 5.0), "橫掃 cooldown 5 s")
+	_check(is_equal_approx(_cd_total("SK-WAR-02"), 1.5), "橫掃 cooldown 1.5 s")
 
 	await _setup_job("warrior")
 	var far := _dummy(_dir * 400.0)
@@ -361,7 +361,7 @@ func _test_warrior() -> void:
 	_check(player.global_position.distance_to(tgt.global_position) <= 40.0 and player.global_position.distance_to(start) > 100.0, "躍擊 lands next to the target (%.1f px)" % player.global_position.distance_to(tgt.global_position))
 	_check(_events(tgt).size() == 1, "躍擊 slam hits the target once")
 	_check(bool(world.call("is_cell_walkable_for_bot", world.call("world_to_tile", player.global_position))), "躍擊 landing cell is walkable")
-	_check(is_equal_approx(_cd_total("SK-WAR-03"), 7.0), "躍擊 cooldown 7 s")
+	_check(is_equal_approx(_cd_total("SK-WAR-03"), 3.5), "躍擊 cooldown 3.5 s")
 
 	await _setup_job("warrior")
 	var in1 := _dummy(_dir * 100.0)
@@ -371,7 +371,7 @@ func _test_warrior() -> void:
 	_check(_events(in1).is_empty(), "震地 deals no damage on the key press")
 	await _wait(1.05)
 	_check(_events(in1).size() == 1 and _events(in2).size() == 1 and _events(out).is_empty(), "震地 hits all around within 170 px only")
-	_check(is_equal_approx(_cd_total("SK-WAR-04"), 12.0), "震地 cooldown 12 s")
+	_check(is_equal_approx(_cd_total("SK-WAR-04"), 6.0), "震地 cooldown 6 s")
 
 # -------------------------------------------------------------------------------------------
 # Ninja
@@ -650,7 +650,7 @@ func _test_q_skills() -> void:
 	_check(float(player.get("skill_cd")) == 0.0, "the legacy Q cooldown is not used by engine Q")
 	_check(not _cast("q", _dir * 80.0), "pressing Q again during the cooldown does nothing")
 
-	# Warrior W 旋風斬, a tap: one lap all around, 108 px, 1.6x, CD 3 s from the stop.
+	# Warrior W 旋風斬, stop during the first lap, 108 px, 1.8x, CD 1.5 s from the stop.
 	await _setup_job("warrior", 2)
 	var atk := _atk()
 	var in_front := _dummy(_dir * 80.0)
@@ -658,12 +658,13 @@ func _test_q_skills() -> void:
 	var outside := _dummy(_perp * 150.0)
 	_check(_cast("w", _dir * 80.0), "SK-WAR-01 旋風斬 casts on W")
 	_check(_cd("SK-WAR-01") == 0.0, "旋風斬 has no cooldown while it turns")
+	_check(_cast("w", _dir * 80.0), "second W stops after one lap")
 	await _wait(0.5)
-	_check(is_equal_approx(_cd_total("SK-WAR-01"), 3.0) and _cd("SK-WAR-01") > 2.5, "旋風斬 cooldown 3 s from the stop")
+	_check(is_equal_approx(_cd_total("SK-WAR-01"), 1.5) and _cd("SK-WAR-01") > 1.0, "旋風斬 cooldown 1.5 s from the stop")
 	_check(_events(in_front).size() == 1 and _events(in_back).size() == 1 and _events(outside).is_empty(), "旋風斬 hits all around within 108 px only")
 	var amt := int((_events(in_front)[0] as Dictionary)["amount"]) if not _events(in_front).is_empty() else 0
-	var expect := int(floor(atk * 1.6))
-	_check(amt == expect or amt >= int(floor(expect * 1.5)), "旋風斬 deals 1.6x attack (%d vs %d)" % [amt, expect])
+	var expect := int(floor(atk * 1.8))
+	_check(amt == expect or amt >= int(floor(expect * 1.5)), "旋風斬 deals 1.8x attack (%d vs %d)" % [amt, expect])
 
 	# Ninja Q 雙重打擊: one target in 72 px, 2 strikes x 0.95, CD 2.5 s.
 	await _setup_job("ninja", 1)
@@ -934,6 +935,7 @@ func _test_hud() -> void:
 	_check(w_name == "旋風斬", "HUD W slot shows the warrior's W skill name (%s)" % w_name)
 	_check(e_status.contains("60") and e_status.contains("解鎖"), "HUD E slot shows its Lv.60 unlock requirement (%s)" % e_status)
 	_check(((ui["w"] as Dictionary)["icon"] as TextureRect).texture != null, "HUD W slot shows the imported skill icon")
+	_cast("w", _dir * 60.0)
 	_cast("w", _dir * 60.0)
 	await _wait(0.7) # one lap and the recovery
 	await process_frame

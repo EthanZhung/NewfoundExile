@@ -145,13 +145,13 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 	# Slot & config preservation (Q=SK-WAR-02, W=SK-WAR-01)
 	_check(SkillData.get_skill_id_for_slot("warrior", "Q") == "SK-WAR-02" \
 		and SkillData.get_skill_id_for_slot("warrior", "W") == "SK-WAR-01",
-		"warrior Q stays SK-WAR-02 and W stays SK-WAR-01 (whirlwind untouched)")
+		"warrior Q stays SK-WAR-02 and W stays SK-WAR-01")
 	var sk := SkillData.get_skill("SK-WAR-02")
 	var mech: Dictionary = sk["mechanics"]
 	_check(not mech.has("hits_behind") and is_equal_approx(float(mech["arc_degrees"]), 270.0) \
 		and is_equal_approx(float(sk["radius_px"]), 145.0) and is_equal_approx(float(sk["damage_mult"]), 2.0) \
-		and is_equal_approx(float(sk["cooldown_sec"]), 5.0),
-		"SK-WAR-02 config: 270 deg, radius 145, 2.0x, CD 5s, hits_behind removed")
+		and is_equal_approx(float(sk["cooldown_sec"]), 1.5),
+		"SK-WAR-02 config: 270 deg, radius 145, 2.0x, CD 1.5s, hits_behind removed")
 
 	# Male/Female 4-direction x 6 frames (110x99, 90/80/90/60/60/40 ms, no diagonal sweep clips)
 	var art_mgr: Node = root.get_node("PixelArt")
@@ -295,8 +295,8 @@ func _test_group2_frame_boundaries_and_step_over() -> void:
 	var art: Node2D = _arts()[0]
 	_check(sprite.animation == &"sweep_e" and sprite.frame == 0 and art.get_frame() == 0 and d.get("hits") == 0,
 		"0 ms: F1 (frame 0) body & flame, 0 damage")
-	_check(is_equal_approx(player.skill_caster.get_cooldown_remaining("SK-WAR-02"), 5.0),
-		"cooldown 5.0 s starts immediately on cast")
+	_check(is_equal_approx(player.skill_caster.get_cooldown_remaining("SK-WAR-02"), 1.5),
+		"cooldown 1.5 s starts immediately on cast")
 
 	# 89 ms -> still F1; 90 ms -> F2
 	player._physics_process(0.089)
@@ -420,8 +420,6 @@ func _test_group3_arc_radius_and_stats() -> void:
 func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 	# Move during windup: settles at new feet + locked original theta, flame pins there
 	_setup("male")
-	var move_dir := Vector2.RIGHT
-	var start := player.global_position
 	var locked_aim := Vector2.UP # aim North while walking East!
 	# Enemy far east+north: only in range after walking East
 	var d_east_front := _dummy(Vector2(25.0, -155.0))
@@ -431,8 +429,8 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 	for i in range(15):
 		player._physics_process(1.0 / 60.0)
 	var cast_pos := player.global_position
-	d_east_front.global_position = cast_pos + Vector2(30.0, -152.0) # out of 157? wait: sqrt(30^2 + 152^2) = 154.9 <= 157 at cast? Let's make it strictly outside at cast, inside after moving East!
-	d_east_front.global_position = cast_pos + Vector2(95.0, -140.0) # dist at cast = 169.2 > 157; after +30px East -> sqrt(65^2+140^2)=154.4 <= 157!
+	# At 161 px the target starts outside the 157 px reach. Walking 15 px brings it inside.
+	d_east_front.global_position = cast_pos + Vector2(80.0, -140.0)
 	d_behind.global_position = cast_pos + Vector2(30.0, 80.0) # straight behind North aim (180 deg)
 	_cast_q(locked_aim)
 	# Change mouse aim to South after cast — must NOT turn locked North aim!
@@ -441,7 +439,9 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 	for i in range(10): # 10 * 1/60 = 166.7 ms
 		player._physics_process(1.0 / 60.0)
 	var before_hit_pos := player.global_position
-	_check(before_hit_pos.x > cast_pos.x + 15.0 and art.global_position.distance_to(before_hit_pos) < 5.0 and d_east_front.get("hits") == 0,
+	_check(cast_pos.distance_to(d_east_front.global_position) > 157.0 \
+		and before_hit_pos.distance_to(d_east_front.global_position) < 157.0 \
+		and before_hit_pos.x > cast_pos.x + 15.0 and art.global_position.distance_to(before_hit_pos) < 5.0 and d_east_front.get("hits") == 0,
 		"during windup player walks freely and flame follows feet (moved %.1f px)" % (before_hit_pos.x - cast_pos.x))
 	# Cross 170 ms
 	player._physics_process(1.0 / 60.0)
@@ -449,11 +449,11 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 	_check(d_east_front.get("hits") == 1 and d_behind.get("hits") == 0 \
 		and art.global_position.distance_to(hit_feet) < 0.1,
 		"170 ms settles at new feet + original locked aim and pins flame there")
-	# Keep walking after 170 ms: flame stays pinned!
-	for i in range(8):
+	# Sample at 367 ms, before the 420 ms animation ends.
+	for i in range(11):
 		player._physics_process(1.0 / 60.0)
 	_check(player.global_position.x > hit_feet.x + 15.0 and art.global_position.distance_to(hit_feet) < 0.1,
-		"after 170 ms flame remains pinned at hit spot while player walks away")
+		"after 170 ms flame remains pinned while walking (moved %.2f px, flame drift %.3f px)" % [player.global_position.x - hit_feet.x, art.global_position.distance_to(hit_feet)])
 	Input.action_release("move_right")
 
 	# Interrupt BEFORE 170 ms (ui, transition, death, scene): 0 damage, clears residual VFX/hint, no CD refund
@@ -477,7 +477,7 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 		player._physics_process(0.300)
 		await process_frame
 		_check(d.get("hits") == 0 and _arts().is_empty() and _hints().is_empty() \
-			and player.skill_caster.get_cooldown_remaining("SK-WAR-02") > 4.0,
+			and player.skill_caster.get_cooldown_remaining("SK-WAR-02") > 0.95,
 			"interrupt (%s) before 170 ms: 0 damage, clears VFX/hint, keeps cooldown" % reason)
 
 	# Interrupt AFTER 170 ms (at 200 ms, before 420 ms): keeps the 1 landed hit, no double-hit, clears residual VFX, keeps CD
@@ -499,7 +499,7 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 		player._physics_process(0.300)
 		await process_frame
 		_check(d.get("hits") == 1 and _arts().is_empty() and _hints().is_empty() \
-			and player.skill_caster.get_cooldown_remaining("SK-WAR-02") > 4.0,
+			and player.skill_caster.get_cooldown_remaining("SK-WAR-02") > 0.95,
 			"interrupt (%s) after 170 ms: keeps 1 hit (no rollback/double-hit), clears lingering VFX/hint, keeps CD" % reason)
 
 	# VFX disabled: identical hit judgment and 270-deg ground hint

@@ -12,9 +12,7 @@ const Saves = preload("res://scripts/save_manager.gd")
 var _job := "warrior"
 ## Save file name tag; empty uses the job (user://playtest_<job>.json).
 var _save_tag := ""
-var _hint := "按住 W 旋風斬　Q 橫掃　R 震地"
-## Name of the save files when a launcher wants its own (play_skill_motion.gd); else the job.
-var _save_tag := ""
+var _hint := "W 旋風斬 7 秒，再按停止　Q 橫掃　R 震地"
 var _gender := "male"
 var _scene := "wild_red_rock_1"
 var _safe := true
@@ -60,7 +58,6 @@ func _run() -> void:
 	print("PLAY ready: %s %s tier %d, scene %s" % [_player.job_id, _player.gender, _player.job_tier, _scene])
 	if _shot != "":
 		_spawn_ring()
-		_player.set("skill_hold_override", true)
 		_player.call("try_use_skill_slot", "w")
 		await create_timer(1.3).timeout
 		await RenderingServer.frame_post_draw
