@@ -1042,6 +1042,14 @@ Git commit 或差異位置（如有）：
 - 待負責人決定（未改）：`R` 按不到 60 ms 就放開時一刺都沒有，仍進 6 秒冷卻；`Q`、`E` 新增的 120、100 ms 動作鎖與這段期間可被打斷的時間窗。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_lancer_skills_polish.cmd`（`play_lancer.gd` 以 `--shot` 自動截圖啟動過）；新格盔甲與身形和舊格略有差異的連播觀感、冠形金光圖集較大（27 MB 貼圖記憶體）與實機手感待負責人試玩；人物位移與招式動作特性（突進、騰空等）不在本次範圍。
 
+### LOG-053 補充｜2026-12-20｜合併 master（#41～#44）與重測（PR #40）
+- 合併 `origin/master` 7da37c4f：衝突只在四份紀錄檔，兩邊都保留，`DEC-347` 排在 346 與 349 之間、`LOG-053` 排在 052 與 055 之間；程式、場景、資料自動合併。對 master 的程式差異仍只有槍騎兵相關（`skill_executor.gd`、`skill_vfx.gd`、`player.gd` 的 `stop_skill_swing()`），沒有帶回點擊互動、寫死 2.8 倍率、舊商人或舊教官圖。
+- 鏡頭倍率：槍騎兵特效、殘影與命中光點都是世界座標的貼圖，跟著鏡頭一起縮放；沒有新增螢幕文字或寫死倍率，不需接 `PixelCamera.sharpen_control`／`pixel_zoom_text`。
+- 測試：`verify_lancer_skills_polish.gd` 110/110（分 `--part=1` 74 項、`--part=2` 55 項，共用的 19 項兩段都跑）、`verify_engine_skills`、`verify_skill_vfx`、`verify_warrior_strikes`、`verify_ninja_skills_polish`、`verify_ninja_skills`、`verify_f_key_interact`、`verify_pixel_sharp`、`verify_camera_portal_scale` 皆通過（`run_all_checks.ps1 -Only`），headless `--quit` 無腳本錯誤。這台電腦同時有其他副本在跑 Godot，整支槍騎兵測試超過 300 秒上限（到 101/110 都通過時被截斷），所以新增可選的 `-- --part=1|2` 分兩段跑；不帶參數時行為不變。
+- 截圖：合併後重拍男女 × 六個時刻，存於 repo 外 `D:/dev/NewfoundExile/evidence/lancer_skills_polish/`（`sheet.png` 為總表）。
+- 手感待負責人確認（未改）：`Q` 出招 120 ms 後命中、`E` 100 ms 後生成龍捲風、`R` 每輪 60 ms 刺擊；`R` 按不到 60 ms 就放開時沒有刺擊，仍進 6 秒冷卻。
+- 尚未驗證：全套舊測試；實際雙擊 `tools/play_lancer_skills_polish.cmd` 試玩。
+
 ## 紀錄 LOG-055｜2026-12-19｜NPC 與傳送門改為靠近按 F 互動（`INPUT-F-01`、`DEC-349`）
 
 - 任務 ID：`INPUT-F-01`（新增 → `REVIEW`）。決策：`DEC-349`（修訂 `DEC-302` 操作表、取代 `DEC-342` ④ 的點擊範圍）。

@@ -7,6 +7,8 @@ extends SceneTree
 ##   R 槍連擊 rush_<dir> 180 ms a round, hit at 60 ms; red back_<dir> + afterimages every round
 ## One cast is all new or all old; diagonal aims take the nearest direction; feet, sprite offset
 ## and scale never move.
+## Runs everything by default; `-- --part=1` (per-gender casts) or `-- --part=2` (snapshot, multi
+## target, tornado cleanup, fallbacks) runs half, for machines where one run does not fit a time cap.
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillData = preload("res://scripts/skills/skill_data.gd")
@@ -68,6 +70,7 @@ var _seen: Dictionary = {}
 ## Middle of the strike layer (back) of `_track` on screen, every tick: [sec, world position].
 var _track := ""
 var _blade: Array = []
+var _part := 0
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -185,6 +188,9 @@ static func _feet_row(tex: Texture2D) -> int:
 	return -1
 
 func _run() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			_part = int(arg.substr(7))
 	await process_frame
 	var stamp := Time.get_ticks_usec()
 	Saves.save_path = "user://verify_lancer_skills_polish_%d.json" % stamp
@@ -224,17 +230,19 @@ func _run() -> void:
 			player.skill_hold_override = false
 			await _tick_to(1.35)
 
-	_test_dir4()
-	for g: String in GENDERS:
-		await _test_q(g)
-		await _test_w(g)
-		await _test_e(g)
-		await _test_r(g)
-		await _test_r_at_60hz(g)
-	await _test_q_snapshot()
-	await _test_multi_target()
-	await _test_tornado_cleanup()
-	await _test_fallbacks()
+	if _part != 2:
+		_test_dir4()
+		for g: String in GENDERS:
+			await _test_q(g)
+			await _test_w(g)
+			await _test_e(g)
+			await _test_r(g)
+			await _test_r_at_60hz(g)
+	if _part != 1:
+		await _test_q_snapshot()
+		await _test_multi_target()
+		await _test_tornado_cleanup()
+		await _test_fallbacks()
 
 	Engine.time_scale = 1.0
 	_cleanup()

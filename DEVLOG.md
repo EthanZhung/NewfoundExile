@@ -62,6 +62,10 @@
 
 ## 詳細日誌紀錄
 
+### 2026-12-20（民國 115-12-20）— WP-012 槍騎兵四招美化版：合併 master（#41～#44）與重測（`DEC-347`）
+- **目標**：PR #40 合併最新 `origin/master`（F 鍵互動、商人 v2、像素對齊鏡頭、村莊導師），確認槍騎兵四招不受影響、也不覆蓋這四個 PR。
+- **主要異動**：合併衝突只在 `DEVLOG.md`、`docs/{DECISIONS,PROGRESS_LOG,TASK_BOARD}.md`，兩邊都保留並依編號排列；程式無衝突。槍騎兵特效都是世界座標的貼圖，沒有寫死鏡頭倍率，不需改成跟 `PixelCamera`。`tools/verify_lancer_skills_polish.gd` 新增可選的 `-- --part=1|2`，不帶參數仍整支跑完。
+- **驗證結果**：`verify_lancer_skills_polish.gd` 110/110（分 `--part=1` 74 項、`--part=2` 55 項，共用的 19 項兩段都跑）、`verify_engine_skills`、`verify_skill_vfx`、`verify_warrior_strikes`、`verify_ninja_skills_polish`、`verify_ninja_skills`、`verify_f_key_interact`、`verify_pixel_sharp`、`verify_camera_portal_scale` 皆通過（`run_all_checks.ps1 -Only`），headless `--quit` 無腳本錯誤；合併後實機截圖在 repo 外 `D:/dev/NewfoundExile/evidence/lancer_skills_polish/`。見 LOG-053 補充。
 ### 2026-12-19（民國 115-12-19）— INSTRUCTOR-ALPHA-01 六村教官去半透貼圖（`DEC-352`）
 - **目標**：把負責人核准的六張「村莊導師去半透修正版」換進遊戲，只換貼圖。
 - **主要異動**：`assets/villages/props/instructor_{druid,lancer,mage,mechanist,ninja,warrior}.png` 換成素材庫 `角色/NPC/村莊導師/村莊導師透明修正_2026-12-19/` 原檔（SHA-256 一致，舊圖可見像素 89～93% 為半透明，新圖 0%）；腳底下緣同為 y=54，未改對位與倍率。`tools/verify_asset_integration.gd` 新增教官硬邊與腳底檢查；新增試玩檔 `tools/play_instructor_alpha.cmd`／`.gd`。
