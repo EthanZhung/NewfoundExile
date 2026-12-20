@@ -86,7 +86,9 @@
 | `play_ninja_shuriken.cmd` | 忍者，確認手里劍圖已匯入，測 `E` 手里劍投擲 |
 | `play_skeleton_mage.cmd` | 劍士，直接進不死法師聖壇打骷髏魔法師 |
 
-試玩快捷鍵：`F6` 在身邊召喚 16 隻怪物、`F7` 切換男／女、`F8` 切換無敵（預設開啟）。可加參數，例如 `play_warrior.cmd --gender=female --scene=wild_emerald_1`。
+劍士試玩按 `F6` 在身邊召喚微笑面具野猴、兇狠面具持刀猴、失控魔法書、憤怒小精靈、學徒小骷髏、蒙面黑衣人及不受控機器人各 1 隻。再按一次會換掉上一批試玩怪，保留地圖原生怪。忍者試玩仍召喚 16 隻蒙面刀客。
+
+`F7` 切換男／女、`F8` 切換無敵（預設開啟）。可加參數，例如 `play_warrior.cmd --gender=female --scene=wild_emerald_1`。
 
 ## 資料夾結構
 
