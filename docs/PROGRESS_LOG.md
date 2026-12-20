@@ -1219,3 +1219,13 @@ Git commit 或差異位置（如有）：
 - tools/run_all_checks.ps1 -Only verify_warrior_f6 以隔離存檔載入赤岩峽谷 I，確認七種各一、可受擊、重召保留原生怪、旋風斬能命中且再按可停，0 失敗。
 - 以暫時的視窗測試入口呼叫 play_warrior.gd --shot，確認同一召喚函式與 W 效果同框。實機證據在 D:/dev/NewfoundExile/evidence/warrior-f6-seven/。正式測試入口僅新增 verify_warrior_f6。
 - 開啟獨立四轉劍士試玩視窗。未自動操作實體 F6，未跑全套或逐招重測 Q、E、R。沒有修改正式遊戲生怪、技能、存檔格式或素材。
+
+## 紀錄 LOG-062｜2026-12-20｜MOTION-2｜REVIEW
+
+依 DEC-355 把槍騎兵 Q/W/E/R 接上動作時間軸，並匯入 72 張新動作格（男女 × 東西南北）。Q 換提膝伸展格並前衝 40 px，W 兩段壓低蓄力、命中後前衝 28 px，E 舉槍召風後飄浮 10 px，R 雙數輪換刺姿 2 並左右交替前傾。背層、殘影與特效跟著 BodyRoot。
+
+- 從 origin/master 87a3fbbd（含 #39、#40）開分支。素材實際位置是 D:/dev/遊戲素材/…（D:/Gemini/遊戲素材 沒有槍騎兵），以絕對路徑匯入。
+- Godot 4.7.2 headless、隔離 APPDATA、每支 290 秒上限：verify_lancer_skills_polish --part=1 93/93、--part=2 60/60、verify_skill_motion 133/133、verify_motion_grip 2496 姿勢 0 失敗、新增 verify_lancer_motion 37/37；headless 載入無腳本錯誤。
+- 測試調整：verify_lancer_skills_polish 改以 POSES 釘住每招實際顯示的動作與格（含 R 雙數輪），Q／W 允許前衝移動腳底，E 的「身體抬起」改看動作時間軸實際抬升；verify_skill_motion 的「槍騎兵尚無 motion」改為四招 motion 皆有效。
+- 視窗實機截圖（男女各 8 張＋總表）在 D:/dev/NewfoundExile/evidence/lancer-motion/，以 tools/capture_lancer_motion.gd 產生。試玩：tools/play_lancer_motion.cmd（存檔 user://playtest_lancer_motion*.json）。
+- 未測：人工手感試玩、全套 run_all_checks、自動戰鬥長時間實戰、其他職業回歸（未改動）。

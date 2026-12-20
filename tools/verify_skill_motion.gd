@@ -183,13 +183,12 @@ func _at_rest() -> bool:
 # ---------------------------------------------------------------------------------------------
 
 func _test_validation() -> void:
-	for sid: String in ["SK-WAR-03", "SK-NIN-01"]:
+	# The four lancer skills got theirs in MOTION-2 (DEC-355).
+	for sid: String in ["SK-WAR-03", "SK-NIN-01", "SK-LAN-01", "SK-LAN-02", "SK-LAN-03", "SK-LAN-04"]:
 		var sk := SkillData.get_skill(sid)
 		var m: Variant = SkillData.get_mech(sk, "motion", null)
 		_check(m is Dictionary and SkillData.validate_motion(m).is_empty(), "%s motion block is valid" % sid)
 	_check(SkillData.validate_all().is_empty(), "all 26 skills still validate (%s)" % str(SkillData.validate_all()))
-	for lancer: String in ["SK-LAN-01", "SK-LAN-02", "SK-LAN-03", "SK-LAN-04"]:
-		_check(not (SkillData.get_skill(lancer).get("mechanics", {}) as Dictionary).has("motion"), "%s has no motion yet (MOTION-2)" % lancer)
 	var bad := {
 		"unknown type": {"tracks": [{"on": "cast", "type": "teleport", "dur": 0.1}]},
 		"unknown phase": {"tracks": [{"on": "landing", "type": "shake", "amp_px": 1.0, "dur": 0.1}]},

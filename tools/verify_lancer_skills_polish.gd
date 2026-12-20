@@ -5,8 +5,10 @@ extends SceneTree
 ##   W 霸王槍 overlord_<dir> 1200 ms, the charge is full and hits at 1000 ms; gold back_<dir> + afterimages
 ##   E 龍捲風 tornado_<dir> 400 ms, the column rises at 100 ms and hits every 500 ms, 20 times
 ##   R 槍連擊 rush_<dir> 180 ms a round, hit at 60 ms; red back_<dir> + afterimages every round
-## One cast is all new or all old; diagonal aims take the nearest direction; feet, sprite offset
-## and scale never move.
+## One cast is all new or all old; diagonal aims take the nearest direction; sprite offset and scale
+## never move, the feet only with a dash of the motion (DEC-355).
+## DEC-355 motion poses, shown in place of some frames (POSES): piercestretch (Q lunge),
+## overlordcharge x2 (W crouch), tornadosummon x2 + tornadofloat x2 (E), rushalt x2 (every 2nd R round).
 ## Runs everything by default; `-- --part=1` (per-gender casts) or `-- --part=2` (snapshot, multi
 ## target, tornado cleanup, fallbacks) runs half, for machines where one run does not fit a time cap.
 
@@ -27,6 +29,17 @@ const CLIP_MS: Dictionary = {
 	"rush": [20, 20, 20, 40, 40, 40],
 }
 const SKILL_CLIP: Dictionary = {"SK-LAN-01": "pierce", "SK-LAN-02": "overlord", "SK-LAN-03": "tornado", "SK-LAN-04": "rush"}
+## Body shown over a cast (DEC-355): [start ms, clip, frame], ...; it ends with the clip (CLIP_MS).
+## "rushalt" is the other stab every second R round.
+const POSES: Dictionary = {
+	"pierce": [[0, "pierce", 0], [40, "pierce", 1], [80, "piercestretch", 0], [120, "pierce", 3], [180, "pierce", 4], [240, "pierce", 5]],
+	"overlord": [[0, "overlord", 0], [100, "overlord", 1], [250, "overlordcharge", 0], [600, "overlordcharge", 1], [1000, "overlord", 3], [1080, "overlord", 4], [1140, "overlord", 5]],
+	"tornado": [[0, "tornadosummon", 0], [50, "tornadosummon", 1], [100, "tornadofloat", 0], [190, "tornadofloat", 1], [280, "tornado", 3], [320, "tornado", 4], [360, "tornado", 5]],
+	"rush": [[0, "rush", 0], [20, "rush", 1], [40, "rush", 2], [60, "rush", 3], [100, "rush", 4], [140, "rush", 5]],
+	"rushalt": [[0, "rushalt", 0], [60, "rushalt", 1], [120, "rush", 4], [150, "rush", 5]],
+}
+## DEC-355 pose clips and their frame counts (e/w/n/s, male and female).
+const POSE_CLIPS: Dictionary = {"piercestretch": 1, "overlordcharge": 2, "tornadosummon": 2, "tornadofloat": 2, "rushalt": 2}
 ## Skill -> background frame ms (W: 20 x 50 ms charge, 10 x 20 ms release).
 const BACK_MS: Dictionary = {
 	"SK-LAN-01": [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20],
@@ -255,12 +268,14 @@ func _run() -> void:
 	print("VERIFY_LANCER_SKILLS_POLISH %d checks, %d failures" % [_checks, _failures])
 	quit(0 if _failures == 0 else 1)
 
-func _keys_match(keys: Array, ms: Array) -> bool:
-	var starts := _starts(ms)
-	if keys.size() != ms.size():
+## Config keys [[sec, frame(, clip)], ...] of body clip `main` show exactly `poses`.
+func _keys_match(keys: Array, poses: Array, main: String) -> bool:
+	if keys.size() != poses.size():
 		return false
 	for i in range(keys.size()):
-		if int(keys[i][1]) != i or not is_equal_approx(float(keys[i][0]) * 1000.0, float(starts[i])):
+		var key: Array = keys[i]
+		var clip := str(key[2]) if key.size() > 2 else main
+		if clip != poses[i][1] or int(key[1]) != int(poses[i][2]) or not is_equal_approx(float(key[0]) * 1000.0, float(poses[i][0])):
 			return false
 	return true
 
@@ -268,9 +283,11 @@ func _test_config() -> void:
 	for sid: String in SKILL_CLIP:
 		var m: Dictionary = SkillData.get_skill(sid).get("mechanics", {})
 		var clip: String = SKILL_CLIP[sid]
-		_check(str(m.get("body_clip", "")) == clip and bool(m.get("body_clip_4dir", false)) and _keys_match(m.get("body_clip_frames", []), CLIP_MS[clip])
+		_check(str(m.get("body_clip", "")) == clip and bool(m.get("body_clip_4dir", false)) and _keys_match(m.get("body_clip_frames", []), POSES[clip], clip)
 			and is_equal_approx(float(m.get("body_clip_sec", 0)) * 1000.0, float(_starts(CLIP_MS[clip]).back())),
-			"%s: %s_<e|w|n|s> %s ms = %d ms" % [sid, clip, "/".join(CLIP_MS[clip].map(func(v: int) -> String: return str(v))), _starts(CLIP_MS[clip]).back()])
+			"%s: %s_<e|w|n|s> shows %s, %d ms" % [sid, clip, str(POSES[clip]), _starts(CLIP_MS[clip]).back()])
+	_check(_keys_match(SkillData.get_skill("SK-LAN-04")["mechanics"].get("body_clip_frames_alt", []), POSES["rushalt"], "rush"),
+		"SK-LAN-04: every second round shows %s" % str(POSES["rushalt"]))
 	var q: Dictionary = SkillData.get_skill("SK-LAN-01")
 	var w: Dictionary = SkillData.get_skill("SK-LAN-02")
 	var e: Dictionary = SkillData.get_skill("SK-LAN-03")
@@ -296,7 +313,7 @@ func _test_frames() -> void:
 	var art: Node = root.get_node("PixelArt")
 	for icon: String in ["weapon_lancer_lance", "weapon_lancer_spear"]:
 		var cfg := WeaponHoldStyles.armed_set_for("lancer", icon)
-		_check(str(cfg.get("name", "")) == "spear" and (cfg.get("skill_frames", []) as Array).size() == 4, "%s uses the spear set with the four skill clips" % icon)
+		_check(str(cfg.get("name", "")) == "spear" and (cfg.get("skill_frames", []) as Array).size() == 9, "%s uses the spear set with the four skill clips and five pose clips" % icon)
 	var cfg := WeaponHoldStyles.armed_set_for("lancer", "weapon_lancer_lance")
 	for g: String in GENDERS:
 		var sf: SpriteFrames = art.get_armed_sprite_frames(cfg["frames"], g, cfg["skill_frames"])
@@ -323,6 +340,24 @@ func _test_frames() -> void:
 				if sf.has_animation("%s_%s" % [clip, d8]):
 					bad.append("%s_%s exists" % [clip, d8])
 		_check(bad.is_empty(), "%s: pierce/overlord/tornado/rush e/w/n/s only, spec frame times, 110x99, feet on the walk line (bad: %s)" % [g, str(bad)])
+		var bad_pose: Array = []
+		for clip: String in POSE_CLIPS:
+			for d: String in DIRS4:
+				var anim := "%s_%s" % [clip, d]
+				if not sf.has_animation(anim) or sf.get_frame_count(anim) != int(POSE_CLIPS[clip]):
+					bad_pose.append(anim)
+					continue
+				var feet := _feet_row(sf.get_frame_texture("walk_" + d, 0))
+				for i in range(sf.get_frame_count(anim)):
+					var tex := sf.get_frame_texture(anim, i)
+					if tex == null or tex.get_size() != Vector2(110, 99):
+						bad_pose.append("%s_%d" % [anim, i])
+					elif clip != "tornadofloat" and clip != "piercestretch" and absi(_feet_row(tex) - feet) > 1:
+						bad_pose.append("%s_%d feet %d vs walk %d" % [anim, i, _feet_row(tex), feet])
+			for d8: String in ["ne", "nw", "se", "sw"]:
+				if sf.has_animation("%s_%s" % [clip, d8]):
+					bad_pose.append("%s_%s exists" % [clip, d8])
+		_check(bad_pose.is_empty(), "%s: DEC-355 poses %s e/w/n/s only, 110x99, standing feet on the walk line (bad: %s)" % [g, str(POSE_CLIPS), str(bad_pose)])
 
 func _test_vfx_clips() -> void:
 	for sid: String in SKILL_CLIP:
@@ -353,18 +388,21 @@ func _test_dir4() -> void:
 			bad.append("%d->%s" % [deg, got])
 	_check(bad.is_empty(), "diagonal aims take the nearest of e/w/n/s (bad: %s)" % str(bad))
 
-## Feet, sprite offset and scale stay put while `clip` plays from `from` sec on; frames checked at
-## the middle of each window.
-func _probe_clip(clip: String, d: String, log: Array, from: float = 0.0) -> void:
+## The body shows POSES[`poses`] while body clip `clip` plays from `from` sec on, checked at the
+## middle of each window. Sprite offset and scale stay put, and the feet too unless `still` is false
+## (a dash of the motion moves them).
+func _probe_clip(clip: String, d: String, log: Array, from: float = 0.0, poses: String = "", still: bool = true) -> void:
 	var sprite: AnimatedSprite2D = player.get("_sprite")
 	var feet := player.global_position
 	var look := [sprite.position, sprite.offset, sprite.scale]
-	var starts := _starts(CLIP_MS[clip])
-	for i in range(starts.size() - 1):
-		await _tick_to(from + (float(starts[i]) + float(starts[i + 1])) * 0.0005)
-		if String(sprite.animation) != "%s_%s" % [clip, d] or sprite.frame != i:
-			log.append("%.3f: %s/%d" % [_now, String(sprite.animation), sprite.frame])
-		if player.global_position != feet or [sprite.position, sprite.offset, sprite.scale] != look:
+	var shown: Array = POSES[poses if poses != "" else clip]
+	var end := float(_starts(CLIP_MS[clip]).back())
+	for i in range(shown.size()):
+		var next := float(shown[i + 1][0]) if i + 1 < shown.size() else end
+		await _tick_to(from + (float(shown[i][0]) + next) * 0.0005)
+		if String(sprite.animation) != "%s_%s" % [shown[i][1], d] or sprite.frame != int(shown[i][2]):
+			log.append("%.3f: %s/%d, want %s_%s/%d" % [_now, String(sprite.animation), sprite.frame, shown[i][1], d, shown[i][2]])
+		if (still and player.global_position != feet) or [sprite.position, sprite.offset, sprite.scale] != look:
 			log.append("%.3f moved" % _now)
 
 ## Time the strike layer (art centre) first sits on `target`'s chest, -1 if never.
@@ -415,10 +453,13 @@ func _test_q(g: String) -> void:
 	_setup(g)
 	var t := _dummy(Vector2(0, -90))
 	var log2: Array = []
+	var from := player.global_position
 	_cast("q", t.global_position)
-	await _probe_clip("pierce", "n", log2)
+	await _probe_clip("pierce", "n", log2, 0.0, "", false)
 	await _tick_to(0.4)
-	_check(log2.is_empty(), "%s Q: pierce_n 40/40/40/60/60/60 ms, feet, offset and scale fixed (bad: %s)" % [g, str(log2)])
+	var step := player.global_position - from
+	_check(log2.is_empty() and absf(step.x) < 0.01 and step.y < -4.0 and step.y >= -40.01,
+		"%s Q: pierce_n with the stretch lunge at 80 ms, offset and scale fixed, the dash moves the feet up to 40 px toward the aim (moved %s, bad: %s)" % [g, str(step), str(log2)])
 
 	# A thrust at nothing: no hit flash, the streamlines stay on the body.
 	_setup(g)
@@ -443,7 +484,7 @@ func _test_w(g: String) -> void:
 		if not _cast("w", target.global_position):
 			_check(false, "%s W %d deg: cast refused" % [g, deg])
 			continue
-		await _probe_clip("overlord", d, log)
+		await _probe_clip("overlord", d, log, 0.0, "", false)
 		await _tick_to(1.25)
 		var at: Array = target.get("hit_at")
 		if at.size() != 1 or absf(float(at[0]) - 1.0) > DT + 0.0001:
@@ -537,7 +578,7 @@ func _test_r(g: String) -> void:
 		_track = "SK-LAN-04"
 		var centre := _centre()
 		await _probe_clip("rush", d, log, 0.0)
-		await _probe_clip("rush", d, log, 0.18)
+		await _probe_clip("rush", d, log, 0.18, "rushalt")
 		await _tick_to(0.5)
 		var at: Array = target.get("hit_at")
 		if at.size() != 3 or absf(float(at[0]) - 0.06) > DT + 0.0001 or absf(float(at[1]) - 0.24) > DT + 0.0001 or absf(float(at[2]) - 0.42) > DT + 0.0001:
@@ -653,7 +694,7 @@ func _test_tornado_cleanup() -> void:
 func _test_r_at_60hz(g: String) -> void:
 	_dt = 1.0 / 60.0
 	Engine.time_scale = 1.0
-	var keys: Array = SkillData.get_skill("SK-LAN-04")["mechanics"]["body_clip_frames"]
+	var mech: Dictionary = SkillData.get_skill("SK-LAN-04")["mechanics"]
 	_setup(g)
 	var target := _dummy(Vector2(90, 0))
 	_cast("r", target.global_position)
@@ -677,9 +718,12 @@ func _test_r_at_60hz(g: String) -> void:
 		if into < last_timer:
 			rounds += 1
 		last_timer = into
+		var keys: Array = mech["body_clip_frames_alt"] if rounds % 2 == 0 else mech["body_clip_frames"]
 		var want := int(player.call("keyed_frame", keys, into))
-		if String(sprite.animation) != "rush_e" or sprite.frame != want:
-			log.append("%.3f (round %d at %.3f): body %s/%d, want rush_e/%d" % [_now, rounds, into, String(sprite.animation), sprite.frame, want])
+		var clip := str(player.call("keyed_clip", keys, into))
+		var want_anim := "%s_e" % (clip if clip != "" else "rush")
+		if String(sprite.animation) != want_anim or sprite.frame != want:
+			log.append("%.3f (round %d at %.3f): body %s/%d, want %s/%d" % [_now, rounds, into, String(sprite.animation), sprite.frame, want_anim, want])
 		for art: Node in _live_arts("SK-LAN-04", "back") + _live_arts("SK-LAN-04", "ghost"):
 			if not known.has(art.get_instance_id()):
 				known[art.get_instance_id()] = true
@@ -687,11 +731,11 @@ func _test_r_at_60hz(g: String) -> void:
 					log.append("%.3f: %s starts at %.4f, the round is at %.4f" % [_now, str(art.get("entry_name")), float(art.get("_t")), into])
 		var n := (target.get("hits") as Array).size()
 		if n != hits:
-			if n != hits + 1 or into < 0.06 - 0.0001 or into >= 0.06 + _dt - 0.0001 or sprite.frame != 3:
+			if n != hits + 1 or into < 0.06 - 0.0001 or into >= 0.06 + _dt - 0.0001 or sprite.frame != (1 if rounds % 2 == 0 else 3):
 				log.append("%.3f: stab %d at round time %.4f on frame %d" % [_now, n, into, sprite.frame])
 			hits = n
 	_check(log.is_empty() and rounds >= 6 and hits == 7 and known.size() == 2 * rounds,
-		"%s R at 60 Hz: %d rounds, %d stabs, each stab on rush frame 4 as the round reaches 60 ms, body and art on the round's own time (bad: %s)" % [g, rounds, hits, str(log.slice(0, 4))])
+		"%s R at 60 Hz: %d rounds, %d stabs, each stab on rush frame 4 (rushalt frame 2 every second round) as the round reaches 60 ms, body and art on the round's own time (bad: %s)" % [g, rounds, hits, str(log.slice(0, 4))])
 
 	# Stopped 30 ms into the 4th round, before its stab.
 	_setup(g)
@@ -793,13 +837,16 @@ func _test_r_toggle(g: String) -> void:
 func _test_art_on_body() -> void:
 	var root: Node2D = player.get("_body_root")
 	var body: Node2D = player.get("_sprite")
-	for case: Array in [["r", ["back", "ghost"]], ["e", ["ghost"]]]:
+	# R: BodyRoot raised by hand. E: its own motion lifts the body 10 px at 190 ms (DEC-355).
+	for case: Array in [["r", ["back", "ghost"], 0.04], ["e", ["ghost"], 0.19]]:
 		_setup("male")
 		var sid := "SK-LAN-04" if case[0] == "r" else "SK-LAN-03"
 		_cast(str(case[0]), _dummy(Vector2(90, 0)).global_position)
-		await _tick_to(0.04)
-		root.position = Vector2(0, -10)
-		await _tick_to(0.04 + DT)
+		await _tick_to(float(case[2]))
+		if case[0] == "r":
+			root.position = Vector2(0, -10)
+		await _tick_to(float(case[2]) + DT)
+		var lifted := root.position.y
 		var arts: Array = []
 		for entry: String in case[1]:
 			arts += _live_arts(sid, entry)
@@ -808,8 +855,8 @@ func _test_art_on_body() -> void:
 		if case[0] == "r":
 			_press_r()
 		await _tick_to(0.3)
-		_check(arts.size() == (case[1] as Array).size() and off.all(func(d: float) -> bool: return d <= 0.5),
-			"%s: with the body lifted 10 px, its %s follow the body art (distances %s)" % [case[0].to_upper(), str(case[1]), str(off)])
+		_check(lifted < -9.0 and arts.size() == (case[1] as Array).size() and off.all(func(d: float) -> bool: return d <= 0.5),
+			"%s: with the body lifted %.1f px, its %s follow the body art (distances %s)" % [case[0].to_upper(), -lifted, str(case[1]), str(off)])
 
 ## Q uses the stats of the key press: attack raised tenfold at 50 ms, before the thrust lands at
 ## 120 ms, does not change its damage.

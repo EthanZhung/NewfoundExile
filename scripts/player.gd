@@ -1130,6 +1130,9 @@ func _show_skill_swing_frame() -> void:
 	if not _skill_swing_keys.is_empty():
 		var key_anim := clip_anim if has_clip else "attack_" + _facing
 		var keys := _skill_swing_clip_keys if has_clip and not _skill_swing_clip_keys.is_empty() else _skill_swing_keys
+		var other := keyed_clip(keys, _swing_elapsed()) if has_clip else ""
+		if other != "" and _sprite.sprite_frames.has_animation("%s_%s" % [other, clip_dir]):
+			key_anim = "%s_%s" % [other, clip_dir]
 		_play_anim(key_anim, 0.0)
 		if _sprite.animation != key_anim:
 			return
@@ -1330,6 +1333,15 @@ static func keyed_frame(keys: Array, t: float) -> int:
 	for key: Array in keys:
 		if t >= float(key[0]) - DelayedHit.TIME_EPS:
 			shown = int(key[1])
+	return shown
+
+## Clip of [[sec, frame, clip], ...] shown `t` seconds in: a key's third entry names another body
+## clip of the same direction to take that frame from ("" = the skill's own clip).
+static func keyed_clip(keys: Array, t: float) -> String:
+	var shown := ""
+	for key: Array in keys:
+		if t >= float(key[0]) - DelayedHit.TIME_EPS:
+			shown = str(key[2]) if key.size() > 2 else ""
 	return shown
 
 ## SK-NIN-02 (DEC-346): the shadow leaps toward `dir` in its own e/w/n/s clip, with its smoky

@@ -66,8 +66,8 @@
 				"name": "spear",
 				"_doc": "WP-006 (DEC-325): 槍騎兵 armed walk / jump / thrust / death (槍騎兵/動作/<男|女>/{持槍走路,持槍跳躍,長槍突刺,持長槍死亡}). Lance and spear share this art (ART-WP006-04). No armed idle art: idle holds jump frame 1, standing with the spear upright (ART-WP006-02).",
 				"frames": "res://assets/characters/v2/lancer/%s_spear/sprite_frames.tres",
-				"_doc_skill_frames": "DEC-347: pierce_ / overlord_ / tornado_ / rush_<e|w|n|s> = 突刺 / 霸王槍 / 龍捲風 / 槍連擊 (槍騎兵/動作/<招名>). A missing file or direction plays the whole cast with the old look.",
-				"skill_frames": ["res://assets/characters/v2/lancer/%s_spear_pierce/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_overlord/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_tornado/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_rush/sprite_frames.tres"],
+				"_doc_skill_frames": "DEC-347: pierce_ / overlord_ / tornado_ / rush_<e|w|n|s> = 突刺 / 霸王槍 / 龍捲風 / 槍連擊 (槍騎兵/動作/<招名>). A missing file or direction plays the whole cast with the old look. DEC-355 motion poses: piercestretch_ (突刺/伸展), overlordcharge_ (霸王槍/蓄力), tornadosummon_ / tornadofloat_ (龍捲風/召風, 飄浮), rushalt_ (槍連擊/刺姿2).",
+				"skill_frames": ["res://assets/characters/v2/lancer/%s_spear_pierce/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_overlord/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_tornado/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_rush/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_piercestretch/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_overlordcharge/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_tornadosummon/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_tornadofloat/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_rushalt/sprite_frames.tres"],
 				"icons": ["weapon_lancer_lance", "weapon_lancer_spear"],
 				"swing_arc": false
 			}
