@@ -1050,6 +1050,14 @@ Git commit 或差異位置（如有）：
 - 手感待負責人確認（未改）：`Q` 出招 120 ms 後命中、`E` 100 ms 後生成龍捲風、`R` 每輪 60 ms 刺擊；`R` 按不到 60 ms 就放開時沒有刺擊，仍進 6 秒冷卻。
 - 尚未驗證：全套舊測試；實際雙擊 `tools/play_lancer_skills_polish.cmd` 試玩。
 
+### LOG-053 補充｜2026-12-20｜`R` 槍連擊改切換式（PR #40，`DEC-347` ⑧）
+- 負責人試玩後改規格：按一下 `R` 開始一輪接一輪刺擊（不用按住），施放中再按一下停止，停止後才進 6 秒冷卻；第一刺（60 ms）前再按，仍等第一刺落下才停，所以按下至少刺一次；死亡、換場景、開介面（含換裝備）照樣立即停止，不殘留特效或傷害；視窗失焦不再視為放開。原本「按不到 60 ms 放開沒有刺擊仍進冷卻」的情況已不存在。
+- 實作：`skill_executor.gd` 的 `_cast_channel()` 記下 `automatic`，新增 `request_channel_stop(slot)`；`physics_tick()` 手動施放不看按鍵、只看再按的要求，且至少刺一次才停；`release_channel()`（視窗失焦）只對戰士按住旋轉有效。`player.gd` 的 `try_cast_engine_slot(slot, automatic := false)` 先把再按交給 `request_channel_stop()`；`auto_battle_controller.gd` 以 `automatic` 施放，按住／放開不變。簽名與 master #46（戰士旋風斬切換）相同。
+- 資源：技能沒有 MP 消耗；沿用 `max_channel_sec` 5 秒上限自動停止並進冷卻，不另加規則。
+- 測試：`verify_lancer_skills_polish.gd` `--part=1` 90/90、`--part=2` 55/55（新增男女各 9 項＋2 項：開著不按鍵連刺、再按停止並進冷卻、冷卻中再按不重開、0／20 ms 再按仍刺一次、5 秒上限、自動戰鬥按住／放開、死亡／換場景／開介面立即停止且無殘留；既有 `R` 測試改用再按停止），`verify_engine_skills` 211/211、`verify_loot_and_auto` 68/68，headless `--quit` 無腳本錯誤。
+- 截圖（實際開遊戲，repo 外，未提交）：`D:/dev/NewfoundExile/evidence/lancer-r-toggle/`（開啟 0.3 s、1.3 s 不按鍵仍在刺、再按後停止並冷卻、冷卻中再按無效）。
+- 尚未驗證：負責人實際試玩手感；全套舊測試；`capture_hit_feedback.gd`／`capture_skill_vfx.gd` 仍以按住方式驅動 `R`，槍騎兵那列會刺到 5 秒上限（僅截圖工具）。
+
 ## 紀錄 LOG-055｜2026-12-19｜NPC 與傳送門改為靠近按 F 互動（`INPUT-F-01`、`DEC-349`）
 
 - 任務 ID：`INPUT-F-01`（新增 → `REVIEW`）。決策：`DEC-349`（修訂 `DEC-302` 操作表、取代 `DEC-342` ④ 的點擊範圍）。

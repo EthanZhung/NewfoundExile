@@ -153,11 +153,15 @@ func _dummy(offset: Vector2) -> Node2D:
 	d.global_position = player.global_position + offset
 	return d
 
-func _cast(slot: String, at: Vector2) -> bool:
+func _cast(slot: String, at: Vector2, automatic := false) -> bool:
 	player.skill_caster.reset_all()
 	player.skill_aim_override = at
 	_now = 0.0
-	return bool(player.call("try_cast_engine_slot", slot))
+	return bool(player.call("try_cast_engine_slot", slot, automatic))
+
+## Second press of R: asks the toggled thrusts to stop.
+func _press_r() -> bool:
+	return bool(player.call("try_cast_engine_slot", "r"))
 
 func _arts(sid: String, entry: String) -> Array:
 	return _seen.values().filter(func(a: Array) -> bool: return a[0] == sid and a[1] == entry)
@@ -224,10 +228,10 @@ func _run() -> void:
 		for slot: String in ["q", "w", "e", "r"]:
 			_setup(g)
 			var warm := _dummy(Vector2(60, 0))
-			player.skill_hold_override = slot == "r"
 			_cast(slot, warm.global_position)
 			await _tick_to(1.3)
-			player.skill_hold_override = false
+			if slot == "r":
+				_press_r()
 			await _tick_to(1.35)
 
 	if _part != 2:
@@ -238,6 +242,7 @@ func _run() -> void:
 			await _test_e(g)
 			await _test_r(g)
 			await _test_r_at_60hz(g)
+			await _test_r_toggle(g)
 	if _part != 1:
 		await _test_q_snapshot()
 		await _test_multi_target()
@@ -525,7 +530,6 @@ func _test_r(g: String) -> void:
 		var d := str(player.call("vec_to_dir4", aim))
 		var target := _dummy(aim * float(case[1]))
 		var log: Array = []
-		player.skill_hold_override = true
 		if not _cast("r", target.global_position):
 			_check(false, "%s R %d deg: cast refused" % [g, deg])
 			continue
@@ -550,11 +554,11 @@ func _test_r(g: String) -> void:
 			log.append("streaks on the enemy at %.3f" % on)
 		if not _arts("SK-LAN-04", "loop").is_empty():
 			log.append("old art")
-		player.skill_hold_override = false
+		_press_r()
 		await _tick_to(0.52)
 		if not _live_arts("SK-LAN-04", "back").is_empty() or not _live_arts("SK-LAN-04", "ghost").is_empty() or String((player.get("_sprite") as AnimatedSprite2D).animation).begins_with("rush"):
 			log.append("art or body left after release")
-		_check(log.is_empty(), "%s R %d deg (%s): rush_%s 180 ms rounds, stabs at 60/240/420 ms, back + ghost each round, streaks and hit flash on the enemy, all stop on release (bad: %s)" % [g, deg, d, d, str(log)])
+		_check(log.is_empty(), "%s R %d deg (%s): rush_%s 180 ms rounds, stabs at 60/240/420 ms, back + ghost each round, streaks and hit flash on the enemy, all stop on the second press (bad: %s)" % [g, deg, d, d, str(log)])
 
 ## Two enemies hit in the same step, in either tree order: each gets its own hit flash, the cast's
 ## background and afterimages play once.
@@ -644,14 +648,13 @@ func _test_tornado_cleanup() -> void:
 
 ## R at 60 Hz: 1/60 s does not divide the 180 ms round, so every round starts with some overshoot.
 ## Body frame, art and stab must all follow the same time within the round, for 6 rounds, and a
-## release in the middle of a round stops all of it.
+## second press in the middle of a round stops all of it.
 func _test_r_at_60hz(g: String) -> void:
 	_dt = 1.0 / 60.0
 	Engine.time_scale = 1.0
 	var keys: Array = SkillData.get_skill("SK-LAN-04")["mechanics"]["body_clip_frames"]
 	_setup(g)
 	var target := _dummy(Vector2(90, 0))
-	player.skill_hold_override = true
 	_cast("r", target.global_position)
 	var sprite: AnimatedSprite2D = player.get("_sprite")
 	var log: Array = []
@@ -689,20 +692,100 @@ func _test_r_at_60hz(g: String) -> void:
 	_check(log.is_empty() and rounds >= 6 and hits == 7 and known.size() == 2 * rounds,
 		"%s R at 60 Hz: %d rounds, %d stabs, each stab on rush frame 4 as the round reaches 60 ms, body and art on the round's own time (bad: %s)" % [g, rounds, hits, str(log.slice(0, 4))])
 
-	# Released 30 ms into the 4th round, before its stab.
+	# Stopped 30 ms into the 4th round, before its stab.
 	_setup(g)
 	target = _dummy(Vector2(90, 0))
-	player.skill_hold_override = true
 	_cast("r", target.global_position)
 	await _tick_to(0.57)
-	player.skill_hold_override = false
+	_press_r()
 	await _tick_to(0.6)
 	var stopped := _live_arts("SK-LAN-04", "back").is_empty() and _live_arts("SK-LAN-04", "ghost").is_empty() and not String(sprite.animation).begins_with("rush")
 	await _tick_to(1.0)
 	_check(stopped and (target.get("hits") as Array).size() == 3 and _arts("SK-LAN-04", "hit").size() == 3,
-		"%s R at 60 Hz: released mid-round, the body and art stop at once and no stab follows (%d stabs)" % [g, (target.get("hits") as Array).size()])
+		"%s R at 60 Hz: pressed again mid-round, the body and art stop at once and no stab follows (%d stabs)" % [g, (target.get("hits") as Array).size()])
 	_dt = DT
 	Engine.time_scale = DT * Engine.physics_ticks_per_second
+
+## R is a toggle: one press keeps the rounds going with no key held, a second press stops them and
+## only then starts the cooldown. A second press before the first stab still lets that stab land.
+## Death, a scene change and an opened window (where weapons are changed) stop it with nothing left.
+func _test_r_toggle(g: String) -> void:
+	var caster: RefCounted = player.skill_caster
+	var running := func() -> bool: return bool(player.skill_executor.call("is_channeling"))
+	var cooling := func() -> bool:
+		return str(caster.call("get_state", "SK-LAN-04")) == "cooldown" and is_equal_approx(float(caster.call("get_cooldown_total", "SK-LAN-04")), 6.0)
+	var gone := func() -> bool:
+		return _live_arts("SK-LAN-04", "back").is_empty() and _live_arts("SK-LAN-04", "ghost").is_empty() \
+			and not String((player.get("_sprite") as AnimatedSprite2D).animation).begins_with("rush")
+
+	_setup(g)
+	var t := _dummy(Vector2(90, 0))
+	_cast("r", t.global_position)
+	player.notification(NOTIFICATION_APPLICATION_FOCUS_OUT) # no key is held, so losing focus lets it go on
+	await _tick_to(1.0)
+	var on: bool = running.call() and str(caster.call("get_state", "SK-LAN-04")) == "channeling" and float(caster.call("get_cooldown_remaining", "SK-LAN-04")) == 0.0
+	var stabs := (t.get("hits") as Array).size()
+	var pressed := _press_r()
+	await _tick_to(1.05)
+	var off: bool = not running.call() and cooling.call() and gone.call()
+	await _tick_to(1.5)
+	_check(on and stabs == 6 and pressed and off and (t.get("hits") as Array).size() == 6,
+		"%s R toggle: one press stabs on with no key held (6 stabs in 1 s, no cooldown yet), the second press stops it, clears the art and starts the 6 s cooldown (on %s, %d stabs, press %s, off %s, %d after)" % [
+			g, on, stabs, pressed, off, (t.get("hits") as Array).size()])
+	_check(not _press_r() and not running.call(), "%s R toggle: a press during the cooldown does not start it again" % g)
+
+	for at: float in [0.0, 0.02]:
+		_setup(g)
+		t = _dummy(Vector2(90, 0))
+		_cast("r", t.global_position)
+		if at > 0.0:
+			await _tick_to(at)
+		var early := _press_r()
+		await _tick_to(0.5)
+		_check(early and (t.get("hits") as Array).size() == 1 and not running.call() and cooling.call() and gone.call(),
+			"%s R toggle: pressed again at %d ms, the first stab still lands at 60 ms, then it stops and cools down (%d stabs)" % [g, roundi(at * 1000.0), (t.get("hits") as Array).size()])
+
+	if g == GENDERS[0]:
+		_setup(g)
+		t = _dummy(Vector2(90, 0))
+		_cast("r", t.global_position)
+		await _tick_to(4.9)
+		var still: bool = running.call()
+		await _tick_to(5.1)
+		_check(still and not running.call() and cooling.call() and gone.call(), "R toggle: left on, it stops by itself at max_channel_sec 5 s and cools down")
+
+		# Auto-battle casts with `automatic` and keeps holding: a key press does not stop it, letting go does.
+		_setup(g)
+		t = _dummy(Vector2(90, 0))
+		player.skill_hold_override = true
+		var auto_ok := _cast("r", t.global_position, true)
+		await _tick_to(0.3)
+		var key_stops := _press_r()
+		var kept: bool = running.call()
+		player.skill_hold_override = false
+		await _tick_to(0.35)
+		_check(auto_ok and not key_stops and kept and not running.call() and cooling.call() and gone.call() and (t.get("hits") as Array).size() == 2,
+			"R auto-battle: the held cast still stops when auto-battle lets go, not on a key press (%d stabs)" % (t.get("hits") as Array).size())
+
+	for how: String in ["death", "scene change", "opened window"]:
+		_setup(g)
+		t = _dummy(Vector2(90, 0))
+		_cast("r", t.global_position)
+		await _tick_to(0.3) # stabs at 60 and 240 ms
+		var seen_before := _seen.size()
+		match how:
+			"death":
+				player.call("take_damage", player.hp + 999999, Vector2.ZERO, null)
+			"scene change":
+				_leave_map()
+			"opened window":
+				player.ui_modal_open = true
+		await _tick_to(0.8)
+		var drawn: Array = _seen.values().slice(seen_before).filter(func(a: Array) -> bool: return a[0] == "SK-LAN-04")
+		var hits := (t.get("hits") as Array).size() if is_instance_valid(t) else 2
+		_check(not running.call() and cooling.call() and gone.call() and drawn.is_empty() and hits == 2,
+			"%s R toggle: %s stops it at once, no stab or art after it, and the cooldown starts (%d stabs, new art %s)" % [g, how, hits, str(drawn)])
+	player.ui_modal_open = false
 
 ## Q uses the stats of the key press: attack raised tenfold at 50 ms, before the thrust lands at
 ## 120 ms, does not change its damage.
@@ -826,13 +909,12 @@ func _test_fallbacks() -> void:
 	await _fallback_case(["E east, hit put back before the column rises", "SK-LAN-03", "hit", "", "old", ["SK-LAN-03.once", "SK-LAN-03.loop"]], e, 0.05)
 
 	var r := func(restore: Callable, at: float) -> void:
-		player.skill_hold_override = true
 		_cast("r", _dummy(Vector2(90, 0)).global_position)
 		if at > 0.0:
 			await _tick_to(at)
 			restore.call()
 		await _tick_to(0.5) # three rounds
-		player.skill_hold_override = false
+		_press_r()
 		await _tick_to(0.55)
 	for case: Array in [
 		["R holding a sword", "SK-LAN-04", "", "sword", "old", ["SK-LAN-04.loop"]],
@@ -840,7 +922,7 @@ func _test_fallbacks() -> void:
 		["R east, no ghost_male_e", "SK-LAN-04", "ghost_male_e", "", "old", ["SK-LAN-04.loop"]],
 		["R east, no hit", "SK-LAN-04", "hit", "", "old", ["SK-LAN-04.loop"]],
 		["R east, no rush_e body clip", "SK-LAN-04", "", "anim:rush_e", "old", ["SK-LAN-04.loop"]],
-		# The aim may turn during the hold, so every direction counts for R.
+		# The aim may turn between rounds, so every direction counts for R.
 		["R east, no back_n (the aim may turn north)", "SK-LAN-04", "back_n", "", "old", ["SK-LAN-04.loop"]],
 	]:
 		await _fallback_case(case, r)

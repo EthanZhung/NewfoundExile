@@ -86,7 +86,6 @@ func _run() -> void:
 				await create_timer(0.4).timeout
 				player.skill_caster.reset_all()
 				player.skill_aim_override = first.global_position
-				player.skill_hold_override = spec[0] == "r"
 				Engine.time_scale = SLOW
 				if not bool(player.call("try_use_skill_slot", str(spec[0]))):
 					printerr("[FAIL] %s %s: cast refused" % [gender, shot])
@@ -109,7 +108,8 @@ func _run() -> void:
 				var sprite: AnimatedSprite2D = player.get("_sprite")
 				print("%s %s: body %s/%d" % [gender, shot, String(sprite.animation), sprite.frame])
 				Engine.time_scale = 1.0
-				player.skill_hold_override = false
+				if spec[0] == "r":
+					player.call("try_use_skill_slot", "r") # the second press stops the toggled thrusts
 				if spec[4] == "" or String(sprite.animation) == spec[4]:
 					break
 				await create_timer(0.5).timeout

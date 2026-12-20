@@ -489,7 +489,7 @@ func _announce(skill: Dictionary, col: Color, detail: String) -> String:
 # Entry point
 # ---------------------------------------------------------------------------------------------
 
-func execute(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+func execute(skill: Dictionary, aim_world: Vector2, automatic := false) -> Dictionary:
 	if not is_instance_valid(player) or not player.is_inside_tree():
 		return {"ok": false, "reason": "no_player", "message": ""}
 	var behaviour := SkillDataScript.get_behaviour(skill)
@@ -520,7 +520,7 @@ func execute(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		"homing_tornado":
 			return _cast_tornado(skill, aim_world, col)
 		"hold_channel_line":
-			return _cast_channel(skill, aim_world, col)
+			return _cast_channel(skill, aim_world, col, automatic)
 		"hold_spin":
 			return _cast_spin(skill, col)
 		"ranged_projectile":
@@ -1259,19 +1259,30 @@ func _tornado_tick(pos: Vector2, skill: Dictionary, polished: bool) -> void:
 			_play_hit_art(str(skill["id"]), e.global_position)
 
 # ---------------------------------------------------------------------------------------------
-# Lancer R: hold-to-channel thrusts (cooldown starts on release)
+# Lancer R: toggled thrusts (cooldown starts when they stop)
 # ---------------------------------------------------------------------------------------------
 
+## One press starts the rounds and a second press of the key stops them (DEC-347). Auto-battle
+## casts with `automatic` and keeps the old hold: the rounds stop when it lets go of the key.
+## Either way the first stab always lands before a stop.
 ## Every round of tick_interval_sec stabs once, mechanics.hit_times_sec[0] into the round (DEC-347).
 ## The aim may turn between rounds, so the polished look needs its art in all four directions; it
 ## is chosen once at the cast and kept by every round.
-func _cast_channel(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
+func _cast_channel(skill: Dictionary, aim_world: Vector2, col: Color, automatic: bool) -> Dictionary:
 	var dir := aim_direction(aim_world)
 	_channel = {"skill": skill, "dir": dir, "t": 0.0, "timer": 0.0, "struck": false, "col": col, "stabs": 0,
-		"polished": _lancer_polish(skill, ["e", "w", "n", "s"]), "layers": []}
+		"polished": _lancer_polish(skill, ["e", "w", "n", "s"]), "layers": [], "automatic": automatic}
 	caster.call("begin_busy", str(skill["id"]), "channeling")
 	_begin_round()
-	return {"ok": true, "message": _announce(skill, col, "按住持續刺擊，放開停止")}
+	var detail := "自動刺擊" if automatic else "再次按 %s 停止" % str(skill.get("slot", "R"))
+	return {"ok": true, "message": _announce(skill, col, detail)}
+
+## A second press of the key that started the toggled thrusts stops them.
+func request_channel_stop(slot: String) -> bool:
+	if _channel.is_empty() or _channel.has("spin") or bool(_channel["automatic"]) or get_channel_slot() != slot:
+		return false
+	_channel["released"] = true
+	return true
 
 static func _round_hit_sec(skill: Dictionary) -> float:
 	var times: Array = SkillDataScript.get_mech(skill, "hit_times_sec", [0.0])
@@ -1322,8 +1333,9 @@ func stop_channel(reason: String = "release") -> void:
 		player.emit_signal("status_message", "【%s】結束，共刺擊 %d 次" % [str(skill.get("name", "")), stabs])
 
 ## The key counts as released from now on, even if it is still held (window lost its focus).
+## Toggled thrusts hold no key, so they go on.
 func release_channel() -> void:
-	if not _channel.is_empty():
+	if _channel.has("spin"):
 		_channel["released"] = true
 
 # ---------------------------------------------------------------------------------------------
@@ -1781,7 +1793,8 @@ func physics_tick(delta: float, hold_pressed: bool) -> void:
 	if not _channel.is_empty():
 		var sk2: Dictionary = _channel["skill"]
 		_channel["t"] = float(_channel["t"]) + delta
-		if not hold_pressed or bool(_channel.get("released", false)):
+		var let_go := bool(_channel.get("released", false)) or (bool(_channel["automatic"]) and not hold_pressed)
+		if let_go and int(_channel["stabs"]) > 0:
 			stop_channel("release")
 			return
 		if float(_channel["t"]) >= float(sk2.get("max_channel_sec", 5.0)):

@@ -880,8 +880,10 @@ func get_skill_cast_context(skill: Dictionary) -> Dictionary:
 		"live_summons": skill_executor.count_live_summons(sid) if skill_executor != null else 0,
 	}
 
-func try_cast_engine_slot(slot_id: String) -> bool:
+func try_cast_engine_slot(slot_id: String, automatic := false) -> bool:
 	var slot := slot_id.to_upper()
+	if not automatic and skill_executor.request_channel_stop(slot):
+		return true
 	var sid := get_engine_skill_id(slot)
 	if sid.is_empty():
 		var tier := SkillDataScript.get_slot_tier(slot)
@@ -899,7 +901,7 @@ func try_cast_engine_slot(slot_id: String) -> bool:
 	var aim := get_skill_aim_point()
 	if aim == Vector2.INF:
 		aim = global_position + _facing_vector() * 80.0
-	var res: Dictionary = skill_executor.execute(skill, aim)
+	var res: Dictionary = skill_executor.execute(skill, aim, automatic)
 	if not bool(res.get("ok", false)):
 		var fail_msg := str(res.get("message", ""))
 		if fail_msg != "":

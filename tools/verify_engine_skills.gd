@@ -469,27 +469,24 @@ func _test_lancer() -> void:
 
 	await _setup_job("lancer")
 	var line := _dummy(_dir * 90.0)
-	player.skill_hold_override = true
-	_check(_cast("r", _dir * 90.0), "SK-LAN-04 槍連擊 starts while held")
+	_check(_cast("r", _dir * 90.0), "SK-LAN-04 槍連擊 starts on one press")
 	await _wait(0.95)
 	var n := _events(line).size()
-	_check(n >= 5 and n <= 7, "槍連擊 stabs every 0.18 s while held (%d in ~0.95 s)" % n)
+	_check(n >= 5 and n <= 7, "槍連擊 stabs every 0.18 s with no key held (%d in ~0.95 s)" % n)
 	_check(player.skill_caster.get_state("SK-LAN-04") == "channeling" and _cd("SK-LAN-04") == 0.0, "no cooldown while channeling")
-	player.skill_hold_override = false
+	_check(bool(player.call("try_use_skill_slot", "r")), "a second R press is taken")
 	await _frames(2)
-	_check(player.skill_caster.get_state("SK-LAN-04") == "cooldown" and is_equal_approx(_cd_total("SK-LAN-04"), 6.0), "releasing the key stops 槍連擊 and starts the 6 s cooldown")
+	_check(player.skill_caster.get_state("SK-LAN-04") == "cooldown" and is_equal_approx(_cd_total("SK-LAN-04"), 6.0), "the second press stops 槍連擊 and starts the 6 s cooldown")
 	var after := _events(line).size()
 	await _wait(0.4)
-	_check(_events(line).size() == after, "no stabs after release")
+	_check(_events(line).size() == after, "no stabs after the second press")
 	await _setup_job("lancer")
 	line = _dummy(_dir * 90.0)
-	player.skill_hold_override = true
 	Engine.time_scale = 4.0
 	_cast("r", _dir * 90.0)
 	await _wait(5.6)
 	Engine.time_scale = 1.0
-	player.skill_hold_override = false
-	_check(not bool(player.skill_executor.is_channeling()) and _cd("SK-LAN-04") > 0.0, "槍連擊 stops by itself after 5 s of holding")
+	_check(not bool(player.skill_executor.is_channeling()) and _cd("SK-LAN-04") > 0.0, "槍連擊 left on stops by itself after 5 s")
 	_check(_events(line).size() >= 26 and _events(line).size() <= 30, "槍連擊 capped at ~28 stabs (%d)" % _events(line).size())
 
 # -------------------------------------------------------------------------------------------
@@ -891,13 +888,11 @@ func _test_slime_status_integration() -> void:
 func _test_interrupts_and_scene_change() -> void:
 	await _setup_job("lancer")
 	var d := _dummy(_dir * 90.0)
-	player.skill_hold_override = true
 	_cast("r", _dir * 90.0)
 	await _wait(0.3)
 	player.call("_apply_hp_loss", 999999, Vector2.ZERO, null)
 	await _frames(2)
 	_check(not bool(player.skill_executor.is_channeling()) and _cd("SK-LAN-04") > 0.0, "death stops 槍連擊 and starts its cooldown")
-	player.skill_hold_override = false
 	player.call("_respawn_at_core")
 	await _frames(2)
 	d.free()

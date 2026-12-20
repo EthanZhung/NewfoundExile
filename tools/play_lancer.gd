@@ -4,4 +4,4 @@ extends "res://tools/play_warrior.gd"
 
 func _init() -> void:
 	_job = "lancer"
-	_hint = "Q 突刺　W 霸王槍　E 龍捲風　按住 R 槍連擊"
+	_hint = "Q 突刺　W 霸王槍　E 龍捲風　R 槍連擊（再按 R 停止）"

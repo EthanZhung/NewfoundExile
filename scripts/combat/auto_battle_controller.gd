@@ -433,7 +433,7 @@ func _tick_skills(tgt: Node2D, delta: float) -> void:
 		if not bool(chk.get("ok", false)):
 			continue
 		player.set("skill_aim_override", tgt.global_position)
-		var ok := bool(player.call("try_cast_engine_slot", slot))
+		var ok := bool(player.call("try_cast_engine_slot", slot, true))
 		if ok and executor != null and str(executor.call("get_channel_slot")) != "":
 			_channel_time = 0.0
 			_holding_channel = true

@@ -62,6 +62,10 @@
 
 ## 詳細日誌紀錄
 
+### 2026-12-20（民國 115-12-20）— WP-012 槍騎兵 `R` 槍連擊改切換式（`DEC-347` ⑧）
+- **目標**：負責人試玩後改規格，`R` 由按住改為按一下開始、再按一下停止。
+- **主要異動**：`scripts/skills/skill_executor.gd`（`request_channel_stop()`、手動施放不看按鍵、至少刺一次才停、失焦不再停止）、`scripts/player.gd`（`try_cast_engine_slot(slot, automatic)` 先處理再按）、`scripts/combat/auto_battle_controller.gd`（以 `automatic` 施放，按住／放開不變）；`docs/GAME_SPEC_FINAL.md` 槍連擊列；測試與 `tools/play_lancer.gd` 提示。沒有 MP 消耗，沿用 5 秒上限。Q/W/E、其他職業、HUD、存檔格式未動。
+- **驗證結果**：`verify_lancer_skills_polish.gd` `--part=1` 90/90、`--part=2` 55/55，`verify_engine_skills` 211/211，`verify_loot_and_auto` 68/68，headless `--quit` 無腳本錯誤；實機截圖在 repo 外 `D:/dev/NewfoundExile/evidence/lancer-r-toggle/`。見 LOG-053 補充。
 ### 2026-12-20（民國 115-12-20）— WP-012 槍騎兵四招美化版：合併 master（#41～#44）與重測（`DEC-347`）
 - **目標**：PR #40 合併最新 `origin/master`（F 鍵互動、商人 v2、像素對齊鏡頭、村莊導師），確認槍騎兵四招不受影響、也不覆蓋這四個 PR。
 - **主要異動**：合併衝突只在 `DEVLOG.md`、`docs/{DECISIONS,PROGRESS_LOG,TASK_BOARD}.md`，兩邊都保留並依編號排列；程式無衝突。槍騎兵特效都是世界座標的貼圖，沒有寫死鏡頭倍率，不需改成跟 `PixelCamera`。`tools/verify_lancer_skills_polish.gd` 新增可選的 `-- --part=1|2`，不帶參數仍整支跑完。
