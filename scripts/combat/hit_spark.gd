@@ -9,8 +9,10 @@ const PLACEHOLDER_SEC := 0.12
 
 static var _clips: Dictionary = {}
 static var _loaded := false
+static var _flip_parity := false
 
 var is_crit := false
+var _flipped := false
 var _monster: WeakRef
 var _center := Vector2.ZERO
 var _width := 48.0
@@ -20,12 +22,15 @@ var _t := 0.0
 var _born := 0
 var _fresh := true
 
-static func clip(crit: bool) -> Dictionary:
+static func clip(crit: bool, flipped: bool = false) -> Dictionary:
 	if not _loaded:
 		_loaded = true
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CLIPS_PATH)) if FileAccess.file_exists(CLIPS_PATH) else null
 		_clips = (parsed as Dictionary).get("clips", {}) if parsed is Dictionary else {}
-	return _clips.get("crit" if crit else "normal", {})
+	var base := "crit" if crit else "normal"
+	if flipped and _clips.has(base + "_flipped"):
+		return _clips[base + "_flipped"]
+	return _clips.get(base, {})
 
 ## Several hits of one skill in the same step share one spark (the crit one wins).
 static func spawn(parent: Node, monster: Node2D, box: Rect2, crit: bool) -> Node2D:
@@ -36,7 +41,9 @@ static func spawn(parent: Node, monster: Node2D, box: Rect2, crit: bool) -> Node
 			(old as Node).call("_use", true)
 		return old
 	var made: Node2D = (load("res://scripts/combat/hit_spark.gd") as GDScript).new()
+	_flip_parity = not _flip_parity
 	made.set("_born", now)
+	made.set("_flipped", _flip_parity)
 	made.set("_monster", weakref(monster))
 	made.set("_center", Vector2(0.0, box.get_center().y))
 	made.set("_width", minf(box.size.x * Tuning.num("spark_width_mult"), Tuning.num("spark_max_px")))
@@ -54,7 +61,7 @@ static func spawn(parent: Node, monster: Node2D, box: Rect2, crit: bool) -> Node
 
 func _use(crit: bool) -> void:
 	is_crit = crit
-	_clip = clip(crit)
+	_clip = clip(crit, _flipped)
 	var path := str(_clip.get("sheet", ""))
 	_tex = load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
 	queue_redraw()

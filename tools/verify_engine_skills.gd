@@ -341,7 +341,7 @@ func _test_warrior() -> void:
 	var back := _dummy(-_dir * 70.0)
 	_check(_cast("q", _dir * 120.0), "SK-WAR-02 橫掃 casts")
 	_check(_events(front).is_empty(), "橫掃 deals no damage on the key press")
-	await _wait(0.20)
+	await _wait(0.42)
 	_check(_events(front).size() == 1 and _events(back).is_empty(), "橫掃 hits the front only (front %d, back %d)" % [_events(front).size(), _events(back).size()])
 	var first: Dictionary = _events(front)[0] if not _events(front).is_empty() else {}
 	var expect := int(floor(atk * 2.0))
@@ -381,6 +381,7 @@ func _test_ninja() -> void:
 	await _setup_job("ninja")
 	_check(_cast("w", _dir * 50.0), "SK-NIN-02 分身斬 casts")
 	_check(is_equal_approx(float(player.call("get_shadow_buff_left")), 300.0), "分身斬 buff lasts 300 s")
+	_check(is_equal_approx(_cd_total("SK-NIN-02"), 7.5), "分身斬 cooldown 7.5 s")
 	await _wait(0.25) # SK-NIN-02 recovery (0.20 s)
 	var d := _dummy(_dir * 36.0)
 	player.call("_do_primary_action", d.global_position)
@@ -416,7 +417,7 @@ func _test_ninja() -> void:
 	_check(_cast("e", _dir * 120.0), "SK-NIN-03 影刃突襲 casts")
 	await _wait(0.8)
 	_check(_events(a).size() == 1 and _events(b).size() == 1 and _events(c).is_empty(), "影刃突襲 hits both enemies along the dash only (a %d, b %d, c %d)" % [_events(a).size(), _events(b).size(), _events(c).size()])
-	_check(is_equal_approx(_cd_total("SK-NIN-03"), 5.0), "影刃突襲 cooldown 5 s")
+	_check(is_equal_approx(_cd_total("SK-NIN-03"), 2.5), "影刃突襲 cooldown 2.5 s")
 	await _setup_job("ninja")
 	var solo := _dummy(_dir * 120.0)
 	_cast("e", _dir * 120.0)
@@ -429,7 +430,7 @@ func _test_ninja() -> void:
 	await _wait(1.3)
 	_check(player.global_position.distance_to(t.global_position) <= 40.0, "閃現打擊 blinks in front of the target")
 	_check(_events(t).size() == 11 and bool((_events(t)[10] as Dictionary)["crit"]), "閃現打擊 finisher always crits")
-	_check(is_equal_approx(_cd_total("SK-NIN-04"), 9.0), "閃現打擊 cooldown 9 s")
+	_check(is_equal_approx(_cd_total("SK-NIN-04"), 4.5), "閃現打擊 cooldown 4.5 s")
 
 # -------------------------------------------------------------------------------------------
 # Lancer
@@ -656,14 +657,14 @@ func _test_q_skills() -> void:
 	_check(_cast("w", _dir * 80.0), "SK-WAR-01 旋風斬 casts on W")
 	_check(_cd("SK-WAR-01") == 0.0, "旋風斬 has no cooldown while it turns")
 	_check(_cast("w", _dir * 80.0), "second W stops after one lap")
-	await _wait(0.5)
+	await _wait(0.75)
 	_check(is_equal_approx(_cd_total("SK-WAR-01"), 1.5) and _cd("SK-WAR-01") > 1.0, "旋風斬 cooldown 1.5 s from the stop")
 	_check(_events(in_front).size() == 1 and _events(in_back).size() == 1 and _events(outside).is_empty(), "旋風斬 hits all around within 108 px only")
 	var amt := int((_events(in_front)[0] as Dictionary)["amount"]) if not _events(in_front).is_empty() else 0
 	var expect := int(floor(atk * 1.8))
 	_check(amt == expect or amt >= int(floor(expect * 1.5)), "旋風斬 deals 1.8x attack (%d vs %d)" % [amt, expect])
 
-	# Ninja Q 雙重打擊: one target in 72 px, 2 strikes x 0.95, CD 2.5 s.
+	# Ninja Q 雙重打擊: one target in 72 px, 2 strikes x 0.95, CD 1.25 s.
 	await _setup_job("ninja", 1)
 	var far := _dummy(_dir * 200.0)
 	_check(not _cast("q", _dir * 200.0) and _cd("SK-NIN-01") == 0.0 and _events(far).is_empty(), "雙重打擊 with no target in 72 px is cancelled without cooldown")
@@ -673,7 +674,7 @@ func _test_q_skills() -> void:
 	_check(_cast("q", _dir * 50.0), "SK-NIN-01 雙重打擊 casts")
 	await _wait(0.5)
 	_check(_events(n1).size() == 2 and _events(n2).is_empty(), "雙重打擊 strikes its one target twice (%d / %d)" % [_events(n1).size(), _events(n2).size()])
-	_check(is_equal_approx(_cd_total("SK-NIN-01"), 2.5), "雙重打擊 cooldown 2.5 s")
+	_check(is_equal_approx(_cd_total("SK-NIN-01"), 1.25), "雙重打擊 cooldown 1.25 s")
 
 	# Lancer Q 突刺: 130 x 44 line in front, 1.5x, CD 2.5 s.
 	await _setup_job("lancer", 1)
@@ -933,7 +934,7 @@ func _test_hud() -> void:
 	_check(((ui["w"] as Dictionary)["icon"] as TextureRect).texture != null, "HUD W slot shows the imported skill icon")
 	_cast("w", _dir * 60.0)
 	_cast("w", _dir * 60.0)
-	await _wait(0.7) # one lap and the recovery
+	await _wait(0.95) # one lap and the recovery (0.18 + 0.48 + 0.22 = 0.88 s)
 	await process_frame
 	var w_status := ((ui["w"] as Dictionary)["status"] as Label).text
 	_check(w_status.contains("冷卻"), "HUD W slot shows the running cooldown (%s)" % w_status)
@@ -952,7 +953,7 @@ func _test_hud() -> void:
 	await process_frame
 	_check(q_status.text.contains("冷卻"), "HUD Q panel shows the engine Q cooldown (%s)" % q_status.text)
 	var q_btn: Button = hud.get("_skill_btn")
-	await _wait(0.48) # Q recovery (0.42 s)
+	await _wait(0.86) # Q recovery (0.80 s)
 	player.skill_caster.reset_all()
 	await process_frame
 	q_btn.emit_signal("pressed")

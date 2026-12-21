@@ -26,14 +26,14 @@ const ENEMY_BODY_RADIUS := 12.0
 const ARC_POINT_BLANK_PX := 6.0
 const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
 const TIME_EPS := 0.0001
-## Turning order of a timed spin, as drawn: counter-clockwise on screen.
-const SPIN_DIRS: Array[String] = ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
+## Turning order of a timed spin, as drawn: clockwise on screen.
+const SPIN_DIRS: Array[String] = ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
 ## First frames of the parts of a spin clip (tools/import_layered_vfx.py); start and tail hold two
 ## frames per direction.
 const SPIN_ART_START := 0
 const SPIN_ART_LOOP := 16
 const SPIN_ART_TAIL := 24
-const SPIN_TAIL_FRAME_SEC := 0.04
+const SPIN_TAIL_FRAME_SEC := 0.06
 const SUMMON_KINDS := {"SK-MEC-03": "mechanist_bot", "SK-DRU-04": "druid_archangel"}
 
 var player: Node2D
@@ -665,9 +665,22 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 	var r := float(skill.get("radius_px", 100.0))
 	var origin := player.global_position
 	var sid := str(skill["id"])
-	var art := play_art(sid, "once", origin, {"size": r, "dir": dir, "follow": player, "hit_times": [hit_sec], "clip_arc_deg": arc})
-	var once_clip := SkillVfxScript.get_clip(sid, SkillVfxScript.clip_name("once", SkillVfxScript.get_layout(sid, "once")))
-	var sync_art := art != null and not (once_clip.get("starts_ms", []) as Array).is_empty()
+	var body_offset: Vector2 = (player.get("_sprite") as Node2D).position if player.get("_sprite") is Node2D else Vector2.ZERO
+	var art: Node2D = null
+	var sync_art := false
+	var art_pin_offset := Vector2.ZERO
+	if sid == "SK-WAR-02":
+		var d4 := _clip_dir(dir)
+		var sweep_entry := "sweep_back" if d4 == "n" else "sweep_front"
+		var sweep_clip := "%s_%s" % [sweep_entry, d4]
+		if bool(player.call("has_skill_clip", "sweep", d4)) and SkillVfxScript.has_entry(sid, sweep_entry, sweep_clip):
+			art = play_body_art(sid, sweep_entry, sweep_clip, origin + body_offset, {"follow": player, "offset": body_offset})
+			sync_art = art != null
+			art_pin_offset = body_offset
+	if art == null:
+		art = play_art(sid, "once", origin, {"size": r, "dir": dir, "follow": player, "hit_times": [hit_sec], "clip_arc_deg": arc})
+		var once_clip := SkillVfxScript.get_clip(sid, SkillVfxScript.clip_name("once", SkillVfxScript.get_layout(sid, "once")))
+		sync_art = art != null and not (once_clip.get("starts_ms", []) as Array).is_empty()
 	var slam: Array[Node2D] = []
 	for layer: String in ["slam_back", "slam_front"]:
 		var part := play_art(sid, layer, origin, {"follow": player})
@@ -688,7 +701,7 @@ func _begin_strike(skill: Dictionary, dir: Vector2, arc: float, kb_force: float,
 	var blow: DelayedHit = DelayedHit.start(hit_sec, _land_strike)
 	_strike = {
 		"attack": player.call("snapshot_attack"), # the hit uses the stats of the key press
-		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "sync_art": sync_art, "slam": slam, "hint": hint, "fist": {},
+		"skill": skill, "dir": dir, "arc": arc, "kb": kb_force, "art": art, "sync_art": sync_art, "art_pin_offset": art_pin_offset, "slam": slam, "hint": hint, "fist": {},
 		"blow": blow, "recover_sec": recover,
 		"unlock_sec": clampf(SkillDataScript.get_mech_float(skill, "action_unlock_sec", recover), hit_sec, recover),
 		"root": root,
@@ -759,7 +772,7 @@ func _land_strike() -> void:
 	if is_instance_valid(st["hint"]):
 		st["hint"].call("strike", origin)
 	if is_instance_valid(st["art"]):
-		st["art"].call("pin", origin)
+		st["art"].call("pin", origin + (st.get("art_pin_offset", Vector2.ZERO) as Vector2))
 	for art: Variant in st["slam"]:
 		if is_instance_valid(art):
 			art.call("pin", origin + SkillVfxScript._vec((st["fist"] as Dictionary).get("hit", [0, 0])))
@@ -1610,24 +1623,35 @@ func _cast_spin(skill: Dictionary, col: Color, automatic: bool) -> Dictionary:
 	var v: Vector2 = player.call("_facing_vector")
 	var sid := str(skill["id"])
 	var r := float(skill.get("radius_px", 108.0))
-	var lap := maxf(0.08, float(skill.get("tick_interval_sec", 0.32)))
-	var arts: Array[Node2D] = []
+	var lap := maxf(0.08, float(skill.get("tick_interval_sec", 0.48)))
+	var body_offset: Vector2 = (player.get("_sprite") as Node2D).position if player.get("_sprite") is Node2D else Vector2.ZERO
+	var gold_spin := SkillVfxScript.has_entry(sid, "gold_back") and SkillVfxScript.has_entry(sid, "gold_front") and bool(player.call("has_skill_clip", "whirl12", "0"))
+	var spin_arts: Array[Node2D] = []
 	for layer: String in ["spin_back", "spin_front"]:
 		var art := play_art(sid, layer, player.global_position, {"follow": player, "loop": true})
 		if art != null:
-			art.call("show_frame", -1) # from the first lap on
-			arts.append(art)
+			art.call("show_frame", -1)
+			spin_arts.append(art)
+	var gold_arts: Array[Node2D] = []
+	if gold_spin:
+		for layer: String in ["gold_back", "gold_front"]:
+			var art := play_body_art(sid, layer, layer, player.global_position + body_offset, {"follow": player, "offset": body_offset, "loop": true})
+			if art != null:
+				art.call("show_frame", -1)
+				gold_arts.append(art)
 	var hint := spawn_effect("strike", player.global_position, {
-		"color": col, "radius": r, "delay": 0.1, "flash_shape": "ring", "follow_ref": weakref(player),
-		"strength": _strength(null if arts.is_empty() else arts[0]),
+		"color": col, "radius": r, "delay": SkillDataScript.get_mech_float(skill, "windup_sec", 0.18), "flash_shape": "ring", "follow_ref": weakref(player),
+		"strength": _strength(null if spin_arts.is_empty() and gold_arts.is_empty() else (spin_arts[0] if not spin_arts.is_empty() else gold_arts[0])),
 	})
 	_drop_spin_end()
 	_channel = {
-		"skill": skill, "spin": true, "automatic": automatic, "t": 0.0, "end": -1.0, "released": false,
-		"windup": SkillDataScript.get_mech_float(skill, "windup_sec", 0.1), "lap_sec": lap,
-		"start": posmod(roundi((90.0 - rad_to_deg(v.angle())) / 45.0), 8), # index in SPIN_DIRS
+		"skill": skill, "spin": true, "gold_spin": gold_spin, "automatic": automatic, "t": 0.0, "end": -1.0, "released": false,
+		"windup": SkillDataScript.get_mech_float(skill, "windup_sec", 0.18), "lap_sec": lap,
+		"start": posmod(roundi((rad_to_deg(v.angle()) - 90.0) / 45.0), 8), # clockwise index in SPIN_DIRS
+		"start12": posmod(roundi((rad_to_deg(v.angle()) - 90.0) / 30.0), 12),
+		"last_gold_frame": 0,
 		"attack": player.call("snapshot_attack"), # the whole spin uses the stats of the key press
-		"lap": 0, "lap_hits": {}, "landed": 0, "arts": arts, "hint": hint,
+		"lap": 0, "lap_hits": {}, "landed": 0, "spin_arts": spin_arts, "gold_arts": gold_arts, "hint": hint,
 	}
 	caster.call("begin_busy", sid, "channeling")
 	if player.has_method("begin_skill_spin"):
@@ -1663,7 +1687,12 @@ func _tick_spin(delta: float) -> void:
 	if s_end > -TIME_EPS:
 		var step := int(maxf(0.0, s_end) / lap_sec * SPIN_DIRS.size() + 0.001)
 		var dir := (int(ch["start"]) + step) % SPIN_DIRS.size()
-		_show_spin_art(ch["arts"], SPIN_ART_START + dir * 2 + step if step < 2 else SPIN_ART_LOOP + dir)
+		_show_spin_art(ch["spin_arts"], SPIN_ART_START + dir * 2 + step if step < 2 else SPIN_ART_LOOP + dir)
+		if bool(ch.get("gold_spin", false)):
+			var step12 := int(maxf(0.0, s_end) / lap_sec * 12.0 + 0.001)
+			var gframe := (int(ch["start12"]) + step12) % 24
+			ch["last_gold_frame"] = gframe
+			_show_spin_art(ch["gold_arts"], gframe)
 	if from + delta >= end - TIME_EPS:
 		_spin_overshoot = maxf(0.0, from + delta - end)
 		stop_channel("release" if bool(ch["released"]) else "max")
@@ -1686,14 +1715,17 @@ func _tick_spin_end(delta: float) -> void:
 	else:
 		_show_spin_tail()
 
-## The flame dies down at the last direction: two frames, then nothing for the rest of the recovery.
+## The whirlwind VFX dies down at the end of recovery.
 func _show_spin_tail() -> void:
 	var k := int(float(_spin_end["t"]) / SPIN_TAIL_FRAME_SEC + 0.001)
-	_show_spin_art(_spin_end["arts"], SPIN_ART_TAIL + SPIN_DIRS.find(str(_spin_end["dir"])) * 2 + k if k < 2 else -1)
+	_show_spin_art(_spin_end["spin_arts"], SPIN_ART_TAIL + SPIN_DIRS.find(str(_spin_end["dir"])) * 2 + k if k < 2 else -1)
+	if bool(_spin_end.get("gold_spin", false)):
+		_show_spin_art(_spin_end["gold_arts"], int(_spin_end.get("last_gold_frame", 0)) if k < 1 else -1)
 
 func _drop_spin_end() -> void:
 	if not _spin_end.is_empty():
-		_free_spin_art(_spin_end["arts"])
+		_free_spin_art(_spin_end["spin_arts"])
+		_free_spin_art(_spin_end["gold_arts"])
 	_spin_end = {}
 
 ## Hits every enemy the sword passed while turning from `a0` to `a1` degrees of this lap. The drawn
@@ -1713,7 +1745,7 @@ func _spin_hits(ch: Dictionary, a0: float, a1: float) -> void:
 		if done.has(id) or not is_valid_enemy(e):
 			continue
 		var to_e := e.global_position - origin
-		var at := fposmod(90.0 - rad_to_deg(to_e.angle()) - int(ch["start"]) * 45.0 + 22.5, 360.0) if to_e.length() > 1.0 else 0.0
+		var at := fposmod(rad_to_deg(to_e.angle()) - 90.0 - int(ch["start"]) * 45.0 + 22.5, 360.0) if to_e.length() > 1.0 else 0.0
 		# One drawn frame of slack catches an enemy that slipped past the sword between two steps.
 		if at > a1 or at < a0 - 45.0:
 			continue
@@ -1732,11 +1764,21 @@ func _stop_spin(reason: String) -> void:
 	caster.call("end_busy")
 	caster.call("resolve_pending", skill, "release")
 	if reason == "release" or reason == "max":
-		_spin_end = {"t": _spin_overshoot, "dur": SkillDataScript.get_mech_float(skill, "recover_sec", 0.14), "dir": _spin_dir(ch), "skill": skill, "arts": ch["arts"]}
+		_spin_end = {
+			"t": _spin_overshoot,
+			"dur": SkillDataScript.get_mech_float(skill, "recover_sec", 0.22),
+			"dir": _spin_dir(ch),
+			"skill": skill,
+			"spin_arts": ch["spin_arts"],
+			"gold_arts": ch["gold_arts"],
+			"gold_spin": bool(ch.get("gold_spin", false)),
+			"last_gold_frame": int(ch.get("last_gold_frame", 0)),
+		}
 		_show_spin_tail()
 		player.emit_signal("status_message", "【%s】結束，命中 %d 次" % [str(skill.get("name", "")), int(ch["landed"])])
 		return
-	_free_spin_art(ch["arts"])
+	_free_spin_art(ch["spin_arts"])
+	_free_spin_art(ch["gold_arts"])
 	if is_instance_valid(player):
 		player.emit_signal("status_message", "【%s】被中斷" % str(skill.get("name", "")))
 
@@ -1753,7 +1795,11 @@ func get_spin_pose() -> Dictionary:
 		var clip := str(SkillDataScript.get_mech(_channel["skill"], "body_clip", ""))
 		if t < windup - TIME_EPS:
 			return {"phase": "ready", "dir": _spin_dir(_channel), "k": t / windup, "clip": clip}
-		return {"phase": "spin", "dir": _spin_dir(_channel), "k": 0.0, "clip": clip}
+		var out := {"phase": "spin", "dir": _spin_dir(_channel), "k": 0.0, "clip": clip}
+		if bool(_channel.get("gold_spin", false)):
+			var step12 := int(maxf(0.0, t - windup) / float(_channel["lap_sec"]) * 12.0 + 0.001)
+			out["idx12"] = (int(_channel["start12"]) + step12) % 12
+		return out
 	if not _spin_end.is_empty():
 		return {"phase": "end", "dir": _spin_end["dir"], "k": clampf(float(_spin_end["t"]) / maxf(0.01, float(_spin_end["dur"])), 0.0, 1.0),
 			"clip": str(SkillDataScript.get_mech(_spin_end["skill"], "body_clip", ""))}

@@ -288,6 +288,18 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 
 需 NumPy、Pillow、同一素材庫下的「素材盤點／七隻怪物動作_2026-12-19」及版控內現有兩張含倒下動畫的圖集與 enemy_clips.json。立繪朝右，母檔保持 640 × 360。只在匯入時依身高與腳底縮小一次。
 
+## WP-013｜2026-12-20｜ART-WP013-01 劍士動作修正版 v2 四組動作與特效
+
+來源位於素材庫 `角色/職業角色/劍士/動作/劍士動作修正版_v2`（原始 `劍士動作修正版` 完整保留未動；v2 修復女劍士北向普攻第 3 段背影、南向 Q 橫掃右向收招與去鞘口、東西向 Q 橫掃劍尖邊界裁切與捲繞島）。重製遊戲內圖資時執行：
+
+    python tools/import_warrior_actions_v2.py
+
+產出項目（身體圖與技能特效均為 640×576 縮放至 110×99 的 1:1 像素密度，僅需 Pillow）：
+- 普攻三段連斬：`assets/characters/v2/warrior/{male,female}_sword_combo/`（男女各 32 張去重 PNG + `sprite_frames.tres`）＋`assets/vfx/skills/sk_war_basic_{front_e,front_w,front_s,back_n}.png`。
+- Q 拔劍橫掃：`assets/characters/v2/warrior/{male,female}_sword_sweep/`（WP-015 升級為男女各 132 張 33 幀連續補間 `110×99` PNG + `sprite_frames.tres`，與 33 幀藍白特效 `0..800 ms` 1:1 鎖步，第 12 格 `360 ms` 命中）＋`assets/vfx/skills/sk_war_02_sweep_{front_e,front_w,front_s,back_n}.png`。
+- W 金色旋風斬：`assets/characters/v2/warrior/{male,female}_sword_whirl/`（更新 8 向蓄勢／旋轉／收劍並新增 `whirl12_0..11`）＋`assets/vfx/skills/sk_war_01_gold_{back,front}.png`（WP-015 同步於 `skill_vfx.json` 將外圈 `spin_back`/`spin_front` 收束至 `scale: 0.48` 緊貼刀尖）。
+- 怪物受擊斜斬：`assets/vfx/hit/{normal,normal_flipped,crit,crit_flipped}.png`（400×400 縮至 200×200，12 幀 × 30 ms）＋`data/config/hit_spark_clips.json`。
+- 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `8.45 MB`；WP-014 將 W 金色內圈刀光改為水平鏡射順時針、`220×198` 2 倍解析度增亮，W 12 向身體圖同步鏡射為順時針；WP-015 將 Q 拔劍橫掃身體圖全面重做為 33 幀連續動作並於 `劍士動作修正版_v2` 重建預覽）。
 ## NIN-V78｜2026-12-21｜忍者 v78 動作與特效匯入（A-046）
 
 依素材庫 `角色/職業角色/忍者/忍者_素材索引_v78.json` 匯入 504 張人物序列與 `sourceFiles`，`previewOnly` 的 GIF 與對位圖只供比對，未放進遊戲。原檔保留在素材庫，專案內只有打包結果 `assets/ninja_v78/`：
@@ -300,3 +312,6 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
     python tools/import_ninja_v78.py
 
 **A-046｜待美術校稿**：遊戲端已依刀尖、腳底對位，男女八向普攻、四向 Q／E／R 的新繪格仍需美術確認比例與服裝細節；分身的幽影輪廓目前由角色待機／走路圖以著色器即時產生，若要逐格手繪需另出素材。證據見 `tools/evidence/ninja_v78/`。
+
+### WP-NIN-01｜男劍士普攻匯入
+執行 `python tools/import_warrior_actions_v2.py --male-combo-project "<劍士動作修正版_v2>/男/swordsman-godot-project"` 可單獨更新男劍士普攻。四張 attack 方向圖各取前 51 格，依序切成 12、10、29 幀。每格以固定腳底基準縮放，保留內嵌斬光，勿疊加 effect_slash 或 SK-WAR-BASIC。女劍士仍沿用獨立斬光。

@@ -112,16 +112,16 @@ func _test_quick_reference() -> void:
 	var basic: Dictionary = SkillData.get_runtime()["ninja_basic"]
 	_check(basic.ratios == [0.3, 0.3, 0.4] and basic.hit_times_sec == [0.22, 0.46, 0.7], "basic: 30/30/40 % at 220/460/700 ms")
 	_check(is_equal_approx(SkillData.rt_float("shadow.hit_delay_sec", 0.0), 0.1) and is_equal_approx(SkillData.rt_float("shadow.lifesteal_cap", 0.0), 0.01), "W echo 100 ms later, drain capped at 1 %")
-	_check(is_equal_approx(q.range_px, 72.0) and is_equal_approx(q.cooldown_sec, 2.5) and is_equal_approx(q.damage_mult, 0.95) and q.mechanics.hit_times_sec == [0.09, 0.33] and is_equal_approx(q.mechanics.echo_delay_sec, 0.12), "Q: 72 px, 2.5 s, 95 % at 90/330 ms, echoes 120 ms later")
-	_check(is_equal_approx(w.duration_sec, 300.0) and is_equal_approx(w.cooldown_sec, 15.0) and is_equal_approx(w.mechanics.shadow_damage_ratio, 0.5), "W: 300 s, 15 s, 50 %")
-	_check(is_equal_approx(e.range_px, 220.0) and is_equal_approx(e.radius_px * 2.0, 88.0) and is_equal_approx(e.cooldown_sec, 5.0) and is_equal_approx(e.damage_mult, 1.8) and is_equal_approx(e.mechanics.sheathe_sec, 0.12), "E: 220 px, 88 px wide, 5 s, 180 %, 120 ms sheathe")
+	_check(is_equal_approx(q.range_px, 72.0) and is_equal_approx(q.cooldown_sec, 1.25) and is_equal_approx(q.damage_mult, 0.95) and q.mechanics.hit_times_sec == [0.09, 0.33] and is_equal_approx(q.mechanics.echo_delay_sec, 0.12), "Q: 72 px, 1.25 s, 95 % at 90/330 ms, echoes 120 ms later")
+	_check(is_equal_approx(w.duration_sec, 300.0) and is_equal_approx(w.cooldown_sec, 7.5) and is_equal_approx(w.mechanics.shadow_damage_ratio, 0.5), "W: 300 s, 7.5 s, 50 %")
+	_check(is_equal_approx(e.range_px, 220.0) and is_equal_approx(e.radius_px * 2.0, 88.0) and is_equal_approx(e.cooldown_sec, 2.5) and is_equal_approx(e.damage_mult, 1.8) and is_equal_approx(e.mechanics.sheathe_sec, 0.12), "E: 220 px, 88 px wide, 2.5 s, 180 %, 120 ms sheathe")
 	var times: Array = r.mechanics.hit_times_sec
 	var approved := [220, 310, 380, 470, 530, 620, 690, 780, 840, 930, 1160]
 	var same := times.size() == approved.size()
 	for i in mini(times.size(), approved.size()):
 		same = same and roundi(float(times[i]) * 1000.0) == approved[i]
 	_check(same, "R: hits at approved.r.hitTimesMs")
-	_check(is_equal_approx(r.range_px, 240.0) and is_equal_approx(r.mechanics.transfer_radius_px, 180.0) and is_equal_approx(r.cooldown_sec, 9.0), "R: 240 px lock, 180 px transfer, 9 s")
+	_check(is_equal_approx(r.range_px, 240.0) and is_equal_approx(r.mechanics.transfer_radius_px, 180.0) and is_equal_approx(r.cooldown_sec, 4.5), "R: 240 px lock, 180 px transfer, 4.5 s")
 	_check(int(r.hits) == 11 and is_equal_approx(r.damage_mult, 0.12) and is_equal_approx(r.mechanics.finisher_mult, 1.4) and bool(r.mechanics.finisher_crit), "R: 12 % x 10 + 140 % sure crit = 260 %")
 	_check(is_equal_approx(r.mechanics.recover_sec, 1.26) and is_equal_approx(r.mechanics.brace_sec, 0.1), "R: lands at 1.16 s, released at 1.26 s")
 

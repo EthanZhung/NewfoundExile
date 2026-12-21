@@ -1,36 +1,67 @@
 {
  "schema_version": 1,
- "generated_by": "tools/import_hit_sparks.py",
+ "generated_by": "tools/import_warrior_actions_v2.py",
+ "source": "角色/職業角色/劍士/動作/劍士動作修正版_v2/怪物受擊特效_12幀",
  "clips": {
   "normal": {
-   "frames": 6,
-   "cols": 3,
+   "frames": 12,
+   "cols": 4,
    "cell": [
-    74,
-    62
+    163,
+    139
    ],
    "origin": [
-    59,
-    65
+    16,
+    35
    ],
    "frame_ms": 30,
-   "canvas": 192,
+   "canvas": 200,
    "sheet": "res://assets/vfx/hit/normal.png"
   },
   "crit": {
-   "frames": 6,
-   "cols": 3,
+   "frames": 12,
+   "cols": 4,
    "cell": [
-    146,
-    130
+    163,
+    139
    ],
    "origin": [
-    23,
-    31
+    16,
+    35
    ],
    "frame_ms": 30,
-   "canvas": 192,
+   "canvas": 200,
    "sheet": "res://assets/vfx/hit/crit.png"
+  },
+  "normal_flipped": {
+   "frames": 12,
+   "cols": 4,
+   "cell": [
+    163,
+    139
+   ],
+   "origin": [
+    21,
+    35
+   ],
+   "frame_ms": 30,
+   "canvas": 200,
+   "sheet": "res://assets/vfx/hit/normal_flipped.png"
+  },
+  "crit_flipped": {
+   "frames": 12,
+   "cols": 4,
+   "cell": [
+    163,
+    139
+   ],
+   "origin": [
+    21,
+    35
+   ],
+   "frame_ms": 30,
+   "canvas": 200,
+   "sheet": "res://assets/vfx/hit/crit_flipped.png"
   }
  }
 }

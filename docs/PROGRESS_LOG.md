@@ -1220,6 +1220,47 @@ Git commit 或差異位置（如有）：
 - 以暫時的視窗測試入口呼叫 play_warrior.gd --shot，確認同一召喚函式與 W 效果同框。實機證據在 D:/dev/NewfoundExile/evidence/warrior-f6-seven/。正式測試入口僅新增 verify_warrior_f6。
 - 開啟獨立四轉劍士試玩視窗。未自動操作實體 F6，未跑全套或逐招重測 Q、E、R。沒有修改正式遊戲生怪、技能、存檔格式或素材。
 
+## 紀錄 LOG-062｜2026-12-20｜WP-013｜REVIEW
+
+逐格審查 `D:/dev/遊戲素材/角色/職業角色/劍士/動作/劍士動作修正版` 全部 26 份預覽圖與 864 張身體圖／1,728 張特效圖，檢出女劍士 3 處異常：① 北向普攻三段連斬第 24～31 幀誤為正面站姿；② 南向 Q 橫掃第 18～25 幀收招反手朝左且左手殘留鞘口；③ 東西向 Q 橫掃第 18～33 幀劍尖於畫布邊緣裁切並在對側出現捲繞浮島。依負責人指示保留原資料夾不變，於旁建立 `劍士動作修正版_v2` 逐格修復並重建預覽圖，自動掃描 `V2_AUDIT_ISSUES=0` 且目視通過。
+
+以 `tools/import_warrior_actions_v2.py` 匯入全部 4 組素材並依 DEC-355 接線：
+- 普攻粉紅三段連斬：男女四向 `assets/characters/v2/warrior/{male,female}_sword_combo/`（各 32 張去重 110×99 PNG）與 `SK-WAR-BASIC` 四向粉紅特效（E/W/S `z=6`、N `z=3`），1.2 秒連段窗循環 `combo1 -> combo2 -> combo3 -> combo1`，維持 0.30 秒間隔與 0.10 秒命中，不改既有 `warrior/{male,female}_sword/attack_*`。
+- Q 拔劍橫掃（`SK-WAR-02`）：男女四向 6 姿勢更新至 `70/50/50/90/90/70 ms`（總長 420 ms、第 4 姿勢於 170 ms 命中並停留 90 ms）與 33 幀藍白同步特效 `sweep_front_<e|w|s>`／`sweep_back_n`，保留 270 度扇形、145 px 半徑、2.0 倍傷害與 1.5 秒冷卻。
+- W 金色旋風斬（`SK-WAR-01`）：新增 `whirl12_0..11` 12 角度順暢旋轉並同步更新 8 向蓄勢／收劍，搭配 24 幀 `gold_back`（`z=3`）與 `gold_front`（`z=6`）隨起始朝向對齊刀尖，保留 7 秒旋轉、0.32 秒／圈、1.8x／0.7x 與手動／自動邏輯。
+- 怪物受擊特效（`HitSpark`）：更新為 12 幀 × 30 ms（`0.36 s`），新增 `normal_flipped`／`crit_flipped` 並於連續受擊間正反交替；精簡模式定格於第 3 幀爆發星芒。
+- 劍士特效圖集統一採 1:1 像素密度（110×99），總 RGBA 記憶體 `7.53 MB`（低於 `12 MB` 上限）。
+
+測試與實機證據（Windows 本機、Godot 4.7.2、`tools/run_all_checks.ps1 -Only`）：
+- `verify_warrior_actions_v2` 24/24 PASS、`verify_skill_vfx` 20/20 PASS、`verify_warrior_flame_sweep` 60/60 PASS、`verify_warrior_strikes` 181/181 PASS、`verify_basic_attacks` 217/217 PASS、`verify_warrior_whirlwind` 207/207 PASS、`verify_armed_sets` 354/354 PASS、`verify_motion_grip` 2496/2496 PASS、`verify_engine_skills` 212/212 PASS、`verify_warrior_f6` 7/7 PASS、`verify_save_v3` 52/52 PASS（以上皆 0 失敗、0 腳本錯誤）。
+- `verify_art_paths` 100 checks 中 `import_warrior_actions_v2.py` 通過；唯一失敗項目為 `origin/master` 既有的 `make_motion_sheet.py`，本輪未改動該檔。
+- 另順帶修正 `verify_basic_attacks.gd` `_test_shadow()` 因 `origin/master` 改由 `skill_executor._tick_shadow_hits` 驅動卻未推進物理步的測試陳舊問題。
+- Forward+ 實機渲染（NVIDIA GeForce RTX 4060 Laptop GPU）擷取 12 張男女普攻三段（含女北向背影下砸）、Q 橫掃命中與收招（含女東向劍尖與女南向右手收招）、W 金色旋風斬與怪物正反斜斬暴擊截圖，逐張目視確認對位、前後圖層與修圖結果無異常。
+- 尚未驗證／風險：未執行 `tools/run_all_checks.ps1` 全套 45 支腳本，亦未人工操作鍵鼠連續試玩手感。存檔格式、技能冷卻與戰鬥傷害公式均未變動。
+
+## 紀錄 LOG-063｜2026-12-20｜WP-014｜REVIEW
+
+依負責人於 `play_warrior.gd` 實機試玩後之回饋與核准計畫（DEC-356），調整新接入的三組劍士動作節奏、恢復 W 外圈大旋風特效並將旋風斬全面轉為順時針：
+- Q 拔劍橫掃（`SK-WAR-02`）：6 姿勢時長由 `70/50/50/90/90/70 ms`（`420 ms`）放慢至 `130/130/100/160/150/130 ms`（`800 ms`），`hit_sec` 調為 `0.36 s`、`recover_sec`/`action_unlock_sec` 調為 `0.80 s`、`body_clip_hit_hold_sec` 調為 `0.16 s`，33 幀藍白特效時間戳同步拉開至 `0..800 ms`（命中於第 12 格 `360 ms`），拔刀出鞘姿勢清晰可見。
+- W 旋風斬（`SK-WAR-01`）：`tick_interval_sec` 由 `0.32 s` 放慢至 `0.48 s`（`windup_sec` `0.18 s`、`recover_sec` `0.22 s`、`SPIN_TAIL_FRAME_SEC` `0.06 s`）；`import_warrior_actions_v2.py` 將 12 向身體圖與 24 幀金色刀光水平鏡射為順時針，並將金色刀光升至 `220×198`（2 倍解析度）＋增亮加飽和（總劍士特效記憶體 `8.45 MB < 12 MB`）；`skill_vfx.gd` 新增 `"flip_x": true` 支援，使既有的 `216 px` 外圈旋風（`spin_back` `z=2`、`spin_front` `z=12`）與內圈金色刀光（`gold_back` `z=3`、`gold_front` `z=6`，`scale: 0.65`）同步以順時針雙層呈現；`skill_executor.gd` `SPIN_DIRS` 改為 `["s", "sw", "w", "nw", "n", "ne", "e", "se"]` 且 `_spin_hits()` 改為順時針掃描。
+- 劍士普攻三段連斬：`item_db.gd` `warrior.atk_cd` 由 `0.30 s` 調至 `0.42 s`，`combat_config.json` `basic_attack.hit_sec.warrior` 由 `0.10 s` 調至 `0.15 s`，`player.gd` `BASIC_COMBO_SPECS` 放慢至 `0.48 / 0.44 / 0.82 s`（連段窗 `1.5 s`）。E 躍擊與 R 震地不變。
+
+測試與實機證據（Windows 本機、Godot 4.7.2、`tools/run_all_checks.ps1 -Only`）：
+- `verify_warrior_actions_v2` 24/24 PASS、`verify_skill_vfx` 20/20 PASS、`verify_basic_attacks` 217/217 PASS、`verify_warrior_flame_sweep` 60/60 PASS、`verify_warrior_strikes` 181/181 PASS、`verify_warrior_whirlwind` 207/207 PASS、`verify_armed_sets` 354/354 PASS、`verify_motion_grip` 2496/2496 PASS、`verify_engine_skills` 212/212 PASS、`verify_warrior_f6` 7/7 PASS、`verify_save_v3` 52/52 PASS（全部 11 支 0 失敗、0 腳本錯誤）。
+- Forward+ Vulkan 實機渲染（NVIDIA GeForce RTX 4060 Laptop GPU）於 `wild_red_rock_1` 擷取 8 張對照圖，目視確認 Q 橫掃 `150 ms` 拔刀出鞘、`370 ms` 藍白橫掃、`560 ms` 收招，以及 W 旋風斬雙層特效（外圈 216 px 火焰環＋內圈 2 倍增亮金色刀光）於男女角色皆清晰呈現並依序 **南 → 西 → 北 → 東（順時針）** 旋轉。
+- 尚未驗證／風險：待負責人於 `play_warrior.gd` 再次實玩確認新節奏與雙層旋風視覺；未執行全套 45 支腳本。存檔格式、技能冷卻與傷害倍率均未變動。
+
+## 紀錄 LOG-064｜2026-12-20｜WP-015｜REVIEW
+
+依負責人第二輪實機試玩回饋（DEC-357），重做 Q 拔刀橫掃 33 幀連續動作以消除重複靜止格，並收束 W 外圈火焰貼近刀鋒：
+- Q 拔刀橫掃素材重做（`D:/dev/遊戲素材/角色/職業角色/劍士/動作/劍士動作修正版_v2`，原始 `劍士動作修正版` 完整保留未動）：為男女 `E_東`／`S_南`／`N_北` 補齊 6 組中間姿勢（起手下蹲、半拔刀出鞘、出鞘蓄勢、揮擊中段、收招過渡、站定緩衝），共 12 組完整姿勢（72/72 格自動審核 0 警告、0 紫邊、鞋底鎖定 `y=510`），同步清除女劍士東向原稿左側殘留劍尖並統一女劍士南向收招髮髻位置；套用腳底固定之微幅重心與衝刺漸變產出 33 張連續幀並鏡射 `E_東 -> W_西`，重建全 8 組 `preview.png` 與 `preview.gif`。
+- 遊戲內匯入與同步：`tools/import_warrior_actions_v2.py` 改為匯入全部 33 幀（`warrior/{male,female}_sword_sweep/` 各 132 張 `110×99` PNG），每格時長對齊 `starts_ms`（前 12 格合計 `360 ms`、後 21 格合計 `440 ms`，總長 `800 ms`）；`data/config/skills_config.json` 將 `SK-WAR-02` 設為 `body_clip_hit_frame = 12`、`body_clip_hit_hold_sec = 0.0`，角色與 33 幀藍白特效全程 1:1 鎖步推進無卡停。
+- W 旋風斬外圈火焰收束：`data/config/skill_vfx.json` 將 `SK-WAR-01.spin_back` 與 `spin_front` 加上 `"scale": 0.48`，使火焰核心精準貼合 36 px 刀尖位置與內圈金色刀光融合；傷害半徑 `108 px` 與順時針判定不變。
+
+測試與實機證據（Windows 本機、Godot 4.7.2、`tools/run_all_checks.ps1 -Only`）：
+- `verify_warrior_actions_v2` 24/24 PASS、`verify_skill_vfx` 20/20 PASS、`verify_basic_attacks` 217/217 PASS、`verify_warrior_flame_sweep` 60/60 PASS、`verify_warrior_strikes` 181/181 PASS、`verify_warrior_whirlwind` 207/207 PASS、`verify_armed_sets` 354/354 PASS、`verify_motion_grip` 2496/2496 PASS、`verify_engine_skills` 212/212 PASS、`verify_warrior_f6` 7/7 PASS、`verify_save_v3` 52/52 PASS（全部 11 支 0 失敗），另以 `Godot --headless --path . --quit` 確認 0 啟動錯誤。
+- Forward+ Vulkan 實機渲染（NVIDIA GeForce RTX 4060 Laptop GPU）於 `wild_red_rock_1` 擷取 13 張實機截圖（男東向 Q 80/230/340/370/460/600 ms、女南向 Q 230/460/600 ms、男女 W 順時針貼刃火焰），逐張目視確認拔刀出鞘、中段揮擊、收招連續過渡與貼刃外圈火焰皆清晰無紫邊。
+- 尚未驗證／風險：待負責人於 `play_warrior.gd` 實玩驗證新 33 幀連續手感與貼刃旋風火焰；未執行全套 45 支腳本。存檔格式、技能冷卻與傷害倍率未變動。
 ## 紀錄 LOG-065｜2026-12-21｜NIN-V78｜REVIEW
 
 依 DEC-358 與素材庫 v78 規格接入忍者普攻三連斬、Q 雙重打擊、W 分身斬、E 影刃突襲、R 閃現打擊及分身連動 11 組演出。接手 Codex 在 `codex/ninja-v78` 工作樹未提交的實作（負責人指示停用 Codex 後接手），改在 `claude/ninja-v78` 分支繼續。
@@ -1230,3 +1271,8 @@ Git commit 或差異位置（如有）：
 - `tools/run_all_checks.ps1 -Suite unit` 45 支：39 支首輪通過，含 verify_ninja_skills 121、verify_ninja_double_strike 440、verify_ninja_skills_polish 150、verify_ninja_shuriken_art 40、verify_ninja_v78_acceptance 18、verify_basic_attacks 209、verify_engine_skills 212、verify_save_v3、劍士與槍騎兵全部。首輪失敗 6 支：E 圖示尺寸（已修，重匯入後通過）；verify_core_config、verify_combat_math、verify_login_flow、verify_equipment_7slots 為計時門檻，機器負載高時超標，單獨重跑全數通過（例：resolve_hit p50 45.8 ms、login 381.9 ms），乾淨 master 同時段亦通過；verify_art_paths 為 master 既有 `make_motion_sheet.py` 字型路徑問題，與本變更無關。
 - 實機：Godot 4.7.2 視窗模式、RTX 4060 Laptop、赤岩峽谷 I，`tools/run_all_checks.ps1 -Only capture_ninja_skills_polish` 以戰鬥時鐘逐格截取 11 組演出（男女兩列）及普攻 8 向、Q／E／R 8 向瞄準，共 222 張，命中紀錄寫入 `tools/evidence/ninja_v78/combat.json`。截圖腳本手動推進時鐘、不推進 Tween，敵人受擊閃白在圖中會停留，實際遊戲為 0.07 秒。
 - 未驗證：負責人親手試玩（鍵盤滑鼠實操、自動戰鬥長時間）、密集敵群效能、各職業以外的武器類別套用忍者普攻、多次連續轉移的實機畫面（僅自動測試覆蓋）。
+
+### LOG-066｜2026-12-21｜WP-NIN-01｜REVIEW
+以 PR #49 bbd99b64 和 master 3b06f288 為基準。男劍士四向普攻共 204 幀，內嵌斬光，三段各 12、10、29 幀。忍者 Q/W/E/R 冷卻為 1.25、7.5、2.5、4.5 秒。未調整存檔結構。見 DEC-359。
+
+Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only verify_warrior_actions_v2,verify_basic_attacks,verify_engine_skills,verify_ninja_v78_acceptance,verify_ninja_double_strike,verify_ninja_shuriken_art,verify_ninja_skills，依序通過 26、209、213、18、440、40、121 項，無失敗。待實機確認收招與腳底對位。

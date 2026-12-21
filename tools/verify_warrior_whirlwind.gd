@@ -9,14 +9,14 @@ const SkillVfx = preload("res://scripts/skills/skill_vfx.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 
 const SID := "SK-WAR-01"
-const WINDUP := 0.10
-const LAP := 0.32
-const STEP := 0.04
-const RECOVER := 0.14
+const WINDUP := 0.18
+const LAP := 0.48
+const STEP := 0.06
+const RECOVER := 0.22
 const SPIN_SEC := 7.0
 const LONGEST := WINDUP + SPIN_SEC
 const COOLDOWN := 1.5
-const DIRS: Array[String] = ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
+const DIRS: Array[String] = ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
 const DUMMY_SRC := """extends CharacterBody2D
 var hp: int = 100000000
 var max_hp: int = 100000000
@@ -180,9 +180,9 @@ func _dummy(offset: Vector2) -> Node2D:
 	d.global_position = player.global_position + offset
 	return d
 
-## Direction `i` of DIRS as a vector.
+## Direction `i` of DIRS as a vector (clockwise on screen).
 static func _vec(i: int) -> Vector2:
-	return Vector2.DOWN.rotated(-TAU * i / 8.0)
+	return Vector2.DOWN.rotated(TAU * i / 8.0)
 
 func _press() -> bool:
 	_t = 0.0
@@ -217,7 +217,7 @@ func _test_config() -> void:
 	_check(SkillData.get_skill_id_for_slot("warrior", "Q") == "SK-WAR-02" and SkillData.get_skill_id_for_slot("warrior", "W") == SID, "Q is 橫掃 and W is 旋風斬")
 	_check(int(q["unlock_tier"]) == 1 and int(w["unlock_tier"]) == 2 and SkillData.validate_all().is_empty(), "橫掃 unlocks first, 旋風斬 second; all skill data is valid (%s)" % str(SkillData.validate_all()))
 	_check(is_equal_approx(q["damage_mult"], 2.0) and is_equal_approx(q["cooldown_sec"], 1.5) and is_equal_approx(q["mechanics"]["arc_degrees"], 270.0) \
-		and is_equal_approx(q["mechanics"]["hit_sec"], 0.17) and is_equal_approx(q["mechanics"]["recover_sec"], 0.42), "橫掃 uses the new cooldown and preserves damage, angle and timing")
+		and is_equal_approx(q["mechanics"]["hit_sec"], 0.36) and is_equal_approx(q["mechanics"]["recover_sec"], 0.80), "橫掃 uses the new cooldown and preserves damage, angle and slowed timing")
 	_check(is_equal_approx(SkillData.get_skill("SK-WAR-03")["cooldown_sec"], 3.5) and is_equal_approx(SkillData.get_skill("SK-WAR-04")["cooldown_sec"], 6.0), "E and R cooldowns are halved")
 	var m: Dictionary = w["mechanics"]
 	_check(is_equal_approx(w["damage_mult"], 1.8) and is_equal_approx(m["repeat_damage_mult"], 0.7) and is_equal_approx(w["radius_px"], 108.0), "旋風斬: 1.8x first lap, 0.7x later laps, 108 px")
@@ -309,7 +309,7 @@ func _test_start_directions() -> void:
 		order.sort_custom(func(a: int, b: int) -> bool: return ds[a].get("hits")[0]["t"] < ds[b].get("hits")[0]["t"])
 		if order.map(func(i: int) -> int: return posmod(i - start, 8)) != range(8) or player.get("_facing") != DIRS[start]:
 			bad.append([DIRS[start], order, player.get("_facing")])
-	_check(bad.is_empty(), "the turn starts and ends at the way the player faces, S-SE-E-NE-N-NW-W-SW (bad: %s)" % str(bad))
+	_check(bad.is_empty(), "the turn starts and ends at the way the player faces, clockwise S-SW-W-NW-N-NE-E-SE (bad: %s)" % str(bad))
 
 func _test_toggle() -> void:
 	await _setup()
@@ -360,9 +360,9 @@ func _test_full_hold() -> void:
 	var stop := await _wait_stop()
 	_check(absf(stop - LONGEST) < _dt + 0.0001, "a held key gives seven full seconds after wind-up (%.3f)" % stop)
 	_check(absf(_cd() - COOLDOWN) < 0.0001, "the cooldown starts at that moment")
-	_check(first.get("hits").size() == 22 and last.get("hits").size() == 21, "7 s are 21.875 laps (%d / %d hits)" % [first.get("hits").size(), last.get("hits").size()])
+	_check(first.get("hits").size() == 15 and last.get("hits").size() == 14, "7 s are 14.583 laps (%d / %d hits)" % [first.get("hits").size(), last.get("hits").size()])
 	await _tick_until(LONGEST + 3.5)
-	_check(not _spinning() and first.get("hits").size() == 22, "the key still held does not start a new spin")
+	_check(not _spinning() and first.get("hits").size() == 15, "the key still held does not start a new spin")
 	Input.action_release("skill_w")
 
 func _test_moving() -> void:
@@ -455,7 +455,7 @@ func _test_blocked_actions() -> void:
 		_check(not cast and not bool(player.skill_executor.is_basic_hit_pending()) and float(player.get("_jump_timer")) <= 0.0, "no basic attack, jump or other skill at %.2f s" % t)
 	_stop_manual()
 	await _wait_stop()
-	await _tick(12)
+	await _tick(16)
 	_check(far.get("hits").is_empty() and bool(player.call("try_use_skill_slot", "r")), "everything is allowed again after the recovery")
 	await _tick(40)
 
@@ -481,7 +481,7 @@ func _test_hotbar_switch() -> void:
 		await _tick_until(0.2)
 		player.call("select_slot", 2)
 		var ok := true
-		while _t < 1.3:
+		while _t < 1.8:
 			await _tick()
 			ok = ok and _sprite().sprite_frames == frames and String(_sprite().animation).begins_with("whirl") and not (player.get("_tool_sprite") as Node2D).visible
 		_stop_manual()
@@ -490,7 +490,7 @@ func _test_hotbar_switch() -> void:
 		for i in range(hits.size()):
 			ok = ok and absi(hits[i]["amount"] - int(floor(atk * (1.8 if i == 0 else 0.7)))) <= 1
 		_check(ok and hits.size() >= 3, "switching to %s changes neither damage nor body for the whole spin" % what)
-		await _tick(12)
+		await _tick(16)
 		_check((player.get("_tool_sprite") as Node2D).visible == (what == "a potion"), "the look of %s appears after the recovery" % what)
 		player.slots[2] = {}
 	player.call("select_slot", 0)
@@ -502,7 +502,7 @@ func _test_hotbar_switch() -> void:
 func _arts() -> Array:
 	return (world.get("projectile_container") as Node).get_children().filter(func(c: Node) -> bool: return c is SkillVfx and not c.is_queued_for_deletion())
 
-## Both genders, 8 directions: wind-up, flame start, loop, flame tail, finish, idle.
+## Both genders, 8 directions: wind-up, 12-angle clockwise spin + dual-layer outer/gold VFX, finish, idle.
 func _test_body_and_art() -> void:
 	for g: String in ["male", "female"]:
 		for start in range(8):
@@ -510,9 +510,13 @@ func _test_body_and_art() -> void:
 			player.set("_facing", DIRS[start])
 			_press()
 			var arts := _arts()
-			var layers: bool = arts.size() == 2 and arts[0].z_index < 3 and arts[1].z_index > 5
+			var spin_arts := arts.filter(func(a: Node2D) -> bool: return a.z_index in [2, 12])
+			var gold_arts := arts.filter(func(a: Node2D) -> bool: return a.z_index in [3, 6])
+			var layers: bool = arts.size() == 4 and spin_arts.size() == 2 and gold_arts.size() == 2
 			var bad: Array[String] = []
 			var seen: Array[String] = [String(_sprite().animation)]
+			var start12: int = int(player.skill_executor._channel["start12"])
+			var last_gframe := 0
 			while _spinning() and _t < 3.0:
 				if _t > WINDUP + LAP * 1.5 and _t <= WINDUP + LAP * 1.5 + _dt:
 					_stop_manual()
@@ -523,23 +527,29 @@ func _test_body_and_art() -> void:
 					seen.append(String(_sprite().animation))
 				var step := int((_t - WINDUP) / STEP + 0.01)
 				var dir := (start + step) % 8
-				var want := -1 if _t < WINDUP - 0.001 else (dir * 2 + step if step < 2 else 16 + dir)
-				_check_art(arts, want, bad)
+				var want_spin := -1 if _t < WINDUP - 0.001 else (dir * 2 + step if step < 2 else 16 + dir)
+				_check_art(spin_arts, want_spin, bad)
+				var step12 := int((_t - WINDUP) / (LAP / 12.0) + 0.001)
+				var want_gold := -1 if _t < WINDUP - 0.001 else (start12 + step12) % 24
+				if want_gold >= 0:
+					last_gframe = want_gold
+				_check_art(gold_arts, want_gold, bad)
 			var last := DIRS.find(str(player.get("_facing")))
 			var stop := _t
 			while bool(player.skill_executor.is_spinning()) and _t < stop + 1.0:
 				if _sprite().animation != "whirlend_" + DIRS[last]:
 					bad.append("finish %s" % _sprite().animation)
 				var since: float = player.skill_executor._spin_end["t"]
-				_check_art(arts, 24 + last * 2 + int(since / STEP + 0.01) if since < 0.0799 else -1, bad)
+				_check_art(spin_arts, 24 + last * 2 + int(since / STEP + 0.001) if since < STEP * 2.0 - 0.0001 else -1, bad)
+				_check_art(gold_arts, last_gframe if since < STEP - 0.0001 else -1, bad)
 				await _tick()
 			_check(_t - stop <= RECOVER + 0.0001 + _dt and _arts().is_empty(), "%s %s: the art is gone with the recovery" % [g, DIRS[start]])
 			await _tick(2)
 			var order: Array[String] = ["whirlready_" + DIRS[start]]
 			for i in range(seen.size() - 1):
-				order.append("whirl_" + DIRS[(start + i) % 8])
+				order.append("whirl12_%d" % ((start12 + i) % 12))
 			_check(layers and bad.is_empty() and seen == order and String(_sprite().animation) == "idle_" + DIRS[last],
-				"%s %s: wind-up, turn, finish and idle with one matching flame picture (%d poses, then %s, bad %s)" % [g, DIRS[start], seen.size(), _sprite().animation, str(bad.slice(0, 4))])
+				"%s %s: wind-up, 12-angle clockwise turn, finish and idle with dual outer/gold VFX (%d poses, then %s, bad %s)" % [g, DIRS[start], seen.size(), _sprite().animation, str(bad.slice(0, 4))])
 
 func _check_art(arts: Array, want: int, bad: Array[String]) -> void:
 	for a: Variant in arts:
@@ -568,32 +578,36 @@ func _test_pictures() -> void:
 	_check(sizes.keys() == [Vector2i(110, 99)], "48 spin pictures share the 110x99 canvas")
 	_check(off.is_empty(), "their boots stand on the same line (off: %s)" % str(off.map(func(k: String) -> String: return "%s=%d" % [k, feet[k]])))
 
-## The full timed loop: always one picture, never longer than its 40 ms.
+## The full timed loop: always one picture, never longer than its 40 ms 12-angle step.
 func _test_full_loop() -> void:
 	await _setup()
 	_press()
 	var arts := _arts()
+	var spin_arts := arts.filter(func(a: Node2D) -> bool: return a.z_index in [2, 12])
+	var gold_arts := arts.filter(func(a: Node2D) -> bool: return a.z_index in [3, 6])
 	var bad: Array[String] = []
 	var shown := -1
 	var since := 0.0
 	var changes := 0
 	var longest := 0.0
+	var step12 := LAP / 12.0
 	while _spinning() and _t < 11.0:
 		await _tick()
 		if not _spinning() or _t < WINDUP - 0.001:
 			continue
-		if not arts[0].visible or not arts[1].visible or arts[0].get_frame() != arts[1].get_frame():
+		if not spin_arts[0].visible or not spin_arts[1].visible or spin_arts[0].get_frame() != spin_arts[1].get_frame() \
+				or not gold_arts[0].visible or not gold_arts[1].visible or gold_arts[0].get_frame() != gold_arts[1].get_frame():
 			bad.append("%.3f" % _t)
-		if arts[0].get_frame() != shown:
+		if gold_arts[0].get_frame() != shown:
 			longest = maxf(longest, _t - since if shown >= 0 else 0.0)
 			changes += 1
 			since = _t
-			shown = arts[0].get_frame()
-		if shown >= 16 and _sprite().animation != "whirl_" + DIRS[shown - 16]:
-			bad.append("%.3f body" % _t)
+			shown = gold_arts[0].get_frame()
+		if _sprite().animation != "whirl12_%d" % (shown % 12):
+			bad.append("%.3f body(%s!=whirl12_%d)" % [_t, _sprite().animation, shown % 12])
 	_stop_manual()
-	_check(bad.is_empty() and changes == 175 and longest < STEP + _dt + 0.0001,
-		"7 s loop: %d pictures, none longer than %.0f ms, none missing, body and flame agree (bad %s)" % [changes, longest * 1000.0, str(bad.slice(0, 4))])
+	_check(bad.is_empty() and changes in [174, 175] and longest < step12 + _dt + 0.0001,
+		"7 s loop: %d pictures, none longer than %.0f ms, none missing, 12-angle body and dual vortex agree (bad %s)" % [changes, longest * 1000.0, str(bad.slice(0, 4))])
 
 func _test_missing_art() -> void:
 	await _setup()
@@ -645,7 +659,7 @@ func _test_auto_battle() -> void:
 	while _t < from + 3.5:
 		ab.call("tick", _dt)
 		await _tick()
-	_check(_spinning() and d.get("hits").size() > 10, "auto-battle keeps turning past the default channel limit")
+	_check(_spinning() and d.get("hits").size() > 6, "auto-battle keeps turning past the default channel limit")
 	_check(not bool(player.call("try_use_skill_slot", "w")), "manual W cannot cancel an automatic spin")
 	player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	ab.call("tick", _dt)

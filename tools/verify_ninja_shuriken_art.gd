@@ -134,7 +134,7 @@ func _test_config() -> void:
 	var m: Dictionary = sk["mechanics"]
 	_check(sk["name"] == "影刃突襲" and sk["slot"] == "E" and int(sk["unlock_tier"]) == 3 and m["shape"] == "shadow_dash", "tier 3 E is Shadow Blade Dash")
 	_check(float(sk["range_px"]) == 220.0 and float(sk["radius_px"]) == 44.0 and float(sk["damage_mult"]) == 1.8, "220 px by 88 px, damage x1.8")
-	_check(float(sk["cooldown_sec"]) == 5.0 and int(sk["chain_max_bounces"]) == 0, "5 s cooldown, no bounces")
+	_check(float(sk["cooldown_sec"]) == 2.5 and int(sk["chain_max_bounces"]) == 0, "2.5 s cooldown, no bounces")
 
 ## Use a clear strip so the arena layout cannot shorten the intended 220 px test.
 func _lane(gender: String) -> bool:

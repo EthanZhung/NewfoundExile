@@ -69,7 +69,7 @@ func _scenarios() -> void:
 	_test_frames()
 	_test_dir4_mapping()
 	var sk := SkillData.get_skill("SK-NIN-01")
-	_check(sk.damage_mult == 0.95 and sk.hits == 2 and sk.range_px == 72 and sk.cooldown_sec == 2.5, "Q balance")
+	_check(sk.damage_mult == 0.95 and sk.hits == 2 and sk.range_px == 72 and sk.cooldown_sec == 1.25, "Q balance")
 	for gender: String in ["male", "female"]:
 		for angle: int in AIMS:
 			_setup(gender)
