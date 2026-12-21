@@ -136,9 +136,9 @@ func _sprite() -> AnimatedSprite2D:
 
 func _test_basic_combo() -> void:
 	var expected_offsets := [0, 12, 20]
-	var expected_hits := [2, 1, 3]
 	var expected_clips := ["combo1", "combo2", "combo3"]
 	for g: String in ["male", "female"]:
+		var expected_hits := [5, 2, 2] if g == "male" else [2, 1, 3]
 		for d: String in DIRS4:
 			await _setup(g)
 			var dir_v: Vector2 = DIR_VEC[d]
@@ -151,15 +151,28 @@ func _test_basic_combo() -> void:
 				var arts := _arts()
 				var want_z := 3 if d == "n" else 6
 				ok = ok and _sprite().animation == "%s_%s" % [expected_clips[idx], d]
-				ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
-				ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
+				if g == "male":
+					ok = ok and arts.is_empty()
+					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == [12, 10, 29][idx]
+				else:
+					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
+					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
 				await _tick(9)
 				ok = ok and _sprite().frame == expected_hits[idx]
-				ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + expected_hits[idx]
+				if g == "female":
+					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + expected_hits[idx]
 				ok = ok and int(target.get("hits")) == stage + 1
 			await _tick(55)
 			ok = ok and _arts().is_empty()
-			_check(ok, "%s %s: 3-stage pink combo cycles 1->2->3->1 with lockstep VFX (z=%d) and cleans up" % [g, d, 3 if d == "n" else 6])
+			_check(ok, "%s %s: 3-stage pink combo cycles 1->2->3->1 with one slash and cleans up" % [g, d])
+
+	for g: String in ["male", "female"]:
+		await _setup(g)
+		player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
+		await _tick(78)
+		player.set("_action_cd", 0.0)
+		player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
+		_check(_sprite().animation == (&"combo1_e" if g == "male" else &"combo2_e"), "%s combo at 1.3 s" % g)
 
 	await _setup("female")
 	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)

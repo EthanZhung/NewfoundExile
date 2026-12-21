@@ -22,7 +22,7 @@ const INT_FIELDS: Array[String] = ["hits", "chain_max_bounces", "summon_count", 
 ## Every behaviour key the executor can run. A skill whose `mechanics.shape` / `mechanics.type`
 ## is missing from this list is rejected by `validate_skill()` instead of failing mid-cast.
 const SUPPORTED_BEHAVIOURS: Array[String] = [
-	"circle_self", "arc_front", "leap_slam", "single_target", "shadow_buff", "projectile_chain",
+	"circle_self", "arc_front", "leap_slam", "single_target", "shadow_buff", "shadow_dash", "projectile_chain",
 	"blink_strike", "line_pierce", "charged_single_target", "homing_tornado", "hold_channel_line", "hold_spin",
 	"ranged_projectile", "lob_aoe", "summon", "telegraph_barrage", "party_heal", "party_invincible",
 	"aoe_blast", "chain_lightning", "root_dot_aoe", "single_target_tri_element", "meteor_aoe",

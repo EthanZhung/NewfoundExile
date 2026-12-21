@@ -300,3 +300,18 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 - W 金色旋風斬：`assets/characters/v2/warrior/{male,female}_sword_whirl/`（更新 8 向蓄勢／旋轉／收劍並新增 `whirl12_0..11`）＋`assets/vfx/skills/sk_war_01_gold_{back,front}.png`（WP-015 同步於 `skill_vfx.json` 將外圈 `spin_back`/`spin_front` 收束至 `scale: 0.48` 緊貼刀尖）。
 - 怪物受擊斜斬：`assets/vfx/hit/{normal,normal_flipped,crit,crit_flipped}.png`（400×400 縮至 200×200，12 幀 × 30 ms）＋`data/config/hit_spark_clips.json`。
 - 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `8.45 MB`；WP-014 將 W 金色內圈刀光改為水平鏡射順時針、`220×198` 2 倍解析度增亮，W 12 向身體圖同步鏡射為順時針；WP-015 將 Q 拔劍橫掃身體圖全面重做為 33 幀連續動作並於 `劍士動作修正版_v2` 重建預覽）。
+## NIN-V78｜2026-12-21｜忍者 v78 動作與特效匯入（A-046）
+
+依素材庫 `角色/職業角色/忍者/忍者_素材索引_v78.json` 匯入 504 張人物序列與 `sourceFiles`，`previewOnly` 的 GIF 與對位圖只供比對，未放進遊戲。原檔保留在素材庫，專案內只有打包結果 `assets/ninja_v78/`：
+
+- 人物（男女各一張，列序 E、S、W、N、SE、SW、NW、NE，640 × 576 母檔縮為 V2 格）：`*_basic`（8 向 × 11 格）、`*_q`（4 向 × 8）、`*_idle`／`*_walk`（8 向 × 6，分身用）、`*_e`（4 向 × 4）、`*_r`（4 向 × 5）、`*_outline`（E 輪廓光 4 向 × 4）。
+- 特效：`slash`（普攻.png，前 51 格）、`hit`（擊中.png，前 12 格）、`fang`（twin-fang-x-sheet，6 欄 26 格，本體染紫、分身染青綠）、`smoke`（shadow-clone-sheet，8 欄 60 格，只取光暈與煙霧並轉青綠發光）、`A_dash`／`B_rift`／`X_cut`／`mark`（E v2 圖層）、`thousand-cuts_1/2`（R 兩張 36 格，依 frameDelaysMs 播放）。
+
+重製指令（需 Pillow 與素材庫）：
+
+    python tools/import_ninja_v78.py
+
+**A-046｜待美術校稿**：遊戲端已依刀尖、腳底對位，男女八向普攻、四向 Q／E／R 的新繪格仍需美術確認比例與服裝細節；分身的幽影輪廓目前由角色待機／走路圖以著色器即時產生，若要逐格手繪需另出素材。證據見 `tools/evidence/ninja_v78/`。
+
+### WP-NIN-01｜男劍士普攻匯入
+執行 `python tools/import_warrior_actions_v2.py --male-combo-project "<劍士動作修正版_v2>/男/swordsman-godot-project"` 可單獨更新男劍士普攻。四張 attack 方向圖各取前 51 格，依序切成 12、10、29 幀。每格以固定腳底基準縮放，保留內嵌斬光，勿疊加 effect_slash 或 SK-WAR-BASIC。女劍士仍沿用獨立斬光。

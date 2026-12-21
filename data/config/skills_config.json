@@ -27,7 +27,16 @@
     "aoe_blast_delay_sec": 0.2,
     "barrage_wave_interval_sec": 0.25,
     "tornado_move_speed_px_s": 150.0,
+    "ninja_basic": {
+      "cycle_sec": 1.0,
+      "reference_interval_sec": 0.20,
+      "stress_cycle_sec": 0.60,
+      "hit_times_sec": [0.22, 0.46, 0.70],
+      "ratios": [0.30, 0.30, 0.40],
+      "recheck_range": true
+    },
     "shadow": {
+      "lifesteal_cap": 0.01,
       "offset_px": 22.0,
       "hit_delay_sec": 0.1,
       "fade_in_sec": 0.12,
@@ -62,7 +71,7 @@
       "SK-WAR-03": "#fb923c",
       "SK-WAR-04": "#d97706",
       "SK-NIN-02": "#6366f1",
-      "SK-NIN-03": "#a5b4fc",
+      "SK-NIN-03": "#bd76ff",
       "SK-NIN-04": "#c084fc",
       "SK-LAN-02": "#facc15",
       "SK-LAN-03": "#7dd3fc",
@@ -237,7 +246,7 @@
       "hits": 2,
       "range_px": 72.0,
       "radius_px": 0.0,
-      "cooldown_sec": 2.5,
+      "cooldown_sec": 1.25,
       "cooldown_trigger": "on_cast",
       "guaranteed_crit": false,
       "chain_max_bounces": 0,
@@ -257,20 +266,80 @@
         "motion": {
           "move": "lock",
           "tracks": [
-            {"on": "cast", "t": 0.0, "type": "dash", "dist_px": 12.0, "dur": 0.05, "ease": "out", "dir": "aim", "stop_before_enemy": true, "min_px": 2.0},
-            {"on": "cast", "t": 0.0, "type": "lean", "deg": 5.0, "dur": 0.12, "ease": "in_out"},
-            {"on": "cast", "t": 0.16, "type": "dash", "dist_px": 8.0, "dur": 0.05, "ease": "out", "dir": "aim", "stop_before_enemy": true, "min_px": 2.0},
-            {"on": "cast", "t": 0.16, "type": "lean", "deg": 4.0, "dur": 0.1, "ease": "in_out"},
-            {"on": "hit", "t": 0.0, "type": "shake", "amp_px": 0.6, "dur": 0.05, "hz": 30.0}
+            {
+              "on": "cast",
+              "t": 0.0,
+              "type": "dash",
+              "dist_px": 12.0,
+              "dur": 0.075,
+              "ease": "out",
+              "dir": "aim",
+              "stop_before_enemy": true,
+              "min_px": 2.0
+            },
+            {
+              "on": "cast",
+              "t": 0.0,
+              "type": "lean",
+              "deg": 5.0,
+              "dur": 0.18,
+              "ease": "in_out"
+            },
+            {
+              "on": "cast",
+              "t": 0.24,
+              "type": "dash",
+              "dist_px": 8.0,
+              "dur": 0.075,
+              "ease": "out",
+              "dir": "aim",
+              "stop_before_enemy": true,
+              "min_px": 2.0
+            },
+            {
+              "on": "cast",
+              "t": 0.24,
+              "type": "lean",
+              "deg": 4.0,
+              "dur": 0.15,
+              "ease": "in_out"
+            },
+            {
+              "on": "hit",
+              "t": 0.0,
+              "type": "shake",
+              "amp_px": 0.6,
+              "dur": 0.05,
+              "hz": 30.0
+            }
           ]
         },
-        "hit_times_sec": [0.06, 0.22],
-        "recover_sec": 0.3,
-        "follow_up_bonus_px": 24.0,
+        "hit_times_sec": [0.09, 0.33],
+        "recover_sec": 0.45,
+        "follow_up_bonus_px": 0,
         "body_clip": "doublestrike",
         "body_clip_4dir": true,
-        "body_clip_frames": [[0.0, 0], [0.03, 1], [0.06, 2], [0.11, 3], [0.15, 4], [0.22, 5], [0.26, 6], [0.28, 7]],
-        "body_frames": [[0.0, 1], [0.03, 2], [0.06, 3], [0.11, 4], [0.17, 2], [0.22, 3], [0.26, 4], [0.29, 5]]
+        "body_clip_frames": [
+          [0.0, 0],
+          [0.045, 1],
+          [0.09, 2],
+          [0.165, 3],
+          [0.225, 4],
+          [0.33, 5],
+          [0.39, 6],
+          [0.42, 7]
+        ],
+        "body_frames": [
+          [0.0, 1],
+          [0.045, 2],
+          [0.09, 3],
+          [0.165, 4],
+          [0.255, 2],
+          [0.33, 3],
+          [0.39, 4],
+          [0.435, 5]
+        ],
+        "echo_delay_sec": 0.12
       }
     },
     "SK-NIN-02": {
@@ -283,7 +352,7 @@
       "hits": 0,
       "range_px": 0.0,
       "radius_px": 0.0,
-      "cooldown_sec": 15.0,
+      "cooldown_sec": 7.5,
       "cooldown_trigger": "on_cast",
       "guaranteed_crit": false,
       "chain_max_bounces": 0,
@@ -300,12 +369,12 @@
       "mechanics": {
         "type": "shadow_buff",
         "shadow_damage_ratio": 0.5,
-        "sync_slots": ["basic", "Q"],
+        "sync_slots": [
+          "basic",
+          "Q"
+        ],
         "refresh_on_recast": true,
-        "recover_sec": 0.2,
-        "shadow_clip": "bunshin",
-        "shadow_clip_frames": [[0.0, 0], [0.035, 1], [0.075, 2], [0.1, 3], [0.145, 4], [0.19, 5]],
-        "shadow_clip_sec": 0.24
+        "recover_sec": 0.2
       }
     },
     "SK-NIN-03": {
@@ -313,16 +382,16 @@
       "job_id": "ninja",
       "slot": "E",
       "unlock_tier": 3,
-      "name": "連鎖手里劍",
+      "name": "影刃突襲",
       "damage_mult": 1.8,
       "hits": 1,
-      "range_px": 260.0,
-      "radius_px": 0.0,
-      "cooldown_sec": 5.0,
+      "range_px": 220.0,
+      "radius_px": 44.0,
+      "cooldown_sec": 2.5,
       "cooldown_trigger": "on_cast",
       "guaranteed_crit": false,
-      "chain_max_bounces": 1,
-      "chain_radius_px": 150.0,
+      "chain_max_bounces": 0,
+      "chain_radius_px": 0.0,
       "duration_sec": 0.0,
       "tick_interval_sec": 0.0,
       "dot_mult_per_tick": 0.0,
@@ -333,14 +402,16 @@
       "max_channel_sec": 0.0,
       "fixed_spec": true,
       "mechanics": {
-        "shape": "projectile_chain",
-        "hit_times_sec": [0.08],
-        "recover_sec": 0.24,
-        "body_clip": "shuriken",
+        "shape": "shadow_dash",
+        "body_clip": "ninja_dash",
         "body_clip_4dir": true,
-        "body_frames": [[0.0, 0], [0.03, 1], [0.055, 2], [0.08, 3], [0.14, 4], [0.19, 5]],
-        "max_distinct_targets": 2,
-        "allow_repeat_target": false
+        "hit_times_sec": [0.42],
+        "recover_sec": 0.42,
+        "root_sec": 0.42,
+        "windup_sec": 0.08,
+        "speed_px_sec": 1000,
+        "sheathe_sec": 0.12,
+        "cast_lock_sec": 0
       }
     },
     "SK-NIN-04": {
@@ -349,13 +420,13 @@
       "slot": "R",
       "unlock_tier": 4,
       "name": "閃現打擊",
-      "damage_mult": 2.6,
-      "hits": 1,
+      "damage_mult": 0.12,
+      "hits": 11,
       "range_px": 240.0,
       "radius_px": 0.0,
-      "cooldown_sec": 9.0,
+      "cooldown_sec": 4.5,
       "cooldown_trigger": "on_cast",
-      "guaranteed_crit": true,
+      "guaranteed_crit": false,
       "chain_max_bounces": 0,
       "chain_radius_px": 0.0,
       "duration_sec": 0.0,
@@ -369,16 +440,17 @@
       "fixed_spec": true,
       "mechanics": {
         "shape": "blink_strike",
-        "hit_times_sec": [0.08],
-        "recover_sec": 0.26,
-        "root_sec": 0.08,
-        "strike_range_px": 72.0,
-        "body_clip": "blink",
+        "body_clip": "ninja_land",
         "body_clip_4dir": true,
-        "body_clip_frames": [[0.0, 0], [0.04, 1], [0.08, 2], [0.12, 3], [0.17, 4], [0.205, 5]],
-        "body_frames": [[0.0, 1], [0.04, 2], [0.08, 3], [0.15, 4], [0.21, 5]],
-        "blink_to_target_front": true,
-        "respects_invincible": true
+        "hit_times_sec": [0.22, 0.31, 0.38, 0.47, 0.53, 0.62, 0.69, 0.78, 0.84, 0.93, 1.16],
+        "recover_sec": 1.26,
+        "root_sec": 1.26,
+        "finisher_mult": 1.4,
+        "finisher_crit": true,
+        "transfer_radius_px": 180,
+        "brace_sec": 0.1,
+        "cast_lock_sec": 0,
+        "strike_range_px": 72
       }
     },
     "SK-LAN-01": {

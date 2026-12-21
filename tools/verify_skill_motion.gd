@@ -465,14 +465,14 @@ func _test_double_strike() -> void:
 		player.skill_aim_override = d.global_position
 		_check(bool(player.call("try_cast_engine_slot", "q")), "雙重打擊 casts at an enemy %d px away" % int(case[0]))
 		var x0 := spot.x
-		await _step(0.055)
+		await _step(0.085)
 		var first := player.global_position.x - x0
 		var leaned := _body().rotation != 0.0
 		await _step(0.1)
 		var between := player.global_position.x - x0
-		await _step(0.065)
+		await _step(0.14)
 		var second := player.global_position.x - x0
-		await _step(0.15)
+		await _step(0.18)
 		_check(absf(first - float(case[1])) < 0.3 and absf(between - first) < 0.01,
 			"%d px: first step %.1f px before the 0.06 s stab, then still (%.1f)" % [int(case[0]), first, between])
 		_check(absf(second - float(case[2])) < 0.3, "%d px: second step to %.1f px before the 0.22 s stab (%.1f)" % [int(case[0]), float(case[2]), second])
@@ -658,11 +658,11 @@ func _test_diagonal_double() -> void:
 	player.skill_caster.reset_all()
 	player.skill_aim_override = d.global_position
 	_check(bool(player.call("try_cast_engine_slot", "q")), "雙重打擊 casts at an enemy 60 px away at 45 degrees")
-	await _step(0.055)
+	await _step(0.085)
 	var first := player.global_position - spot
-	await _step(0.16)
+	await _step(0.24)
 	var second := player.global_position - spot
-	await _step(0.15)
+	await _step(0.18)
 	_check(first.distance_to(aim * 12.0) < 0.3 and second.distance_to(aim * 20.0) < 0.3,
 		"45 degrees: 12 px then 20 px exactly along the aim (%s, %s)" % [str(first), str(second)])
 	_check((d.get("hits") as Array).size() == 2 and _at_rest(), "45 degrees: both stabs land, body at rest after")

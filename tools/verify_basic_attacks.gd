@@ -90,6 +90,11 @@ func _run() -> void:
 		(bot as Node).set_physics_process(false)
 
 	for job: String in MELEE:
+		if job == "ninja": # Player uses a three-hit cycle, bots retain the original swing.
+			await _test_bot(job)
+			await _test_interrupts(job)
+			await _test_ninja_chain()
+			continue
 		await _test_contact(job)
 		await _test_rate(job)
 		await _test_interrupts(job)
@@ -195,11 +200,11 @@ func _in_contact(sprite: AnimatedSprite2D) -> bool:
 	if anim.begins_with("attack_"):
 		return sprite.frame == CONTACT
 	if anim.begins_with("combo1_"):
-		return sprite.frame == 2
+		return sprite.frame == (5 if player.gender == "male" else 2)
 	if anim.begins_with("combo2_"):
-		return sprite.frame == 1
+		return sprite.frame == (2 if player.gender == "male" else 1)
 	if anim.begins_with("combo3_"):
-		return sprite.frame == 3
+		return sprite.frame == (2 if player.gender == "male" else 3)
 	return false
 
 static func _is_basic_attack_anim(anim: String) -> bool:
@@ -404,18 +409,37 @@ func _test_auto_battle() -> void:
 	_check(d.get("hits") >= 3, "auto-battle swings land (%d hits in 1.5 s)" % d.get("hits"))
 	player.call("clear_mouse_move_target")
 
+func _test_ninja_chain() -> void:
+	for gender: String in ["male", "female"]:
+		await _setup("ninja", gender)
+		var d := _dummy(Vector2.RIGHT * 40.0)
+		player.slots[2] = {"id": "weapon_lancer_lance", "count": 1}
+		for combo in range(2):
+			_swing()
+			await _tick(3)
+			player.call("select_slot", 2)
+			_check(player.selected_slot == 0, "%s: hotbar cannot replace an active ninja combo" % gender)
+			await _tick(10)
+			_check(d.hits == combo * 3, "no damage before 220 ms")
+			await _tick(1)
+			_check(d.hits == combo * 3 + 1, "ninja makes contact at 220 ms")
+			await _tick(46)
+			_check(d.hits == (combo + 1) * 3, "%s: three contacts per second" % gender)
+
 func _test_shadow() -> void:
 	await _setup("ninja")
 	player.skill_executor.set("shadow_left", 60.0)
 	player.skill_executor.set("shadow_sync_slots", ["BASIC", "Q"] as Array[String])
 	var d := _dummy(Vector2(40, 0))
 	_swing()
-	await _tick(_ticks(0.08) - 1)
+	await _tick(_ticks(0.22) - 1)
 	_check(d.get("hits") == 0, "the shadow does not strike before contact either")
 	await _tick()
 	_check(d.get("hits") == 1, "the ninja's own blow lands first")
-	await _tick(18)
+	await _tick(_ticks(0.10))
 	_check(d.get("hits") == 2, "the shadow echoes that blow once (%d hits)" % d.get("hits"))
+	await _tick(_ticks(0.50))
+	_check(d.get("hits") == 6, "the third echo lands by 0.82 s")
 	player.skill_executor.set("shadow_left", 0.0)
 
 func _test_bot(job: String) -> void:

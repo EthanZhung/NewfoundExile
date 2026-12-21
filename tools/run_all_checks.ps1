@@ -63,6 +63,7 @@ $unitScripts = @(
     'tools/verify_ninja_shuriken_art.gd',
     'tools/verify_ninja_double_strike.gd',
     'tools/verify_ninja_skills_polish.gd',
+    'tools/verify_ninja_v78_acceptance.gd',
     'tools/verify_lancer_skills_polish.gd',
     'tools/verify_warrior_whirlwind.gd',
     'tools/verify_warrior_actions_v2.gd',
@@ -96,7 +97,7 @@ if ($Suite -eq 'all' -or $Suite -eq 'bench') {
 
 if ($Only.Count -gt 0) {
     $wanted = @($Only | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim() -replace '\.gd$', '' } | Where-Object { $_ })
-    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd')
+    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd')
     $selected.Clear()
     foreach ($name in $wanted) {
         $match = @($all | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $name })
@@ -158,7 +159,7 @@ try {
             $prevPref = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
             $displayArgs = @('--headless')
-            if ($rel -eq 'tools/capture_monster_motion.gd') {
+            if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd')) {
                 $displayArgs = @('--resolution', '1280x720', '--max-fps', '60')
             }
             $rawOutput = & $GodotExe @displayArgs --path $ProjectPath --script ("res://" + $rel) 2>&1

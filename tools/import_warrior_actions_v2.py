@@ -6,12 +6,14 @@ Imports all four sets from ``角色/職業角色/劍士/動作/劍士動作修�
     3. W_金色旋風斬_24幀          -> warrior/{male,female}_sword_whirl/ + sk_war_01_gold_{back,front}.png
     4. 怪物受擊特效_12幀          -> assets/vfx/hit/{normal,normal_flipped,crit,crit_flipped}.png + hit_spark_clips.json
 
-Body sprites and skill VFX sheets are both scaled 640x576 -> 110x99 (exact 1:1 pixel density
+Male basic attacks use the 384x384 composited cells from 男/swordsman-godot-project. Other
+body sprites and skill VFX sheets are scaled 640x576 -> 110x99 (exact 1:1 pixel density
 matching import_v2_jobs.py and import_skill_polish_vfx.py, drawn at body_scale centred on the
 body sprite so blade and VFX align to 0 px without mixels).
 
 Usage:
     python tools/import_warrior_actions_v2.py [--src <path>]
+    python tools/import_warrior_actions_v2.py --male-combo-project <swordsman-godot-project>
 """
 
 from __future__ import annotations
@@ -60,7 +62,7 @@ HIT_FRAME_MS = 30
 SWEEP_POSE_MS = (130, 130, 100, 160, 150, 130)
 SWEEP_POSE_COUNTS = (6, 3, 3, 5, 8, 8)  # sums to 33
 
-# Basic attack 3 stages slicing the 51 frames (1-based: 1-12, 13-20, 21-51).
+# Female basic attack and separate slash: 3 stages slicing the 51 frames (1-based: 1-12, 13-20, 21-51).
 COMBO_STAGES = (
     ("combo1", 0, 12),
     ("combo2", 12, 20),
@@ -136,27 +138,54 @@ def _sweep_starts_ms() -> list[int]:
     return starts
 
 
-def import_combo_body(src: Path) -> None:
+def male_combo_frames(project: Path, direction: str) -> list[Image.Image]:
+    """Keep the baked slash and use a fixed pivot across the entire swing."""
+    sheet_path = project / "assets" / f"attack_{direction}.png"
+    sheet = _load_master(sheet_path, (9 * 384, 6 * 384))
+    frames = []
+    for i in range(51):
+        x, y = (i % 9) * 384, (i // 9) * 384
+        cell = sheet.crop((x, y, x + 384, y + 384))
+        if not cell.getbbox():
+            raise ValueError(f"Empty frame {i + 1} in {sheet_path}")
+        # Boots at y=336 map to 38 px below the sprite centre, like the idle pose.
+        frame = Image.new("RGBA", (110, 110))
+        frame.paste(cell.resize((106, 106), Image.Resampling.LANCZOS), (2, 0))
+        frames.append(frame)
+    return frames
+
+
+def import_combo_body(src: Path, male_project: Path | None = None) -> None:
     for gender_id, gender_cn in GENDERS:
+        if male_project and gender_id != "male":
+            continue
         folder = f"{gender_id}_sword_combo"
         dst_dir = CHAR_ROOT / folder
         dst_dir.mkdir(parents=True, exist_ok=True)
-        for old in dst_dir.glob("combo_*.png"):
-            old.unlink()
+        male = gender_id == "male"
+        if male:
+            project = male_project or src / gender_cn / "swordsman-godot-project"
+            sheets = {d[0]: male_combo_frames(project, d) for d in ("east", "west", "north", "south")}
+        stages = (("combo1", 0, 12), ("combo2", 12, 22), ("combo3", 22, 51)) if male else COMBO_STAGES
         ext: list[str] = []
         anims: list[str] = []
         next_id = 1
         for dir_id, dir_cn in DIRS4:
-            bdir = src / gender_cn / "普通攻擊_粉紅三段連斬_51幀" / dir_cn / "body"
-            unique_paths, indices = _dedup_body_frames(bdir, 51)
+            if male:
+                textures = sheets[dir_id]
+                indices = list(range(51))
+            else:
+                bdir = src / gender_cn / "普通攻擊_粉紅三段連斬_51幀" / dir_cn / "body"
+                unique_paths, indices = _dedup_body_frames(bdir, 51)
+                textures = [resize_clean(_load_master(p, (640, 576)), OUT_W, OUT_H) for p in unique_paths]
             dir_ids: list[int] = []
-            for u_idx, p in enumerate(unique_paths):
+            for u_idx, texture in enumerate(textures):
                 name = f"combo_{dir_id}_{u_idx}.png"
-                resize_clean(_load_master(p, (640, 576)), OUT_W, OUT_H).save(dst_dir / name, "PNG")
+                texture.save(dst_dir / name, optimize=male)
                 ext.append(f'[ext_resource type="Texture2D" path="res://assets/characters/v2/warrior/{folder}/{name}" id="{next_id}"]')
                 dir_ids.append(next_id)
                 next_id += 1
-            for stage_name, start, end in COMBO_STAGES:
+            for stage_name, start, end in stages:
                 frames = ", ".join(
                     f'{{"duration": 4.0, "texture": ExtResource("{dir_ids[indices[i]]}")}}'
                     for i in range(start, end)
@@ -377,7 +406,11 @@ def import_hit_vfx(src: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default=DEFAULT_SRC, help="Path to 劍士動作修正版_v2 (relative to NEWFOUND_ART_ROOT or absolute)")
+    ap.add_argument("--male-combo-project", type=Path, help="Only import the male swordsman Godot attack sheets")
     args = ap.parse_args()
+    if args.male_combo_project:
+        import_combo_body(args.male_combo_project, args.male_combo_project)
+        return
     src = art_dir(args.src)
     import_combo_body(src)
     import_sweep_body(src)
