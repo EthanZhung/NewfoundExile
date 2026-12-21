@@ -1219,3 +1219,14 @@ Git commit 或差異位置（如有）：
 - tools/run_all_checks.ps1 -Only verify_warrior_f6 以隔離存檔載入赤岩峽谷 I，確認七種各一、可受擊、重召保留原生怪、旋風斬能命中且再按可停，0 失敗。
 - 以暫時的視窗測試入口呼叫 play_warrior.gd --shot，確認同一召喚函式與 W 效果同框。實機證據在 D:/dev/NewfoundExile/evidence/warrior-f6-seven/。正式測試入口僅新增 verify_warrior_f6。
 - 開啟獨立四轉劍士試玩視窗。未自動操作實體 F6，未跑全套或逐招重測 Q、E、R。沒有修改正式遊戲生怪、技能、存檔格式或素材。
+
+## 紀錄 LOG-065｜2026-12-21｜NIN-V78｜REVIEW
+
+依 DEC-358 與素材庫 v78 規格接入忍者普攻三連斬、Q 雙重打擊、W 分身斬、E 影刃突襲、R 閃現打擊及分身連動 11 組演出。接手 Codex 在 `codex/ninja-v78` 工作樹未提交的實作（負責人指示停用 Codex 後接手），改在 `claude/ninja-v78` 分支繼續。
+
+- 架構：每次施放記錄施放編號、刀次、來源、目標與預定時點，依戰鬥時間逐一處理本幀跨過的事件（`skill_executor.gd` 的 `_start_ninja`／`_tick_ninja`），演出由 `ninja_dash_fx.gd` 依同一時鐘播放，不決定傷害。命中紀錄在 `ninja_log`（時間、來源、目標、傷害、暴擊、回血、無敵）。
+- 本輪修正：① 分身追擊與擊中特效改以「命中成立」判定，有效傷害只用於吸血（原本以 hp 差判定，無 hp 變化的目標會漏追擊）；② 吸血按實際損失生命計，同次施放小數餘數累計，三刀分身 1.5＋1.5＋2 回 5 點；③ 忍者命中不再疊加通用金色火花，改由擊中.png、X 斬、Thousand Cuts 表現；④ 分身改為半透明深色內身、實心青綠描邊與發光雙眼，靈魂分裂只亮描邊；⑤ shadow-clone-sheet 黑煙轉為青綠發光煙；⑥ E 圖示縮為 256 × 256；⑦ 實機截圖腳本改在執行期載入怪物腳本並輸出到 `tools/evidence/ninja_v78/`。
+- 新增 `tools/verify_ninja_v78_acceptance.gd`（18 項）：速查表數值、低特效與 15 FPS 下傷害／吸血／時點不變、六刀各播一次擊中.png 且無通用火花、揮空無特效。
+- `tools/run_all_checks.ps1 -Suite unit` 45 支：39 支首輪通過，含 verify_ninja_skills 121、verify_ninja_double_strike 440、verify_ninja_skills_polish 150、verify_ninja_shuriken_art 40、verify_ninja_v78_acceptance 18、verify_basic_attacks 209、verify_engine_skills 212、verify_save_v3、劍士與槍騎兵全部。首輪失敗 6 支：E 圖示尺寸（已修，重匯入後通過）；verify_core_config、verify_combat_math、verify_login_flow、verify_equipment_7slots 為計時門檻，機器負載高時超標，單獨重跑全數通過（例：resolve_hit p50 45.8 ms、login 381.9 ms），乾淨 master 同時段亦通過；verify_art_paths 為 master 既有 `make_motion_sheet.py` 字型路徑問題，與本變更無關。
+- 實機：Godot 4.7.2 視窗模式、RTX 4060 Laptop、赤岩峽谷 I，`tools/run_all_checks.ps1 -Only capture_ninja_skills_polish` 以戰鬥時鐘逐格截取 11 組演出（男女兩列）及普攻 8 向、Q／E／R 8 向瞄準，共 222 張，命中紀錄寫入 `tools/evidence/ninja_v78/combat.json`。截圖腳本手動推進時鐘、不推進 Tween，敵人受擊閃白在圖中會停留，實際遊戲為 0.07 秒。
+- 未驗證：負責人親手試玩（鍵盤滑鼠實操、自動戰鬥長時間）、密集敵群效能、各職業以外的武器類別套用忍者普攻、多次連續轉移的實機畫面（僅自動測試覆蓋）。

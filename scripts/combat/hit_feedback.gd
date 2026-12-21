@@ -21,6 +21,9 @@ const ECHO_SPARK_SCALE := 0.6
 const ECHO_SPARK_COLOR := Color("#b18cff")
 ## True while the damage being dealt comes from the shadow.
 static var echo_look := false
+## True while a hit that draws its own approved impact art is dealt (ninja v78: 擊中.png, X 斬,
+## Thousand Cuts). The flash and the number stay; the generic spark would cover that art.
+static var own_spark := false
 
 static var _flash_materials: Dictionary = {}
 static var _boxes: Dictionary = {}
@@ -34,7 +37,7 @@ static func show_hit(monster: Node2D, body: Sprite2D, world: Node, amount: int, 
 	show_text(monster, world, str(amount) + ("!" if is_crit else ""),
 		Color(str(Tuning.value("number_crit_color" if is_crit else "number_color"))), is_crit, true)
 	var parent := _effects_parent(world)
-	if parent == null:
+	if parent == null or own_spark:
 		return
 	var old: Variant = monster.get_meta("hit_spark") if monster.has_meta("hit_spark") else null
 	var spark := HitSpark.spawn(parent, monster, body_box(monster), is_crit)

@@ -1,17 +1,11 @@
 extends SceneTree
 
-## Verifies the approved 8-direction ninja shuriken throw art (male & female, 96 frames) and its
-## SK-NIN-03 wiring: only frames 3-4 are new, frame 5 equals frame 2, and frame 4 releases the
-## shuriken at 0.08 s. Since DEC-346 the throw only plays e/w/n/s: a diagonal aim takes the nearest.
-
+## Keep the registered runner path for compatibility. SK-NIN-03 now uses Shadow Blade Dash.
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillData = preload("res://scripts/skills/skill_data.gd")
-const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 
 const DT := 1.0 / 60.0
-const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
-const EXPECTED_MS: Array[int] = [30, 25, 25, 60, 50, 50]
 const DUMMY_SRC := """extends CharacterBody2D
 var hp: int = 1000000
 var evasion: int = 0
@@ -99,17 +93,6 @@ func _projectiles() -> Array:
 	return (world.get("projectile_container") as Node).get_children().filter(func(c: Node) -> bool:
 		return not c.is_queued_for_deletion() and str(c.get("mode")) == "projectile")
 
-static func _same_image(a: Texture2D, b: Texture2D) -> bool:
-	if a == null or b == null:
-		return false
-	var ia := a.get_image()
-	var ib := b.get_image()
-	if ia == null or ib == null or ia.get_size() != ib.get_size():
-		return false
-	ia.convert(Image.FORMAT_RGBA8)
-	ib.convert(Image.FORMAT_RGBA8)
-	return ia.get_data() == ib.get_data()
-
 func _run() -> void:
 	await process_frame
 	var stamp := Time.get_ticks_usec()
@@ -120,7 +103,6 @@ func _run() -> void:
 	dummy_script.reload()
 
 	_test_config()
-	_test_frames()
 
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
@@ -138,123 +120,119 @@ func _run() -> void:
 	for bot in get_nodes_in_group("bots"):
 		(bot as Node).set_physics_process(false)
 
-	await _test_runtime_all_dirs()
-	await _test_scope_and_fallback()
+	for gender: String in ["male", "female"]:
+		await _test_dash(gender)
+	await _test_blocker()
+	await _test_auto()
 
 	_cleanup()
-	print("VERIFY_NINJA_SHURIKEN_ART %d checks, %d failures" % [_checks, _failures])
+	print("VERIFY_NINJA_SHADOW_DASH %d checks, %d failures" % [_checks, _failures])
 	quit(0 if _failures == 0 else 1)
 
 func _test_config() -> void:
 	var sk := SkillData.get_skill("SK-NIN-03")
-	var m: Dictionary = sk.get("mechanics", {})
-	var times: Array = m.get("hit_times_sec", [])
-	var frames: Array = m.get("body_frames", [])
-	_check(str(m.get("body_clip", "")) == "shuriken", "SK-NIN-03 uses body_clip=shuriken")
-	_check(times.size() == 1 and is_equal_approx(float(times[0]), 0.08), "SK-NIN-03 releases shuriken at 0.08 s (%s)" % str(times))
-	_check(is_equal_approx(float(m.get("recover_sec", 0.0)), 0.24), "SK-NIN-03 recover_sec is 0.24 s")
-	var frame4_at := -1.0
-	for pair: Variant in frames:
-		if pair is Array and pair.size() >= 2 and int(pair[1]) == 3:
-			frame4_at = float(pair[0])
-	_check(is_equal_approx(frame4_at, 0.08), "SK-NIN-03 body_frames shows frame 4 (index 3) at 0.08 s (got %.3f)" % frame4_at)
-	var cfg := WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_dagger")
-	var sf_list: Array = cfg.get("skill_frames", [])
-	_check(sf_list.has("res://assets/characters/v2/ninja/%s_dagger_shuriken/sprite_frames.tres"), "ninja armed set registers shuriken skill_frames")
+	var m: Dictionary = sk["mechanics"]
+	_check(sk["name"] == "影刃突襲" and sk["slot"] == "E" and int(sk["unlock_tier"]) == 3 and m["shape"] == "shadow_dash", "tier 3 E is Shadow Blade Dash")
+	_check(float(sk["range_px"]) == 220.0 and float(sk["radius_px"]) == 44.0 and float(sk["damage_mult"]) == 1.8, "220 px by 88 px, damage x1.8")
+	_check(float(sk["cooldown_sec"]) == 5.0 and int(sk["chain_max_bounces"]) == 0, "5 s cooldown, no bounces")
 
-func _test_frames() -> void:
-	var art: Node = root.get_node("PixelArt")
-	var cfg := WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_dagger")
-	for g: String in ["male", "female"]:
-		var sf: SpriteFrames = art.get_armed_sprite_frames(cfg["frames"], g, cfg["skill_frames"])
-		var plain: SpriteFrames = ResourceLoader.load(str(cfg["frames"]) % g, "", ResourceLoader.CACHE_MODE_IGNORE) as SpriteFrames
-		_check(sf != null and plain != null, "%s: ninja dagger + shuriken SpriteFrames load" % g)
-		if sf == null or plain == null:
-			continue
-		var bad_meta: Array = []
-		var bad_f5: Array = []
-		var bad_diff: Array = []
-		for d: String in DIRS8:
-			var anim := "shuriken_" + d
-			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 6 or sf.get_animation_loop(anim):
-				bad_meta.append(anim)
-				continue
-			for i in range(6):
-				var tex := sf.get_frame_texture(anim, i)
-				var ms := roundi(sf.get_frame_duration(anim, i) / sf.get_animation_speed(anim) * 1000.0)
-				var want_path := "res://assets/characters/v2/ninja/%s_dagger_shuriken/%s_%d.png" % [g, anim, i]
-				if tex == null or tex.get_size() != Vector2(110, 99) or ms != EXPECTED_MS[i] or tex.resource_path != want_path:
-					bad_meta.append("%s_%d" % [anim, i])
-			if not _same_image(sf.get_frame_texture(anim, 4), sf.get_frame_texture(anim, 1)):
-				bad_f5.append(d)
-			var atk := "attack_" + d
-			for keep_idx: int in [0, 1, 5]:
-				if not _same_image(sf.get_frame_texture(anim, keep_idx), plain.get_frame_texture(atk, keep_idx)):
-					bad_diff.append("%s_keep_%d" % [d, keep_idx])
-			for new_idx: int in [2, 3]:
-				if _same_image(sf.get_frame_texture(anim, new_idx), plain.get_frame_texture(atk, new_idx)):
-					bad_diff.append("%s_same_%d" % [d, new_idx])
-		_check(bad_meta.is_empty(), "%s: 8 shuriken dirs x 6 frames, 110x99, 30/25/25/60/50/50 ms (bad: %s)" % [g, str(bad_meta)])
-		_check(bad_f5.is_empty(), "%s: frame 5 equals frame 2 in all 8 dirs (mismatch: %s)" % [g, str(bad_f5)])
-		_check(bad_diff.is_empty(), "%s: only frames 3-4 are new; frames 1/2/6 match dagger attack (bad: %s)" % [g, str(bad_diff)])
-
-func _test_runtime_all_dirs() -> void:
-	for g: String in ["male", "female"]:
-		var bad: Array = []
+## Use a clear strip so the arena layout cannot shorten the intended 220 px test.
+func _lane(gender: String) -> bool:
+	_setup(gender)
+	var spawn := player.global_position
+	for r in range(30):
 		for k in range(8):
-			_setup(g)
-			var dir_vec := Vector2.RIGHT.rotated(TAU * k / 8.0)
-			var target := _dummy(dir_vec * 120.0)
-			var sprite: AnimatedSprite2D = player.get("_sprite")
-			var want := "shuriken_" + str(player.call("vec_to_dir4", dir_vec))
-			var ok := _cast("e", target.global_position)
-			ok = ok and sprite.animation == want and sprite.frame == 0 and _projectiles().is_empty()
-			await _tick_to(0.065)
-			ok = ok and sprite.animation == want and sprite.frame == 2 and _projectiles().is_empty()
-			await _tick_to(0.085)
-			ok = ok and sprite.animation == want and sprite.frame == 3 and _projectiles().size() == 1
-			await _tick_to(0.15)
-			ok = ok and sprite.animation == want and sprite.frame == 4
-			await _tick_to(0.20)
-			ok = ok and sprite.animation == want and sprite.frame == 5
-			await _tick_to(0.27)
-			ok = ok and String(sprite.animation).begins_with("idle_")
-			if not ok:
-				bad.append("%s(anim=%s,f=%d,proj=%d)" % [want, String(sprite.animation), sprite.frame, _projectiles().size()])
-		_check(bad.is_empty(), "%s: E plays shuriken_<nearest of e/w/n/s> for all 8 aims and releases on frame 4 at 0.08 s (bad: %s)" % [g, str(bad)])
+			var spot := spawn + Vector2(32.0 * r, 0).rotated(TAU * k / 8.0)
+			if not player.skill_executor.body_fits(spot):
+				continue
+			player.call("teleport_to", spot)
+			if float(player.skill_executor.plan_dash(Vector2.RIGHT, 220.0)["dist"]) >= 219.99:
+				return true
+	_check(false, "find a clear eastward test lane")
+	return false
 
-func _test_scope_and_fallback() -> void:
-	var sprite: AnimatedSprite2D = player.get("_sprite")
-	for slot: String in ["q", "r"]:
-		_setup("male")
-		var target := _dummy(Vector2(60, 0))
-		_cast(slot, target.global_position)
-		var used_shuriken := String(sprite.animation).begins_with("shuriken_")
-		for _i in range(20):
-			await _tick_to(_now + DT)
-			used_shuriken = used_shuriken or String(sprite.animation).begins_with("shuriken_")
-		_check(not used_shuriken, "ninja %s does not play shuriken clip" % slot.to_upper())
+func _hits(enemy: Node2D) -> int:
+	return (enemy.get("hits") as Array).size()
 
-	_setup("male")
-	player.skill_executor.shadow_left = 60.0
+func _test_dash(gender: String) -> void:
+	if not _lane(gender):
+		return
+	var start := player.global_position
+	var a := _dummy(Vector2(40, 0))
+	var b := _dummy(Vector2(100, -42))
+	var c := _dummy(Vector2(200, 30))
+	var outside := _dummy(Vector2(120, 68))
+	var behind := _dummy(Vector2(-60, 0))
+	var beyond := _dummy(Vector2(270, 0))
+	_check(_cast("e", a.global_position), "%s E starts" % gender)
 	await _tick_to(0.15)
-	var shadow_clone: AnimatedSprite2D = player.get("_shadow_clone")
-	var shadow_target := _dummy(Vector2(120, 0))
-	_cast("e", shadow_target.global_position)
-	await _tick_to(0.05)
-	var lagged_at_start := String(sprite.animation) == "shuriken_e" and not String(shadow_clone.animation).begins_with("shuriken_")
-	await _tick_to(0.16)
-	var echoes_shuriken := String(shadow_clone.animation) == "shuriken_e"
-	_check(lagged_at_start and echoes_shuriken, "W shadow clone lags shuriken_<dir> by ~0.10 s instead of mirroring immediately")
-	player.skill_executor.shadow_left = 0.0
+	var progress := player.global_position.x - start.x
+	_check(progress > 0.0 and progress < 220.0 and _projectiles().is_empty(), "%s moves through the line without projectiles" % gender)
+	_check(player.has_skill_invincibility() and not player.skill_executor.ninja_fx.body.visible, "%s invisible and protected during the dash" % gender)
+	await _tick_to(17.0 * DT)
+	_check(_hits(a) + _hits(b) + _hits(c) == 0, "no early hit through step 17")
+	await _tick_to(0.30)
+	a.global_position += Vector2(0, 160)
+	var finish := player.global_position
+	await _tick_to(0.415)
+	_check(_hits(a) + _hits(b) + _hits(c) == 0 and player.has_skill_invincibility() and player.skill_executor.locks_movement(), "hold for 120 ms without cutting early")
+	_check(finish.distance_to(player.global_position) < 0.5, "sheathe in place")
+	await _tick_to(0.43)
+	_check(not player.has_skill_invincibility() and not player.skill_executor.strike_locks_actions(), "release both movement and immunity on contact")
+	_check(_hits(a) == 1 and _hits(b) == 1 and _hits(c) == 1, "all three crossed enemies hit on step 26 including the teleported one")
+	_check(player.skill_executor.ninja_fx.effects.filter(func(f: Dictionary) -> bool: return f.id == "X_cut").size() == 3, "one cross cut per target")
+	await _tick_to(0.95)
+	_check(player.global_position.distance_to(start + Vector2(220, 0)) < 1.0, "lands at 220 px (actual %s)" % str(player.global_position - start))
+	_check(_hits(a) + _hits(b) + _hits(c) == 3 and _hits(outside) + _hits(behind) + _hits(beyond) == 0, "single hit per crossed target, no hits outside the lane")
+	_check(not player.call("try_cast_engine_slot", "e"), "cannot recast during cooldown")
+	_check(player.skill_executor.ninja_fx.effects.is_empty(), "trail and cuts expire")
 
-	_setup("male")
-	var cfg := WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_dagger")
-	var full := sprite.sprite_frames
-	sprite.sprite_frames = ResourceLoader.load(str(cfg["frames"]) % "male", "", ResourceLoader.CACHE_MODE_IGNORE) as SpriteFrames
+func _test_blocker() -> void:
+	if not _lane("male"):
+		return
+	var start := player.global_position
+	var a := _dummy(Vector2(45, 0))
+	var b := _dummy(Vector2(175, 0))
+	var wall := StaticBody2D.new()
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(16, 100)
+	shape.shape = rect
+	wall.add_child(shape)
+	world.add_child(wall)
+	wall.global_position = start + Vector2(120, 0)
+	await physics_frame
+	_check(_cast("e", a.global_position), "partial lane casts")
+	await _tick_to(0.20)
+	var release := 0.20 + (player.global_position.x - start.x) / 1000.0
+	await _tick_to(release - 0.019)
+	_check(_hits(a) == 0 and player.has_skill_invincibility(), "wall shortens travel but preserves 120 ms sheathe")
+	await _tick_to(release + 0.003)
+	_check(not player.has_skill_invincibility(), "wall releases immunity at actual stop plus 120 ms")
+	var length := player.global_position.x - start.x
+	_check(length > 45.0 and length < 112.0 and _hits(a) == 1 and _hits(b) == 0, "wall clips both path and damage (%.1f px)" % length)
+	player.call("teleport_to", start)
+	a.hp = 1
+	b.hp = 1
+	var same := _dummy(Vector2(80, 0))
+	same.hp = 300000
+	_check(_cast("r", a.global_position), "R transfer test starts")
+	await _tick_to(0.35)
+	_check(_hits(same) == 1 and _hits(b) == 0, "R rejects the lower HP target behind a wall")
+	same.hp = 1
+	await _tick_to(0.5)
+	_check(_hits(b) == 0 and not player.has_skill_invincibility(), "R lands early when only a walled target remains")
+	wall.free()
+
+func _test_auto() -> void:
+	if not _lane("female"):
+		return
+	player.skill_caster.reset_all()
+	player.skill_aim_override = player.global_position + Vector2(120, 0)
+	_check(not player.call("try_cast_engine_slot", "e", true), "auto skips an empty lane")
+	_check(player.skill_caster.get_cooldown_remaining("SK-NIN-03") <= 0.0, "empty auto dash spends no cooldown")
 	var target := _dummy(Vector2(120, 0))
-	_cast("e", target.global_position)
-	await _tick_to(0.085)
-	_check(String(sprite.animation) == "attack_e" and sprite.frame == 3 and _projectiles().size() == 1,
-		"without shuriken clip, E falls back to attack_<dir> and still releases on frame 4 at 0.08 s")
-	sprite.sprite_frames = full
+	player.skill_aim_override = target.global_position
+	_check(player.call("try_cast_engine_slot", "e", true), "auto casts toward a reachable enemy")
+	await _tick_to(0.6)
+	_check(_hits(target) == 1, "automatic dash also hits once")
