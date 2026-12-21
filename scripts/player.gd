@@ -992,7 +992,7 @@ func _tick_engine_skills(delta: float) -> void:
 func apply_enemy_slow(ratio: float, sec: float) -> void:
 	if _is_dead or sec <= 0.0:
 		return
-	if skill_invincible_timer > 0.0:
+	if has_skill_invincibility():
 		_float_message("無敵", Color("#fde68a"), 15)
 		return
 	enemy_slow_ratio = clampf(ratio, 0.0, 0.9)
@@ -1263,7 +1263,7 @@ func grant_skill_invincible(sec: float) -> void:
 		skill_invincible_timer = maxf(skill_invincible_timer, sec)
 
 func has_skill_invincibility() -> bool:
-	return skill_invincible_timer > 0.0
+	return skill_invincible_timer > 0.0 or (skill_executor != null and skill_executor.ninja_guarded())
 
 func receive_skill_heal(amount: int) -> int:
 	if _is_dead or amount <= 0:
@@ -1280,6 +1280,9 @@ func get_shadow_buff_left() -> float:
 	return skill_executor.shadow_left if skill_executor != null else 0.0
 
 func _update_shadow_clone(delta: float) -> void:
+	if job_id == "ninja":
+		_shadow_clone.visible = false
+		return
 	_shadow_tick += 1
 	if _shadow_clone == null:
 		return
@@ -2352,6 +2355,11 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var reach: float = float(spec.get("reach", 62.0)) if using_default_wpn else float(info.get("attack_range", 66.0))
 	var dot_thresh: float = float(spec.get("dot_thresh", 0.15)) if using_default_wpn else 0.12
 	var kb_force: float = float(spec.get("knockback", 230.0)) if using_default_wpn else float(info.get("knockback", 230.0))
+	if job_id == "ninja" and (using_default_wpn or str(info.get("category", "")) in ["weapon", "class_weapon"]):
+		var base := SkillDataScript.rt_float("ninja_basic.reference_interval_sec", 0.2)
+		_action_cd *= SkillDataScript.rt_float("ninja_basic.cycle_sec", 1.0) / maxf(0.001, base)
+		skill_executor.begin_ninja_basic(aim_dir, reach, dot_thresh, _action_cd)
+		return
 	var arc := _melee_arc(item_id, info, using_default_wpn)
 	_apply_character_frames(false)
 	var hit_sec := DelayedHit.basic_hit_sec(job_id, _action_cd)
@@ -2717,7 +2725,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
 	if _is_dead or _invuln_timer > 0.0:
 		return
-	if skill_invincible_timer > 0.0:
+	if has_skill_invincibility():
 		_float_message("無敵", Color("#fde68a"), 15)
 		return
 	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
@@ -2727,7 +2735,7 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	if _is_dead or _invuln_timer > 0.0:
 		return {"hit": false, "ignored": true}
 	var defender_stats := get_combat_stats()
-	if skill_invincible_timer > 0.0:
+	if has_skill_invincibility():
 		defender_stats = defender_stats.duplicate()
 		defender_stats["invincible"] = true
 	var res := CombatResolver.resolve_hit(attacker_stats, defender_stats, {"skill_mult": skill_mult}, rng_rolls, _get_combat_params())
@@ -2775,10 +2783,24 @@ func apply_attack_result(enemy: Node, res: Dictionary, knockback: Vector2) -> vo
 		HitFeedback.show_text(enemy, world_ref, "無敵", Color("#38bdf8"))
 		return
 	record_combat_hit(enemy)
+	# Ninja hits drain from the life the enemy really lost (overkill excluded); a target without
+	# an hp field counts its whole hit.
+	var tracks_hp := res.has("ninja_drain") and "hp" in enemy
+	var hp_before := int(enemy.get("hp")) if tracks_hp else 0
 	enemy.take_damage(int(res.get("total_damage", 1)), knockback, bool(res.get("is_crit", false)), self)
 	if _shadow_sync_depth > 0 and skill_executor != null and skill_executor.shadow_left > 0.0:
 		_queue_shadow_hit(enemy, int(res.get("total_damage", 1)), bool(res.get("is_crit", false)), knockback)
 	var heal := int(res.get("lifesteal_heal", 0))
+	if res.has("ninja_drain"):
+		var effective := int(res["total_damage"])
+		if tracks_hp:
+			var remaining := maxi(0, int(enemy.get("hp"))) if is_instance_valid(enemy) else 0
+			effective = clampi(hp_before - remaining, 0, effective)
+		res["effective"] = effective
+		# The fraction left over carries to the cast's next blow, so small echoes still add up.
+		var owed := effective * float(res["ninja_drain"]) + float(res.get("ninja_drain_carry", 0.0))
+		heal = floori(owed + 0.000001)
+		res["ninja_drain_rest"] = maxf(0.0, owed - heal)
 	if heal > 0 and not _is_dead:
 		var before := hp
 		hp = mini(max_hp, hp + heal)

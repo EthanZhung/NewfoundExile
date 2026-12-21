@@ -11,6 +11,8 @@ extends RefCounted
 ## Multi-frame skills (leap, charge, channel) are advanced by physics_tick() and can be cancelled
 ## by interrupt() on death, scene change or an opened UI.
 
+const NinjaDashFx = preload("res://scripts/skills/ninja_dash_fx.gd")
+const HitFeedbackScript = preload("res://scripts/combat/hit_feedback.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const SkillEffectScript = preload("res://scripts/skills/skill_effect.gd")
 const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
@@ -58,10 +60,8 @@ var _body_clock: DelayedHit = null
 var _step_delta: float = 0.0
 ## Ninja skill between its cast and the end of its recovery, see _begin_combo().
 var _combo: Dictionary = {}
-## Shadow blows on their way, and shurikens in the air. Both belong to the caster, so whatever
-## interrupts a strike takes them back too.
+## Interrupting a strike also cancels any pending shadow blows.
 var _shadow_hits: Array[DelayedHit] = []
-var _shurikens: Array = []
 ## Lancer tornadoes still up: they belong to the caster and end with its death (DEC-347).
 var _tornadoes: Array = []
 ## skill_id -> Array of summon nodes (WeakRef)
@@ -598,9 +598,9 @@ func _run_behaviour(skill: Dictionary, aim_world: Vector2, automatic: bool) -> D
 			return _cast_single_target(skill, aim_world, col)
 		"shadow_buff":
 			return _cast_shadow(skill, col)
+		"shadow_dash":
+			return _cast_shadow_dash(skill, aim_world, col, automatic)
 		"projectile_chain", "chain_lightning":
-			if SkillDataScript.get_mech(skill, "hit_times_sec", null) is Array:
-				return _cast_shuriken(skill, aim_world, col)
 			return _cast_chain(skill, aim_world, col, behaviour == "chain_lightning")
 		"blink_strike":
 			return _cast_blink(skill, aim_world, col)
@@ -801,16 +801,14 @@ func begin_basic_hit(hit_sec: float, land: Callable) -> DelayedHit:
 	return blow
 
 func is_basic_hit_pending() -> bool:
-	return _basic_hit != null and _basic_hit.is_pending()
+	return _combo.get("kind") == "basic" or (_basic_hit != null and _basic_hit.is_pending())
 
 func interrupt_strike() -> void:
+	if is_instance_valid(ninja_fx):
+		ninja_fx.cancel()
 	if _basic_hit != null:
 		_basic_hit.cancel()
 	_shadow_hits.clear()
-	for shot: Variant in _shurikens:
-		if is_instance_valid(shot):
-			shot.call("_finish")
-	_shurikens.clear()
 	var combo := _combo
 	if _drop_combo() and is_instance_valid(player):
 		player.emit_signal("status_message", "【%s】被中斷" % str((combo["skill"] as Dictionary).get("name", "")))
@@ -821,7 +819,7 @@ func interrupt_strike() -> void:
 
 # ---------------------------------------------------------------------------------------------
 # Ninja: skills whose hits land at fixed moments of the motion (DEC-338). mechanics keys:
-#   hit_times_sec (moments of the hits / the throw), recover_sec (end of the motion: no jump, slot
+#   hit_times_sec (moments of the hits), recover_sec (end of the motion: no jump, slot
 #   change, attack or skill before it), root_sec (no walking before it), body_frames ([sec, frame of
 #   the attack animation] pairs), strike_range_px (reach checked at the hit; default range_px),
 #   body_clip (the skill's own body animation), body_clip_4dir (that clip only has e/w/n/s),
@@ -849,8 +847,13 @@ func _begin_combo(skill: Dictionary, target: Node2D, dir: Vector2, land: Callabl
 			SkillDataScript.get_mech(skill, "body_clip_frames", []), bool(SkillDataScript.get_mech(skill, "body_clip_4dir", false)))
 
 func _tick_combo(delta: float) -> void:
+	if _combo.has("kind"):
+		_tick_ninja(delta)
+		return
 	var cb := _combo
 	(cb["clock"] as DelayedHit).tick(delta)
+	if cb.has("dash_distance"):
+		_advance_shadow_dash(cb)
 	for blow: DelayedHit in cb["blows"]:
 		var pending := blow.is_pending()
 		blow.tick(delta)
@@ -864,7 +867,7 @@ func _tick_combo(delta: float) -> void:
 
 ## Returns true when hits that had not landed yet were dropped.
 func _drop_combo() -> bool:
-	var dropped := false
+	var dropped: bool = int(_combo.get("next", 0)) < _combo.get("events", []).size()
 	for blow: DelayedHit in _combo.get("blows", []):
 		dropped = blow.cancel() or dropped
 	_combo = {}
@@ -884,59 +887,167 @@ func _miss(skill: Dictionary) -> void:
 func _strike_range(skill: Dictionary) -> float:
 	return SkillDataScript.get_mech_float(skill, "strike_range_px", float(skill.get("range_px", 72.0)))
 
-## Q 雙重打擊: every stab checks life, distance, evasion and crit by itself.
+var ninja_fx: NinjaDashFx
+var ninja_log: Array[Dictionary] = []
+var _ninja_cast_id := 0
+
+func ninja_guarded() -> bool:
+	return _combo.get("kind", "") in ["E", "R"]
+
+func _ninja_frame(delta: float) -> void:
+	if not is_instance_valid(ninja_fx):
+		if not _combo.has("kind") and shadow_left <= 0.0:
+			return
+		ninja_fx = NinjaDashFx.new()
+		player.add_child(ninja_fx)
+	ninja_fx.advance(delta, _combo if _combo.has("kind") else {}, shadow_left, shadow_age)
+
+func _start_ninja(skill: Dictionary, target: Node2D, dir: Vector2) -> void:
+	_drop_combo()
+	_ninja_cast_id += 1
+	var kind: String = skill.slot
+	var m: Dictionary = skill.mechanics
+	var delay := float(m.get("echo_delay_sec", SkillDataScript.rt_float("shadow.hit_delay_sec", 0.1)))
+	var echo := shadow_echoes(kind)
+	var events: Array[Dictionary] = []
+	var times: Array = m.get("hit_times_sec", [])
+	for i in times.size():
+		events.append({"t": float(times[i]), "index": i, "echo": false})
+		if echo:
+			events.append({"t": float(times[i]) + delay, "index": i, "echo": true})
+	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.t < b.t)
+	_combo = {
+		"cast_id": _ninja_cast_id, "kind": kind, "start": player.global_position,
+		"skill": skill, "target": weakref(target), "dir": dir, "clock": DelayedHit.start(0, Callable()),
+		"times": times, "delay": delay, "echo": echo, "events": events, "next": 0,
+		"results": {}, "crossed": {}, "attack": player.call("snapshot_attack"),
+		"recover_sec": m.recover_sec, "root_sec": m.get("root_sec", 0.0),
+		"appear": 0.0, "landing": 0.0,
+	}
+	if dir != Vector2.ZERO:
+		player.set("_facing", player.call("_vec_to_dir8", dir))
+
+func begin_ninja_basic(dir: Vector2, reach: float, threshold: float, cycle: float) -> void:
+	var m: Dictionary = SkillDataScript.get_runtime()["ninja_basic"].duplicate(true)
+	var delay := SkillDataScript.rt_float("shadow.hit_delay_sec", 0.1)
+	var times: Array = m.hit_times_sec
+	var factor := clampf((cycle - delay) / float(times.back()), TIME_EPS, 1.0)
+	for i in times.size():
+		times[i] = float(times[i]) * factor
+	m.recover_sec = maxf(cycle, float(times.back()) + delay)
+	var target: Node2D
+	var best := INF
+	for enemy in get_enemies():
+		var offset := enemy.global_position - player.global_position
+		if offset.length() > reach or (offset.length() >= 24.0 and offset.normalized().dot(dir) <= threshold):
+			continue
+		if not _attackable(enemy):
+			continue
+		var score := offset.distance_squared_to(dir * reach)
+		var lock := player.get("_locked_target") as WeakRef
+		if lock != null and enemy == lock.get_ref():
+			score = -1.0
+		if score < best:
+			best = score
+			target = enemy
+	_start_ninja({"slot": "basic", "name": "忍刀三連斬", "range_px": reach, "mechanics": m}, target, dir)
+	_ninja_frame(0.0)
+
+func _attackable(enemy: Node2D) -> bool:
+	return is_valid_enemy(enemy) and (not enemy.has_method("get_combat_stats") or not bool(enemy.call("get_combat_stats", player.get("level")).get("invincible", false)))
+
+func _tick_ninja(delta: float) -> void:
+	var cb := _combo
+	var clock: DelayedHit = cb.clock
+	clock.tick(delta)
+	if cb.kind == "E" and cb.has("dash_distance"):
+		_advance_shadow_dash(cb)
+	if cb.kind == "R" and not cb.has("landed"):
+		_follow_blink(cb)
+	_ninja_frame(delta)
+	while cb.next < cb.events.size() and clock.reached(cb.events[cb.next].t):
+		var event: Dictionary = cb.events[cb.next]
+		cb.next += 1
+		match cb.kind:
+			"E":
+				_land_shadow_dash(event)
+			"R":
+				_land_blink(event)
+			_:
+				_land_blade(event)
+		if not is_same(cb, _combo):
+			return
+		motion.emit("hit")
+	if clock.reached(cb.recover_sec):
+		_combo = {}
+		motion.emit("end")
+		_ninja_frame(0.0)
+
+func _land_blade(event: Dictionary) -> void:
+	var cb := _combo
+	var skill: Dictionary = cb.skill
+	var target := _combo_target()
+	if not _attackable(target):
+		return
+	var basic: bool = cb.kind == "basic"
+	if (not basic or skill.mechanics.recheck_range) and player.global_position.distance_to(target.global_position) > float(skill.range_px) + TIME_EPS:
+		return
+	var i: int = event.index
+	if event.echo:
+		if not cb.results.has(i):
+			return
+		var original: Dictionary = cb.results[i]
+		_deal_ninja(target, event, 0.0, original)
+	else:
+		var ratio: float = skill.mechanics.ratios[i] if basic else skill.damage_mult
+		var result := _deal_ninja(target, event, ratio)
+		if bool(result.get("landed", false)):
+			cb.results[i] = result
+
+func _deal_ninja(enemy: Node2D, event: Dictionary, ratio: float, original: Dictionary = {}) -> Dictionary:
+	var cb := _combo
+	var attack: Dictionary = cb.attack.duplicate()
+	var drain := float(attack.attacker_stats.get("lifesteal", 0.0))
+	var result: Dictionary
+	if event.echo:
+		drain = minf(drain, SkillDataScript.rt_float("shadow.lifesteal_cap", 0.01))
+		result = {"hit": true, "is_crit": original.is_crit, "total_damage": maxi(1, floori(original.total_damage * shadow_ratio))}
+	else:
+		if cb.kind == "R" and event.index == cb.times.size() - 1:
+			attack.guaranteed_crit = cb.skill.mechanics.finisher_crit
+		result = player.call("resolve_attack_against", enemy, ratio, attack)
+	result.ninja_drain = drain
+	result.ninja_drain_carry = float(cb.get("drain_rest", 0.0))
+	var pos := enemy.global_position
+	var id := enemy.get_instance_id()
+	var before := int(player.get("hp"))
+	HitFeedbackScript.own_spark = true
+	HitFeedbackScript.echo_look = bool(event.echo)
+	player.call("apply_attack_result", enemy, result, Vector2.ZERO)
+	HitFeedbackScript.own_spark = false
+	HitFeedbackScript.echo_look = false
+	cb.drain_rest = float(result.get("ninja_drain_rest", cb.get("drain_rest", 0.0)))
+	var damage := int(result.get("effective", 0))
+	# Landed = the blade connected (no MISS, no invincible block). Sparks and shadow echoes follow
+	# that; the drain only counts the life really taken (`effective`).
+	result.landed = bool(result.get("hit", false)) and not bool(result.get("invincible_blocked", false)) and result.has("effective")
+	if result.landed and is_same(cb, _combo) and cb.kind != "R":
+		ninja_fx.impact(cb.kind, pos, event.echo, enemy if is_instance_valid(enemy) else null)
+	ninja_log.append({"cast_id": cb.cast_id, "kind": cb.kind, "index": event.index, "echo": event.echo,
+		"t": event.t, "target": id, "damage": damage, "crit": result.get("is_crit", false),
+		"heal": int(player.get("hp")) - before, "invincible": cb.kind in ["E", "R"]})
+	if ninja_log.size() > 128:
+		ninja_log.pop_front()
+	return result
+
 func _cast_stabs(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
-	var target := pick_target(aim_world, float(skill.get("range_px", 72.0)))
-	if target == null:
+	var target := pick_target(aim_world, float(skill.range_px) - ENEMY_BODY_RADIUS)
+	if not _attackable(target):
 		return _no_target(skill)
-	var dir := (target.global_position - player.global_position).normalized()
-	var sid := str(skill["id"])
-	var d := _clip_dir(dir)
-	var polished := has_polish(sid, str(SkillDataScript.get_mech(skill, "body_clip", "")), d, ["back", "hit"])
-	_begin_combo(skill, target, dir, _land_stab)
-	_combo["art"] = polished
-	if polished:
-		_combo["slash"] = _play_clip_art(sid, d, true, false)
+	_start_ninja(skill, target, aim_direction(target.global_position))
+	_ninja_frame(0.0)
 	return {"ok": true, "target": target, "message": _announce(skill, col, "！")}
 
-func _land_stab(index: int) -> void:
-	var skill: Dictionary = _combo["skill"]
-	var target := _combo_target()
-	if target == null:
-		return
-	# The first stab pushes the enemy away, so later ones reach a little further.
-	var reach := _strike_range(skill) + (SkillDataScript.get_mech_float(skill, "follow_up_bonus_px", 0.0) if index > 0 else 0.0)
-	var to_target := target.global_position - player.global_position
-	var dir := to_target.normalized() if to_target.length() > 1.0 else _combo["dir"] as Vector2
-	var sid := str(skill["id"])
-	var entry := "cut_%d" % (index + 1)
-	# A stab that reaches draws its blade and flash on the enemy, also a diagonal one; a miss cuts
-	# along the body's e/w/n/s facing. The polished slashes are one layer, moved for every stab.
-	var art: Variant = _combo.get("slash")
-	var polished := bool(_combo.get("art", false))
-	var facing: Vector2 = player.call("skill_clip_facing")
-	var swing: Vector2 = _combo["dir"] if facing == Vector2.ZERO else facing
-	var chest := target.global_position + Vector2(0, -12)
-	if not _in_reach(target, reach):
-		if polished:
-			if is_instance_valid(art):
-				art.call("pin", (player.get("_sprite") as Node2D).global_position)
-		else:
-			play_art(sid, entry, player.global_position + swing * 40.0 + Vector2(0, -12), {"dir": swing})
-		_miss(skill)
-		return
-	if polished:
-		if is_instance_valid(art):
-			art.call("pin", chest - art.call("art_centre"))
-	else:
-		play_art(sid, entry, chest, {"dir": dir if facing == Vector2.ZERO else facing})
-	var res := {}
-	player.call("with_shadow_echo", str(skill.get("slot", "")), func() -> void:
-		res.merge(hit(target, float(skill["damage_mult"]), _combo["attack"], dir, 160.0)))
-	if polished and _landed(res):
-		_play_hit_art(sid, target.global_position)
-
-## Shadow blow that lands `delay` seconds from now, even if the buff runs out before.
 func queue_shadow_hit(delay: float, land: Callable) -> void:
 	_shadow_hits.append(DelayedHit.start(delay, land))
 
@@ -946,65 +1057,71 @@ func _tick_shadow_hits(delta: float) -> void:
 			blow.tick(delta)
 	_shadow_hits = _shadow_hits.filter(func(b: DelayedHit) -> bool: return b.is_pending())
 
-## E 連鎖手里劍: the shuriken leaves the hand at hit_times_sec[0] and turns to the next enemy the
-## moment it touches the first one, even if that one evades.
-func _cast_shuriken(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
-	var first := pick_target(aim_world, float(skill.get("range_px", 260.0)))
-	if first == null:
+## E travels its own attack range, not a short additive motion track. Use the same
+## swept body and floor checks as plan_dash, including if a wall appears mid-cast.
+func _cast_shadow_dash(skill: Dictionary, aim_world: Vector2, col: Color, automatic: bool) -> Dictionary:
+	var dir := aim_direction(aim_world)
+	var dist := float(plan_dash(dir, float(skill["range_px"]))["dist"])
+	if dist <= TIME_EPS:
+		return {"ok": false, "reason": "blocked", "message": "【影刃突襲】前方無法通行"}
+	if automatic and _dash_targets(player.global_position, dir, dist, float(skill["radius_px"])).is_empty():
 		return _no_target(skill)
-	var dir := (first.global_position - player.global_position).normalized()
-	_begin_combo(skill, first, dir, _throw_shuriken)
-	_combo["art"] = has_polish(str(skill["id"]), str(SkillDataScript.get_mech(skill, "body_clip", "")), _clip_dir(dir), ["flight", "hit"])
-	return {"ok": true, "target": first, "message": _announce(skill, col, "出手！")}
+	_start_ninja(skill, null, dir)
+	_combo.dash_distance = dist
+	_combo.travelled = 0.0
+	_dash_timing(_combo, dist)
+	_ninja_frame(0.0)
+	return {"ok": true, "message": _announce(skill, col, "！")}
 
-func _throw_shuriken(_index: int) -> void:
-	var skill: Dictionary = _combo["skill"]
-	var target := _combo_target()
-	if target == null or not _in_reach(target, float(skill.get("range_px", 260.0))):
-		_miss(skill)
-		return
-	_launch_shuriken(player.global_position, target, {"skill": skill, "attack": _combo["attack"], "hit_ids": [], "bounces_left": int(skill.get("chain_max_bounces", 1)), "polished": _combo["art"]})
+## Use the actual swept segment, without extending either endpoint through a wall.
+func _dash_targets(origin: Vector2, dir: Vector2, dist: float, half_width: float) -> Array[Node2D]:
+	var targets: Array[Node2D] = []
+	for enemy: Node2D in get_enemies():
+		var offset := enemy.global_position - origin
+		var along := offset.dot(dir)
+		if along >= -TIME_EPS and along <= dist + TIME_EPS and absf(offset.cross(dir)) <= half_width:
+			targets.append(enemy)
+	return targets
 
-func _launch_shuriken(from: Vector2, target: Node2D, state: Dictionary) -> void:
-	var sid := str((state["skill"] as Dictionary)["id"])
-	_shurikens = _shurikens.filter(func(s: Variant) -> bool: return is_instance_valid(s))
-	var props := {
-		"color": SkillDataScript.get_vfx_color(sid),
-		"speed": SkillDataScript.rt_float("projectile_speed_px_s", 560.0),
-		"target_ref": weakref(target),
-		"target_point": target.global_position,
-		"needs_live_target": true,
-		"vfx_id": sid,
-		"on_arrive": _shuriken_touch.bind(state, from),
-	}
-	if bool(state["polished"]):
-		props["missile_entry"] = "flight"
-		props["missile_opts"] = {"clip": "flight_" + str(player.call("vec_to_dir4", target.global_position - from)), "scale_mul": _body_scale()}
-	_shurikens.append(spawn_effect("projectile", from + Vector2(0, -14), props))
+func _dash_timing(cb: Dictionary, distance: float) -> void:
+	var m: Dictionary = cb.skill.mechanics
+	cb.appear = m.windup_sec + distance / m.speed_px_sec
+	cb.recover_sec = cb.appear + m.sheathe_sec
+	cb.root_sec = cb.recover_sec
+	cb.events[0].t = cb.recover_sec
+	cb.times = [cb.recover_sec]
 
-func _shuriken_touch(target: Node2D, pos: Vector2, state: Dictionary, from: Vector2) -> void:
-	if not is_instance_valid(player) or not is_valid_enemy(target):
+func _advance_shadow_dash(cb: Dictionary) -> void:
+	var clock := cb["clock"] as DelayedHit
+	var dir: Vector2 = cb["dir"]
+	var m: Dictionary = cb.skill.mechanics
+	var step := minf(cb.dash_distance, (clock.t - m.windup_sec) * m.speed_px_sec) - float(cb.travelled)
+	if step <= TIME_EPS:
 		return
-	var skill: Dictionary = state["skill"]
-	var ids: Array = state["hit_ids"]
-	ids.append(target.get_instance_id())
-	if _landed(hit(target, float(skill["damage_mult"]), state["attack"], (pos - from).normalized(), 160.0)):
-		if bool(state["polished"]):
-			_play_hit_art(str(skill["id"]), target.global_position)
-		else:
-			play_art(str(skill["id"]), "impact", pos + Vector2(0, -12), {"dir": pos - from})
-	if int(state["bounces_left"]) <= 0 or ids.size() >= int(SkillDataScript.get_mech_float(skill, "max_distinct_targets", 2.0)):
-		return
-	state["bounces_left"] = int(state["bounces_left"]) - 1
-	var next: Node2D = null
-	var best := float(skill.get("chain_radius_px", 150.0)) + ENEMY_BODY_RADIUS
-	for e: Node2D in get_enemies():
-		var d := pos.distance_to(e.global_position)
-		if d <= best and not ids.has(e.get_instance_id()):
-			best = d
-			next = e
-	if next != null:
-		_launch_shuriken(pos, next, state)
+	var origin := player.global_position
+	var safe := float(plan_dash(dir, step)["dist"])
+	var blocked := safe < step - TIME_EPS
+	if safe > TIME_EPS:
+		var collision := (player as CharacterBody2D).move_and_collide(dir * safe)
+		blocked = blocked or collision != null
+	var moved := maxf(0.0, (player.global_position - origin).dot(dir))
+	cb["travelled"] = float(cb["travelled"]) + moved
+	if blocked:
+		_dash_timing(cb, cb.travelled)
+		cb.erase("dash_distance")
+	if moved > TIME_EPS:
+		for enemy: Node2D in _dash_targets(origin, dir, moved, float(cb["skill"]["radius_px"])):
+			cb["crossed"][enemy.get_instance_id()] = weakref(enemy)
+
+func _land_shadow_dash(event: Dictionary) -> void:
+	var cb := _combo
+	ninja_fx.burst(cb.start, player.global_position)
+	for ref: WeakRef in cb.crossed.values():
+		var enemy := ref.get_ref() as Node2D
+		if _attackable(enemy):
+			_deal_ninja(enemy, event, cb.skill.damage_mult)
+		if not is_same(cb, _combo):
+			return
 
 func _cast_single_target(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
 	var target := pick_target(aim_world, float(skill.get("range_px", 72.0)))
@@ -1106,15 +1223,8 @@ func _cast_shadow(skill: Dictionary, col: Color) -> Dictionary:
 	shadow_clip = str(SkillDataScript.get_mech(skill, "shadow_clip", ""))
 	shadow_clip_frames = SkillDataScript.get_mech(skill, "shadow_clip_frames", [])
 	shadow_clip_sec = SkillDataScript.get_mech_float(skill, "shadow_clip_sec", 0.0)
-	# The shadow appears with its own leap; without that art a sideways arc wraps the body.
-	var facing: Vector2 = player.call("_facing_vector")
-	if not bool(player.call("begin_shadow_chase", facing)):
-		var side := Vector2.LEFT if facing.x < -0.01 else Vector2.RIGHT
-		if play_art(shadow_skill_id, "once", player.global_position, {"follow": player, "dir": side}) == null:
-			flash_ring(player.global_position, 46.0, col, 0.4)
-	if player.has_method("_celebrate"):
-		player.call("_celebrate", col)
-	_begin_combo(skill, null, Vector2.ZERO, Callable())
+	_start_ninja(skill, null, player.call("_facing_vector"))
+	_ninja_frame(0.0)
 	var verb := "重新整理" if refreshed else "召喚"
 	return {"ok": true, "message": _announce(skill, col, "%s影子分身（%d 秒，%d%% 傷害協同普攻與 Q）" % [verb, int(dur), int(round(shadow_ratio * 100.0))])}
 
@@ -1187,45 +1297,94 @@ func _chain_hit(target: Node2D, pos: Vector2, skill: Dictionary, col: Color, sta
 # ---------------------------------------------------------------------------------------------
 
 func _cast_blink(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
-	var target := pick_target(aim_world, float(skill.get("range_px", 240.0)))
-	if target == null:
+	var target := pick_target(aim_world, float(skill.range_px) - ENEMY_BODY_RADIUS)
+	if not _attackable(target):
 		return _no_target(skill)
-	var landing := find_landing(target.global_position, SkillDataScript.rt_float("blink_offset_px", 26.0), _strike_range(skill) + ENEMY_BODY_RADIUS)
+	var landing := _blink_spot(target)
 	if landing == Vector2.INF:
-		return {"ok": false, "reason": "no_landing", "message": "【%s】目標前方沒有可站立的位置" % str(skill.get("name", ""))}
-	var from := player.global_position
-	var sid := str(skill["id"])
-	var dir := (target.global_position - landing).normalized()
-	var d := _clip_dir(dir)
-	# The polished art (DEC-346) draws the dash and afterimages at the landing instead.
-	var polished := has_polish(sid, str(SkillDataScript.get_mech(skill, "body_clip", "")), d, ["back", "ghost", "hit"])
-	if not polished:
-		flash_ring(from, 28.0, col, 0.25)
-		player.call("leave_afterimage", col)
+		return {"ok": false, "reason": "no_landing", "message": "【閃現打擊】目標附近無法站立"}
+	_start_ninja(skill, target, aim_direction(target.global_position))
+	_combo.landing = _combo.times.back()
+	_combo.last_pos = target.global_position
 	player.call("teleport_to", landing)
-	_begin_combo(skill, target, dir, _land_blink)
-	_combo["art"] = polished
-	if polished:
-		_play_clip_art(sid, d, false, true)
-	else:
-		flash_line(from + Vector2(0, -14), landing + Vector2(0, -14), col, 5.0, 0.2)
-	return {"ok": true, "target": target, "message": _announce(skill, col, "瞬身必殺！")}
+	_ninja_frame(0.0)
+	return {"ok": true, "target": target, "message": _announce(skill, col, "！")}
 
-func _land_blink(_index: int) -> void:
-	var skill: Dictionary = _combo["skill"]
+func _blink_spot(target: Node2D) -> Vector2:
+	var offset := SkillDataScript.rt_float("blink_offset_px", 26.0)
+	var back := -aim_direction(target.global_position)
+	for i in 8:
+		var pos := target.global_position + back.rotated(i * PI / 4) * offset
+		if body_fits(pos):
+			return pos
+	return Vector2.INF
+
+func _follow_blink(cb: Dictionary) -> void:
 	var target := _combo_target()
-	if target == null or not _in_reach(target, _strike_range(skill)):
-		_miss(skill)
+	if target == null:
+		_finish_blink(cb, minf(cb.clock.t, cb.landing))
 		return
-	var dir: Vector2 = _combo["dir"]
-	var polished := bool(_combo.get("art", false))
-	if not polished:
-		play_art(str(skill["id"]), "once", target.global_position + Vector2(0, -12), {"dir": dir})
-	var attack: Dictionary = (_combo["attack"] as Dictionary).duplicate()
-	if bool(skill.get("guaranteed_crit", true)):
-		attack["guaranteed_crit"] = true
-	if _landed(hit(target, float(skill["damage_mult"]), attack, dir, 200.0)) and polished:
-		_play_hit_art(str(skill["id"]), target.global_position)
+	cb.last_pos = target.global_position
+	var spot := _blink_spot(target)
+	if spot != Vector2.INF:
+		player.global_position = spot
+		cb.dir = aim_direction(target.global_position)
+
+func _finish_blink(cb: Dictionary, at: float) -> void:
+	cb.landed = true
+	cb.next = cb.events.size()
+	cb.landing = at
+	cb.recover_sec = at + float(cb.skill.mechanics.brace_sec)
+	cb.root_sec = cb.recover_sec
+
+func _clear_transfer(from: Vector2, to: Vector2) -> bool:
+	var query := PhysicsRayQueryParameters2D.create(from, to, (player as CollisionObject2D).collision_mask, [(player as CollisionObject2D).get_rid()])
+	if not player.get_world_2d().direct_space_state.intersect_ray(query).is_empty():
+		return false
+	var steps := ceili(from.distance_to(to) / maxf(0.5, SkillDataScript.rt_float("motion.dash_probe_step_px", 2.0)))
+	for i in range(1, steps):
+		if not is_walkable_point(from.lerp(to, float(i) / steps)):
+			return false
+	return true
+
+func _transfer_target(from: Vector2, radius: float) -> Node2D:
+	var best: Node2D
+	var lowest := INF
+	var nearest := INF
+	for enemy in get_enemies():
+		var distance := from.distance_to(enemy.global_position)
+		if distance > radius or not _attackable(enemy):
+			continue
+		var hp_ratio := float(enemy.get("hp")) / maxf(1, float(enemy.get("max_hp"))) if "max_hp" in enemy else 1.0
+		if hp_ratio > lowest or (hp_ratio == lowest and distance >= nearest):
+			continue
+		if _clear_transfer(from, enemy.global_position) and _blink_spot(enemy) != Vector2.INF:
+			best = enemy
+			lowest = hp_ratio
+			nearest = distance
+	return best
+
+func _land_blink(event: Dictionary) -> void:
+	var cb := _combo
+	var target := _combo_target()
+	var final: bool = event.index == cb.times.size() - 1
+	if target == null:
+		_finish_blink(cb, event.t)
+		return
+	var pos := target.global_position
+	_deal_ninja(target, event, cb.skill.mechanics.finisher_mult if final else cb.skill.damage_mult)
+	if not is_same(cb, _combo):
+		return
+	if final:
+		_finish_blink(cb, event.t)
+	elif not is_instance_valid(target) or not is_valid_enemy(target):
+		var next := _transfer_target(pos, cb.skill.mechanics.transfer_radius_px)
+		if next == null:
+			_finish_blink(cb, event.t)
+			return
+		cb.target = weakref(next)
+		ninja_fx.transfer(pos, next.global_position)
+		_follow_blink(cb)
 
 # ---------------------------------------------------------------------------------------------
 # Lancer W: auto-charged single strike (always crits, interrupt refunds)
@@ -1862,7 +2021,11 @@ func _tick_skills(delta: float, hold_pressed: bool) -> void:
 	if shadow_left > 0.0:
 		shadow_left = maxf(0.0, shadow_left - delta)
 		shadow_age += delta
-	_update_shadow_art()
+	if player.get("job_id") == "ninja":
+		if not _combo.has("kind"):
+			_ninja_frame(delta)
+	else:
+		_update_shadow_art()
 	_tick_shadow_hits(delta) # first, so a blow queued in this step waits its full delay
 	if _basic_hit != null:
 		_basic_hit.tick(delta) # keeps counting after the hit: the body swing follows this clock
