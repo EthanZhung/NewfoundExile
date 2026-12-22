@@ -202,9 +202,6 @@ func _step_tornado(delta: float) -> void:
 	if _ticks_done >= ticks:
 		_finish()
 
-func get_ticks_done() -> int:
-	return _ticks_done
-
 func _draw() -> void:
 	match mode:
 		"flash":

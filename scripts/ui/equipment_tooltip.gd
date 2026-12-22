@@ -211,9 +211,6 @@ func update_ancient_tint(time_sec: float, reduced_vfx: bool) -> Color:
 func is_showing_ancient() -> bool:
 	return _showing_ancient
 
-func get_displayed_border_color() -> Color:
-	return _border_color
-
 func _category_label(category: String) -> String:
 	match category:
 		"class_weapon":

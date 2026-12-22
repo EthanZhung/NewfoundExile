@@ -195,10 +195,10 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 | `import_scene_backdrops.py` | `地圖/原野與教官村莊背景美化` | 可用；出生點、教官等座標與遊戲不符時會停止 |
 | `import_wild_maps.py` | `地圖/野外地圖` | 可用；以場景 ID 指定要匯入的地圖，格網、連通、怪物區或前景不符規格時會停止 |
 | `import_all_assets.gd` | `地圖/地下城/透明素材`、`地圖/天空之城/透明素材`、`角色/職業角色` | `--dungeon-only`、`--sky-only` 可用；完整匯入與 `--update-new` 缺舊版劍士／初心者圖，會停止 |
-| `generate_unarmed_attacks.gd` | `角色/職業角色/{劍士,刺客,風術師}` | 缺舊版 `劍士/揮劍`，會停止 |
-| `slice_assets.gd`、`import_novice_hd.gd` | 原始檔已不在素材庫 | 已停用，執行時只會說明原因 |
 
 來源不齊時，腳本會列出缺少的路徑並以 exit 1 結束，不會先刪除或覆蓋專案素材。
+
+2026-12-22（`CLEAN-001`、`DEC-363`）刪除原始檔已不在素材庫、無法再執行的 `generate_unarmed_attacks.gd`、`slice_assets.gd` 與 `import_novice_hd.gd`；另刪除 `build_novice_sprites.py`，它以程式繪製舊版初心者、不讀來源圖，因初心者已改用 `assets/characters/v2` 的圖而退役。`assets/characters/tool_swing_poses.json` 原由 `generate_unarmed_attacks.gd` 產生，現在是手動維護的靜態資料，遊戲仍會讀取，不要刪。`import_all_assets.gd` 不再產生 `assets/icons/class_sword.png`（遊戲的長劍圖示用 `assets/weapons/swordsman/long_sword.png`）。
 
 ### 持武器動作組匯入指令（WP-006）
 

@@ -1306,3 +1306,15 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 文件：`AGENTS.md`、`CLAUDE.md` 寫明證據不進 repo；既有紀錄（`DECISIONS.md`、`DEVLOG.md`、`PROGRESS_LOG.md`、`TASK_BOARD.md`、`ART_PIPELINE.md` 的舊條目與舊開發日誌）依「只新增不改」保留原文，其中的 `tools/evidence/<路徑>` 現在位於 `D:/dev/NewfoundExile/evidence/<路徑>`，`lancer_skills_polish/` 則在 `evidence/_from_repo/lancer_skills_polish/`；對照見 DEC-362。
 - 測試（Windows、Godot 4.7.2 headless）：新增 `verify_evidence_paths` 123/123；`verify_art_paths` 107 項有 1 項失敗，是 LOG-067 已記錄的 `make_motion_sheet.py` 寫死字型路徑，本輪未修。headless 載入無腳本錯誤。三支截圖腳本以 headless 執行，都在新位置建立資料夾，repo 內沒有產生證據檔；另以一次性腳本確認 PNG 可寫入預設位置。測試用資料夾已清除。
 - 未驗證：headless 沒有畫面可擷取，三支截圖腳本沒有實際拍出圖（`capture_ninja_skills_polish`、`capture_monster_motion` 因此結束碼為 1）；全套 `run_all_checks` 未跑。
+
+## 紀錄 LOG-070｜2026-12-22｜CLEAN-001｜REVIEW
+
+依 DEC-363 刪除沒有引用的舊美術、死函式與退役工具。遊戲數值、玩法與存檔格式未改。
+
+- 刪除 934 個檔、3,014,634 bytes：巢狀 `unarmed/` 915 檔、`weapon_icon.png` 與 `class_sword.png`（含 `.import`）8 檔、工具 11 檔。另刪 8 個函式，以及 `import_all_assets.gd` 產生 `class_sword.png` 的段落。
+- 合併主線（#39～#52、#54）：衝突只有 `CLAUDE.md` 的證據說明（以主線為準，拿掉已刪除的腳本）與主線改過的 `capture_visual_evidence.gd`、`record_showcase_20261205.gd`（確認沒有引用後維持刪除）。
+- 在 `origin/master` 0916903c 上重查 `res://` 路徑、檔名、`uid://`、場景與資源、autoload、JSON、字串拼接路徑與字串呼叫：清單內項目都沒有引用，沒有項目需要還原。
+- 測試（Windows、Godot 4.7.2 headless、存檔隔離）：全套 48 支在合入 #54 前跑完（`verify_lancer_skills_polish` 分兩段），41 支通過、7 支失敗。#54 只改工具與文件，合入後單獨重跑這 7 支與 `verify_evidence_paths`、`verify_scene_art`：`verify_save_v3`、`verify_warrior_flame_sweep` 與新增的兩支通過；`verify_core_config`、`verify_combat_math`、`verify_login_flow`、`verify_equipment_7slots` 各有 1 項計時門檻未過，`verify_art_paths` 有 1 項失敗（`make_motion_sheet.py` 寫死字型路徑）。這 5 支在 `origin/master` 同樣條件下失敗在相同的檢查項目。
+- 重新匯入後，登入畫面與主場景 headless 載入沒有缺資源或腳本錯誤。
+- 實機截圖在 `D:/dev/NewfoundExile/evidence/cleanup_batch1/`：天空之城機器人（職業與等級由截圖腳本指定）、六職業與初心者、三個舊職業、武器圖示，都沒有佔位圖。
+- 未驗證：人工試玩；刪減後的 `import_all_assets.gd` 沒有實際重新匯入素材。

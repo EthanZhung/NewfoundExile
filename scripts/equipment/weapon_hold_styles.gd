@@ -61,10 +61,6 @@ static func held_overlay_enabled() -> bool:
 static func set_held_overlay_override(mode: int) -> void:
 	_held_overlay_override = clampi(mode, -1, 1)
 
-static func style_names() -> Array:
-	_ensure_loaded()
-	return _cfg.get("styles", {}).keys()
-
 ## Resolve the style name for a weapon. `info` is the ItemDB entry, `grip` the weapon grip entry.
 static func style_name_for(icon_key: String, info: Dictionary = {}, grip: Dictionary = {}) -> String:
 	_ensure_loaded()

@@ -450,9 +450,6 @@ func get_arrival_world_pos(from_scene: String) -> Vector2:
 					return tile_to_world(cell)
 	return get_spawn_world_pos()
 
-func generate_world() -> void:
-	load_scene(current_scene)
-
 func load_scene(scene_id: String) -> bool:
 	if not Registry.is_valid_scene(scene_id):
 		return false
