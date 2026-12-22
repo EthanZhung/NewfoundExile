@@ -198,7 +198,7 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 
 來源不齊時，腳本會列出缺少的路徑並以 exit 1 結束，不會先刪除或覆蓋專案素材。
 
-2026-12-22（`CLEAN-001`、`DEC-363`）刪除原始檔已不在素材庫、無法再執行的 `generate_unarmed_attacks.gd`、`slice_assets.gd`、`import_novice_hd.gd`、`build_novice_sprites.py`。`assets/characters/tool_swing_poses.json` 原由 `generate_unarmed_attacks.gd` 產生，現在是手動維護的靜態資料，遊戲仍會讀取，不要刪。`import_all_assets.gd` 不再產生 `assets/icons/class_sword.png`（遊戲的長劍圖示用 `assets/weapons/swordsman/long_sword.png`）。
+2026-12-22（`CLEAN-001`、`DEC-363`）刪除原始檔已不在素材庫、無法再執行的 `generate_unarmed_attacks.gd`、`slice_assets.gd` 與 `import_novice_hd.gd`；另刪除 `build_novice_sprites.py`，它以程式繪製舊版初心者、不讀來源圖，因初心者已改用 `assets/characters/v2` 的圖而退役。`assets/characters/tool_swing_poses.json` 原由 `generate_unarmed_attacks.gd` 產生，現在是手動維護的靜態資料，遊戲仍會讀取，不要刪。`import_all_assets.gd` 不再產生 `assets/icons/class_sword.png`（遊戲的長劍圖示用 `assets/weapons/swordsman/long_sword.png`）。
 
 ### 持武器動作組匯入指令（WP-006）
 
