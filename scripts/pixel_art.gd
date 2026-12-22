@@ -350,41 +350,43 @@ const PROP_ASSET_MAP: Dictionary = {
 	"village_warrior_altar": "res://assets/villages/props/village_warrior_altar.png",
 	"village_warrior_landmark": "res://assets/villages/props/village_warrior_landmark.png",
 	"village_warrior_lantern": "res://assets/villages/props/village_warrior_lantern.png",
-	"village_warrior_merchant": "res://assets/villages/props/village_warrior_merchant.png",
+	"village_warrior_merchant": "res://assets/npc_merchants/merchant_v2_village_warrior.png",
 	"village_warrior_return_portal": "res://assets/villages/props/village_warrior_return_portal.png",
 	"village_warrior_dungeon_portal": "res://assets/villages/props/village_warrior_dungeon_portal.png",
 	"village_ninja_altar": "res://assets/villages/props/village_ninja_altar.png",
 	"village_ninja_landmark": "res://assets/villages/props/village_ninja_landmark.png",
 	"village_ninja_lantern": "res://assets/villages/props/village_ninja_lantern.png",
-	"village_ninja_merchant": "res://assets/villages/props/village_ninja_merchant.png",
+	"village_ninja_merchant": "res://assets/npc_merchants/merchant_v2_village_ninja.png",
 	"village_ninja_return_portal": "res://assets/villages/props/village_ninja_return_portal.png",
 	"village_ninja_dungeon_portal": "res://assets/villages/props/village_ninja_dungeon_portal.png",
 	"village_lancer_altar": "res://assets/villages/props/village_lancer_altar.png",
 	"village_lancer_landmark": "res://assets/villages/props/village_lancer_landmark.png",
 	"village_lancer_lantern": "res://assets/villages/props/village_lancer_lantern.png",
-	"village_lancer_merchant": "res://assets/villages/props/village_lancer_merchant.png",
+	"village_lancer_merchant": "res://assets/npc_merchants/merchant_v2_village_lancer.png",
 	"village_lancer_return_portal": "res://assets/villages/props/village_lancer_return_portal.png",
 	"village_lancer_dungeon_portal": "res://assets/villages/props/village_lancer_dungeon_portal.png",
 	"village_mechanist_altar": "res://assets/villages/props/village_mechanist_altar.png",
 	"village_mechanist_landmark": "res://assets/villages/props/village_mechanist_landmark.png",
 	"village_mechanist_lantern": "res://assets/villages/props/village_mechanist_lantern.png",
-	"village_mechanist_merchant": "res://assets/villages/props/village_mechanist_merchant.png",
+	"village_mechanist_merchant": "res://assets/npc_merchants/merchant_v2_village_mechanist.png",
 	"village_mechanist_return_portal": "res://assets/villages/props/village_mechanist_return_portal.png",
 	"village_mechanist_dungeon_portal": "res://assets/villages/props/village_mechanist_dungeon_portal.png",
 	"village_druid_altar": "res://assets/villages/props/village_druid_altar.png",
 	"village_druid_landmark": "res://assets/villages/props/village_druid_landmark.png",
 	"village_druid_lantern": "res://assets/villages/props/village_druid_lantern.png",
-	"village_druid_merchant": "res://assets/villages/props/village_druid_merchant.png",
+	"village_druid_merchant": "res://assets/npc_merchants/merchant_v2_village_druid.png",
 	"village_druid_return_portal": "res://assets/villages/props/village_druid_return_portal.png",
 	"village_druid_dungeon_portal": "res://assets/villages/props/village_druid_dungeon_portal.png",
 	"village_mage_altar": "res://assets/villages/props/village_mage_altar.png",
 	"village_mage_landmark": "res://assets/villages/props/village_mage_landmark.png",
 	"village_mage_lantern": "res://assets/villages/props/village_mage_lantern.png",
-	"village_mage_merchant": "res://assets/villages/props/village_mage_merchant.png",
+	"village_mage_merchant": "res://assets/npc_merchants/merchant_v2_village_mage.png",
 	"star_ring_city_ground": "res://assets/star_ring_city/ground.png",
 	"star_ring_city_tall": "res://assets/star_ring_city/tall.png",
 	"star_ring_stash_keeper": "res://assets/star_ring_city/stash_keeper.png",
-	"star_ring_supply_merchant": "res://assets/star_ring_city/supply_merchant.png",
+	"star_ring_supply_merchant": "res://assets/npc_merchants/merchant_v2_star_ring_city.png",
+	"dungeon_supply_merchant": "res://assets/npc_merchants/merchant_v2_dungeon.png",
+	"sky_city_supply_merchant": "res://assets/npc_merchants/merchant_v2_sky_city.png",
 	"village_mage_return_portal": "res://assets/villages/props/village_mage_return_portal.png",
 	"village_mage_dungeon_portal": "res://assets/villages/props/village_mage_dungeon_portal.png",
 	# Dungeon props
@@ -748,9 +750,6 @@ func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames) -> void:
 		for i in range(extra.get_frame_count(anim)):
 			out.add_frame(anim, extra.get_frame_texture(anim, i), extra.get_frame_duration(anim, i))
 
-func get_novice_sprite_frames(gender: String = "male") -> SpriteFrames:
-	return get_character_sprite_frames("novice", gender, false)
-
 func _ensure_swing_poses_loaded() -> void:
 	if _swing_poses_loaded:
 		return
@@ -767,11 +766,6 @@ func _ensure_swing_poses_loaded() -> void:
 	var parsed: Variant = JSON.parse_string(txt)
 	if parsed is Dictionary:
 		_swing_poses = parsed
-
-func reload_tool_swing_poses() -> void:
-	_swing_poses_loaded = false
-	_swing_poses.clear()
-	_ensure_swing_poses_loaded()
 
 func _ensure_weapon_grips_loaded() -> void:
 	if _weapon_grips_loaded:

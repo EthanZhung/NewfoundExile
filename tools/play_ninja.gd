@@ -4,4 +4,4 @@ extends "res://tools/play_warrior.gd"
 
 func _init() -> void:
 	_job = "ninja"
-	_hint = "Q 雙重打擊　W 分身斬　E 連鎖手里劍　R 閃現打擊"
+	_hint = "Q 雙重打擊　W 分身斬　E 影刃突襲　R 閃現打擊"

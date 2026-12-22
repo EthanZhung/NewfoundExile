@@ -520,7 +520,7 @@ func _update_scene_switch_texts(scene_id: String) -> void:
 func refresh_keybind_labels() -> void:
 	InputCfg.ensure_actions_registered()
 	if _help_lbl:
-		_help_lbl.text = "1 職業武器 | %s/%s/%s/%s 技能 | %s 背包 | %s 能力 | %s 鍛造 | %s 組隊 | %s 跳躍 | 方向鍵/左鍵 移動攻擊 | 右鍵/%s 互動" % [
+		_help_lbl.text = "1 職業武器 | %s/%s/%s/%s 技能 | %s 背包 | %s 能力 | %s 鍛造 | %s 組隊 | %s 跳躍 | 方向鍵/左鍵 移動攻擊 | 靠近按 %s 互動" % [
 			InputCfg.get_action_key_label("skill_q"),
 			InputCfg.get_action_key_label("skill_w"),
 			InputCfg.get_action_key_label("skill_e"),
@@ -1487,7 +1487,7 @@ func _refresh_tutorial_panel() -> void:
 	_tutorial_panel.visible = at_origin and not completed
 	_tutorial_badge_row.visible = not moves_done
 	_tutorial_extra_hint.visible = not moves_done
-	_tutorial_instruction.text = "走到星環引導者身旁，點擊、右鍵或按 %s 對話。" % InputCfg.get_action_key_label("secondary_action") if moves_done else "滑鼠左鍵點地移動，或用方向鍵各走一次"
+	_tutorial_instruction.text = "走到星環引導者身旁，按 %s 對話。" % InputCfg.get_action_key_label("secondary_action") if moves_done else "滑鼠左鍵點地移動，或用方向鍵各走一次"
 	_tutorial_extra_hint.text = "%s 衝刺　／　%s 跳躍" % [InputCfg.get_action_key_label("sprint"), InputCfg.get_action_key_label("jump")]
 	for direction_key: String in TUTORIAL_KEYS:
 		var checked := _tutorial_moves.has(direction_key)

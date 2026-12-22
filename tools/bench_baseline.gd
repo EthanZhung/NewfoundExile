@@ -32,7 +32,7 @@ func _run() -> void:
 	var init_bots: int = game.active_bots.size()
 	_expect(world.current_scene == "dungeon", "Initial switch reaches dungeon")
 	_expect(init_enemies >= 35, "Dungeon spawns at least 35 enemies (got %d)" % init_enemies)
-	_expect(init_bosses == 1, "Dungeon spawns 1 boss (got %d)" % init_bosses)
+	_expect(init_bosses == 2, "Dungeon spawns both slime kings (got %d)" % init_bosses)
 	_expect(init_bots == 5 and world.bot_container.get_child_count() == 5,
 		"Dungeon spawns 5 bots (got %d/%d)" % [init_bots, world.bot_container.get_child_count()])
 
@@ -50,7 +50,7 @@ func _run() -> void:
 		confirmed_bosses = run_data.bosses
 		total_moved += run_data.moved
 		_expect(run_data.enemies >= 35, "Physics run enemy count >= 35 (got %d)" % run_data.enemies)
-		_expect(run_data.bosses == 1, "Physics run boss count == 1 (got %d)" % run_data.bosses)
+		_expect(run_data.bosses == 2, "Physics run boss count == 2 (got %d)" % run_data.bosses)
 		_expect(run_data.bots == 5, "Physics run bot count == 5 (got %d)" % run_data.bots)
 		_expect(run_data.moved > 0, "Physics run observed moving entities (got %d)" % run_data.moved)
 
@@ -158,8 +158,8 @@ func _sample_scene_switch_pair() -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	game.switch_scene("sky_city")
 	var to_sky_ms := float(Time.get_ticks_usec() - t0) / 1000.0
-	_expect(world.current_scene == "sky_city" and world.enemy_container.get_child_count() > 0,
-		"Switch to sky_city populated scene (scene=%s enemies=%d)" % [world.current_scene, world.enemy_container.get_child_count()])
+	_expect(world.current_scene == "sky_city" and world.enemy_container.get_child_count() == 0 and world.boss_container.get_child_count() == 0,
+		"Sky City is a town (scene=%s enemies=%d bosses=%d)" % [world.current_scene, world.enemy_container.get_child_count(), world.boss_container.get_child_count()])
 	await process_frame
 
 	var t1 := Time.get_ticks_usec()

@@ -125,7 +125,7 @@ func _ready() -> void:
 	if invalid_save:
 		hud.show_toast("存檔無法讀取，請於選單確認重新開始或手動儲存。")
 	elif world.current_scene != Registry.SCENE_TUTORIAL:
-		hud.show_toast("1 職業武器、Q/W/E/R 技能、%s 背包、%s 能力、%s 組隊、右鍵/%s 互動" % [
+		hud.show_toast("1 職業武器、Q/W/E/R 技能、%s 背包、%s 能力、%s 組隊、靠近按 %s 互動" % [
 			InputCfg.get_action_key_label("toggle_backpack"),
 			InputCfg.get_action_key_label("toggle_stats"),
 			InputCfg.get_action_key_label("toggle_party_panel"),
@@ -577,7 +577,8 @@ func _rotate_hunters() -> void:
 	_assign_hunt_slots()
 
 func _assign_hunt_slots() -> void:
-	var limit := 1 if world.current_scene == world.SCENE_SKY_CITY else 2
+	# Towns (Sky City since DEC-345) have no monsters, so no adventurer is sent hunting there.
+	var limit := 2 if Registry.scene(world.current_scene).get("has_enemies", false) else 0
 	var remaining := limit
 	for i in range(active_bots.size()):
 		var bot := active_bots[(_hunt_cursor + i) % active_bots.size()]
@@ -658,30 +659,32 @@ func _spawn_enemies_for_scene(scene_id: String) -> void:
 		WildSpawner.fill_zones(world, scene_id, player)
 		_fill_boss_territory(scene_id)
 		return
-	if scene_id == world.SCENE_SKY_CITY:
-		var outer_sky: Array[Vector2i] = world.get_open_spawn_cells(10.5, 20.0)
-		outer_sky.shuffle()
-		var green_sky := mini(6, outer_sky.size())
-		for i in range(green_sky):
-			_spawn_slime("green", world.tile_to_world(outer_sky[i]))
-		var orange_sky := mini(4, maxi(0, outer_sky.size() - green_sky))
-		for i in range(orange_sky):
-			_spawn_slime("purple" if i == 2 else "orange", world.tile_to_world(outer_sky[green_sky + i]))
-		return
-
-	var inner_cells: Array[Vector2i] = world.get_open_spawn_cells(13.0, 32.0)
+	var pop := _dungeon_population()
+	var inner_cells: Array[Vector2i] = _monster_cells(13.0, 32.0)
 	inner_cells.shuffle()
-	var green_count := mini(22, inner_cells.size())
+	var green_count := mini(int(pop.get("inner_green", 28)), inner_cells.size())
 	for i in range(green_count):
 		_spawn_slime("green", world.tile_to_world(inner_cells[i]))
 
-	var outer_cells: Array[Vector2i] = world.get_open_spawn_cells(34.0, 58.0)
+	var outer_cells: Array[Vector2i] = _monster_cells(34.0, 58.0)
 	outer_cells.shuffle()
-	var orange_count := mini(20, outer_cells.size())
+	var orange_count := mini(int(pop.get("outer", 24)), outer_cells.size())
 	for i in range(orange_count):
 		var deep_pos: Vector2 = world.tile_to_world(outer_cells[i])
 		if not WildSpawner.try_spawn_monster(world, scene_id, player.level, deep_pos):
 			_spawn_slime("purple" if i % 7 == 6 else "orange", deep_pos)
+
+func _dungeon_population() -> Dictionary:
+	var pop: Variant = GameConfig.get_section("world").get("dungeon_population", {})
+	return pop if pop is Dictionary else {}
+
+## Open spawn cells outside the scene's safe zone (DEC-345).
+func _monster_cells(min_dist: float, max_dist: float) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell in world.get_open_spawn_cells(min_dist, max_dist):
+		if not world.is_safe_cell(cell):
+			cells.append(cell)
+	return cells
 
 func _replenish_enemies() -> void:
 	if not Registry.scene(world.current_scene).get("has_enemies", false):
@@ -690,23 +693,22 @@ func _replenish_enemies() -> void:
 		WildSpawner.fill_zones(world, world.current_scene, player)
 		_fill_boss_territory(world.current_scene)
 		return
-	var sky: bool = world.current_scene == world.SCENE_SKY_CITY
-	var vacancies: int = (10 if sky else 42) - world.enemy_container.get_child_count()
+	var vacancies: int = int(_dungeon_population().get("max_alive", 52)) - world.enemy_container.get_child_count()
 	if vacancies <= 0:
 		return
 	var occupied := {}
 	for enemy in world.enemy_container.get_children():
 		occupied[world.world_to_tile(enemy.global_position)] = true
-	var min_distance := 9 if sky else 14
-	var cells: Array[Vector2i] = world.get_open_spawn_cells(min_distance, 22 if sky else 58)
+	var min_distance := 14
+	var cells: Array[Vector2i] = _monster_cells(min_distance, 58)
 	var player_cell: Vector2i = world.world_to_tile(player.global_position)
 	cells.shuffle()
 	for cell in cells:
 		if occupied.has(cell) or cell.distance_to(player_cell) < min_distance:
 			continue
-		if (sky and world.is_sky_safe_cell(cell)) or (not sky and cell.distance_to(world.get_spawn_tile()) < 14):
+		if cell.distance_to(world.get_spawn_tile()) < 14:
 			continue
-		var deep := sky or cell.distance_to(world.CORE_TILE) >= 34
+		var deep := cell.distance_to(world.CORE_TILE) >= 34
 		var kind := "green"
 		if deep:
 			kind = "purple" if randi_range(0, 4) == 0 else "orange"
@@ -739,34 +741,33 @@ func _spawn_boss_for_scene(scene_id: String) -> void:
 		return
 	if not is_instance_valid(world) or not is_instance_valid(world.boss_container):
 		return
-	var is_sky: bool = (scene_id == world.SCENE_SKY_CITY)
-	var boss_id := "sky_king" if is_sky else "dungeon_king"
-	var spawn_cell := Vector2i(-1, -1)
-	if is_sky:
-		var preferred: Array[Vector2i] = [
-			world.CORE_TILE + Vector2i(0, -11),
-			world.CORE_TILE + Vector2i(-1, -11),
-			world.CORE_TILE + Vector2i(1, -11),
-			world.CORE_TILE + Vector2i(0, -13),
-		]
-		for c: Vector2i in preferred:
-			if world.sky_walkable_cells.has(c) and not world.has_wall(c) and not world.placed_props.has(c):
+	# Dungeon slime kings (the Sky City king moved here when Sky City became a town, DEC-345),
+	# each in its own deep area outside the safe zone.
+	var pop := _dungeon_population()
+	var bosses: Array = pop.get("bosses", ["dungeon_king"])
+	var separation := float(pop.get("boss_min_separation_tiles", 12))
+	var deep_cells: Array[Vector2i] = _monster_cells(36.0, 52.0)
+	if deep_cells.is_empty():
+		deep_cells = _monster_cells(22.0, 56.0)
+	deep_cells.shuffle()
+	var used: Array[Vector2i] = []
+	for boss_id: Variant in bosses:
+		if not SlimeKingScript.BOSS_CONFIGS.has(str(boss_id)):
+			continue
+		var spawn_cell := Vector2i(-1, -1)
+		for c: Vector2i in deep_cells:
+			if used.all(func(u: Vector2i) -> bool: return c.distance_to(u) >= separation):
 				spawn_cell = c
 				break
-	else:
-		var deep_cells: Array[Vector2i] = world.get_open_spawn_cells(36.0, 52.0)
-		if deep_cells.is_empty():
-			deep_cells = world.get_open_spawn_cells(22.0, 56.0)
-		if not deep_cells.is_empty():
-			spawn_cell = deep_cells[randi_range(0, deep_cells.size() - 1)]
-	if spawn_cell == Vector2i(-1, -1):
-		return
-	var boss := CharacterBody2D.new()
-	boss.set_script(SlimeKingScript)
-	boss.setup(boss_id, world.tile_to_world(spawn_cell), world)
-	boss.boss_defeated.connect(_on_boss_defeated)
-	world.boss_container.add_child(boss)
-	var wild_boss := WildSpawner.try_spawn_boss(world, scene_id, player.level, world.get_open_spawn_cells(34.0, 58.0))
+		if spawn_cell == Vector2i(-1, -1):
+			continue
+		used.append(spawn_cell)
+		var boss := CharacterBody2D.new()
+		boss.set_script(SlimeKingScript)
+		boss.setup(str(boss_id), world.tile_to_world(spawn_cell), world)
+		boss.boss_defeated.connect(_on_boss_defeated)
+		world.boss_container.add_child(boss)
+	var wild_boss := WildSpawner.try_spawn_boss(world, scene_id, player.level, _monster_cells(34.0, 58.0))
 	if wild_boss != null:
 		wild_boss.boss_defeated.connect(_on_boss_defeated)
 

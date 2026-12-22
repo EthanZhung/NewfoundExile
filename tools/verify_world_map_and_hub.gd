@@ -89,6 +89,13 @@ func _next_to(seen: Dictionary, cell: Vector2i) -> bool:
 				return true
 	return false
 
+## DEC-349: some reachable tile lets F pick exactly this target.
+func _f_reaches(seen: Dictionary, target: Vector2i) -> bool:
+	for cell: Vector2i in seen:
+		if world.find_interact_target(world.tile_to_world(cell)).get("cell", Vector2i.ZERO) == target:
+			return true
+	return false
+
 func _check_before_tutorial() -> void:
 	_check(world.current_scene == Registry.SCENE_TUTORIAL and not world.tutorial_completed, "Starts in the tutorial")
 	_press_key(KEY_M)
@@ -115,6 +122,7 @@ func _check_city() -> void:
 	var seen := _reachable(_cell("spawn"))
 	for key: String in ["atlas", "stash", "merchant", "origin"]:
 		_check(_next_to(seen, _cell(key)), "Reachable from the square: " + key)
+		_check(_f_reaches(seen, _cell(key)), "F reaches it from a walkable tile: " + key)
 	var free_cells := 0
 	for offset: Vector2i in layout.walkable:
 		if world.is_cell_walkable_for_bot(world.CORE_TILE + offset):
@@ -128,8 +136,6 @@ func _check_city() -> void:
 	toasts.clear()
 	_check(world.try_interact_prop(_cell("atlas"), player) and toasts.size() == 1 and not game._is_transitioning,
 		"Atlas portal explains that it is not open yet")
-	var swirl: Vector2 = world.tile_to_world(_cell("atlas")) + Vector2(0, -100)
-	_check(world.find_clickable_npc_at(swirl).get("kind", "") == "atlas_portal", "Clicking the swirl hits the atlas portal")
 
 	var cam := player.get_node("Camera2D") as Camera2D
 	var ground: Rect2 = world.get_ground_rect()
@@ -165,8 +171,7 @@ func _check_gates_and_back() -> void:
 		var gate := _cell("gate_" + str(meta.scene_id))
 		var seen := _reachable(_cell("spawn"))
 		_check(seen.has(gate) and world.portal_cells.get(gate, "") == meta.scene_id, "Gate is reachable: " + meta.scene_id)
-		var hit: Dictionary = world.find_clickable_npc_at(world.tile_to_world(gate) + Vector2(0, -60))
-		_check(hit.get("cell", Vector2i.ZERO) == gate, "Clicking the arch hits the gate: " + meta.scene_id)
+		_check(_f_reaches(seen, gate), "F at the foot of the arch picks the gate: " + meta.scene_id)
 		_check(world.try_interact_prop(gate, player) and game._is_transitioning, "Gate starts the fade: " + meta.scene_id)
 		await _wait_transition()
 		_check(world.current_scene == meta.scene_id, "Gate leads to " + meta.scene_id)
@@ -177,8 +182,11 @@ func _check_gates_and_back() -> void:
 		var portal := _cell("city")
 		_check(_next_to(_reachable(_cell("spawn")), portal) and world.portal_cells.get(portal, "") == Registry.SCENE_HUB,
 			"City portal is reachable in " + meta.scene_id)
+		var village_seen := _reachable(_cell("spawn"))
+		_check(_f_reaches(village_seen, portal), "F reaches the city portal in " + meta.scene_id)
 		for key: String in ["instructor", "merchant", "return", "dungeon"]:
-			_check(_next_to(_reachable(_cell("spawn")), _cell(key)), "City portal does not block %s in %s" % [key, meta.scene_id])
+			_check(_next_to(village_seen, _cell(key)), "City portal does not block %s in %s" % [key, meta.scene_id])
+			_check(_f_reaches(village_seen, _cell(key)), "F reaches %s in %s" % [key, meta.scene_id])
 		world.try_interact_prop(portal, player)
 		await _wait_transition()
 		_check(world.current_scene == Registry.SCENE_HUB, "Back in the city from " + meta.scene_id)

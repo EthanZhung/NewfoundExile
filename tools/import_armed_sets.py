@@ -19,8 +19,8 @@ Output:
     assets/characters/v2/<job>/<gender>_<set>/sprite_frames.tres
 
 WP-008: one skill's own body clip (e.g. the swordsman's 橫掃) is imported with ``--clip ID``.
-Source: <src_root>/<男|女>/<DIR>/01..06.png. It gets a folder of its own,
-<gender>_<set>_<clip>/, whose sprite_frames.tres only holds <clip>_<dir>, so importing it again
+Source: <src_root>/<男|女>/<DIR>/01..NN.png (as many frames as the delivery has). It gets a folder
+of its own, <gender>_<set>_<clip>/, whose sprite_frames.tres only holds <clip>_<dir>, so importing it again
 never touches the walk / jump / attack / idle / die art. The game merges it into the armed set
 through ``skill_frames`` in data/config/weapon_hold_styles.json.
 
@@ -38,6 +38,8 @@ Usage:
              --layout gender-first --motion attack=揮劍 --attack-durations 12,14,10,7,10,27 --idle-from-attack 0
          python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword \\
              --clip sweep --durations sweep=6,6,4,4,5,5
+         python tools/import_armed_sets.py "角色/職業角色/忍者/動作/雙重打擊" ninja dagger \\
+             --clip doublestrike --dirs e,w,n,s --durations doublestrike=3,3,5,4,7,4,2,2
          python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方向_2026-12-13/Q" warrior sword --whirl
          python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方向_2026-12-13/R/八方向" warrior sword --slam
 """
@@ -45,6 +47,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -137,6 +140,35 @@ def _resolve_clip_frame(src_root: Path, gender_cn: str, dir_cn: str, frame_idx: 
     return nested
 
 
+def _clip_frame_count(src_root: Path, dirs: list[tuple[str, str]]) -> int:
+    """Frames per direction. Every gender and selected direction must hold 01..NN with no gap and the
+    same NN, so a partial delivery stops the import before anything is written."""
+    counts: dict[str, int] = {}
+    for _, gender_cn in GENDERS:
+        for _, dir_cn in dirs:
+            count = 0
+            while _resolve_clip_frame(src_root, gender_cn, dir_cn, count).exists():
+                count += 1
+            folder = _resolve_clip_frame(src_root, gender_cn, dir_cn, 0).parent
+            numbered = sorted(int(f.stem) for f in folder.glob("[0-9][0-9].png")) if folder.is_dir() else []
+            if numbered != list(range(1, count + 1)):
+                raise SystemExit(f"{folder}: frames {numbered} are not 01..{count:02d} without a gap")
+            counts[f"{gender_cn}/{dir_cn}"] = count
+    if len(set(counts.values())) > 1:
+        raise SystemExit(f"{src_root}: directions differ in frame count {counts}")
+    return next(iter(counts.values()), 0)
+
+
+def _tres_frame_counts(tres: Path) -> dict[str, int]:
+    """Frames of every animation in a sprite_frames.tres written by this tool (one animation a line)."""
+    out: dict[str, int] = {}
+    for line in tres.read_text(encoding="utf-8").splitlines():
+        m = re.search(r'"name": &"([^"]+)"', line)
+        if m:
+            out[m.group(1)] = line.count('"texture"')
+    return out
+
+
 def import_clip(
     src_root: Path,
     job_id: str,
@@ -150,12 +182,17 @@ def import_clip(
     for the selected directions (all 8 by default, or ``only_dirs`` for a 4-direction clip). When
     ``only_dirs`` is given without ``durations``, replaces only those PNGs and keeps sprite_frames.tres."""
     selected_dirs = only_dirs if only_dirs is not None else list(DIRS)
+    count = _clip_frame_count(src_root, selected_dirs)
+    if count == 0:
+        raise FileNotFoundError(f"No clip frames under {src_root}")
+    if durations is not None and len(durations) != count:
+        raise SystemExit(f"{src_root} has {count} frames per direction but --durations gives {len(durations)}")
     sources: dict[str, list[tuple[Path, str]]] = {}
     for gender_id, gender_cn in GENDERS:
         sources[gender_id] = [
             (_resolve_clip_frame(src_root, gender_cn, dir_cn, f), f"{clip_id}_{dir_id}_{f}.png")
             for dir_id, dir_cn in selected_dirs
-            for f in range(6)
+            for f in range(count)
         ]
     missing = [str(src) for items in sources.values() for src, _ in items if not src.exists()]
     if missing:
@@ -168,6 +205,17 @@ def import_clip(
         ]
         if missing_tres:
             raise FileNotFoundError("Partial --dirs update requires existing sprite_frames.tres:\n" + "\n".join(missing_tres))
+        for gender_id, _ in GENDERS:
+            tres = out_root / job_id / f"{gender_id}_{set_id}_{clip_id}" / "sprite_frames.tres"
+            have = _tres_frame_counts(tres)
+            wrong = {f"{clip_id}_{d}": have.get(f"{clip_id}_{d}") for d, _ in selected_dirs if have.get(f"{clip_id}_{d}") != count}
+            if wrong:
+                raise SystemExit(f"{tres}: {wrong} frames, the delivery has {count}; import with --durations instead")
+    for items in sources.values():
+        for src, _ in items:
+            with Image.open(src) as im:
+                if im.size != (640, 576):
+                    raise SystemExit(f"{src}: expected a 640x576 master, got {im.size}")
     total = 0
     for gender_id, items in sources.items():
         folder = f"{gender_id}_{set_id}_{clip_id}"
@@ -176,15 +224,13 @@ def import_clip(
         ext: list[str] = []
         for n, (src, name) in enumerate(items, 1):
             with Image.open(src) as im:
-                if im.size != (640, 576):
-                    raise SystemExit(f"{src}: expected a 640x576 master, got {im.size}")
                 resize_clean(im, OUT_W, OUT_H).save(dst_dir / name, "PNG")
             ext.append(f'[ext_resource type="Texture2D" path="res://assets/characters/v2/{job_id}/{folder}/{name}" id="{n}"]')
             total += 1
         if durations is not None:
             anims: list[str] = []
             for d, (dir_id, _) in enumerate(selected_dirs):
-                frames = ", ".join(f'{{"duration": {durations[f]:.1f}, "texture": ExtResource("{d * 6 + f + 1}")}}' for f in range(6))
+                frames = ", ".join(f'{{"duration": {durations[f]:.1f}, "texture": ExtResource("{d * count + f + 1}")}}' for f in range(count))
                 anims.append(f'{{"frames": [{frames}], "loop": false, "name": &"{clip_id}_{dir_id}", "speed": 100.0}}')
             tres = f'[gd_resource type="SpriteFrames" load_steps={len(items) + 1} format=3]\n\n'
             tres += "\n".join(ext) + "\n\n[resource]\nanimations = [\n" + ",\n".join(anims) + "\n]\n"
@@ -267,10 +313,10 @@ def write_single_frame_clips(frames: list[tuple[str, Path]], dst_dir: Path, rel:
     print(f"Imported {rel}")
 
 
-def _parse_durations(text: str) -> list[float]:
+def _parse_durations(text: str, count: int | None = 6) -> list[float]:
     vals = [float(v) for v in text.split(",") if v.strip() != ""]
-    if len(vals) != 6:
-        raise SystemExit(f"Expected 6 comma-separated durations, got: {text}")
+    if not vals or (count is not None and len(vals) != count):
+        raise SystemExit(f"Expected {count or 'some'} comma-separated durations, got: {text}")
     return vals
 
 
@@ -305,7 +351,7 @@ def main() -> None:
     )
     ap.add_argument("--idle-from-attack", type=int, default=None, help="same as --idle-from attack:N")
     ap.add_argument("--idle-from", default="", metavar="MOTION:FRAME", help="hold this armed frame (0-5) as idle, e.g. jump:0")
-    ap.add_argument("--clip", default="", metavar="ID", help="import one skill clip (e.g. sweep) into its own folder; needs --durations ID=... unless --dirs does a PNG-only update")
+    ap.add_argument("--clip", default="", metavar="ID", help="import one skill clip (e.g. sweep) into its own folder; needs --durations ID=... (one per frame) unless --dirs does a PNG-only update")
     ap.add_argument("--dirs", default="", metavar="D1,D2,...", help="with --clip only, select specific directions (e.g. e,w,s,n)")
     ap.add_argument("--whirl", action="store_true", help="import a held spin (<男|女>/<DIR>/01..10.png)")
     ap.add_argument("--slam", action="store_true", help="import a ground slam (<男|女>/<DIR>/01..09.png)")
@@ -342,12 +388,12 @@ def main() -> None:
             raise SystemExit(f"--clip needs a new name (not {motion_ids}) and no --motion")
         if args.durations:
             if len(args.durations) != 1 or len(clip_durations) != 1:
-                raise SystemExit(f"--clip needs exactly one --durations {args.clip}=D1,..,D6")
-            dur: list[float] | None = _parse_durations(clip_durations[0])
+                raise SystemExit(f"--clip needs exactly one --durations {args.clip}=D1,..,Dn")
+            dur: list[float] | None = _parse_durations(clip_durations[0], None)
         elif only_dirs is not None:
             dur = None
         else:
-            raise SystemExit(f"--clip needs --durations {args.clip}=D1,..,D6 (or --dirs for a PNG-only update)")
+            raise SystemExit(f"--clip needs --durations {args.clip}=D1,..,Dn (or --dirs for a PNG-only update)")
         total = import_clip(args.src_root, args.job, args.set, args.clip, dur, args.out_root, only_dirs)
         print(f"DONE: {total} PNG frames")
         return

@@ -1,0 +1,18 @@
+[gd_resource type="SpriteFrames" load_steps=9 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/male_spear_tornadofloat/tornadofloat_e_0.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/male_spear_tornadofloat/tornadofloat_e_1.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/male_spear_tornadofloat/tornadofloat_w_0.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/male_spear_tornadofloat/tornadofloat_w_1.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/male_spear_tornadofloat/tornadofloat_n_0.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/male_spear_tornadofloat/tornadofloat_n_1.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/male_spear_tornadofloat/tornadofloat_s_0.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/male_spear_tornadofloat/tornadofloat_s_1.png" id="8"]
+
+[resource]
+animations = [
+{"frames": [{"duration": 10.0, "texture": ExtResource("1")}, {"duration": 10.0, "texture": ExtResource("2")}], "loop": false, "name": &"tornadofloat_e", "speed": 100.0},
+{"frames": [{"duration": 10.0, "texture": ExtResource("3")}, {"duration": 10.0, "texture": ExtResource("4")}], "loop": false, "name": &"tornadofloat_w", "speed": 100.0},
+{"frames": [{"duration": 10.0, "texture": ExtResource("5")}, {"duration": 10.0, "texture": ExtResource("6")}], "loop": false, "name": &"tornadofloat_n", "speed": 100.0},
+{"frames": [{"duration": 10.0, "texture": ExtResource("7")}, {"duration": 10.0, "texture": ExtResource("8")}], "loop": false, "name": &"tornadofloat_s", "speed": 100.0}
+]

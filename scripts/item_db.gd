@@ -199,7 +199,7 @@ const CLASS_SPECS: Dictionary = {
 		"hp_bonus": 45,
 		"atk_bonus": 6,
 		"speed_mult": 1.02,
-		"atk_cd": 0.30,
+		"atk_cd": 0.42,
 		"reach": 84.0,
 		"dot_thresh": -0.15,
 		"knockback": 300.0,

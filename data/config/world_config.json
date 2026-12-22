@@ -347,6 +347,28 @@
     "walk_anim_scale_min": 0.6,
     "walk_anim_scale_max": 1.6
   },
+  "interaction": {
+    "npc_radius": 64,
+    "portal_radius": 72,
+    "object_radius": 56,
+    "core_radius": 92,
+    "npc_priority_margin": 8
+  },
+  "safe_zones": {
+    "dungeon": {
+      "radius_tiles": 9
+    }
+  },
+  "dungeon_population": {
+    "inner_green": 28,
+    "outer": 24,
+    "max_alive": 52,
+    "bosses": [
+      "dungeon_king",
+      "sky_king"
+    ],
+    "boss_min_separation_tiles": 12
+  },
   "atlas_dungeon": {
     "drop_rate": 0.02,
     "max_gen_retries": 20,

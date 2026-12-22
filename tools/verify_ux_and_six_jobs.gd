@@ -81,10 +81,10 @@ func _run() -> void:
 
 	var travel_cell: Vector2i = world.CORE_TILE + world.TRAVEL_NPC_OFFSET
 	var hub_cell: Vector2i = world.CORE_TILE + world.RETURN_PORTAL_OFFSET
-	_check(not world.find_clickable_npc_at(world.tile_to_world(travel_cell)).is_empty(),
-		"Dungeon travel NPC is clickable with left mouse button")
-	_check(not world.find_clickable_npc_at(world.tile_to_world(hub_cell)).is_empty(),
-		"Dungeon return portal is clickable with left mouse button")
+	_check(world.find_interact_target(world.tile_to_world(travel_cell) + Vector2(0, 24)).get("cell") == travel_cell,
+		"Dungeon travel NPC is the F target when standing next to it")
+	_check(world.find_interact_target(world.tile_to_world(hub_cell) + Vector2(0, 24)).get("cell") == hub_cell,
+		"Dungeon return portal is the F target when standing next to it")
 
 	# Interact with travel NPC -> travel to Sky City
 	_check(world.try_interact_prop(travel_cell, player) and hud._travel_panel.visible,
@@ -139,15 +139,20 @@ func _run() -> void:
 	_check(player.job_id == "lancer" and player.account_job_id == "lancer" and player.gender == "female",
 		"Reloading Account Save v3 preserves native lancer job and female gender")
 
-	# 4. Rebinding secondary_action dynamically updates in-world NPC/portal labels
+	# 4. Rebinding secondary_action dynamically updates the focused NPC/portal label
+	for cell: Vector2i in world.placed_props:
+		if world.placed_props[cell].kind in ["travel_npc", "shop_npc", "star_guide_npc", "stash_npc"]:
+			player.global_position = world.tile_to_world(cell) + Vector2(0, 24)
+			break
+	world._update_interact_focus()
 	hud.rebind_action_from_ui("secondary_action", KEY_G)
 	await physics_frame
 	var updated_to_g := false
 	for entry: Dictionary in world._interact_tag_labels:
 		var lbl := entry.get("label", null) as Label
-		if is_instance_valid(lbl) and ("[G]" in lbl.text or "/ G]" in lbl.text):
+		if is_instance_valid(lbl) and "[G]" in lbl.text:
 			updated_to_g = true
-	_check(updated_to_g, "Rebinding secondary_action live-updates world NPC and portal tag labels")
+	_check(updated_to_g, "Rebinding secondary_action live-updates the focused world tag label")
 
 	_cleanup()
 	print("VERIFY_UX_AND_SIX_JOBS %d checks, %d failures" % [_checks, _failures])

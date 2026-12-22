@@ -122,6 +122,17 @@
 
 角色、頭像與符文陣 PNG 有透明背景，地磚及整格牆磚為不透明。原 23 張 Pillow 原型圖已於 2026-12-05 替換為「七張地圖完整美術」實裝 PNG，並同步擴充 96 張邊界、燈籠、祭壇、商人、地標、雙向傳送門與星塔石橋，以及 4 張教學方向圖示（`assets/onboarding/tutorial_move_*.png`）與 7 份場景對齊格網 JSON（`assets/maps/layouts/*.json`）。
 
+六位教官於 2026-12-19 換成去半透修正版（`DEC-352`）：來源 `D:/Gemini/遊戲素材/` 下 `角色/NPC/村莊導師/村莊導師透明修正_2026-12-19/`，直接複製到 `assets/villages/props/`，檔案 SHA-256 與來源一致；48×56、alpha 只有 0/255、腳底下緣 y=54。由 `verify_asset_integration.gd` 檢查。
+
+| 檔名 | 村莊 | SHA-256 |
+|---|---|---|
+| `instructor_druid.png` | 古木庇護所 | `ac11d010397d5b95de6d4e2af1192e51fb5b9225c391b272185a919ca44c14dd` |
+| `instructor_lancer.png` | 風矛前哨 | `5822d7223e27d4013d50e8c7a3d0150ffe66c6ab39e7831e9176791aef31fbf0` |
+| `instructor_mage.png` | 星塔村 | `10fa2285106ad219851610521de2a72c9dd293424c86c65d943b9422e25204e4` |
+| `instructor_mechanist.png` | 銅輪工坊 | `bb0d39aa5ce04dd7eed2bd255f7386b1d93dd7a1703ee99c332e94f0851de801` |
+| `instructor_ninja.png` | 暮影聚落 | `5811075051a18713c5d072d89380080fb4daaf82f214738c5adbb12307c15762` |
+| `instructor_warrior.png` | 鐵誓營地 | `4ee4c2af063b7e0a65db9440d28349e14a08568eff0ef55db9b554c73ad9df05` |
+
 ### 3.3 劍士第一批裝備（M3-D，2026-12-05 已整合）
 
 | 路徑 | 尺寸 | 內容與狀態 |
@@ -172,7 +183,7 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 
 素材庫位置只在一處設定，依序採用：
 1. 環境變數 `NEWFOUND_ART_ROOT`（換電腦或臨時改位置時使用）
-2. `tools/art_library.json` 的 `default_root`（目前為 `D:/Gemini/遊戲素材`）
+2. `tools/art_library.json` 的 `default_root`（目前為 `D:/dev/遊戲素材`；較早紀錄中的 `D:/Gemini/遊戲素材` 是搬移前的位置）
 
 | 腳本 | 讀取的子資料夾 | 狀態 |
 |---|---|---|
@@ -184,10 +195,10 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 | `import_scene_backdrops.py` | `地圖/原野與教官村莊背景美化` | 可用；出生點、教官等座標與遊戲不符時會停止 |
 | `import_wild_maps.py` | `地圖/野外地圖` | 可用；以場景 ID 指定要匯入的地圖，格網、連通、怪物區或前景不符規格時會停止 |
 | `import_all_assets.gd` | `地圖/地下城/透明素材`、`地圖/天空之城/透明素材`、`角色/職業角色` | `--dungeon-only`、`--sky-only` 可用；完整匯入與 `--update-new` 缺舊版劍士／初心者圖，會停止 |
-| `generate_unarmed_attacks.gd` | `角色/職業角色/{劍士,刺客,風術師}` | 缺舊版 `劍士/揮劍`，會停止 |
-| `slice_assets.gd`、`import_novice_hd.gd` | 原始檔已不在素材庫 | 已停用，執行時只會說明原因 |
 
 來源不齊時，腳本會列出缺少的路徑並以 exit 1 結束，不會先刪除或覆蓋專案素材。
+
+2026-12-22（`CLEAN-001`、`DEC-363`）刪除原始檔已不在素材庫、無法再執行的 `generate_unarmed_attacks.gd`、`slice_assets.gd` 與 `import_novice_hd.gd`；另刪除 `build_novice_sprites.py`，它以程式繪製舊版初心者、不讀來源圖，因初心者已改用 `assets/characters/v2` 的圖而退役。`assets/characters/tool_swing_poses.json` 原由 `generate_unarmed_attacks.gd` 產生，現在是手動維護的靜態資料，遊戲仍會讀取，不要刪。`import_all_assets.gd` 不再產生 `assets/icons/class_sword.png`（遊戲的長劍圖示用 `assets/weapons/swordsman/long_sword.png`）。
 
 ### 持武器動作組匯入指令（WP-006）
 
@@ -205,7 +216,38 @@ python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout g
 python tools/import_armed_sets.py "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15" warrior sword --clip sweep --dirs e,w,s,n --durations sweep=9,8,9,6,6,4
 python tools/import_skill_vfx.py --clip SK-WAR-02 once "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15/火焰" --starts-ms 0,90,170,260,320,380,420
 python tools/import_armed_sets.py "素材盤點/忍者手里劍投擲_2026-12-14" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
+python tools/import_armed_sets.py "角色/職業角色/忍者/動作/雙重打擊" ninja dagger --clip doublestrike --dirs e,w,n,s --durations doublestrike=3,3,5,4,7,4,2,2
+python tools/import_armed_sets.py "角色/職業角色/忍者/動作/分身斬" ninja dagger --clip bunshin --dirs e,w,n,s --durations bunshin=3.5,4,2.5,4.5,4.5,5
+python tools/import_armed_sets.py "角色/職業角色/忍者/動作/閃現打擊" ninja dagger --clip blink --dirs e,w,n,s --durations blink=4,4,4,5,3.5,3.5
 ```
+
+忍者四招美化特效（DEC-346）來自 `技能/戰鬥特效/忍者/<SK-NIN-0N_名稱>/美化版_2026-12-16/`（後景／後景_v2、殘影、命中），每方向各一張圖，不旋轉。`tools/import_skill_polish_vfx.py ninja` 把 384×384（命中 144×144）縮為人物 110×99 的比例（×110/160），打包成 `assets/vfx/skills/sk_nin_0N_{back,flight,ghost_<性別>,hit}_<方向>.png` 與 `data/config/skill_vfx_ninja_clips.json`（產生檔，勿手改）。`連鎖手里劍` 動作與既有 `手里劍投擲` 東西南北逐格相同，不重新匯入。
+
+```powershell
+python tools/import_skill_polish_vfx.py ninja
+```
+
+槍騎兵四招美化版（DEC-347）：動作來自 `角色/職業角色/槍騎兵/動作/<突刺|霸王槍|龍捲風|槍連擊>/<男|女>/<方向>/`，各 6 格、只有東西南北；特效來自 `技能/戰鬥特效/槍騎兵/<SK-LAN-0N_名稱>/美化版_2026-12-16/`（後景、殘影、命中），縮放與忍者相同。`SK-LAN-03` 的後景是綠色風柱，跟著龍捲風而不是人物。逐格時間依 `素材盤點/槍騎兵四技美化_2026-12-16_重製01/交付規格_2026-12-16.md`（GIF 不用於量時間），原稿不匯入。
+
+```powershell
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/突刺" lancer spear --clip pierce --dirs e,w,n,s --durations pierce=4,4,4,6,6,6
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/霸王槍" lancer spear --clip overlord --dirs e,w,n,s --durations overlord=10,15,75,8,6,6
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風" lancer spear --clip tornado --dirs e,w,n,s --durations tornado=5,5,18,4,4,4
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/槍連擊" lancer spear --clip rush --dirs e,w,n,s --durations rush=2,2,2,4,4,4
+python tools/import_skill_polish_vfx.py lancer
+```
+
+槍騎兵四招動作時間軸（DEC-361）的姿勢格來自同一資料夾的子目錄 `<招名>/<姿勢>/<男|女>/<方向>/01～02.png`（`突刺/伸展` 只有 01），腳底 y=507、圖上沒有位移或特效；各自匯入成獨立動作，不改上面四組舊圖，由 `weapon_hold_styles.json` 的 `skill_frames` 合併、`body_clip_frames` 的 `[秒, 格, 動作名]` 取用。逐格時間由 `skills_config.json` 決定，`--durations` 只是預設值。
+
+```powershell
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/突刺/伸展" lancer spear --clip piercestretch --dirs e,w,n,s --durations piercestretch=10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/霸王槍/蓄力" lancer spear --clip overlordcharge --dirs e,w,n,s --durations overlordcharge=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風/召風" lancer spear --clip tornadosummon --dirs e,w,n,s --durations tornadosummon=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風/飄浮" lancer spear --clip tornadofloat --dirs e,w,n,s --durations tornadofloat=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/槍連擊/刺姿2" lancer spear --clip rushalt --dirs e,w,n,s --durations rushalt=2,4
+```
+
+上列相對路徑依 `tools/art_library.json` 的素材庫根目錄解析（目前 `D:/dev/遊戲素材`，DEC-360），不需再寫絕對路徑。
 
 持續旋轉的動作（每方向的蓄勢、收劍，加共用的一圈）以 `--whirl` 匯入，震地以 `--slam` 匯入：
 
@@ -217,6 +259,24 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 圖以整張畫布等比縮小，靴底位置與原稿一致。不要改成依最低像素對齊，因為東南、西南第 4 格的劍尖低於腳底。
 
 **注意**：素材庫在 2026-12-12 已把忍者、劍士、槍騎兵、機械師的預設 `走路`／`跳躍`／`攻擊`／`死亡` 資料夾換成持武器版（空手原稿在 `素材盤點/持武器檢查_2026-12-12/替換前空手版.zip`）。在這四職業上重跑 `import_v2_jobs.py` 會把專案內的空手圖蓋成持武器圖，使切換藥水、材料時仍拿著武器；重跑前須先改用空手原稿。
+
+### 商人統一重畫 v2（DEC-351，2026-12-19）
+
+來源（正式歸檔，只從這裡取）：`角色/NPC/補給商人/商人統一重畫_2026-12-19_v2/`，對照表 `對照_2026-12-19_v2.csv`。9 張 64×72 透明 PNG，實心高（Alpha≥128）60 px 與玩家同高，腳底下緣 y=66，錨點 (32, 66)，遊戲內 1.0× 顯示。以新檔名複製，不覆寫舊圖（舊的 `assets/villages/props/village_*_merchant.png` 攤棚組合與 `assets/star_ring_city/supply_merchant.png` 保留但不再使用）。
+
+| 來源檔 | 專案路徑 | 貼圖鍵 | SHA-256 |
+|---|---|---|---|
+| `星環城_2026-12-19.png` | `assets/npc_merchants/merchant_v2_star_ring_city.png` | `star_ring_supply_merchant` | `69d7997240485b83a06802bf150bb91ec71c2ccef0169a4002241c30ce8c3c30` |
+| `地下城_2026-12-19.png` | `assets/npc_merchants/merchant_v2_dungeon.png` | `dungeon_supply_merchant` | `474b20313bc793a2fd8d69c804b1f61082f9a9e4aa7d091ba3c6fbe001de7088` |
+| `天空之城舊區_2026-12-19.png` | `assets/npc_merchants/merchant_v2_sky_city.png` | `sky_city_supply_merchant` | `7364138603e454db5455001acd9b459d3c440c8764adca7b90dfe6da3ee8706c` |
+| `鐵誓營地_2026-12-19_v2.png` | `assets/npc_merchants/merchant_v2_village_warrior.png` | `village_warrior_merchant` | `51168cd59e24c69d9d5d7c4f7727e87ea4432842719f1a232bd7be50d88f686b` |
+| `風矛前哨_2026-12-19.png` | `assets/npc_merchants/merchant_v2_village_lancer.png` | `village_lancer_merchant` | `b889ffcb60455a77f97d2879aec8f8ff17b0a655741918264c1ed6c0c2a32552` |
+| `星塔村_2026-12-19.png` | `assets/npc_merchants/merchant_v2_village_mage.png` | `village_mage_merchant` | `72578531c6516e6c5f21a596297c0d6d0436b890a36a596662f79850e03fab0f` |
+| `暮影聚落_2026-12-19_v2.png` | `assets/npc_merchants/merchant_v2_village_ninja.png` | `village_ninja_merchant` | `930c76e1dd564b48f59901d15a3c3f51fd2f9ad776c35943abdd504dac3432c1` |
+| `古木庇護所_2026-12-19.png` | `assets/npc_merchants/merchant_v2_village_druid.png` | `village_druid_merchant` | `a51803a7c7a7775546565bda01f433a79008f788da96901cdd8a6d5e4122c5f4` |
+| `銅輪工坊_2026-12-19.png` | `assets/npc_merchants/merchant_v2_village_mechanist.png` | `village_mechanist_merchant` | `ae9b8a23a90f5b895bcd0625818a6fc55eb55833d18302e9061ea0c1f2c11b02` |
+
+`tools/build_star_ring_city.py` 仍會重產舊的 `supply_merchant.png`，遊戲已不讀它。
 
 ### 單件素材交付紀錄模板
 
@@ -231,3 +291,39 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 | 匯入設定與場景 | |
 | 驗收結果／證據位置 | |
 | 待修正項目 | |
+
+## WILD-ANIM-07｜2026-12-20｜A-043、A-044 進度
+
+微笑面具野猴、兇狠面具持刀猴、失控魔法書、憤怒小精靈、不受控機器人、蒙面黑衣人與學徒小骷髏已接入四組動作。機器人與黑衣人另沿用舊倒下動畫，其餘依 DEC-353。未涵蓋其他一般怪或首領。從素材庫重製時執行：
+
+    python tools/import_wild_monsters.py "D:\dev\遊戲素材\怪物" --motion-only
+
+需 NumPy、Pillow、同一素材庫下的「素材盤點／七隻怪物動作_2026-12-19」及版控內現有兩張含倒下動畫的圖集與 enemy_clips.json。立繪朝右，母檔保持 640 × 360。只在匯入時依身高與腳底縮小一次。
+
+## WP-013｜2026-12-20｜ART-WP013-01 劍士動作修正版 v2 四組動作與特效
+
+來源位於素材庫 `角色/職業角色/劍士/動作/劍士動作修正版_v2`（原始 `劍士動作修正版` 完整保留未動；v2 修復女劍士北向普攻第 3 段背影、南向 Q 橫掃右向收招與去鞘口、東西向 Q 橫掃劍尖邊界裁切與捲繞島）。重製遊戲內圖資時執行：
+
+    python tools/import_warrior_actions_v2.py
+
+產出項目（身體圖與技能特效均為 640×576 縮放至 110×99 的 1:1 像素密度，僅需 Pillow）：
+- 普攻三段連斬：`assets/characters/v2/warrior/{male,female}_sword_combo/`（男女各 32 張去重 PNG + `sprite_frames.tres`）＋`assets/vfx/skills/sk_war_basic_{front_e,front_w,front_s,back_n}.png`。
+- Q 拔劍橫掃：`assets/characters/v2/warrior/{male,female}_sword_sweep/`（WP-015 升級為男女各 132 張 33 幀連續補間 `110×99` PNG + `sprite_frames.tres`，與 33 幀藍白特效 `0..800 ms` 1:1 鎖步，第 12 格 `360 ms` 命中）＋`assets/vfx/skills/sk_war_02_sweep_{front_e,front_w,front_s,back_n}.png`。
+- W 金色旋風斬：`assets/characters/v2/warrior/{male,female}_sword_whirl/`（更新 8 向蓄勢／旋轉／收劍並新增 `whirl12_0..11`）＋`assets/vfx/skills/sk_war_01_gold_{back,front}.png`（WP-015 同步於 `skill_vfx.json` 將外圈 `spin_back`/`spin_front` 收束至 `scale: 0.48` 緊貼刀尖）。
+- 怪物受擊斜斬：`assets/vfx/hit/{normal,normal_flipped,crit,crit_flipped}.png`（400×400 縮至 200×200，12 幀 × 30 ms）＋`data/config/hit_spark_clips.json`。
+- 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `8.45 MB`；WP-014 將 W 金色內圈刀光改為水平鏡射順時針、`220×198` 2 倍解析度增亮，W 12 向身體圖同步鏡射為順時針；WP-015 將 Q 拔劍橫掃身體圖全面重做為 33 幀連續動作並於 `劍士動作修正版_v2` 重建預覽）。
+## NIN-V78｜2026-12-21｜忍者 v78 動作與特效匯入（A-046）
+
+依素材庫 `角色/職業角色/忍者/忍者_素材索引_v78.json` 匯入 504 張人物序列與 `sourceFiles`，`previewOnly` 的 GIF 與對位圖只供比對，未放進遊戲。原檔保留在素材庫，專案內只有打包結果 `assets/ninja_v78/`：
+
+- 人物（男女各一張，列序 E、S、W、N、SE、SW、NW、NE，640 × 576 母檔縮為 V2 格）：`*_basic`（8 向 × 11 格）、`*_q`（4 向 × 8）、`*_idle`／`*_walk`（8 向 × 6，分身用）、`*_e`（4 向 × 4）、`*_r`（4 向 × 5）、`*_outline`（E 輪廓光 4 向 × 4）。
+- 特效：`slash`（普攻.png，前 51 格）、`hit`（擊中.png，前 12 格）、`fang`（twin-fang-x-sheet，6 欄 26 格，本體染紫、分身染青綠）、`smoke`（shadow-clone-sheet，8 欄 60 格，只取光暈與煙霧並轉青綠發光）、`A_dash`／`B_rift`／`X_cut`／`mark`（E v2 圖層）、`thousand-cuts_1/2`（R 兩張 36 格，依 frameDelaysMs 播放）。
+
+重製指令（需 Pillow 與素材庫）：
+
+    python tools/import_ninja_v78.py
+
+**A-046｜待美術校稿**：遊戲端已依刀尖、腳底對位，男女八向普攻、四向 Q／E／R 的新繪格仍需美術確認比例與服裝細節；分身的幽影輪廓目前由角色待機／走路圖以著色器即時產生，若要逐格手繪需另出素材。證據見 `tools/evidence/ninja_v78/`。
+
+### WP-NIN-01｜男劍士普攻匯入
+執行 `python tools/import_warrior_actions_v2.py --male-combo-project "<劍士動作修正版_v2>/男/swordsman-godot-project"` 可單獨更新男劍士普攻。四張 attack 方向圖各取前 51 格，依序切成 12、10、29 幀。每格以固定腳底基準縮放，保留內嵌斬光，勿疊加 effect_slash 或 SK-WAR-BASIC。女劍士仍沿用獨立斬光。

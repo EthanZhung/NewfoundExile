@@ -68,9 +68,12 @@ func _tap_key(keycode: int) -> void:
 	_send_key(keycode, false)
 
 func _send_lmb(world_pos: Vector2, pressed: bool) -> void:
+	_send_mouse(MOUSE_BUTTON_LEFT, world_pos, pressed)
+
+func _send_mouse(button: MouseButton, world_pos: Vector2, pressed: bool) -> void:
 	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
-	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	ev.button_index = button
+	ev.button_mask = ((1 << (button - 1)) as MouseButtonMask) if pressed else (0 as MouseButtonMask)
 	ev.position = player.get_canvas_transform() * world_pos
 	ev.global_position = ev.position
 	ev.pressed = pressed
@@ -143,9 +146,9 @@ func _test_default_bindings() -> void:
 	_check(InputCfg.get_action_keycode("toggle_world_map") == KEY_M, "toggle_world_map defaults to KEY_M")
 	_check(_action_has_keycode("toggle_backpack", KEY_I) and _action_has_keycode("toggle_backpack", KEY_B),
 		"toggle_backpack has both KEY_I and KEY_B")
-	_check(_action_has_keycode("secondary_action", KEY_F) and _action_has_mouse_button("secondary_action", MOUSE_BUTTON_RIGHT)
+	_check(_action_has_keycode("secondary_action", KEY_F) and not _action_has_mouse_button("secondary_action", MOUSE_BUTTON_RIGHT)
 		and not _action_has_keycode("secondary_action", KEY_E),
-		"secondary_action has KEY_F + RMB and does not bind KEY_E")
+		"secondary_action has KEY_F only: RMB no longer interacts (DEC-349)")
 	_check(InputCfg.get_action_keycode("toggle_party_panel") == KEY_P, "toggle_party_panel defaults to KEY_P")
 	_check(InputCfg.get_action_keycode("jump") == KEY_SPACE, "jump defaults to KEY_SPACE")
 	_check(InputCfg.get_action_keycode("sprint") == KEY_SHIFT, "sprint defaults to KEY_SHIFT")
@@ -216,7 +219,17 @@ func _test_mouse_enemy_attack() -> void:
 		bot.set_physics_process(false)
 		bot.hunt_allowed = false
 
-	var arena: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(-2, 2))
+	# Fight outside the dungeon safe zone (DEC-345): monsters never stand next to the NPCs.
+	var arena_cell: Vector2i = world.CORE_TILE + Vector2i(-2, 2)
+	for cell: Vector2i in world.get_open_spawn_cells(14.0, 24.0):
+		var clear: bool = not world.is_safe_cell(cell)
+		for dx in range(0, 6):
+			clear = clear and world.is_cell_walkable_for_bot(cell + Vector2i(dx, 0))
+		if clear:
+			arena_cell = cell
+			break
+	_check(not world.is_safe_cell(arena_cell), "Mouse attack test arena lies outside the dungeon safe zone")
+	var arena: Vector2 = world.tile_to_world(arena_cell)
 	player.global_position = arena
 	player.clear_mouse_move_target()
 	player.unspent_stat_points += 20
@@ -252,6 +265,17 @@ func _test_f_key_interact_no_gender_toggle() -> void:
 	var guide_pos: Vector2 = world.tile_to_world(world.get_scene_landmark_cell("guide"))
 	player.global_position = guide_pos + Vector2(-24, 0)
 	await _wait_physics(2)
+
+	_send_lmb(guide_pos + Vector2(0, -30), true)
+	_send_lmb(guide_pos + Vector2(0, -30), false)
+	await _wait_physics(4)
+	_check(not hud._dialogue_panel.visible and not player.ui_modal_open, "LMB on an NPC next to the player does not open the dialogue")
+	player.clear_mouse_move_target()
+	player.global_position = guide_pos + Vector2(-24, 0)
+	_send_mouse(MOUSE_BUTTON_RIGHT, guide_pos, true)
+	_send_mouse(MOUSE_BUTTON_RIGHT, guide_pos, false)
+	await _wait_physics(2)
+	_check(not hud._dialogue_panel.visible and not player.ui_modal_open, "RMB on an NPC does not open the dialogue")
 
 	_tap_key(KEY_F)
 	await _wait_physics(2)
@@ -295,16 +319,20 @@ func _test_skill_and_system_hotkeys() -> void:
 	_check(world.current_scene == scene_before and world.current_scene == Registry.SCENE_DUNGEON,
 		"KEY_M does not remote-teleport out of dungeon (must use travel NPC or return portal)")
 
-	var tag_has_f := false
+	for cell: Vector2i in world.placed_props:
+		if world.placed_props[cell].kind == "travel_npc":
+			player.global_position = world.tile_to_world(cell) + Vector2(-30, 0)
+	world._update_interact_focus()
+	var tag_has_f := 0
 	var tag_has_e := false
 	for entry: Dictionary in world._interact_tag_labels:
 		var lbl := entry.get("label", null) as Label
 		if is_instance_valid(lbl):
-			if "[F]" in lbl.text or "/ F]" in lbl.text:
-				tag_has_f = true
-			if "[E]" in lbl.text or "/ E]" in lbl.text:
+			if "[F]" in lbl.text:
+				tag_has_f += 1
+			if "[E]" in lbl.text:
 				tag_has_e = true
-	_check(tag_has_f and not tag_has_e, "World interact tags display dynamic [F] and never stale [E]")
+	_check(tag_has_f == 1 and not tag_has_e, "Only the focused interact tag shows the dynamic [F], never a stale [E]")
 	_check(hud._scene_switch_btn == null and hud._job_button == null and hud._pause_scene_switch_btn == null,
 		"Remote scene-switch and remote job buttons are removed from HUD and Pause menu")
 

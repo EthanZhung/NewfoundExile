@@ -55,9 +55,6 @@ func _load_expiry_rules() -> void:
 		if exempt is Array and (exempt as Array).has(item_id):
 			expires = false
 
-func get_age() -> float:
-	return _age
-
 func get_time_left() -> float:
 	return INF if not expires else maxf(0.0, lifetime_sec - _age)
 

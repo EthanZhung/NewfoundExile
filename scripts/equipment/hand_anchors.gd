@@ -66,10 +66,6 @@ static func has_job(job_id: String) -> bool:
 	_ensure_loaded()
 	return _data.has(job_id)
 
-static func get_jobs() -> Array:
-	_ensure_loaded()
-	return _data.keys()
-
 static func _frames_for(job_id: String, gender: String, key: String) -> Array:
 	_ensure_loaded()
 	var per_job: Dictionary = _data.get(job_id, {})

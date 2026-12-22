@@ -1,0 +1,14 @@
+[gd_resource type="SpriteFrames" load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/female_spear_piercestretch/piercestretch_e_0.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/female_spear_piercestretch/piercestretch_w_0.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/female_spear_piercestretch/piercestretch_n_0.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/lancer/female_spear_piercestretch/piercestretch_s_0.png" id="4"]
+
+[resource]
+animations = [
+{"frames": [{"duration": 10.0, "texture": ExtResource("1")}], "loop": false, "name": &"piercestretch_e", "speed": 100.0},
+{"frames": [{"duration": 10.0, "texture": ExtResource("2")}], "loop": false, "name": &"piercestretch_w", "speed": 100.0},
+{"frames": [{"duration": 10.0, "texture": ExtResource("3")}], "loop": false, "name": &"piercestretch_n", "speed": 100.0},
+{"frames": [{"duration": 10.0, "texture": ExtResource("4")}], "loop": false, "name": &"piercestretch_s", "speed": 100.0}
+]

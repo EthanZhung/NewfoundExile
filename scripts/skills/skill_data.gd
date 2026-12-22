@@ -22,11 +22,29 @@ const INT_FIELDS: Array[String] = ["hits", "chain_max_bounces", "summon_count", 
 ## Every behaviour key the executor can run. A skill whose `mechanics.shape` / `mechanics.type`
 ## is missing from this list is rejected by `validate_skill()` instead of failing mid-cast.
 const SUPPORTED_BEHAVIOURS: Array[String] = [
-	"circle_self", "arc_front", "leap_slam", "single_target", "shadow_buff", "projectile_chain",
+	"circle_self", "arc_front", "leap_slam", "single_target", "shadow_buff", "shadow_dash", "projectile_chain",
 	"blink_strike", "line_pierce", "charged_single_target", "homing_tornado", "hold_channel_line", "hold_spin",
 	"ranged_projectile", "lob_aoe", "summon", "telegraph_barrage", "party_heal", "party_invincible",
 	"aoe_blast", "chain_lightning", "root_dot_aoe", "single_target_tri_element", "meteor_aoe",
 ]
+
+## MOTION-1 (skill_motion.gd): the words a `mechanics.motion` block may use.
+const MOTION_PHASES: Array[String] = ["cast", "charge", "release", "hit", "stab", "end"]
+const MOTION_KEYS: Array[String] = ["move", "lock_sec", "tracks"]
+## Per track type: its own number fields (finite, >= 0) and the other keys it may carry.
+const MOTION_TRACKS: Dictionary = {
+	"dash": {"numbers": ["dist_px", "dur", "min_px"], "other": ["ease", "dir", "stop_before_enemy"]},
+	"lift": {"numbers": ["height_px", "dur"], "other": ["curve"]},
+	"squash": {"numbers": ["sx", "sy", "dur"], "other": ["ease"]},
+	"lean": {"numbers": ["deg", "dur"], "other": ["ease", "alt"]},
+	"spin_facing": {"numbers": ["turns", "dur", "dirs"], "other": []},
+	"shake": {"numbers": ["amp_px", "dur", "hz"], "other": []},
+	"afterimage": {"numbers": ["count", "interval"], "other": ["tint"]},
+}
+const MOTION_TRACK_COMMON: Array[String] = ["on", "t", "type", "every"]
+const MOTION_EASES: Array[String] = ["linear", "in", "out", "in_out"]
+const MOTION_CURVES: Array[String] = ["arc", "hold", "rise", "fall"]
+const MOTION_DASH_DIRS: Array[String] = ["aim", "back", "side_alt"]
 
 static func get_config() -> Dictionary:
 	return JobSystemScript._get_skills_config()
@@ -163,7 +181,103 @@ static func validate_skill(skill: Dictionary, expected_job: String = "", expecte
 			errors.append("%s: channel needs tick_interval_sec > 0" % sid)
 		if behaviour in ["homing_tornado", "root_dot_aoe"] and float(skill.get("tick_interval_sec", 0.0)) <= 0.0:
 			errors.append("%s: periodic skill needs tick_interval_sec > 0" % sid)
+	var mech: Variant = skill.get("mechanics", {})
+	if mech is Dictionary and (mech as Dictionary).has("motion"):
+		for e: String in validate_motion((mech as Dictionary)["motion"]):
+			errors.append("%s.motion: %s" % [sid, e])
 	return errors
+
+## Problems of a `mechanics.motion` block (empty = safe to play). Limits come from runtime.motion:
+## max_dash_px (all dashes together), max_lean_deg, squash_min / squash_max, max_lift_px, max_shake_px.
+static func validate_motion(motion: Variant) -> Array[String]:
+	var errors: Array[String] = []
+	if not (motion is Dictionary):
+		return ["must be an object"]
+	var md := motion as Dictionary
+	for key: Variant in md.keys():
+		if not (str(key) in MOTION_KEYS):
+			errors.append("unknown key '%s'" % str(key))
+	var move := str(md.get("move", "free"))
+	if not (move in ["lock", "free"]):
+		var mult := move.substr(5)
+		if not move.begins_with("slow:") or not mult.is_valid_float() or float(mult) <= 0.0 or float(mult) > 1.0:
+			errors.append("move '%s' must be lock, free or slow:<0..1>" % move)
+	if md.has("lock_sec") and not _non_negative(md["lock_sec"]):
+		errors.append("lock_sec must be a finite number >= 0")
+	var tracks: Variant = md.get("tracks", [])
+	if not (tracks is Array):
+		errors.append("tracks must be an array")
+		return errors
+	var dash_total := 0.0
+	for i in range((tracks as Array).size()):
+		var tr: Variant = (tracks as Array)[i]
+		if not (tr is Dictionary):
+			errors.append("track %d must be an object" % i)
+			continue
+		var td := tr as Dictionary
+		var type := str(td.get("type", ""))
+		var where := "track %d (%s)" % [i, type]
+		if not MOTION_TRACKS.has(type):
+			errors.append("%s: unknown type" % where)
+			continue
+		var spec: Dictionary = MOTION_TRACKS[type]
+		for key: Variant in td.keys():
+			if not (str(key) in MOTION_TRACK_COMMON or str(key) in spec["numbers"] or str(key) in spec["other"]):
+				errors.append("%s: unknown key '%s'" % [where, str(key)])
+		if not (str(td.get("on", "")) in MOTION_PHASES):
+			errors.append("%s: on '%s' is not a cast phase" % [where, str(td.get("on", ""))])
+		if not _non_negative(td.get("t", 0.0)):
+			errors.append("%s: t must be a finite number >= 0" % where)
+		if td.has("every") and (not _non_negative(td["every"]) or int(td["every"]) < 1 or not is_equal_approx(float(td["every"]), floorf(float(td["every"])))):
+			errors.append("%s: every must be a whole number >= 1" % where)
+		var bad_number := false
+		for key: String in spec["numbers"]:
+			if td.has(key) and not _non_negative(td[key]):
+				errors.append("%s: %s must be a finite number >= 0" % [where, key])
+				bad_number = true
+		if bad_number:
+			continue
+		if type != "afterimage" and float(td.get("dur", 0.0)) <= 0.0:
+			errors.append("%s: dur must be > 0" % where)
+		if td.has("ease") and not (str(td["ease"]) in MOTION_EASES):
+			errors.append("%s: ease '%s' is not one of %s" % [where, str(td["ease"]), str(MOTION_EASES)])
+		match type:
+			"dash":
+				dash_total += float(td.get("dist_px", 0.0))
+				if not (str(td.get("dir", "aim")) in MOTION_DASH_DIRS):
+					errors.append("%s: dir '%s' is not one of %s" % [where, str(td.get("dir", "")), str(MOTION_DASH_DIRS)])
+			"lift":
+				if not (str(td.get("curve", "arc")) in MOTION_CURVES):
+					errors.append("%s: curve '%s' is not one of %s" % [where, str(td.get("curve", "")), str(MOTION_CURVES)])
+				if float(td.get("height_px", 0.0)) > rt_float("motion.max_lift_px", 32.0):
+					errors.append("%s: height_px is above runtime.motion.max_lift_px" % where)
+			"squash":
+				var lo := rt_float("motion.squash_min", 0.85)
+				var hi := rt_float("motion.squash_max", 1.2)
+				for key: String in ["sx", "sy"]:
+					var v := float(td.get(key, 1.0))
+					if v < lo - 0.0001 or v > hi + 0.0001:
+						errors.append("%s: %s %.2f is outside %.2f..%.2f" % [where, key, v, lo, hi])
+			"lean":
+				if float(td.get("deg", 0.0)) > rt_float("motion.max_lean_deg", 12.0) + 0.0001:
+					errors.append("%s: deg is above runtime.motion.max_lean_deg" % where)
+			"spin_facing":
+				if not (int(td.get("dirs", 8)) in [4, 8]):
+					errors.append("%s: dirs must be 4 or 8" % where)
+			"shake":
+				if float(td.get("amp_px", 0.0)) > rt_float("motion.max_shake_px", 4.0):
+					errors.append("%s: amp_px is above runtime.motion.max_shake_px" % where)
+			"afterimage":
+				if int(td.get("count", 1)) < 1:
+					errors.append("%s: count must be >= 1" % where)
+				if td.has("tint") and not Color.html_is_valid(str(td["tint"])):
+					errors.append("%s: tint '%s' is not a colour" % [where, str(td["tint"])])
+	if dash_total > rt_float("motion.max_dash_px", 96.0):
+		errors.append("dashes cover %.0f px, above runtime.motion.max_dash_px" % dash_total)
+	return errors
+
+static func _non_negative(v: Variant) -> bool:
+	return _SafeMath.is_finite_number(v) and float(v) >= 0.0
 
 ## Validates every configured job skill; used by tests and logged once by the caster.
 static func validate_all() -> Dictionary:

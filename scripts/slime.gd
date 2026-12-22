@@ -192,7 +192,7 @@ func _physics_process(delta: float) -> void:
 		_knock_vel = Vector2.ZERO
 	velocity = desired_vel + _knock_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 600.0 * delta)
-	if _in_sky_sanctuary(global_position + velocity * delta):
+	if _in_safe_zone(global_position + velocity * delta):
 		velocity = Vector2.ZERO
 		_wander_timer = 0.0
 	move_and_slide()
@@ -222,10 +222,10 @@ func _choose_target() -> Node2D:
 
 func _can_target(actor: Node2D) -> bool:
 	return _is_alive(actor) and global_position.distance_squared_to(actor.global_position) <= aggro_range * aggro_range \
-		and not _in_sky_sanctuary(actor.global_position)
+		and not _in_safe_zone(actor.global_position)
 
-func _in_sky_sanctuary(pos: Vector2) -> bool:
-	return is_instance_valid(world_ref) and world_ref.is_sky_safe_cell(world_ref.world_to_tile(pos))
+func _in_safe_zone(pos: Vector2) -> bool:
+	return is_instance_valid(world_ref) and world_ref.is_safe_cell(world_ref.world_to_tile(pos))
 
 func _is_alive(actor: Node) -> bool:
 	return is_instance_valid(actor) and actor.is_inside_tree() and not actor.is_queued_for_deletion() and actor.hp > 0
