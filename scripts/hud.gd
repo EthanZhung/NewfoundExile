@@ -20,6 +20,7 @@ const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
 const WorldMapPanelScript = preload("res://scripts/ui/world_map_panel.gd")
 const StatPanelScript = preload("res://scripts/ui/stat_panel.gd")
 const AutoBattlePanelScript = preload("res://scripts/ui/auto_battle_panel.gd")
+const ForgePanelScript = preload("res://scripts/ui/forge_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
@@ -184,6 +185,7 @@ var _keybind_buttons: Dictionary = {}
 var _rebinding_action: String = ""
 var _stash_panel: PanelContainer
 var _world_map_panel: PanelContainer
+var _forge_panel: PanelContainer
 var _stat_panel: PanelContainer
 var _auto_btn: Button
 var _auto_cfg_btn: Button
@@ -306,6 +308,9 @@ func _input(event: InputEvent) -> void:
 			elif event.keycode == KEY_F10 and _debug_panel != null and _debug_panel.visible:
 				close_panels()
 				get_viewport().set_input_as_handled()
+			elif event.is_action_pressed("toggle_forge") and _forge_panel.visible:
+				close_panels()
+				get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("toggle_backpack"):
 			_set_panel(_backpack_panel)
@@ -318,7 +323,7 @@ func _input(event: InputEvent) -> void:
 			_set_panel(_stat_panel)
 		elif event.is_action_pressed("toggle_forge"):
 			forge_panel_requested.emit()
-			show_toast("【強化鍛造系統 (%s)】熱鍵已綁定（PR-11 實裝面板）" % InputCfg.get_action_key_label("toggle_forge"))
+			open_forge_panel()
 		elif event.keycode == KEY_F9 and OS.is_debug_build():
 			player_ref.gain_exp(player_ref.get_exp_to_next() - player_ref.exp)
 			show_toast("【測試】已提升等級至 Lv.%d" % player_ref.level)
@@ -369,6 +374,13 @@ func open_world_map() -> void:
 		return
 	_world_map_panel.setup(world_ref, player_ref, InputCfg.get_action_key_label("toggle_world_map"))
 	_set_panel(_world_map_panel)
+
+## ENH-003: the forge window (toggle_forge, default O).
+func open_forge_panel() -> void:
+	if _fade_overlay.visible or not is_instance_valid(player_ref):
+		return
+	_forge_panel.setup(player_ref, InputCfg.get_action_key_label("toggle_forge"))
+	_set_panel(_forge_panel)
 
 func open_stash_panel() -> void:
 	_set_panel(_stash_panel)
@@ -554,7 +566,7 @@ func _set_panel(panel: PanelContainer) -> void:
 	var leaving_dialogue := _dialogue_panel.visible and panel != _dialogue_panel
 	if panel != _keybind_panel:
 		_rebinding_action = ""
-	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel, _world_map_panel, _debug_panel]:
+	for entry in [_backpack_panel, _job_panel, _shop_panel, _party_panel, _stash_panel, _stat_panel, _pause_panel, _keybind_panel, _dialogue_panel, _travel_panel, _world_map_panel, _debug_panel, _forge_panel]:
 		if entry != null:
 			entry.visible = entry == panel
 	_shade.visible = panel != null
@@ -1334,6 +1346,13 @@ func _build_ui() -> void:
 	_world_map_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_world_map_panel.close_requested.connect(close_panels)
 	_world_map_panel.hide()
+	_forge_panel = ForgePanelScript.new()
+	root.add_child(_forge_panel)
+	_forge_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_forge_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_forge_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_forge_panel.close_requested.connect(close_panels)
+	_forge_panel.hide()
 	_build_stat_panel(root)
 
 	_pause_panel = PanelContainer.new()

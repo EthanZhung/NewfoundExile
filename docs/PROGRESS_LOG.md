@@ -1318,3 +1318,28 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 重新匯入後，登入畫面與主場景 headless 載入沒有缺資源或腳本錯誤。
 - 實機截圖在 `D:/dev/NewfoundExile/evidence/cleanup_batch1/`：天空之城機器人（職業與等級由截圖腳本指定）、六職業與初心者、三個舊職業、武器圖示，都沒有佔位圖。
 - 未驗證：人工試玩；刪減後的 `import_all_assets.gd` 沒有實際重新匯入素材。
+
+## 紀錄 LOG-071｜2026-12-12～22｜強化石掉落、強化交易與 `O` 鍛造介面（`ENH-001`～`ENH-003`、`DEC-364`）
+
+- 任務 ID：`ENH-001`（READY → `REVIEW`）、`ENH-002`、`ENH-003`（TODO → `REVIEW`）。負責人經另一工作階段轉達：「請接著做強化石掉落加鍛造介面」。本機最初做在 WP-005 分支上；12/14 依負責人核准，捨棄與 master（PR #16、#18）重複的持武器美術改動，從最新 master（`344bc08f`）重開分支後只重新套用本批改動（`hud.gd` 與 master 新增的除錯面板並存、`run_all_checks.ps1` 清單合併）。依相依順序拆三個子任務，各有獨立驗收。
+- 修改前狀況：掉率設定（`loot_config.json`）、費用函式（`SafeMath.enhance_cost`）、強化倍率與 `O` 熱鍵綁定已存在，但 ItemDB 沒有強化石、怪物不會掉、沒有強化交易，按 `O` 只顯示「PR-11 實裝面板」提示。另發現倍率是逐級迴圈（極大等級會卡住），且 +1000 以上每級加成會退回 5%。
+- 實作摘要：
+  - `ENH-001`：ItemDB 新增「強化石」（素材、堆疊 999、使用既有 V2 圖示 A-016）；新增 `scripts/equipment/enhancement.gd`（掉率讀設定、擲骰、生成掉落）；`slime.gd`、`slime_king.gd`、`wild_enemy.gd`、`wild_boss.gd` 在玩家方擊殺時呼叫 `Enhancement.drop_stones_at()`。
+  - `ENH-002`：`Player.enhance_equipment(where, key, expected_level)`：先檢查裝備、等級、石頭與金幣，再一次扣除並更新等級與基礎屬性，最後統一發出訊號（觸發自動存檔）；`get_forge_item()`／`list_forge_items()`。`equipment_instance.gd` 倍率改分段閉式計算。
+  - `ENH-003`：新增 `scripts/ui/forge_panel.gd`：`[強化]`／`[潛能重鑄]`／`[分解]` 三分頁，左側列出已穿戴與背包裝備（品質色），右側顯示 +N → +N+1、各屬性目前→下一級、強化石與金幣需求／持有、確認鈕與錯誤提示；`hud.gd` 以 `toggle_forge`（預設 `O`，可改鍵）開關，與其他視窗互斥並暫停操作。新增擷圖工具 `tools/capture_forge_panel.gd`。
+  - 設定：`equipment_config.json` → `enhancement.ui_click_cooldown_sec: 0.35`。
+- 驗證結果（雲端 Linux，Godot 4.7.2 headless）：
+  - 新增 `tools/verify_enhancement.gd` 62/62（已加入 `run_all_checks.ps1`）：掉率 60,000 次 15.03%、1/2/3 顆 3045/2994/2980；四個費用邊界 1/100、2/200、2/200、4/400；倍率 +10=1.5、+20=2.1、+30=2.9、+40=3.9、+1000=99.9，+10 億 11 µs；野怪／BOSS／史萊姆擊殺掉落、非玩家擊殺不掉；堆疊與溢出到第二格；不足金幣／石頭不扣任何資源；重送請求拒絕；背包裝備可強化；+1 兆封頂安全拒絕；Account Save v3 存檔重開後 +2 與屬性、石頭、金幣不變；面板連點兩次只強化一次、不足時按鈕停用並提示、開著面板撿石頭會即時更新。
+  - `verify_input_bindings.gd` 更新：`O` 開啟／再按關閉面板，改鍵 `K` 後同樣可開關。
+  - 以 opengl3 渲染擷圖目視面板（強化前、強化後、金幣不足、重鑄分頁）。
+  - 全套：合入 master `24539277`（含 PR #34）後重跑 36 支（雲端 Linux 無頭，Godot 4.7.2）：31 支 0 失敗；5 支有失敗，但在未改動的 master 上同樣失敗，與本批無關——`verify_basic_attacks` 3 項（槍兵出手時間點、忍者影分身跟打次數）、`verify_warrior_flame_sweep` 1 項（170 ms 落點）、`verify_warrior_whirlwind` 1 項（橫掃數值）、`verify_input_bindings` 1 項（左鍵點敵自動追擊：PR #34 後玩家途中觸發介面視窗而停下，master `24539277` 上重跑兩次皆失敗）、`verify_login_flow` 進世界耗時 661 ms 超過 600 ms 門檻（雲端容器較慢）。`verify_enhancement` 62/62、`verify_save_v3` 52/52。
+- 回歸與存檔：存檔格式未變（`enhance_level` 與 `base_stats` 原本就在 v3 裝備欄位內）；舊存檔沒有強化石照常讀取。
+- 尚未驗證／風險：未於 Windows 實機操作；+41 以上「高強化光效」未做；`[潛能重鑄]`／`[分解]` 僅暫代說明（待 `AFX-001`～`003` 與分解任務）；外部鏡像 `../開發日誌/` 位於負責人本機，本輪未同步。
+- 2026-12-22 收尾（PR #33，合入 `origin/master` 84e081db，含 #48、#53、#54）：
+  - 衝突在 `run_all_checks.ps1`、`DECISIONS.md`、`PROGRESS_LOG.md`、`DEVLOG.md`，兩邊條目都保留，重複的 `DEC-342` 只留一份。本任務改用 `DEC-364`、`LOG-071`；三條強化規則由負責人核准。
+  - `capture_forge_panel.gd` 改寫到 `EvidencePaths.new_run_dir("forge_panel")`，解析度 1920×1080，並加拍強化石不足與分解分頁。
+  - 新增 `verify_forge_mid_cast.gd`：劍士 `W`（起手、旋轉中）與槍騎兵 `Q`／`W`／`E`／`R` 施放途中按 `O` 並強化武器，男女各測「中斷前同一步」與「中斷後」兩種時機。技能都被中斷，不殘留施放狀態，視窗開著時不再命中（`E` 已生成的龍捲風除外，沿用原規則）；身體圖、手持武器與鏡頭回到施放前，關閉視窗後可再次施放並命中。遊戲程式不需修改。
+  - 新增試玩 `play_forge.cmd`（`play_forge.gd`），存檔為 `user://playtest_forge*.json`；`F4` 切換材料充足／強化石不足／金幣不足。
+  - 測試（Windows、Godot 4.7.2 headless）：`verify_forge_mid_cast` 353/353、`verify_enhancement` 62/62、`verify_input_bindings` 58/58、`verify_save_v3` 52/52、`verify_evidence_paths` 122/122；headless 載入無腳本錯誤。
+  - 截圖：`D:/dev/NewfoundExile/evidence/forge_panel/20261222_145916/`。
+  - 未驗證：全套 `run_all_checks` 未重跑；人工試玩；劍士與槍騎兵以外的職業在施放中強化。

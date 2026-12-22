@@ -4,6 +4,7 @@ const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
+const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 
 const TIERS := {
 	"green": {"level": 2, "hp": 38, "damage": 10, "speed": 66.0, "exp": 55, "gold": [4, 8],
@@ -279,6 +280,7 @@ func _die(killer: Node) -> void:
 		for item_id: String in tier.drops:
 			if randf() < float(tier.drops[item_id]) or tier.drops[item_id] == 1.0:
 				world_ref.spawn_loot(item_id, 1, global_position)
+		Enhancement.drop_stones_at(world_ref, global_position) # ENH-001
 		if randf() < _get_equipment_drop_chance():
 			var drop_lv := maxi(1, int(_player_ref.get("level"))) if (is_instance_valid(_player_ref) and "level" in _player_ref) else int(tier.level)
 			var rolled_eq := EquipmentGenerator.generate_random_equipment(drop_lv)

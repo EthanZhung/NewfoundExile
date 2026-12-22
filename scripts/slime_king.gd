@@ -5,6 +5,7 @@ const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
+const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
 signal boss_defeated(boss_name: String)
@@ -394,6 +395,7 @@ func _die(killer: Node) -> void:
 		for item_id: String in drops.keys():
 			var spread := Vector2(randf_range(-26.0, 26.0), randf_range(-20.0, 20.0))
 			world_ref.spawn_loot(item_id, int(drops[item_id]), global_position + spread)
+		Enhancement.drop_stones_at(world_ref, global_position) # ENH-001
 		var drop_lv := maxi(1, int(_player_ref.get("level"))) if (is_instance_valid(_player_ref) and "level" in _player_ref) else boss_level
 		var boss_eq := EquipmentGenerator.generate_random_equipment(drop_lv)
 		if not boss_eq.is_empty():

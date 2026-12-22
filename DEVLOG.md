@@ -61,6 +61,7 @@
 | **WP-013 — 劍士動作修正版接入（普攻三段／Q 橫掃／W 旋風斬／怪物受擊）** | 審查並於旁建立 `劍士動作修正版_v2` 修復女劍士 3 處動作異常後，匯入男女四組動作與 1:1 像素密度特效（`7.53 MB`），接線粉紅三段連斬、Q 33 幀藍白橫掃、W 12 向金色旋風斬與 12 幀正反交替受擊斜斬 | REVIEW |
 | **WP-014 — 劍士三組動作放慢、W 雙層特效與順時針旋轉** | 依實機試玩回饋放慢 Q 拔劍橫掃（`0.80 s`／`0.36 s` 命中露出拔刀）、W 旋風斬（`0.48 s`/圈）與劍士普攻三段（`0.42 s`／`0.15 s` 命中）；W 全面改為順時針並保留 216 px 外圈旋風疊加 2 倍增亮金色內圈刀光 | REVIEW |
 | **Phase 3～6 後續（PR-11～21）** | 鍛造強化／分解／鑑定重鑄、26 招技能、星環城與 18 張野外圖、終局輿圖地城 | ⏳ 依序推進 |
+| **ENH-001～003 — 強化石掉落、強化交易與 `O` 鍛造介面** | 怪物 15% 掉 1～3 顆強化石；七部位裝備 100% 成功強化（每 10 級費用加倍），一次扣除、防連點；`O` 鍛造視窗三分頁（重鑄／分解待後續） | REVIEW |
 
 ---
 
@@ -629,3 +630,10 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 
 ### 2026-12-22｜CLEAN-001｜精簡第一批：舊美術、死函式與退役工具
 刪除 934 個沒有引用的檔（約 3.0 MB）、8 個死函式與 6 支退役工具；機器人用的舊職業圖與初心者舊圖保留。玩法、數值與存檔格式未改。見 DEC-363、LOG-070。
+
+### 2026-12-14 — ENH-001～003：強化石掉落、強化交易與 `O` 鍛造介面
+- **目標**：打怪掉強化石，按 `O` 用強化石與金幣強化裝備。
+- **主要異動檔案**：新增 `scripts/equipment/enhancement.gd`、`scripts/ui/forge_panel.gd`、`tools/verify_enhancement.gd`、`tools/capture_forge_panel.gd`；修改 `scripts/item_db.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/slime.gd`、`scripts/slime_king.gd`、`scripts/enemies/wild_enemy.gd`、`scripts/enemies/wild_boss.gd`、`scripts/equipment/equipment_instance.gd`、`data/config/equipment_config.json`、`tools/verify_input_bindings.gd`、`tools/run_all_checks.ps1`。
+- **實作重點**：掉率與費用全讀設定檔；交易先檢查後一次提交，重送與連點只算一次；倍率分段閉式計算（極大等級安全）；面板顯示目前／下一級屬性、需求與持有量、不足原因。
+- **驗證**：`verify_enhancement.gd` 62/62；詳見 PROGRESS_LOG LOG-071，規則見 DEC-364。
+- **2026-12-22 收尾**：合入最新 master；三條強化規則經負責人核准；新增 `tools/verify_forge_mid_cast.gd`（施放中按 `O` 強化，353/353）與試玩 `tools/play_forge.cmd`；截圖改存 repo 外。

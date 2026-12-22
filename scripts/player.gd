@@ -12,6 +12,7 @@ const SafeMath = preload("res://scripts/core/safe_math.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 const HandAnchors = preload("res://scripts/equipment/hand_anchors.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const FistOverlay = preload("res://scripts/equipment/fist_overlay.gd")
@@ -3199,6 +3200,91 @@ func spend_gold(amount: int) -> bool:
 	gold -= amount
 	progression_changed.emit(level, exp, get_exp_to_next(), gold)
 	return true
+
+## ENH-002: the item at a forge location. `where` is "equipped" (key = slot id such as "weapon")
+## or "bag" (key = inventory index). Returns {} when there is no equipment there.
+func get_forge_item(where: String, key: Variant) -> Dictionary:
+	if where == "equipped":
+		return get_equipped_item(str(key))
+	if where == "bag":
+		var idx := int(key)
+		if _movable(idx) and EquipmentInstance.is_equipment_entry(slots[idx]):
+			return slots[idx]
+	return {}
+
+## Every piece of equipment the forge panel can enhance: the seven worn slots first, then the bag.
+func list_forge_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	_ensure_equipment_slots()
+	for slot_key: String in EquipmentInstance.SLOT_ORDER:
+		var worn := get_equipped_item(slot_key)
+		if EquipmentInstance.is_equipment_entry(worn):
+			out.append({"where": "equipped", "key": slot_key, "item": worn})
+	for i in range(1, TOTAL_SLOTS):
+		if EquipmentInstance.is_equipment_entry(slots[i]):
+			out.append({"where": "bag", "key": i, "item": slots[i]})
+	return out
+
+## ENH-002: one enhancement step, all or nothing. Every check runs before anything changes; then
+## stones and gold are taken, the item's level and stats are updated and the signals fire once.
+## `expected_level` is the level the caller saw: a repeated click or a retry that arrives after
+## the first one went through no longer matches and is refused, so one click = at most one step.
+func enhance_equipment(where: String, key: Variant, expected_level: int) -> Dictionary:
+	var item := get_forge_item(where, key)
+	if item.is_empty():
+		return {"ok": false, "reason": "not_equipment", "message": "請選擇一件裝備"}
+	var cur := maxi(0, int(item.get("enhance_level", 0)))
+	if cur != expected_level:
+		return {"ok": false, "reason": "stale", "message": "裝備狀態已變更，請重新確認"}
+	var stones_owned := get_item_count(Enhancement.ITEM_ID)
+	var pv := Enhancement.preview(item, stones_owned, gold)
+	if not bool(pv.get("ok", false)) or not bool(pv.get("affordable", false)):
+		var msg := str(pv.get("message", "無法強化"))
+		status_message.emit(msg)
+		return {"ok": false, "reason": str(pv.get("reason", "")), "message": msg}
+	var need_stones := int(pv["stones"])
+	var need_gold := int(pv["gold"])
+	var updated := item.duplicate(true)
+	updated["enhance_level"] = int(pv["target_level"])
+	updated["base_stats"] = (pv["next_stats"] as Dictionary).duplicate(true)
+	# Commit: nothing below can fail (amounts were checked above).
+	_take_items_silent(Enhancement.ITEM_ID, need_stones)
+	gold -= need_gold
+	if where == "equipped":
+		equipment_slots[str(key)] = updated
+	else:
+		slots[int(key)] = updated
+	var old_max_hp := max_hp
+	_inventory_updated()
+	if max_hp != old_max_hp:
+		hp_changed.emit(hp, max_hp)
+	if where == "equipped":
+		equipment_changed.emit(equipment_slots.duplicate(true))
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+	var msg_ok := "強化成功！%s" % EquipmentInstance.format_display_name(updated)
+	status_message.emit(msg_ok)
+	return {
+		"ok": true, "reason": "", "message": msg_ok,
+		"item": updated.duplicate(true),
+		"spent_stones": need_stones, "spent_gold": need_gold,
+	}
+
+## Removes `amount` of an item from the bag (never slot 0) without emitting signals; callers
+## check the count first and emit once after the whole change.
+func _take_items_silent(item_id: String, amount: int) -> void:
+	var rem := amount
+	for i in range(1, TOTAL_SLOTS):
+		if rem <= 0:
+			break
+		if str(slots[i].get("id", "")) == item_id:
+			var cur: int = int(slots[i].get("count", 0))
+			var take := mini(cur, rem)
+			cur -= take
+			rem -= take
+			if cur <= 0:
+				slots[i] = {}
+			else:
+				slots[i]["count"] = cur
 
 func buy_shop_item(item_id: String, amount: int, total_cost: int) -> bool:
 	if amount <= 0 or total_cost < 0 or ItemDB.get_item(item_id).is_empty():

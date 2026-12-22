@@ -79,6 +79,8 @@ $unitScripts = @(
     'tools/verify_scene_art.gd',
     'tools/verify_debug_tools.gd',
     'tools/verify_wild_maps.gd',
+    'tools/verify_enhancement.gd',
+    'tools/verify_forge_mid_cast.gd',
     'tools/verify_camera_portal_scale.gd',
     'tools/verify_pixel_sharp.gd',
     'tools/verify_safe_zones.gd',
