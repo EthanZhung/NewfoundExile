@@ -16,6 +16,7 @@
 - 使用專案現有架構與慣例。把掉落率、屬性、成長率、強化成本、偵測距離、時間等放入可調整的資料設定，避免散落 magic numbers。
 - 實作最小可驗收功能，先功能正確再美化。缺圖時建立可辨識暫代素材，並登錄素材需求；不得阻塞可獨立測試的程式工作。
 - 執行專案可用測試與指定手動驗收；記錄命令、測試結果、失敗項、截圖或測試紀錄位置。不能執行的測試列為未驗證，不得報成功。
+- 證據不進 repo：截圖、錄影與隨附紀錄存到 `D:/dev/NewfoundExile/evidence/<主題>/`（位置設定見 `tools/evidence_paths.json`，`DEC-362`），不要寫進 `tools/evidence/` 或 commit。
 - 檢查存檔相容性、UI、原本已通過項目與跨系統影響。保證交易/消耗/掉落等操作不會因連點或重試重複執行。
 - 每次有更新皆須更新 `docs/TASK_BOARD.md`、`docs/PROGRESS_LOG.md`、`DEVLOG.md`、`docs/開發日誌/<民國年-月-日>_開發日誌.md` 與外部鏡像（寫完後執行 `python tools/sync_devlog_mirror.py` 複製，鏡像位置見 `tools/devlog_mirror.json`；不要手寫 `../開發日誌/`，在副本中會放錯位置）；新決策更新 `docs/DECISIONS.md`，新增美術需求更新 `docs/ART_PIPELINE.md`。同時於獨立功能分支提交變更（不直接推上 `master`），推送至 `origin` 並透過 `gh pr create` 建立指向 `master` 的 GitHub PR，並回報差異、commit hash 與 PR 連結。
 

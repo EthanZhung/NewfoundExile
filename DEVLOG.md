@@ -104,22 +104,22 @@
 - **目標**：把負責人核准的槍騎兵四招美化版（動作與方向特效）接進遊戲，做法比照忍者 `WP-011`，共用匯入工具與退回判斷；數值、冷卻、範圍不動，不做人物位移。
 - **主要異動**：`tools/import_skill_polish_vfx.py`（由忍者版改為通用）、`assets/characters/v2/lancer/*_spear_{pierce,overlord,tornado,rush}/`、`assets/vfx/skills/sk_lan_0*`、`data/config/{skill_vfx_lancer_clips,skill_vfx,skills_config,weapon_hold_styles}.json`、`scripts/skills/{skill_executor,skill_vfx}.gd`、`scripts/player.gd`、`tools/verify_lancer_skills_polish.gd` 等；每次施放判斷一次新版是否齊全，整套新版或整套舊版，並帶到龍捲風 20 次與槍連擊每一輪。
 - **審查修正**：死亡時停止龍捲風與風柱；`R` 每輪身體與圖層跟著該輪實際時間（60 Hz 不錯格）；`Q` 用按下時的攻擊快照。
-- **驗證結果**：`verify_lancer_skills_polish.gd` 110/110、`verify_engine_skills` 210/210、`verify_skill_vfx` 19/19、`verify_ninja_skills_polish` 31/31、`verify_ninja_skills` 26/26，headless 載入無腳本錯誤；截圖在 `tools/evidence/lancer_skills_polish/`。全套舊測試未跑，待負責人試玩。
+- **驗證結果**：`verify_lancer_skills_polish.gd` 110/110、`verify_engine_skills` 210/210、`verify_skill_vfx` 19/19、`verify_ninja_skills_polish` 31/31、`verify_ninja_skills` 26/26，headless 載入無腳本錯誤；截圖在 `D:/dev/NewfoundExile/evidence/_from_repo/lancer_skills_polish/`。全套舊測試未跑，待負責人試玩。
 
 ### 2026-12-18（民國 115-12-18）— MOTION-1 技能動作時間軸引擎（`DEC-348`）
 - **目標**：依負責人選定的方案 B，做出各職業共用的技能身體動作引擎（位移、騰空、壓縮、傾斜、換面向、鏡頭震動、殘影），先用劍士躍擊與忍者雙重打擊當樣本；技能數值、槍騎兵、HUD、存檔不動。
 - **主要異動**：新增 `scripts/skills/skill_motion.gd`；`skill_data.gd`（`validate_motion()`）、`skill_executor.gd`（施放階段事件、`plan_dash()`、中斷歸位）、`player.gd`（BodyRoot、動作速度進 `move_and_slide`、影子、鏡頭震動）、`auto_battle_controller.gd`（施放距離加前衝）、`skills_config.json`（`runtime.motion` 與兩招樣本）；新增 `verify_skill_motion.gd`、`verify_motion_grip.gd`、`capture_skill_motion.gd`、`make_motion_sheet.py`、`play_skill_motion.cmd`。
-- **驗證結果**：`verify_skill_motion` 104/104、`verify_motion_grip` 2496 個姿勢 0 差異、`verify_warrior_strikes` 181/181、`verify_ninja_double_strike` 18/18、`verify_ninja_skills_polish` 31/31、`verify_engine_skills` 210/210、`verify_camera_portal_scale` 476/476，headless `--quit` 無腳本錯誤；截圖總表 `tools/evidence/motion1/sheet.png`。詳見 `docs/PROGRESS_LOG.md` LOG-054。
+- **驗證結果**：`verify_skill_motion` 104/104、`verify_motion_grip` 2496 個姿勢 0 差異、`verify_warrior_strikes` 181/181、`verify_ninja_double_strike` 18/18、`verify_ninja_skills_polish` 31/31、`verify_engine_skills` 210/210、`verify_camera_portal_scale` 476/476，headless `--quit` 無腳本錯誤；截圖總表 `D:/dev/NewfoundExile/evidence/motion1/sheet.png`。詳見 `docs/PROGRESS_LOG.md` LOG-054。
 
 ### 2026-12-16（民國 115-12-16）— WP-011 忍者四招美化版接入（`SK-NIN-01`～`04`、`DEC-346`）
 - **目標**：把負責人核准的忍者四招美化版（新動作與方向特效）接進遊戲，並修正雙重打擊打斜向敵人時火花畫在面向直線上的問題；數值、冷卻、範圍不動。
 - **主要異動**：每次施放先判斷新版圖層是否齊全，整套新版或整套舊版、不混播（`W` 施放與每次追擊各自判斷；同一幀一刀打中多名敵人只騰空一次，每名敵人都有追擊傷害與命中光點）；`Q` 紫斬與命中光點在命中時都落在敵人身上（PR #35 審查）；`tools/import_armed_sets.py --clip` 寫檔前驗證格數一致（PR #35 審查漏修，新增 `tools/verify_import_armed_sets.py`）；新增 `tools/import_ninja_skill_vfx.py` 與產生檔 `data/config/skill_vfx_ninja_clips.json`、`assets/vfx/skills/sk_nin_0N_{back,flight,ghost,hit}_*.png`（36 張圖集）；新增 `assets/characters/v2/ninja/{male,female}_dagger_{bunshin,blink}/`（96 張 110×99）；`data/config/{skills_config,skill_vfx,weapon_hold_styles}.json`；`scripts/skills/{skill_vfx,skill_effect,skill_executor}.gd`、`scripts/player.gd`；新增 `tools/verify_ninja_skills_polish.gd`、`tools/capture_ninja_skills_polish.gd`、`tools/play_ninja_skills_polish.cmd`；更新 `verify_ninja_double_strike`、`verify_ninja_shuriken_art`、`verify_skill_vfx`（忍者美化圖集另列 14 MB 預算，其餘職業維持 32 MB）、`verify_warrior_strikes`、`run_all_checks.ps1`。
-- **驗證結果**：`verify_import_armed_sets.py` 5/5、`verify_ninja_skills_polish.gd` 31/31、`verify_ninja_double_strike` 18/18、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_skill_vfx` 18/18、`verify_warrior_strikes` 181/181、`verify_engine_skills` 210/210，headless `--quit` 無錯誤；實機截圖在 `tools/evidence/ninja_skills_polish/`。全套舊測試未跑，實機手感留待負責人以 `tools/play_ninja_skills_polish.cmd` 試玩。見 LOG-052。
+- **驗證結果**：`verify_import_armed_sets.py` 5/5、`verify_ninja_skills_polish.gd` 31/31、`verify_ninja_double_strike` 18/18、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_skill_vfx` 18/18、`verify_warrior_strikes` 181/181、`verify_engine_skills` 210/210，headless `--quit` 無錯誤；實機截圖在 `D:/dev/NewfoundExile/evidence/ninja_skills_polish/`。全套舊測試未跑，實機手感留待負責人以 `tools/play_ninja_skills_polish.cmd` 試玩。見 LOG-052。
 
 ### 2026-12-16（民國 115-12-16）— WP-010 忍者雙重打擊四向專用動作（`SK-NIN-01`、`DEC-344`）
 - **目標**：把負責人核准的忍者雙重打擊男女四向逐格美術接進遊戲，取代原本借用短劍攻擊格的施放動作，數值與冷卻不動。
 - **主要異動**：`tools/import_armed_sets.py`（`--clip` 支援任意格數）、新增 `assets/characters/v2/ninja/{male,female}_dagger_doublestrike/`（64 張 110×99 與 `sprite_frames.tres`）、`data/config/{skills_config,weapon_hold_styles}.json`、`scripts/player.gd`、`scripts/skills/skill_executor.gd`、`tools/verify_ninja_double_strike.gd`、`tools/capture_ninja_double_strike.gd`、`tools/play_ninja_double_strike.cmd`、`tools/verify_warrior_strikes.gd`、`tools/run_all_checks.ps1`。
-- **驗證結果**：`verify_ninja_double_strike.gd` 17/17、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_engine_skills` 210/210、`verify_warrior_strikes` 181/181，headless `--quit` 無錯誤；實機截圖在 `tools/evidence/ninja_double_strike/`。全套舊測試未跑，實機手感留待負責人以 `tools/play_ninja_double_strike.cmd` 試玩。見 LOG-050。
+- **驗證結果**：`verify_ninja_double_strike.gd` 17/17、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_engine_skills` 210/210、`verify_warrior_strikes` 181/181，headless `--quit` 無錯誤；實機截圖在 `D:/dev/NewfoundExile/evidence/ninja_double_strike/`。全套舊測試未跑，實機手感留待負責人以 `tools/play_ninja_double_strike.cmd` 試玩。見 LOG-050。
 
 ### 2026-12-15（民國 115-12-15）— CAM-PORTAL-01 全地圖鏡頭縮放（`2.4 → 2.8`）與傳送點放大／標籤置中／點擊區修正（方案 C，項目 42）
 - **目標**：依負責人核准之「方案 C」（`DEC-342`），在不改動玩家 `sprite_scale (0.84)`、NPC、怪物、技能特效與 HUD 比例的前提下，將全地圖鏡頭微幅拉近約 17%（`2.4 → 2.8`），並放大各類傳送點、重新置中文字牌與補上精靈型傳送門點擊區。
@@ -393,7 +393,7 @@
   - `tools/verify_asset_integration.gd`：**192 checks, 0 failures**（Exit 0）
   - `tools/verify_onboarding.gd`：**160 checks, 0 failures**（Exit 0，含六座村莊實體 NPC 碰撞連通性 BFS 回歸）
   - `tools/verify_bots.gd`：**93 checks, 0 failures**（Exit 0）
-  - Forward+ 實機畫面驗收（`tools/capture_visual_evidence.gd` → `tools/evidence/v20261205/*.png` 10 張）：實機檢出並修正 4 項問題——暮影聚落商人擋路（`[-5, 3]` → `[-2, 1]`）、銅輪工坊齒輪地標遮擋教官（`[0, 4]` → `[0, 1]`）、V2 頭像留白過大（`PixelArt._crop_bust_portrait()` 自動裁取上半身 `AtlasTexture`）、以及手持武器／圓盾偏小（`weapon_grips.json` 主手 `38–44`／圓盾 `26`），修正後已重拍並全數目視複驗通過。
+  - Forward+ 實機畫面驗收（`tools/capture_visual_evidence.gd` → `D:/dev/NewfoundExile/evidence/v20261205/*.png` 10 張）：實機檢出並修正 4 項問題——暮影聚落商人擋路（`[-5, 3]` → `[-2, 1]`）、銅輪工坊齒輪地標遮擋教官（`[0, 4]` → `[0, 1]`）、V2 頭像留白過大（`PixelArt._crop_bust_portrait()` 自動裁取上半身 `AtlasTexture`）、以及手持武器／圓盾偏小（`weapon_grips.json` 主手 `38–44`／圓盾 `26`），修正後已重拍並全數目視複驗通過。
   - 實機錄影（`tools/record_showcase_20261205.gd`）：以 Movie Maker 1280×720 @ 30 FPS 錄製並轉碼輸出 `D:\Gemini\遊戲製作\CoreKeeperGodot_全素材整合實機錄影_20261205.mp4`（35.73 秒、1,072 影格、H.264 `yuv420p`），完成 7 張等距成片影格抽檢通過。
 
 ---
@@ -612,7 +612,7 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 更新 `tools/import_warrior_actions_v2.py` 匯入全部 33 幀（男女各 132 張 `110×99` PNG）與 `SK-WAR-02`（`body_clip_hit_frame = 12`、`body_clip_hit_hold_sec = 0.0`），讓角色身體與 33 幀藍白特效在 `0..800 ms` 全程 1:1 鎖步推進（`360 ms` 命中不卡停）。
 - 將 `SK-WAR-01` 外圈火焰（`spin_back`、`spin_front`）加上 `scale: 0.48`，使火焰核心緊貼 36 px 刀鋒尖端與內圈金色刀光融合。11 組自動化回歸與 Forward+ 13 張實機截圖皆通過，見 DEC-357、LOG-064。
 ### 2026-12-21｜NIN-V78｜忍者 v78 技能與分身
-普攻三連斬、Q 雙重打擊、W 分身斬、E 影刃突襲、R 閃現打擊依 v78 定案接入，含分身追擊、暴擊繼承、吸血上限、E 撞牆與刀痕、R 擊殺轉移。忍者測試與全套回歸通過，男女實機逐格截圖在 tools/evidence/ninja_v78。待試玩與美術校稿，見 DEC-358、LOG-065。
+普攻三連斬、Q 雙重打擊、W 分身斬、E 影刃突襲、R 閃現打擊依 v78 定案接入，含分身追擊、暴擊繼承、吸血上限、E 撞牆與刀痕、R 擊殺轉移。忍者測試與全套回歸通過，男女實機逐格截圖在 D:/dev/NewfoundExile/evidence/ninja_v78。待試玩與美術校稿，見 DEC-358、LOG-065。
 
 ### 2026-12-21｜WP-NIN-01
 男劍士四向三段普攻與忍者四技冷卻減半。Godot 4.7.2 七組測試共 1,067 項通過，待實機美術與手感確認。見 DEC-359、LOG-066。
@@ -623,3 +623,6 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 ### 2026-12-20｜MOTION-2｜槍騎兵動作時間軸
 槍騎兵四招接上動作時間軸並換上 72 張新動作格：突刺提膝前衝、霸王槍兩段蓄力、龍捲風召風飄浮、槍連擊兩種刺姿輪替。命中時間、冷卻與自動戰鬥距離不變。詳見 DEC-361 與 LOG-068。
 審查修正：突刺的貫穿線從施放位置算起，射程不因前衝變長；三招不再額外鎖走路（霸王槍只鎖集氣 1 秒，與原本相同）。
+
+### 2026-12-22｜CLEAN-002｜證據截圖搬出 repo
+`tools/evidence/` 的 234 個檔搬到 `D:/dev/NewfoundExile/evidence/` 並加入 `.gitignore`，截圖腳本改寫到 repo 外。遊戲程式、素材與存檔格式未改。見 DEC-362、LOG-069。

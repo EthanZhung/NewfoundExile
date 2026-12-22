@@ -3,6 +3,7 @@ extends SceneTree
 ## Physics advances on the battle clock. Each sample reads the actual main viewport after draw.
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const Saves = preload("res://scripts/save_manager.gd")
+const EvidencePaths = preload("res://tools/evidence_paths.gd")
 ## Loaded at run time: wild_enemy.gd needs the PixelArt autoload, absent while this script compiles.
 var Monster: GDScript
 const DIRECTIONS := ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
@@ -20,7 +21,7 @@ const SCENES := {
 	"11_w_r": ["r", true, [220, 310, 380, 470, 930, 1080, 1160, 1260]],
 }
 const CELL := Vector2i(320, 210)
-var out := ProjectSettings.globalize_path("res://tools/evidence/ninja_v78")
+var out := ""
 var player: CharacterBody2D
 var world: Node2D
 var camera: Camera2D
@@ -37,6 +38,8 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.substr(6)
+	if out == "":
+		out = EvidencePaths.new_run_dir("ninja_v78")
 	DirAccess.make_dir_recursive_absolute(out)
 	Monster = load("res://scripts/enemies/wild_enemy.gd")
 	var stamp := Time.get_ticks_usec()

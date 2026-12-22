@@ -9,3 +9,6 @@ Thumbs.db
 *.mp4
 *.mov
 *.avi
+
+# Screenshots and recordings live outside the repository (DEC-362)
+tools/evidence/

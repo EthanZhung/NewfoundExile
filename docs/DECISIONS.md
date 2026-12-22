@@ -203,7 +203,7 @@
 ### DEC-360｜AI 必讀範圍、證據位置與素材庫位置（TOOL-004）
 負責人 2026-12-22 核准：
 - 每輪不再全讀 `DEVLOG.md` 與 `docs/DECISIONS.md`，改用搜尋讀相關段落與最後幾筆；其他必讀文件不變。
-- 截圖與錄影證據存到 repo 外的 `D:/dev/NewfoundExile/evidence/<主題>/`，不 commit。`tools/evidence/` 內既有檔案不動。
+- 截圖與錄影證據存到 repo 外的 `D:/dev/NewfoundExile/evidence/<主題>/`，不 commit。`tools/evidence/` 內既有檔案不動。（已由 DEC-362 取代：既有檔案也搬出 repo。）
 - 素材庫位置改為 `D:/dev/遊戲素材`；原 `D:/Gemini/遊戲素材` 已不存在。歷史紀錄中的舊路徑保留不改。
 
 ## DEC-361｜2026-12-20｜APPROVED｜槍騎兵四招接上動作時間軸（MOTION-2）
@@ -217,3 +217,10 @@
 - R 槍連擊：單數輪用原刺擊格，雙數輪用 `body_clip_frames_alt`（刺姿 2，60 ms 刺出）；每刺左右交替前傾 5°、拉伸，每 3 刺一道殘影、每 2 刺小震，停止時收槍 squash。不做每刺小步前衝：施放中瞄準會換方向，而時間軸前衝方向固定在施放當下，避免往舊方向移動。
 - 走路鎖定與 MOTION-2 之前相同：Q、W、E 的 motion 設 `move: "free"`，`locks_movement()` 不因動作時間軸而延長——Q、E 從不鎖，W 只在集氣的 1000 ms 內鎖（原本就有的集氣鎖），命中後的前衝不鎖；普攻與自動戰鬥節奏因此也不變。R 的 `move: "lock"` 沒有身體軌道，不影響。
 - 不變：前搖 Q 120 ms、E 100 ms、R 每輪 60 ms；R 切換式與停止後 4 秒冷卻；傷害、冷卻、Q 手動射程、自動戰鬥距離、走路鎖定、中斷、存檔格式、其他職業、HUD；PR #39 引擎（`skill_motion.gd`）未修改。改變的只有畫面（姿勢格、傾斜、縮放、抬升、殘影、震動）與 Q、W 的身體位移。
+
+### DEC-362｜證據不進 repo，既有證據搬到 repo 外（CLEAN-002）
+負責人 2026-12-18 決定位置：
+- 截圖、錄影與隨附紀錄一律存在 repo 外的 `D:/dev/NewfoundExile/evidence/<主題>/`，證據不進 repo；`tools/evidence/` 已從 repo 移除並列入 `.gitignore`。取代 DEC-360「`tools/evidence/` 內既有檔案不動」。
+- 舊路徑對照：`tools/evidence/<路徑>` → `D:/dev/NewfoundExile/evidence/<路徑>`；只有 `lancer_skills_polish/` 因外部已有同名但內容不同的檔案，改放 `evidence/_from_repo/lancer_skills_polish/`。開發日誌（`docs/開發日誌/`）保留當時寫的舊路徑，依此對照查找。
+- 位置集中設定在 `tools/evidence_paths.json`（環境變數 `NEWFOUND_EVIDENCE_ROOT` 可覆寫），腳本經 `tools/evidence_paths.gd` 取得。預設輸出是 `<主題>/<日期_時間>/`，每次執行各自一個資料夾，不覆寫舊證據。
+- 測試要比對的基準不是證據，留在 repo：`tools/baselines/motion1_grip.json`（`verify_motion_grip.gd` 讀取）。README 用的 `docs/images/readme/` 也留在 repo。

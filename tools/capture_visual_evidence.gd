@@ -3,8 +3,9 @@ extends SceneTree
 const Registry = preload("res://scripts/world_registry.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
+const EvidencePaths = preload("res://tools/evidence_paths.gd")
 
-const OUT_DIR := "res://tools/evidence/v20261205"
+var _out := EvidencePaths.new_run_dir("v20261205")
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -20,9 +21,7 @@ func _snap(filename: String) -> void:
 	if img == null or img.is_empty():
 		printerr("[CAPTURE_FAIL] empty image for ", filename)
 		return
-	var abs_dir := ProjectSettings.globalize_path(OUT_DIR)
-	DirAccess.make_dir_recursive_absolute(abs_dir)
-	var out_path := abs_dir.path_join(filename)
+	var out_path := _out.path_join(filename)
 	var err := img.save_png(out_path)
 	if err != OK:
 		printerr("[CAPTURE_FAIL] save error ", err, " for ", out_path)

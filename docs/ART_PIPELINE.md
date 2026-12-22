@@ -323,7 +323,7 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 
     python tools/import_ninja_v78.py
 
-**A-046｜待美術校稿**：遊戲端已依刀尖、腳底對位，男女八向普攻、四向 Q／E／R 的新繪格仍需美術確認比例與服裝細節；分身的幽影輪廓目前由角色待機／走路圖以著色器即時產生，若要逐格手繪需另出素材。證據見 `tools/evidence/ninja_v78/`。
+**A-046｜待美術校稿**：遊戲端已依刀尖、腳底對位，男女八向普攻、四向 Q／E／R 的新繪格仍需美術確認比例與服裝細節；分身的幽影輪廓目前由角色待機／走路圖以著色器即時產生，若要逐格手繪需另出素材。證據見 `D:/dev/NewfoundExile/evidence/ninja_v78/`。
 
 ### WP-NIN-01｜男劍士普攻匯入
 執行 `python tools/import_warrior_actions_v2.py --male-combo-project "<劍士動作修正版_v2>/男/swordsman-godot-project"` 可單獨更新男劍士普攻。四張 attack 方向圖各取前 51 格，依序切成 12、10、29 幀。每格以固定腳底基準縮放，保留內嵌斬光，勿疊加 effect_slash 或 SK-WAR-BASIC。女劍士仍沿用獨立斬光。
