@@ -1296,3 +1296,13 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 未測：人工手感試玩、全套 run_all_checks、自動戰鬥長時間實戰、其他職業回歸（未改動）。
 - 2026-12-20 審查修正（PR #48）：①Q 貫穿線起點改為施放當下的位置，前衝不再把手動射程拉到 175 px 以上（正東 120／135 px 中、145／175 px 不中，與 base 相同）；②Q、W、E 的 motion 改 `move: "free"`，`locks_movement()` 時序回到 base（Q、E 不鎖，W 只鎖集氣 1000 ms），原紀錄「E 鎖到 280 ms」作廢；③verify_lancer_motion 新增 Q 射程、Q/E/W 走路鎖時序與中斷後無傷害斷言，41/41。DEC-361 同步更正。
 - 2026-12-22 合入 master（#49～#52）：衝突只在 DEVLOG、DECISIONS、PROGRESS_LOG、TASK_BOARD，兩邊條目都保留；DEC-355、LOG-062 已被 WP-013 使用，本任務改為 DEC-361、LOG-068。合併後重跑：verify_lancer_motion 41/41、verify_skill_motion 133/133、verify_lancer_skills_polish 93/93 與 60/60、headless 載入無腳本錯誤；verify_motion_grip 與全套 run_all_checks 未重跑。
+
+## 紀錄 LOG-069｜2026-12-22｜CLEAN-002｜REVIEW
+
+依 DEC-362 把 `tools/evidence/` 搬到 repo 外的 `D:/dev/NewfoundExile/evidence/`。未改遊戲程式、美術素材與存檔格式。
+
+- 搬移：234 個檔、107,810,492 bytes，保留子資料夾結構。逐檔比對 SHA-256，234 個全部相符後才 `git rm`；清單在 `evidence/_from_repo_manifest.sha256`。其中 13 個檔（`lancer_skills_polish/` 的 12 張截圖與 `sheet.png`）和外部同名檔內容不同，改放 `evidence/_from_repo/lancer_skills_polish/`，外部原檔未動。
+- 腳本：新增 `tools/evidence_paths.json`、`tools/evidence_paths.gd`；`capture_ninja_skills_polish.gd`、`capture_visual_evidence.gd`、`capture_monster_motion.gd` 的預設輸出改為 `<主題>/<日期_時間>/`。`capture_monster_motion.gd` 原本用 `res://../evidence`，在 worktree 中會寫錯位置，一併修正。其他截圖腳本的輸出位置由參數指定，預設不寫進 repo，未改。
+- 文件：`AGENTS.md`、`CLAUDE.md` 寫明證據不進 repo；既有紀錄（`DECISIONS.md`、`DEVLOG.md`、`PROGRESS_LOG.md`、`TASK_BOARD.md`、`ART_PIPELINE.md` 的舊條目與舊開發日誌）依「只新增不改」保留原文，其中的 `tools/evidence/<路徑>` 現在位於 `D:/dev/NewfoundExile/evidence/<路徑>`，`lancer_skills_polish/` 則在 `evidence/_from_repo/lancer_skills_polish/`；對照見 DEC-362。
+- 測試（Windows、Godot 4.7.2 headless）：新增 `verify_evidence_paths` 123/123；`verify_art_paths` 107 項有 1 項失敗，是 LOG-067 已記錄的 `make_motion_sheet.py` 寫死字型路徑，本輪未修。headless 載入無腳本錯誤。三支截圖腳本以 headless 執行，都在新位置建立資料夾，repo 內沒有產生證據檔；另以一次性腳本確認 PNG 可寫入預設位置。測試用資料夾已清除。
+- 未驗證：headless 沒有畫面可擷取，三支截圖腳本沒有實際拍出圖（`capture_ninja_skills_polish`、`capture_monster_motion` 因此結束碼為 1）；全套 `run_all_checks` 未跑。

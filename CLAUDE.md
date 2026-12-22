@@ -28,7 +28,7 @@ powershell -File tools/run_all_checks.ps1 -Suite unit
 - 新增 verify 腳本時要加進 `tools/run_all_checks.ps1` 的 `$unitScripts`。
 - 測試會讀寫 `user://` 存檔，務必隔離（腳本已處理 `APPDATA`；手動執行時自行注意）。`run_all_checks.ps1` 同一時間只讓一組測試執行，其他副本的執行會排隊。
 - 新的 git worktree（Orca／Claude Code 副本）先跑 `python tools/worktree_setup.py` 匯入貼圖；多副本協作規則見 `AGENTS.md` §7。日誌鏡像用 `python tools/sync_devlog_mirror.py` 同步。
-- `tools/capture_*.gd` 產生截圖證據，存到 repo 外的 `D:/dev/NewfoundExile/evidence/<主題>/`，不 commit（`DEC-360`；`capture_ninja_skills_polish.gd` 仍預設輸出到 `tools/evidence/`，跑完要自己搬走）；`tools/*.py` 是素材匯入/切圖工具（Pillow 等，需使用者本機素材庫；位置由 `tools/art_library.json` 或環境變數 `NEWFOUND_ART_ROOT` 決定，一律經 `tools/art_paths.py`／`art_paths.gd` 取得，不要寫死絕對路徑）；`tools/gen_hand_anchors.gd` 在更換角色圖後重產手部錨點。
+- `tools/capture_*.gd` 產生截圖證據，證據不進 repo，存到 repo 外的 `D:/dev/NewfoundExile/evidence/<主題>/`（`DEC-362`；位置由 `tools/evidence_paths.json` 或環境變數 `NEWFOUND_EVIDENCE_ROOT` 決定，腳本經 `tools/evidence_paths.gd` 取得，不要寫死路徑）；`tools/*.py` 是素材匯入/切圖工具（Pillow 等，需使用者本機素材庫；位置由 `tools/art_library.json` 或環境變數 `NEWFOUND_ART_ROOT` 決定，一律經 `tools/art_paths.py`／`art_paths.gd` 取得，不要寫死絕對路徑）；`tools/gen_hand_anchors.gd` 在更換角色圖後重產手部錨點。
 
 ## 架構重點
 - **Autoload**（`project.godot`）：`GameConfig`（`scripts/core/game_config.gd`）載入並驗證 `data/config/` 下各領域 JSON（combat/jobs/equipment/skills/world/loot/enemies），驗證失敗時以內建預設 fallback 並 `push_warning`，用 `get_section(domain)` 取值；`PixelArt`（貼圖／SpriteFrames 快取與程式繪製）；`ItemDB`（物品定義、職業武器、舊職業 ID 對映）。`MCPRuntimeProbe` 與 `addons/godot_mcp` 為編輯器 MCP 外掛。
