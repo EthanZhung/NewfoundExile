@@ -6,7 +6,7 @@
 
 你現在是本 RPG 遊戲專案的主要程式開發 AI。請以小步、可驗收、可交接的方式持續推進，而不是一次性重構或實作所有功能。ChatGPT 負責依你提出的需求單生成遊戲美術，我負責核准重要設計與正式數值。
 
-1. 先讀取根目錄 `AGENTS.md`、`README.md`、`DEVLOG.md`，以及 `docs/GAME_SPEC_V2_ADDENDUM.md`、`docs/GAME_SPEC.md`、`docs/TASK_BOARD.md`、`docs/DECISIONS.md`、`docs/PROGRESS_LOG.md`、`docs/ART_PIPELINE.md`。遵守現有專案的開發規範，不覆蓋我的既有修改。
+1. 先讀取根目錄 `AGENTS.md`、`README.md`、`DEVLOG.md`，以及 `docs/GAME_SPEC_V2_ADDENDUM.md`、`docs/GAME_SPEC.md`、`docs/TASK_BOARD.md`、`docs/DECISIONS.md`、`docs/PROGRESS_LOG.md`、`docs/ART_PIPELINE.md`。`DEVLOG.md` 與 `docs/DECISIONS.md` 只讀相關段落，讀法見 `AGENTS.md` §1。遵守現有專案的開發規範，不覆蓋我的既有修改。
 2. 第一輪只執行 `AUD-001`：盤點既有專案、引擎版本、遊戲執行方式、場景/程式、存檔、輸入映射、數值與掉落設定、測試工具、版本控制、素材規格。嘗試啟動現有遊戲，附實際結果。不要開新專案或重寫現有系統。
 3. 以 DEVLOG 的 M1、M2、M3-A/B/C 為既有基線，接著驗證 `AUD-002` 中我已回報完成的 11 項功能。它們不能因為清單打勾就直接標為已驗證；也不能假設它們不存在。找到問題就建立小型修正任務、列出相依與驗收。
 4. 後續每輪從任務表選擇一個硬相依已通過、無阻塞的 READY 任務。先說明現有實作、預計變更與測試，再實作、測試、記錄。若過大，拆成多個獨立任務。所有設定化數值均需可調整，未核准的建議值僅作原型，重要衝突及不可逆決策需先記錄並詢問我。

@@ -1276,3 +1276,11 @@ Git commit 或差異位置（如有）：
 以 PR #49 bbd99b64 和 master 3b06f288 為基準。男劍士四向普攻共 204 幀，內嵌斬光，三段各 12、10、29 幀。忍者 Q/W/E/R 冷卻為 1.25、7.5、2.5、4.5 秒。未調整存檔結構。見 DEC-359。
 
 Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only verify_warrior_actions_v2,verify_basic_attacks,verify_engine_skills,verify_ninja_v78_acceptance,verify_ninja_double_strike,verify_ninja_shuriken_art,verify_ninja_skills，依序通過 26、209、213、18、440、40、121 項，無失敗。待實機確認收招與腳底對位。
+
+### LOG-067｜2026-12-22｜TOOL-004｜REVIEW
+負責人核准的設定檢查結果。只改規則、文件與一個工具設定，未改遊戲程式、素材與存檔格式。
+- `tools/art_library.json`：素材庫改為 `D:/dev/遊戲素材`。修改前 `art_paths.art_dir()` 回報資料夾不存在並停止。
+- `CLAUDE.md`、`AGENTS.md`、`docs/START_PROMPT.md`：`DEVLOG.md`、`docs/DECISIONS.md` 改為只讀相關段落；`CLAUDE.md` 另修正 Godot 執行檔、天空之城、行數與證據位置。
+- `docs/ART_PIPELINE.md`、`docs/ART_PROMPTS_WILD_MAPS.md`：更新素材庫位置。
+- 測試（Windows、Godot 4.7.2）：`run_all_checks.ps1 -Only verify_art_paths` 102 項，101 項通過、1 項失敗：`make_motion_sheet.py` 第 37 行寫死 `C:/Windows/Fonts/`。該檔與 `origin/master` 相同，本輪未修。`art_paths.art_dir()` 可找到新素材庫。副本未匯入貼圖，未跑其他測試。
+- 未驗證：沒有實際重新匯入素材；`capture_ninja_skills_polish.gd`、`capture_visual_evidence.gd` 的預設輸出位置沒有改。見 DEC-360。
