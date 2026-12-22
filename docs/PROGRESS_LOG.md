@@ -1295,3 +1295,4 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 視窗實機截圖（男女各 8 張＋總表）在 D:/dev/NewfoundExile/evidence/lancer-motion/，以 tools/capture_lancer_motion.gd 產生。試玩：tools/play_lancer_motion.cmd（存檔 user://playtest_lancer_motion*.json）。
 - 未測：人工手感試玩、全套 run_all_checks、自動戰鬥長時間實戰、其他職業回歸（未改動）。
 - 2026-12-20 審查修正（PR #48）：①Q 貫穿線起點改為施放當下的位置，前衝不再把手動射程拉到 175 px 以上（正東 120／135 px 中、145／175 px 不中，與 base 相同）；②Q、W、E 的 motion 改 `move: "free"`，`locks_movement()` 時序回到 base（Q、E 不鎖，W 只鎖集氣 1000 ms），原紀錄「E 鎖到 280 ms」作廢；③verify_lancer_motion 新增 Q 射程、Q/E/W 走路鎖時序與中斷後無傷害斷言，41/41。DEC-361 同步更正。
+- 2026-12-22 合入 master（#49～#52）：衝突只在 DEVLOG、DECISIONS、PROGRESS_LOG、TASK_BOARD，兩邊條目都保留；DEC-355、LOG-062 已被 WP-013 使用，本任務改為 DEC-361、LOG-068。合併後重跑：verify_lancer_motion 41/41、verify_skill_motion 133/133、verify_lancer_skills_polish 93/93 與 60/60、headless 載入無腳本錯誤；verify_motion_grip 與全套 run_all_checks 未重跑。
