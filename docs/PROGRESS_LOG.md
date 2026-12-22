@@ -1343,3 +1343,7 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
   - 測試（Windows、Godot 4.7.2 headless）：`verify_forge_mid_cast` 353/353、`verify_enhancement` 62/62、`verify_input_bindings` 58/58、`verify_save_v3` 52/52、`verify_evidence_paths` 122/122；headless 載入無腳本錯誤。
   - 截圖：`D:/dev/NewfoundExile/evidence/forge_panel/20261222_145916/`。
   - 未驗證：全套 `run_all_checks` 未重跑；人工試玩；劍士與槍騎兵以外的職業在施放中強化。
+
+## 紀錄 LOG-074｜2026-12-22｜SKY-GARDEN-SPEC（REVIEW）
+
+補入[皇家花園正式規格](SKY_ROYAL_GARDEN.md)與晨曦、暮光參考圖，記錄 DEC-367、A-047。文件審查核對連結及圖檔來源。後續依專章驗證橋口格網、池邊互動、長椅與特效，不變更現行存檔或功能。
