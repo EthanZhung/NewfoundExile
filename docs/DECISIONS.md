@@ -226,3 +226,9 @@
 - 舊路徑對照：`tools/evidence/<路徑>` → `D:/dev/NewfoundExile/evidence/<路徑>`；只有 `lancer_skills_polish/` 因外部已有同名但內容不同的檔案，改放 `evidence/_from_repo/lancer_skills_polish/`。本條之前的紀錄（`DECISIONS.md`、`PROGRESS_LOG.md`、`DEVLOG.md`、`TASK_BOARD.md`、`ART_PIPELINE.md` 的舊條目與 `docs/開發日誌/`）保留當時寫的舊路徑，依此對照查找。
 - 位置集中設定在 `tools/evidence_paths.json`（環境變數 `NEWFOUND_EVIDENCE_ROOT` 可覆寫），腳本經 `tools/evidence_paths.gd` 取得。預設輸出是 `<主題>/<日期_時間>/`，每次執行各自一個資料夾，不覆寫舊證據。
 - 測試要比對的基準不是證據，留在 repo：`tools/baselines/motion1_grip.json`（`verify_motion_grip.gd` 讀取）。README 用的 `docs/images/readme/` 也留在 repo。
+
+### DEC-363｜精簡第一批：只刪在最新主線確認沒有引用的項目（CLEAN-001）
+負責人 2026-12-22 決定「繼續，先跟上主線再刪」，範圍是精簡方案的 A、B、C 三節：
+- 刪除巢狀的 `assets/characters/{swordsman,scout,wind_mage}/unarmed/`、三張 `weapon_icon.png`、`assets/icons/class_sword.png`、8 個沒有呼叫者的函式、6 支已退役的一次性工具。
+- 保留 `swordsman`、`scout`、`wind_mage` 本層與平行的 `*_unarmed` 資料夾：天空之城等地的機器人 Lv.10 後仍用這些圖。`novice` 舊圖也保留。
+- `assets/characters/tool_swing_poses.json` 原由已刪除的 `generate_unarmed_attacks.gd` 產生，今後是手動維護的靜態資料，遊戲仍會讀取。
