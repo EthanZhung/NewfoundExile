@@ -5,7 +5,7 @@
 
 每輪開始依序閱讀：
 1. 本檔及專案原有開發規範。
-2. `README.md`、`DEVLOG.md`、`docs/GAME_SPEC_FINAL.md`（最終權威規格，優先於舊版 `docs/GAME_SPEC.md` 與 `docs/GAME_SPEC_V2_ADDENDUM.md`）、`docs/TASK_BOARD.md`、`docs/DECISIONS.md`。
+2. `README.md`、`docs/GAME_SPEC_FINAL.md`（最終權威規格，優先於舊版 `docs/GAME_SPEC.md` 與 `docs/GAME_SPEC_V2_ADDENDUM.md`）、`docs/TASK_BOARD.md`。`DEVLOG.md` 與 `docs/DECISIONS.md` 不必全讀：用任務 ID、系統名稱或 `DEC-xxx` 搜尋，讀相關段落與最後幾筆（`DEC-360`）。
 3. `docs/START_PROMPT.md`、`docs/PROGRESS_LOG.md` 最後一筆與未完成項目；涉及圖像時讀 `docs/ART_PIPELINE.md`。
 4. 現有程式、場景、資料、測試、輸入映射和版本控制狀態。
 

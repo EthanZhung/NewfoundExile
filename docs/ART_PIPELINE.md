@@ -183,7 +183,7 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 
 素材庫位置只在一處設定，依序採用：
 1. 環境變數 `NEWFOUND_ART_ROOT`（換電腦或臨時改位置時使用）
-2. `tools/art_library.json` 的 `default_root`（目前為 `D:/Gemini/遊戲素材`）
+2. `tools/art_library.json` 的 `default_root`（目前為 `D:/dev/遊戲素材`；較早紀錄中的 `D:/Gemini/遊戲素材` 是搬移前的位置）
 
 | 腳本 | 讀取的子資料夾 | 狀態 |
 |---|---|---|
