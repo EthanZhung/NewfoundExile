@@ -748,9 +748,6 @@ func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames) -> void:
 		for i in range(extra.get_frame_count(anim)):
 			out.add_frame(anim, extra.get_frame_texture(anim, i), extra.get_frame_duration(anim, i))
 
-func get_novice_sprite_frames(gender: String = "male") -> SpriteFrames:
-	return get_character_sprite_frames("novice", gender, false)
-
 func _ensure_swing_poses_loaded() -> void:
 	if _swing_poses_loaded:
 		return
@@ -767,11 +764,6 @@ func _ensure_swing_poses_loaded() -> void:
 	var parsed: Variant = JSON.parse_string(txt)
 	if parsed is Dictionary:
 		_swing_poses = parsed
-
-func reload_tool_swing_poses() -> void:
-	_swing_poses_loaded = false
-	_swing_poses.clear()
-	_ensure_swing_poses_loaded()
 
 func _ensure_weapon_grips_loaded() -> void:
 	if _weapon_grips_loaded:

@@ -1067,37 +1067,7 @@ func _generate_class_weapon_icons() -> void:
 	var outline := Color("#1e1619")
 	var icons: Array[Image] = []
 
-	# 1. class_sword.png (劍士長劍 — straight silver blade, gold crossguard & pommel)
-	var sw := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
-	sw.fill(Color(0, 0, 0, 0))
-	for i in range(15):
-		var bx := 11 + i
-		var by := 20 - i
-		_icon_px(sw, bx - 1, by - 1, Color("#f1f5f9"))
-		_icon_px(sw, bx, by - 1, Color("#e2e8f0"))
-		_icon_px(sw, bx - 1, by, Color("#cbd5e1"))
-		_icon_px(sw, bx, by, Color("#94a3b8"))
-		_icon_px(sw, bx + 1, by, Color("#64748b"))
-	# Tip
-	_icon_px(sw, 26, 5, Color("#ffffff"))
-	_icon_px(sw, 26, 4, Color("#e2e8f0"))
-	_icon_px(sw, 27, 4, Color("#f8fafc"))
-	# Gold crossguard
-	for k in range(-4, 5):
-		_icon_px(sw, 11 + k, 20 + k, Color("#facc15"))
-		_icon_px(sw, 10 + k, 21 + k, Color("#ca8a04"))
-	# Leather grip
-	for g in range(1, 5):
-		_icon_px(sw, 10 - g, 21 + g, Color("#6b4226"))
-		_icon_px(sw, 11 - g, 21 + g, Color("#4a2c18"))
-	# Gold pommel
-	_icon_rect(sw, 4, 25, 3, 3, Color("#eab308"))
-	_icon_px(sw, 5, 25, Color("#fef08a"))
-	_icon_outline(sw, outline)
-	sw.save_png(out_dir + "/class_sword.png")
-	icons.append(sw)
-
-	# 2. class_daggers.png (斥候雙刀 — crossed twin silver daggers with gold guards & brown leather grips)
+	# 1. class_daggers.png (斥候雙刀 — crossed twin silver daggers with gold guards & brown leather grips)
 	var dg := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
 	dg.fill(Color(0, 0, 0, 0))
 	# Back dagger (top-left to bottom-right)
@@ -1132,7 +1102,7 @@ func _generate_class_weapon_icons() -> void:
 	dg.save_png(out_dir + "/class_daggers.png")
 	icons.append(dg)
 
-	# 3. class_staff.png (風晶法杖 — dark wood staff with gold cradle & glowing cyan wind crystal)
+	# 2. class_staff.png (風晶法杖 — dark wood staff with gold cradle & glowing cyan wind crystal)
 	var st := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
 	st.fill(Color(0, 0, 0, 0))
 	# Dark wood shaft diagonal bottom-left -> top-right
@@ -1170,7 +1140,7 @@ func _generate_class_weapon_icons() -> void:
 	st.save_png(out_dir + "/class_staff.png")
 	icons.append(st)
 
-	# 4. class_unarmed.png (空手 — crisp warm adventurer bare fist with dark cloth wrist wrap)
+	# 3. class_unarmed.png (空手 — crisp warm adventurer bare fist with dark cloth wrist wrap)
 	var ua := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
 	ua.fill(Color(0, 0, 0, 0))
 	# Wrist wrap (matching Novice's dark cloth wrist wrap + russet trim)
@@ -1196,14 +1166,14 @@ func _generate_class_weapon_icons() -> void:
 	ua.save_png(out_dir + "/class_unarmed.png")
 	icons.append(ua)
 
-	# Contact sheet of all 4 icons scaled 3x on dark hotbar slot tiles
-	var prev := _make_checker(4 * 120, 120, "dark")
+	# Contact sheet of all 3 icons scaled 3x on dark hotbar slot tiles
+	var prev := _make_checker(3 * 120, 120, "dark")
 	for i in range(icons.size()):
 		var im: Image = icons[i].duplicate() as Image
 		im.resize(96, 96, Image.INTERPOLATE_NEAREST)
 		prev.blend_rect(im, Rect2i(0, 0, 96, 96), Vector2i(i * 120 + 12, 12))
 	prev.save_png(ArtPaths.preview_dir() + "/preview_class_icons.png")
-	print("Generated 4 crisp 32x32 class weapon icons in assets/icons/")
+	print("Generated 3 crisp 32x32 class weapon icons in assets/icons/")
 
 # ---------------------------------------------------------------------------
 # 5. Dungeon Assets (Tiles + Props)
