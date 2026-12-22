@@ -2799,6 +2799,8 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 		_play_anim("die_" + _facing, 1.0, true)
 
 func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(source_enemy, self):
+		return
 	if _is_dead or _invuln_timer > 0.0:
 		return
 	if has_skill_invincibility():
@@ -2808,6 +2810,8 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> 
 	_apply_hp_loss(mitigated, knockback, source_enemy)
 
 func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: Vector2, source_enemy: Node = null, rng_rolls: Dictionary = {}) -> Dictionary:
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(source_enemy, self):
+		return {"hit": false, "ignored": true}
 	if _is_dead or _invuln_timer > 0.0:
 		return {"hit": false, "ignored": true}
 	var defender_stats := get_combat_stats()
@@ -2851,6 +2855,8 @@ func resolve_attack_against(enemy: Node, skill_mult: float = 1.0, extra_spec: Di
 
 func apply_attack_result(enemy: Node, res: Dictionary, knockback: Vector2) -> void:
 	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+		return
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(self, enemy):
 		return
 	if not bool(res.get("hit", false)):
 		HitFeedback.show_text(enemy, world_ref, "MISS", Color("#94a3b8"))

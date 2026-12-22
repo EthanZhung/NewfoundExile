@@ -332,6 +332,8 @@ func is_engaged_with_player_side() -> bool:
 	return _damaged_by_player_side or (is_instance_valid(_target) and _is_player_side(_target))
 
 func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacker: Node = null) -> void:
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(attacker, self):
+		return
 	if _is_dead or hp <= 0 or is_queued_for_deletion() or amount <= 0:
 		return
 	if is_instance_valid(attacker):

@@ -297,17 +297,18 @@ func _check_navigation() -> void:
 	player.gain_exp(1800)
 	game.invite_all_eligible()
 	var follower: CharacterBody2D = game.get_party_bots()[0]
-	var start: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(5, 0))
-	var finish: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(13, 0))
+	var start: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(5, 5))
+	var finish: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(14, 14))
 	var path: PackedVector2Array = world.find_bot_path(start, finish)
-	_check(path.has(world.tile_to_world(world.CORE_TILE + Vector2i(8, 0))), "Path uses floorless one-tile bridge")
+	_check(path.has(world.tile_to_world(world.CORE_TILE + Vector2i(8, 8))), "Path uses the southeast bridge")
 	follower.global_position = start
-	player.global_position = finish
 	for member in game.get_party_bots():
 		member.set_physics_process(member == follower)
-	await _frames(170)
-	_check(follower.global_position.x > world.tile_to_world(world.CORE_TILE + Vector2i(10, 0)).x,
-		"Follower physically crosses the bridge within the snap-back range")
+	for step in range(1, 4):
+		player.global_position = start.lerp(finish, step / 3.0)
+		await _frames(90)
+	_check(world.world_to_tile(follower.global_position).x >= world.CORE_TILE.x + 12,
+		"Follower physically crosses the diagonal bridge within the snap-back range")
 	follower.global_position = finish + Vector2(500, 0)
 	await _frames(3)
 	_check(follower.global_position.distance_to(finish) <= 64.0, "Distant follower safely rejoins")

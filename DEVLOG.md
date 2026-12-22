@@ -637,3 +637,11 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - **實作重點**：掉率與費用全讀設定檔；交易先檢查後一次提交，重送與連點只算一次；倍率分段閉式計算（極大等級安全）；面板顯示目前／下一級屬性、需求與持有量、不足原因。
 - **驗證**：`verify_enhancement.gd` 62/62；詳見 PROGRESS_LOG LOG-071，規則見 DEC-364。
 - **2026-12-22 收尾**：合入最新 master；三條強化規則經負責人核准；新增 `tools/verify_forge_mid_cast.gd`（施放中按 `O` 強化，353/353）與試玩 `tools/play_forge.cmd`；截圖改存 repo 外。
+
+## 2026-12-22｜SKY-DUAL-03｜天空之城雙城地圖（待確認）
+
+- 沿用第一城存檔識別，建置四座練功浮島與第二城四座大型 Boss 扇區。廣場各 208 格可走，四區各 416／624 格。兩城合計 8 座斜橋，兩端各保留 8 × 6 格淨空。同步調整小地圖、碰撞、安全判定、投射物及機器人路徑。
+- 日間及夕照背景搭配懸空花園、地標、瀑布與地紋。實機截圖在 `D:/dev/NewfoundExile/evidence/sky_dual_03/20261222_155231/`。透過 `$env:SKY_DUAL_CAPTURE="1"` 及 `./tools/run_all_checks.ps1 -Only verify_sky_dual` 重現。
+- Godot 4.7.2 隔離存檔測試 12 組通過 11 組。雙城含截圖 8490/8490、無畫面 8486/8486。另通過 bots、base_regression、safe_zones、camera_portal_scale、asset_integration、ux_and_six_jobs、save_v3、wild_monsters、enhancement、skill_motion。
+- verify_combat_math 86/87，唯一失敗為一萬次 resolve_hit 的中位時間 176.086 ms，單跑 106.018 ms，再測 164.797 ms，門檻 50 ms。未修改公式或門檻，未跑全套。
+- 待負責人目視及試玩確認。僅由驗證場景切入第二城，風晶、復活標記目前只保留位置。未啟用雙城怪物、Boss、解鎖、跨城傳送及重登規則。

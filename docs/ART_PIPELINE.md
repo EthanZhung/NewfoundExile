@@ -327,3 +327,7 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 
 ### WP-NIN-01｜男劍士普攻匯入
 執行 `python tools/import_warrior_actions_v2.py --male-combo-project "<劍士動作修正版_v2>/男/swordsman-godot-project"` 可單獨更新男劍士普攻。四張 attack 方向圖各取前 51 格，依序切成 12、10、29 幀。每格以固定腳底基準縮放，保留內嵌斬光，勿疊加 effect_slash 或 SK-WAR-BASIC。女劍士仍沿用獨立斬光。
+
+### 2026-12-22｜天空之城雙城地圖素材
+
+參照核准構圖生成日間及夕照雲海、地標與花園圖集，來源與提示詞保存在 `D:/dev/遊戲素材/素材盤點/2026-12-22_天空之城雙城審查/階段3_造景`。遊戲使用 `assets/sky_city/dual/`，保留原地磚、燈具及風晶。外緣造景與可行走格網分離。已擷取兩城全景與廣場近景，待負責人確認。

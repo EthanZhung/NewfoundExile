@@ -1,0 +1,53 @@
+extends RefCounted
+
+# All coordinates are relative to CORE_TILE. Quadrant order is NW, NE, SW, SE.
+const QUADRANTS: Array[Vector2i] = [
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1),
+]
+const PLAZA := 0
+const FIRST_BRIDGE := 1
+const FIRST_ARENA := 5
+const PLAZA_RADIUS := 10
+const RING_RADIUS := 34
+const ISLAND_OFFSET := 20
+const SECTOR_OFFSET := 17
+const ISLAND_HALF_SIZE := 11
+const ISLAND_BEVEL_LIMIT := 15
+const SECTOR_START := 21
+# A staircase edge consumes half a cell on either side. The remaining strip
+# spans 12 / sqrt(2) tiles perpendicular to travel, clearing the 8-tile minimum.
+const BRIDGE_HALF_SPAN := 6
+
+static func center(second: bool, index: int) -> Vector2i:
+	return QUADRANTS[index] * (SECTOR_OFFSET if second else ISLAND_OFFSET)
+
+static func build(second: bool) -> Dictionary:
+	var cells := {}
+	for y in range(-PLAZA_RADIUS, PLAZA_RADIUS + 1):
+		var span := PLAZA_RADIUS - absi(y)
+		for x in range(-span, span + 1):
+			cells[Vector2i(x, y)] = PLAZA
+
+	# Each bevelled field has 417 cells before its chest. Each sector has
+	# 624 cells, with open sky between adjacent sectors along the axes.
+	var entrance := SECTOR_START if second else 2 * ISLAND_OFFSET - ISLAND_BEVEL_LIMIT
+	for y in range(1, RING_RADIUS + 1):
+		for x in range(1, RING_RADIUS + 1):
+			if x + y <= PLAZA_RADIUS:
+				continue
+			var offset := Vector2i(x, y)
+			var region := FIRST_ARENA
+			if x + y < entrance:
+				if absi(x - y) > BRIDGE_HALF_SPAN:
+					continue
+				region = FIRST_BRIDGE
+			elif second:
+				if mini(x, y) < 3 or offset.length_squared() > RING_RADIUS * RING_RADIUS:
+					continue
+			else:
+				var delta := (offset - Vector2i.ONE * ISLAND_OFFSET).abs()
+				if maxi(delta.x, delta.y) > ISLAND_HALF_SIZE or delta.x + delta.y > ISLAND_BEVEL_LIMIT:
+					continue
+			for index in range(QUADRANTS.size()):
+				cells[offset * QUADRANTS[index]] = region + index
+	return cells

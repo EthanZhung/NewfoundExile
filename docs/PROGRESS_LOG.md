@@ -1343,3 +1343,11 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
   - 測試（Windows、Godot 4.7.2 headless）：`verify_forge_mid_cast` 353/353、`verify_enhancement` 62/62、`verify_input_bindings` 58/58、`verify_save_v3` 52/52、`verify_evidence_paths` 122/122；headless 載入無腳本錯誤。
   - 截圖：`D:/dev/NewfoundExile/evidence/forge_panel/20261222_145916/`。
   - 未驗證：全套 `run_all_checks` 未重跑；人工試玩；劍士與槍騎兵以外的職業在施放中強化。
+
+### LOG-072｜2026-12-22｜SKY-DUAL-03 雙城場地與安全橋（DEC-365）
+
+- 沿用第一城存檔識別，建置四座練功浮島與第二城四座大型 Boss 扇區。廣場各 208 格可走，四區各 416／624 格。兩城合計 8 座斜橋，兩端各保留 8 × 6 格淨空。同步調整小地圖、碰撞、安全判定、投射物及機器人路徑。
+- 日間及夕照背景搭配懸空花園、地標、瀑布與地紋。實機截圖在 `D:/dev/NewfoundExile/evidence/sky_dual_03/20261222_155231/`。透過 `$env:SKY_DUAL_CAPTURE="1"` 及 `./tools/run_all_checks.ps1 -Only verify_sky_dual` 重現。
+- Godot 4.7.2 隔離存檔測試 12 組通過 11 組。雙城含截圖 8490/8490、無畫面 8486/8486。另通過 bots、base_regression、safe_zones、camera_portal_scale、asset_integration、ux_and_six_jobs、save_v3、wild_monsters、enhancement、skill_motion。
+- verify_combat_math 86/87，唯一失敗為一萬次 resolve_hit 的中位時間 176.086 ms，單跑 106.018 ms，再測 164.797 ms，門檻 50 ms。未修改公式或門檻，未跑全套。
+- 待負責人目視及試玩確認。僅由驗證場景切入第二城，風晶、復活標記目前只保留位置。未啟用雙城怪物、Boss、解鎖、跨城傳送及重登規則。

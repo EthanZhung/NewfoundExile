@@ -37,6 +37,7 @@ const FADE_HOLD_SECONDS := 0.25
 const FADE_OUT_SECONDS := 0.40
 const LOCAL_MAP_CENTER := Vector2i(60, 60)
 const LOCAL_MAP_ZOOM := 2.5
+const SKY_MAP_ZOOM := 1.65
 const ADVENTURER_COUNT := 5
 const PARTY_REFRESH_INTERVAL := 0.2
 const PARTY_MARKER := Color("#4ade80")
@@ -622,6 +623,8 @@ func on_scene_changed(scene_id: String) -> void:
 	_update_scene_switch_texts(scene_id)
 	if _map_title_lbl:
 		_map_title_lbl.text = "%s地圖 (2.5×)" % display_name if meta.get("minimap_zoomed", false) else "%s探索地圖 (121×121)" % display_name
+		if scene_id in [Registry.SCENE_SKY_CITY, Registry.SCENE_SKY_RING]:
+			_map_title_lbl.text = "%s地圖 (%.2f×)" % [display_name, SKY_MAP_ZOOM]
 		_map_title_lbl.add_theme_color_override("font_color", accent)
 	if _map_panel:
 		_map_panel.set_anchors_preset(Control.PRESET_TOP_LEFT if is_safe_map else Control.PRESET_TOP_RIGHT)
@@ -882,7 +885,7 @@ func _process(delta: float) -> void:
 		if _party_refresh_remaining <= 0.0:
 			_party_refresh_remaining = PARTY_REFRESH_INTERVAL
 			_refresh_party()
-			_update_bot_minimap(world_ref.current_scene == "sky_city")
+			_update_bot_minimap(world_ref.current_scene in [Registry.SCENE_SKY_CITY, Registry.SCENE_SKY_RING])
 	if _minimap_dirty:
 		_update_minimap()
 		_minimap_dirty = false
@@ -1941,7 +1944,7 @@ func _populate_travel_panel(mode: String) -> void:
 		_travel_subtitle.text = "透過傳送陣前往天空之城、地下城、星環城或各職業庇護村莊。"
 		_add_hub_travel_card()
 		if current_scene != Registry.SCENE_SKY_CITY:
-			_add_travel_card(Registry.SCENE_SKY_CITY, "天空之城", "高空浮空聖殿", "漫步雲海浮空島嶼，挑戰天空史萊姆王。", Color("#7dd3fc"))
+			_add_travel_card(Registry.SCENE_SKY_CITY, "天空之城 1", "高空浮空聖殿", "沿四座風晶橋探索雲海上方的浮島。", Color("#7dd3fc"))
 		if current_scene != Registry.SCENE_DUNGEON:
 			_add_travel_card(Registry.SCENE_DUNGEON, "地下城", "深層迷宮與聖殿", "探索古老水道與深淵迷宮，挑戰深淵史萊姆王。", Color("#5eead4"))
 		_add_travel_card(Registry.SCENE_TUTORIAL, "星環原野", "初始區域・星環引導者", "返回星環原野。", Color("#8ab9fa"))
@@ -2178,7 +2181,7 @@ func _refresh_all() -> void:
 
 	if is_instance_valid(world_ref):
 		var scene_id: String = world_ref.current_scene
-		var is_sky := scene_id == Registry.SCENE_SKY_CITY
+		var is_sky := scene_id in [Registry.SCENE_SKY_CITY, Registry.SCENE_SKY_RING]
 		var village := Registry.village(scene_id)
 		if scene_id == Registry.SCENE_TUTORIAL:
 			_goal_lbl.text = "與星環引導者對話，選擇前往的村莊。"
@@ -2300,7 +2303,7 @@ func _update_minimap() -> void:
 		return
 	var scene_id: String = world_ref.current_scene
 	var meta := Registry.scene(scene_id)
-	if scene_id == Registry.SCENE_SKY_CITY:
+	if scene_id in [Registry.SCENE_SKY_CITY, Registry.SCENE_SKY_RING]:
 		_update_sky_minimap()
 	elif meta.get("minimap_zoomed", false):
 		_update_onboarding_minimap(meta.accent)
@@ -2387,54 +2390,22 @@ func _update_dungeon_minimap() -> void:
 	_update_bot_minimap(false)
 
 func _update_sky_minimap() -> void:
-	# 2x zoomed view centered on Sky City archipelago (CORE_TILE +- 24 tiles fills 121x121 crisply!)
 	var cc: Vector2i = world_ref.CORE_TILE
-	for py in range(121):
-		for px in range(121):
-			var dx := floori(float(px - 60) / 2.5)
-			var dy := floori(float(py - 60) / 2.5)
-			var cell := cc + Vector2i(dx, dy)
-			if not world_ref.is_explored(cell):
-				_minimap_img.set_pixel(px, py, Color("#56a3e2"))
-				continue
-			var wt: int = world_ref.get_wall_type(cell)
-			if wt == world_ref.TileIdx.SKY_WALL_RAIL or wt == world_ref.TileIdx.SKY_WALL_STONE:
-				_minimap_img.set_pixel(px, py, Color("#94a3b8"))
-			elif wt == world_ref.TileIdx.WALL_COPPER:
-				_minimap_img.set_pixel(px, py, Color("#e87c3e"))
-			elif wt == world_ref.TileIdx.WALL_IRON:
-				_minimap_img.set_pixel(px, py, Color("#3b82f6"))
-			elif wt != -1:
-				_minimap_img.set_pixel(px, py, Color("#78716c"))
-			elif world_ref.sky_bridge_cells.has(cell):
-				_minimap_img.set_pixel(px, py, Color("#e2e8f0"))
-			elif world_ref.sky_walkable_cells.has(cell):
-				var ft: int = world_ref.get_floor_type(cell)
-				if ft == world_ref.TileIdx.SKY_FLOOR_WIND:
-					_minimap_img.set_pixel(px, py, Color("#5eead4"))
-				elif ft == world_ref.TileIdx.SKY_FLOOR_FLOWER:
-					_minimap_img.set_pixel(px, py, Color("#86efac"))
-				elif ft == world_ref.TileIdx.SKY_FLOOR_GOLD:
-					_minimap_img.set_pixel(px, py, Color("#facc15"))
-				else:
-					_minimap_img.set_pixel(px, py, Color("#f8fafc"))
-			else:
-				_minimap_img.set_pixel(px, py, Color("#7cc4fa"))
-
-	# Mark Wind-Crystal Monument (teal), Dungeon Portal (purple), & Player (vivid coral-red with white center)
-	_stamp_minimap_dot(60, 60, Color("#06b6d4"), 2)
-	if "portal_cells" in world_ref:
-		for pcell: Vector2i in world_ref.portal_cells.keys():
-			var mx := clampi(60 + int(round((pcell.x - cc.x) * 2.5)), 2, 118)
-			var my := clampi(60 + int(round((pcell.y - cc.y) * 2.5)), 2, 118)
-			_stamp_minimap_dot(mx, my, Color("#a855f7"), 2)
-
+	_minimap_img.fill(Color("#387398") if world_ref.current_scene == Registry.SCENE_SKY_CITY else Color("#805377"))
+	for cell: Vector2i in world_ref.sky_regions:
+		var pixel := cc + Vector2i((Vector2(cell - cc) * SKY_MAP_ZOOM).round())
+		var tint := Color("#84e2d2") if world_ref.is_safe_cell(cell) else Color("#ffe9bd")
+		_minimap_img.fill_rect(Rect2i(pixel, Vector2i(2, 2)), tint)
 	_mark_points_of_interest()
+	for cell: Vector2i in world_ref.portal_cells:
+		var portal := cc + Vector2i((Vector2(cell - cc) * SKY_MAP_ZOOM).round())
+		_stamp_minimap_dot(portal.x, portal.y, Color("#9752da"), 2)
+	_stamp_minimap_dot(cc.x, cc.y, Color("#078d9b"), 2)
 	var pc: Vector2i = world_ref.world_to_tile(player_ref.global_position)
-	var pmx := clampi(60 + int(round((pc.x - cc.x) * 2.5)), 2, 118)
-	var pmy := clampi(60 + int(round((pc.y - cc.y) * 2.5)), 2, 118)
-	_stamp_minimap_dot(pmx, pmy, Color("#ef4444"), 2)
-	_minimap_img.set_pixel(pmx, pmy, Color("#ffffff"))
+	var pos := cc + Vector2i((Vector2(pc - cc) * SKY_MAP_ZOOM).round())
+	_stamp_minimap_dot(pos.x, pos.y, Color("#dc3236"), 2)
+	if Rect2i(Vector2i.ZERO, _minimap_img.get_size()).has_point(pos):
+		_minimap_img.set_pixelv(pos, Color.WHITE)
 	_update_bot_minimap(true)
 
 func _stamp_minimap_dot(cx: int, cy: int, col: Color, radius: int) -> void:
@@ -2499,8 +2470,8 @@ func _mark_points_of_interest() -> void:
 		if not portal_or_travel and not shop and (kind != "chest" or prop.get("opened", false)):
 			continue
 		var pixel := cell
-		if world_ref.current_scene == "sky_city":
-			var offset := Vector2(cell - Vector2i(world_ref.CORE_TILE)) * 2.5
+		if world_ref.current_scene in [Registry.SCENE_SKY_CITY, Registry.SCENE_SKY_RING]:
+			var offset := Vector2(cell - Vector2i(world_ref.CORE_TILE)) * SKY_MAP_ZOOM
 			pixel = Vector2i(60, 60) + Vector2i(offset.round())
 		var dot_col := Color("#67e8f9") if portal_or_travel else (Color("#34d399") if shop else Color("#f4c45e"))
 		_stamp_minimap_dot(pixel.x, pixel.y, dot_col, 1)
@@ -2777,17 +2748,17 @@ func _toggle_adventurer_membership(action: Button, remove_only: bool = false) ->
 	else:
 		_party_manager.invite_bot(bot_id)
 	_refresh_party()
-	_update_bot_minimap(world_ref.current_scene == "sky_city")
+	_update_bot_minimap(world_ref.current_scene in [Registry.SCENE_SKY_CITY, Registry.SCENE_SKY_RING])
 
 func _invite_all_adventurers() -> void:
 	_party_manager.invite_all_eligible()
 	_refresh_party()
-	_update_bot_minimap(world_ref.current_scene == "sky_city")
+	_update_bot_minimap(world_ref.current_scene in [Registry.SCENE_SKY_CITY, Registry.SCENE_SKY_RING])
 
 func _disband_adventurers() -> void:
 	_party_manager.disband_party()
 	_refresh_party()
-	_update_bot_minimap(world_ref.current_scene == "sky_city")
+	_update_bot_minimap(world_ref.current_scene in [Registry.SCENE_SKY_CITY, Registry.SCENE_SKY_RING])
 
 func _block_party_click(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not _shade.visible:
@@ -2805,7 +2776,7 @@ func _update_bot_minimap(is_sky: bool) -> void:
 		var cell: Vector2i = world_ref.world_to_tile(bot.global_position)
 		var pixel := Vector2(cell)
 		if is_sky:
-			var offset := Vector2(cell - Vector2i(world_ref.CORE_TILE)) * 2.5
+			var offset := Vector2(cell - Vector2i(world_ref.CORE_TILE)) * SKY_MAP_ZOOM
 			pixel = Vector2(60, 60) + offset.round()
 		if not Rect2(Vector2.ZERO, grid_size).has_point(pixel):
 			dot.hide()
@@ -2826,7 +2797,7 @@ func _update_boss_minimap(is_sky: bool, grid_size: Vector2) -> void:
 	var cell: Vector2i = world_ref.world_to_tile(active_boss.global_position)
 	var pixel := Vector2(cell)
 	if is_sky:
-		var offset := Vector2(cell - Vector2i(world_ref.CORE_TILE)) * 2.5
+		var offset := Vector2(cell - Vector2i(world_ref.CORE_TILE)) * SKY_MAP_ZOOM
 		pixel = Vector2(60, 60) + offset.round()
 	if not Rect2(Vector2.ZERO, grid_size).has_point(pixel):
 		_boss_minimap_dot.hide()

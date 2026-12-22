@@ -70,6 +70,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var step := speed * delta
 	var next_position := global_position + direction * step
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_combat") and not world_ref.allows_sky_combat(global_position, next_position):
+		_burst_and_free()
+		return
 	if not _enable_light:
 		var query := PhysicsRayQueryParameters2D.create(global_position, next_position, 1 | 16)
 		if not get_world_2d().direct_space_state.intersect_ray(query).is_empty():

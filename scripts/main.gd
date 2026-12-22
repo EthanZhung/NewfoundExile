@@ -505,7 +505,13 @@ func _apply_scene_environment(scene_id: String, is_initial: bool, from_scene: St
 
 	if is_instance_valid(_sky_gradient_rect):
 		if not _scene_backgrounds.has(scene_id):
-			_scene_backgrounds[scene_id] = _make_vertical_gradient(meta.sky_gradient, meta.sky_gradient_offsets)
+			match scene_id:
+				Registry.SCENE_SKY_CITY:
+					_scene_backgrounds[scene_id] = load("res://assets/sky_city/dual/day.png")
+				Registry.SCENE_SKY_RING:
+					_scene_backgrounds[scene_id] = load("res://assets/sky_city/dual/dusk.png")
+				_:
+					_scene_backgrounds[scene_id] = _make_vertical_gradient(meta.sky_gradient, meta.sky_gradient_offsets)
 		_sky_gradient_rect.texture = _scene_backgrounds[scene_id]
 
 	if is_instance_valid(player):
