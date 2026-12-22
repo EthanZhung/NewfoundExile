@@ -97,7 +97,7 @@ Git commit 或差異位置（如有）：
   5. 已匯入之 3 張 V2 道具圖示（`item_enhancement_stone`、`item_appraisal_magnifier`、`item_dungeon_atlas`）於 `PixelArt` 完成鍵值註冊（保留 V2 強化／鑑定／輿圖系統待後續任務實作）。
 - 修改檔案：`scripts/pixel_art.gd`、`scripts/world_registry.gd`、`scripts/world.gd`、`scripts/item_db.gd`、`scripts/player.gd`、`scripts/hud.gd`、`scripts/loot_drop.gd`、`scripts/inventory_slot_button.gd`、`tools/verify_onboarding.gd`、新增 `tools/verify_asset_integration.gd`，並同步更新 `DEVLOG.md`、`docs/ART_PIPELINE.md` 與 `../開發日誌/115-12-05_開發日誌.md`。
 - 使用隔離 `$env:APPDATA` 執行 Godot 4.7.2 無頭測試與 Vulkan Forward+ 實機擷圖：`verify_onboarding_assets.gd` 23 項、`verify_asset_integration.gd` 192 項、`verify_onboarding.gd` 160 項、`verify_bots.gd` 93 項，共 468 項檢查、0 失敗（全部 Exit 0）。地下城、天空之城、存檔 v1／v2 遷移與既有操作維持正常。
-- Forward+ 實機視覺驗收（`tools/capture_visual_evidence.gd`，10 張 1541×866 擷圖存於 `D:/dev/NewfoundExile/evidence/v20261205/`）檢出並修正 4 項實機問題：暮影聚落商人移位（`[-5, 3]` → `[-2, 1]`）解除道路卡死並補入六村實體 NPC 連通性 BFS 回歸測試、銅輪工坊齒輪地標移至教官後方（`[0, 4]` → `[0, 1]`）、V2 頭像以 `AtlasTexture` 自動裁取上半身、調整 `weapon_grips.json` 手持武器與副手圓盾比例；修正後重拍與 468 項回歸全數通過。
+- Forward+ 實機視覺驗收（`tools/capture_visual_evidence.gd`，10 張 1541×866 擷圖存於 `tools/evidence/v20261205/`）檢出並修正 4 項實機問題：暮影聚落商人移位（`[-5, 3]` → `[-2, 1]`）解除道路卡死並補入六村實體 NPC 連通性 BFS 回歸測試、銅輪工坊齒輪地標移至教官後方（`[0, 4]` → `[0, 1]`）、V2 頭像以 `AtlasTexture` 自動裁取上半身、調整 `weapon_grips.json` 手持武器與副手圓盾比例；修正後重拍與 468 項回歸全數通過。
 - 實機演示錄影（`tools/record_showcase_20261205.gd`）輸出至 `D:\Gemini\遊戲製作\CoreKeeperGodot_全素材整合實機錄影_20261205.mp4`（1280×720 @ 30 FPS、35.73 秒、1,072 影格），完成 7 張成片影格抽檢無異常。
 
 ## 紀錄 LOG-005｜2026-12-06｜整合三份企劃文件並定稿《NewfoundExile》最終版企劃書
@@ -566,7 +566,7 @@ Git commit 或差異位置（如有）：
 - 驗證結果（Windows 本機、Godot 4.7.2，先執行 `--import`）：
   - `verify_armed_sets.gd` 262/262、`verify_weapon_hold.gd` 147/147、`verify_fist_overlay.gd` 38/38。
   - 全套 23 支功能測試（獨立 APPDATA）全部通過（Exit 0，0 失敗），`verify_combat_math.gd` 效能 47.5 ms（上限 50 ms）。效能基準（bench）未執行。
-  - 以正式渲染器截圖目視三職業男女 8 方向的走路、待機、攻擊、跳躍、死亡：武器都在手上、沒有浮動武器、腳底位置一致；劍士死亡為空手（缺圖）。截圖在 `D:/dev/NewfoundExile/evidence/wp006/`。
+  - 以正式渲染器截圖目視三職業男女 8 方向的走路、待機、攻擊、跳躍、死亡：武器都在手上、沒有浮動武器、腳底位置一致；劍士死亡為空手（缺圖）。截圖在 `tools/evidence/wp006/`。
 - 回歸與存檔：未改遊戲程式與存檔格式。
 - 負責人核准（2026-12-12）：接受每職業武器共用一組動作（`DEC-325`）；實機目視仍待進行，任務維持 `REVIEW`。
 - 尚未驗證／風險：
@@ -597,7 +597,7 @@ Git commit 或差異位置（如有）：
 - 驗證結果（Windows 本機、Godot 4.7.2，先執行 `--import`）：
   - `verify_armed_sets.gd` 354/354、`verify_fist_overlay.gd` 38/38、`verify_weapon_hold.gd` 147/147、`verify_login_flow.gd` 62/62。
   - 全套結果見 LOG-032。
-  - 以正式渲染器截圖目視男女 8 方向的走路、待機、攻擊、跳躍：短刀都在手上，沒有浮動武器；死亡為空手（缺圖）。截圖在 `D:/dev/NewfoundExile/evidence/wp007/`。
+  - 以正式渲染器截圖目視男女 8 方向的走路、待機、攻擊、跳躍：短刀都在手上，沒有浮動武器；死亡為空手（缺圖）。截圖在 `tools/evidence/wp007/`。
 - 回歸與存檔：未改存檔格式與戰鬥數值。
 - 尚未驗證／風險：未在遊戲中實際操作，待負責人目視；缺圖與修圖見 `ART-WP007-01`～`03`。
 
@@ -625,7 +625,7 @@ Git commit 或差異位置（如有）：
   - `verify_scene_art.gd` 76/76、`verify_world_map_and_hub.gd` 143/143。
   - 登入載入時間單獨跑 5 次為 413–490 ms（標準 600），與加背景前的 484 ms 相當；機器忙時曾量到 1301 與 6416 ms。
   - `verify_world_map_and_hub.gd` 的鏡頭檢查已更新：原本要求村莊沒有鏡頭限制，現在檢查限制等於該村莊的範圍，並新增地下城沒有限制的檢查。
-  - 以正式渲染器截圖目視 7 場景的出生點與全景、七品質外框，截圖在 `D:/dev/NewfoundExile/evidence/art_bg01/`。
+  - 以正式渲染器截圖目視 7 場景的出生點與全景、七品質外框，截圖在 `tools/evidence/art_bg01/`。
 - 回歸與存檔：未改存檔格式、地圖碰撞與戰鬥數值。
 - 尚未驗證／風險：
   - 未在遊戲中實際走動與切換場景，待負責人目視；效能基準未執行。
@@ -640,7 +640,7 @@ Git commit 或差異位置（如有）：
   - `hud.gd` 新增「測試工具」面板（F10 或左上角「測試」按鈕）：只升級，或升級並完成六職業任一的四轉。已有職業也能換成別的職業。
   - 換職業時，身上的舊職業武器會放回背包；背包滿時保留原職業與武器。
   - 只在 debug build 建立面板，匯出的正式版沒有按鈕，函式也不會執行。原有的 F9（升一級）不變。
-- 驗證結果：新增 `verify_debug_tools.gd`，51/51；涵蓋六職業連續切換、技能、滿血、能力點不重複、存檔格式與背包滿。截圖在 `D:/dev/NewfoundExile/evidence/tool002/`。全套結果見 LOG-032。
+- 驗證結果：新增 `verify_debug_tools.gd`，51/51；涵蓋六職業連續切換、技能、滿血、能力點不重複、存檔格式與背包滿。截圖在 `tools/evidence/tool002/`。全套結果見 LOG-032。
 - 尚未驗證／風險：會直接改變目前角色並自動存檔，面板上有提示。未測試匯出的正式版。
 - 附記：負責人上一場遊戲紀錄有持劍圖載入失敗 192 張，原因是更新後尚未執行 Godot 匯入就開啟遊戲。匯入已完成；之後拉取含新圖的版本，需先用 Godot 編輯器開啟專案一次，或執行 `--import`。
 
@@ -656,7 +656,7 @@ Git commit 或差異位置（如有）：
 - 驗證結果（Windows 本機、Godot 4.7.2）：
   - 新增 `verify_wild_maps.gd` 91/91：與世界規劃一致、雙向傳送、牆面碰撞 48 個方向、Lv.5／18／100 的怪物數量與等級、補怪、倒下、存讀檔、大地圖標記；切換場景 120～214 ms。
   - 全套 27 支：25 支通過。`verify_base_regression.gd` 因固定檢查「場景正好 10 個」失敗，改為 10 個加野外圖數量後單獨重跑 145/145。`verify_combat_math.gd` 計時 62.3 ms，標準 50 ms；戰鬥計算未改，原因見 LOG-032。
-  - 以正式渲染器截圖目視入口、怪物區、前景遮擋與全景，截圖在 `D:/dev/NewfoundExile/evidence/wild001/`。
+  - 以正式渲染器截圖目視入口、怪物區、前景遮擋與全景，截圖在 `tools/evidence/wild001/`。
 - 回歸與存檔：存檔格式未改；在野外圖存檔後，舊版程式不認得這個場景。
 - 尚未驗證／風險：未實際試玩戰鬥手感、怪物密度與自動戰鬥；野猴只有單張圖（`A-043`）。
 
@@ -672,7 +672,7 @@ Git commit 或差異位置（如有）：
 - 驗證結果（Windows 本機、Godot 4.7.2）：
   - 全套 27 支全部通過；`verify_combat_math.gd` 這次為 48.1 ms（標準 50）。
   - `verify_wild_maps.gd` 擴充為四張圖，328/328；切換場景單獨執行時 79～90 ms。
-  - 以正式渲染器截圖目視三張圖的入口、出口、怪物區、前景遮擋與全景，截圖在 `D:/dev/NewfoundExile/evidence/wild001/`。
+  - 以正式渲染器截圖目視三張圖的入口、出口、怪物區、前景遮擋與全景，截圖在 `tools/evidence/wild001/`。
 - 回歸與存檔：存檔格式未改。
 - 尚未驗證／風險：
   - 未實際試玩。浮空學院外廊 II 的出口靠近兩個怪物區，從聖壇返回時可能立刻被多隻遠程怪攻擊。
@@ -690,7 +690,7 @@ Git commit 或差異位置（如有）：
 - 驗證結果（Windows 本機、Godot 4.7.2）：
   - 全套 27 支全部通過；`verify_wild_maps.gd` 583/583、`verify_wild_monsters.gd` 68/68。
   - 第一次全套有 4 項計時超標。原因是 CPU 時脈降到約 65%，新舊版本同樣變慢；時脈恢復後兩版速度相同，重跑全套通過。
-  - 以正式渲染器截圖目視三張圖與巨熊，截圖在 `D:/dev/NewfoundExile/evidence/wild001/`。
+  - 以正式渲染器截圖目視三張圖與巨熊，截圖在 `tools/evidence/wild001/`。
 - 回歸與存檔：存檔格式未改；BOSS 重生時間不存檔。
 - 尚未驗證／風險：
   - 未實際試玩，巨熊的難度與獎勵未調整。
@@ -736,7 +736,7 @@ Git commit 或差異位置（如有）：
   - `verify_engine_skills.gd` 208/208：其中依「按下即命中」寫的舊檢查改為等命中時刻後再查。
   - 全套 29 支全部通過。
   - 先前 6 支失敗是電腦降速造成：5 支只是計時超標；verify_bots 是切換場景超過測試等待的 3.5 秒，沒等切完就往下檢查。正常速度下切場約 1.3 秒，改動前後相同。`verify_bots.gd` 改為等到真的切完，60 秒仍未完成就回報「切場逾時」並停止。
-  - 截圖 `D:/dev/NewfoundExile/evidence/warrior_strikes/skills_right.webp`、`skills_upright.webp`（由上而下為旋風斬、橫掃、震地；各欄為 0.04、0.07、0.10、0.14、0.20、0.26、0.32、0.42 秒）。
+  - 截圖 `tools/evidence/warrior_strikes/skills_right.webp`、`skills_upright.webp`（由上而下為旋風斬、橫掃、震地；各欄為 0.04、0.07、0.10、0.14、0.20、0.26、0.32、0.42 秒）。
 - 回歸與存檔：存檔格式未改。AI 隊友不使用技能引擎，不受影響；自動戰鬥施放三招都會命中。
 - 尚未驗證／風險：
   - 未由真人試玩手感。
@@ -753,7 +753,7 @@ Git commit 或差異位置（如有）：
   - 第 3 格與傷害在同一步出現。
 - 驗證結果：
   - `verify_warrior_strikes.gd` 涵蓋：男女 8 向各 6 格與逐格時間、靴底與揮劍圖同高（差 2 px 內）、第 3 格對齊命中、移動中施放、播完回到待機或走路、其他招式與普攻不使用、缺圖退回。
-  - 截圖 `sweep_hit_8dir.png`（上排男、下排女）與原速動態圖 `sweep_realtime.gif`；命中姿勢停留 `sweep_hit_hold.webp`；補修前後對照 `review_before_after.webp`（由上而下：橫掃前、後，震地前、後），位於 `D:/dev/NewfoundExile/evidence/warrior_strikes/`。
+  - 截圖 `sweep_hit_8dir.png`（上排男、下排女）與原速動態圖 `sweep_realtime.gif`；命中姿勢停留 `sweep_hit_hold.webp`；補修前後對照 `review_before_after.webp`（由上而下：橫掃前、後，震地前、後），位於 `tools/evidence/warrior_strikes/`。
 - 尚未驗證／風險：未由真人目視；圖本身待修的細節列在 `ART-WP008-02`。
 
 ## 紀錄 LOG-040｜2026-12-13｜近戰普攻改為碰到才命中，加強受擊回饋（`COMBAT-HIT-01`、`DEC-334`）
@@ -770,7 +770,7 @@ Git commit 或差異位置（如有）：
   - 全套 30 支全部通過。
   - 新增 `verify_basic_attacks.gd`，199/199。
   - 一次命中 12 隻怪物：第一次 7.8 毫秒，之後 3.3～3.9 毫秒；平均每格時間沒有變長。
-  - 截圖在 `D:/dev/NewfoundExile/evidence/hit_feedback/`，`before_*` 為修改前。
+  - 截圖在 `tools/evidence/hit_feedback/`，`before_*` 為修改前。
 - 審查後修正（2026-12-13）：
   - 連續受擊時數字越疊越高：改成只有新的一行跳過第一格，其他行照常計時；每隻怪物最多 5 行。建議值 8 行約 290 px，超出主角到畫面上緣的 225 px，所以調低。
   - 經驗與掉落文字避讓數字：每格共用一份數字清單，並先排除左右碰不到的怪物。20 隻怪、每秒各 10 下、同時約 36 個文字時，每格由約 14 毫秒降為約 2.2 毫秒（PR #23 約 0.9 毫秒）。
@@ -794,7 +794,7 @@ Git commit 或差異位置（如有）：
   - 全套 31 支全部通過。
   - 新增 `verify_warrior_whirlwind.gd`：點放、按 2 秒、按滿 10 秒、冷卻起點、各種中斷、移動、換快捷欄、舊存檔、自動戰鬥、男女 8 方向的圖；60 與 144 步各跑一次。
   - 16 隻怪物按滿 10 秒：每格中位數 7.0 毫秒（站著不動 7.2），最慢 16.8 毫秒，沒有掉格。畫面上最多 47 個數字，集中在怪物上方。
-  - 截圖與動圖在 `D:/dev/NewfoundExile/evidence/warrior_whirlwind/`。
+  - 截圖與動圖在 `tools/evidence/warrior_whirlwind/`。
 - 回歸與存檔：存檔格式未改，舊檔可直接讀取。橫掃的倍率、角度、時間、冷卻未改。
 - 尚未驗證／風險：
   - 手感與畫面待負責人親自驗收。
@@ -819,7 +819,7 @@ Git commit 或差異位置（如有）：
     - `verify_equipment_7slots` 生成一萬件裝備（上限 120 毫秒）：master 290～327，本分支 259～300。
   - 男女 8 方向逐步比對：命中前沒有地裂與傷害；1.00 秒那一步身體、地裂、傷害同時出現；地裂位置等於拳頭接地點且不再移動。
   - 測試時發現命中後到 1.24 秒之間仍可跳躍，已一併擋下。
-  - 截圖與動圖在 `D:/dev/NewfoundExile/evidence/warrior_whirlwind/quake_*`。
+  - 截圖與動圖在 `tools/evidence/warrior_whirlwind/quake_*`。
 - 回歸與存檔：存檔格式未改。倍率、半徑、冷卻未改。
 - 尚未驗證／風險：
   - 手感與畫面待負責人親自驗收。
@@ -846,7 +846,7 @@ Git commit 或差異位置（如有）：
   - 全套 30 支跑過兩輪：第一輪 26 支通過，4 支只超過計時標準；第二輪另有 `verify_wild_maps.gd` 1 項誤判，已修正測試。同一台電腦跑舊版 master 也一樣慢，原因是電腦降速。黑衣人動畫加入後沒有再跑全套，依負責人指示改由負責人試玩。
   - `verify_wild_maps.gd` 第一輪 1487/1487；之後加上怪物清單比對，分區重跑時蒼風草原 272/272，其他區未再重跑完整版：新增整條路線實際走到 BOSS 場地並走回村莊、出生點與傳送門不在牆內、怪物不生在碰撞裡、BOSS 與入口的距離。
   - `verify_wild_monsters.gd` 96/96（含黑衣人動畫）：新增五組動作、每格時間，以及命中與攻擊第三格同一時刻。
-  - 九張圖各有一張全景實機截圖 `D:/dev/NewfoundExile/evidence/wild001/<場景 ID>_overview.webp`，另有傳送門、怪物區與 BOSS 截圖；黑衣人五組動作見 `wild_azure_1_assassin.webp`。
+  - 九張圖各有一張全景實機截圖 `tools/evidence/wild001/<場景 ID>_overview.webp`，另有傳送門、怪物區與 BOSS 截圖；黑衣人五組動作見 `wild_azure_1_assassin.webp`。
 - 與匯入前檢查清單不同的地方：
   - 妖刀幽谷的 BOSS 站在中央往北 3 格，不在 (0,0)；原因見 DEC-337。
   - 其餘座標、等級、怪物與數量都相同。
@@ -967,7 +967,7 @@ Git commit 或差異位置（如有）：
   - `verify_ninja_double_strike.gd`：**17 checks, 0 failures**——男女 4 向 × 8 格 110×99、每格毫秒與總長 300 ms、沿用格與短劍揮砍像素一致且第 5、6 格為新圖、無斜向動畫、12 個瞄準角度（含 30°/60° 等斜向）播最近 4 方位、各格時點正確、60/220 ms 各命中一次、腳底與縮放不變、紫刃在出刀線上、W 分身延後 0.1 秒重播四向動作、缺圖退回。
   - `verify_ninja_skills.gd` 26/26、`verify_ninja_shuriken_art.gd` 19/19、`verify_engine_skills.gd` 210/210、`verify_warrior_strikes.gd` 181/181。
   - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：Exit 0，無腳本錯誤。
-  - 實機截圖（Forward+，`capture_ninja_double_strike.gd`）：男女 × 東南西北＋斜 30°，各取第 3 格與第 6 格，存於 `D:/dev/NewfoundExile/evidence/ninja_double_strike/`（`sheet.png` 為總表）。
+  - 實機截圖（Forward+，`capture_ninja_double_strike.gd`）：男女 × 東南西北＋斜 30°，各取第 3 格與第 6 格，存於 `tools/evidence/ninja_double_strike/`（`sheet.png` 為總表）。
 - 回歸與存檔：存檔格式未改；其他三招、其他職業、HUD、數值與冷卻未改。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_double_strike.cmd`（以同一 `play_ninja.gd` 的 `--shot` 模式確認可進場景）；新格的圍巾、腰飾細微差異的連播觀感留待負責人試玩。
 
@@ -1016,7 +1016,7 @@ Git commit 或差異位置（如有）：
   - `python tools/verify_import_armed_sets.py`：5/5。
   - `verify_ninja_double_strike` 18/18、`verify_ninja_skills` 26/26、`verify_ninja_shuriken_art` 19/19、`verify_skill_vfx` 18/18、`verify_warrior_strikes` 181/181、`verify_engine_skills` 210/210。
   - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：Exit 0，無腳本錯誤。
-  - 實機截圖（Forward+，`capture_ninja_skills_polish.gd`）：男女 × `Q` 東、`Q` 斜 45°（72 px，紫斬與光點在怪物身上）、`W` 南（分身出手）、`E` 北（離手）、`R` 西（撐地），存於 `D:/dev/NewfoundExile/evidence/ninja_skills_polish/`（`sheet.png` 為總表）。
+  - 實機截圖（Forward+，`capture_ninja_skills_polish.gd`）：男女 × `Q` 東、`Q` 斜 45°（72 px，紫斬與光點在怪物身上）、`W` 南（分身出手）、`E` 北（離手）、`R` 西（撐地），存於 `tools/evidence/ninja_skills_polish/`（`sheet.png` 為總表）。
 - 回歸與存檔：存檔格式未改；技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。`R` 的 `recover_sec` 仍為 0.26 秒（動作 240 ms 後停在末格 20 ms）。
 - 尚未驗證／風險：未跑全套舊測試；未實際雙擊 `tools/play_ninja_skills_polish.cmd`；新姿勢髮型衣飾細微差異的連播觀感、特效疊在怪物上的層次與實機手感留待負責人試玩；非匕首武器的忍者只播舊特效（未截圖）。
 
@@ -1036,7 +1036,7 @@ Git commit 或差異位置（如有）：
   - `verify_lancer_skills_polish.gd`：**104 checks, 0 failures**（審查修正後 110/110）——四招逐格時間與總長、命中時間（Q 120、W 1000、E 600 起每 500 ms 共 20 次、R 60/240/420 ms）、男女 4 向動作載入、110×99、腳底與走路圖差 ≤1 px、斜向映射、Q／W／R 斜向（含 45°、72 px）光點與後景在敵人身上、揮空不播光點、W 集氣中斷、R 放開即停；退回逐案各一個檢查（拿劍、缺後景／殘影／命中／該方向動作、施放後補回圖層仍維持舊版；無關方向缺圖仍是新版，R 需四向）；多目標（Q 兩名敵人、E 東與南兩名，各兩種順序）；龍捲風期間換武器、死亡、換場景不殘留。
   - `verify_engine_skills` 210/210、`verify_skill_vfx` 19/19、`verify_ninja_skills_polish` 31/31、`verify_ninja_skills` 26/26、`verify_ninja_double_strike` 18/18、`verify_loot_and_auto` 68/68、`verify_warrior_strikes` 181/181。
   - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：無腳本錯誤。
-  - 實機截圖（Forward+，`capture_lancer_skills_polish.gd`）：男女 × `Q` 東命中、`Q` 斜 45° 72 px、`Q` 貫穿兩隻、`W` 集氣滿命中、`E` 風柱首擊、`R` 北向刺擊，存於 `D:/dev/NewfoundExile/evidence/_from_repo/lancer_skills_polish/`（`sheet.png` 為總表）。
+  - 實機截圖（Forward+，`capture_lancer_skills_polish.gd`）：男女 × `Q` 東命中、`Q` 斜 45° 72 px、`Q` 貫穿兩隻、`W` 集氣滿命中、`E` 風柱首擊、`R` 北向刺擊，存於 `tools/evidence/lancer_skills_polish/`（`sheet.png` 為總表）。
 - 回歸與存檔：存檔格式、技能數值、傷害、冷卻、範圍、其他職業與 HUD 未改。時點對齊：`Q` 傷害從施放當下改到 120 ms，`E` 龍捲風晚 100 ms 生成（最後一擊在 10.1 秒），`R` 每輪刺擊晚 60 ms（5 秒上限內仍是 28 次；按下不到 60 ms 就放開則不刺）。`Q` 施放後 120 ms、`E` 施放後 100 ms 內不能接別的動作。
 - PR #40 審查修正（2026-12-18）：①`E` 玩家死亡時（不必換場景）立即停止自己生成的龍捲風、風柱與舊版循環圖，之後不再追敵、傷害或播光點；換武器仍保留同一柱與原本判斷。②`R` 每輪的身體動作與速度線、殘影都從該輪實際已過的時間起播（含步長溢出的餘數），1/60 秒步長下每一刺都落在第 4 格；放開即停。③`Q` 120 ms 命中改用按下時的攻擊快照。新增測試：死亡後跨過下一個 500 ms 無新傷害與光點（新舊兩版）、60 Hz 連續 6 輪與中途放開、`Q` 攻擊快照；`verify_lancer_skills_polish.gd` 110/110（舊 head 上這 5 項皆失敗）。
 - 待負責人決定（未改）：`R` 按不到 60 ms 就放開時一刺都沒有，仍進 6 秒冷卻；`Q`、`E` 新增的 120、100 ms 動作鎖與這段期間可被打斷的時間窗。
@@ -1084,10 +1084,10 @@ Git commit 或差異位置（如有）：
 - 驗證結果（Windows 本機、Godot 4.7.2，`run_all_checks.ps1 -Only`）：
   - 新增 `verify_skill_motion.gd`：**104 checks, 0 failures**——兩招設定合法、26 招仍通過驗證、槍騎兵四招未加 motion；26 種不合法設定（未知類型／階段／欄位、NaN、無限、負數、字串數字、dur 0、dash 合計超過、lean 15°、squash 0.8／1.3、lift／震動超上限、ease／dir／curve／dirs／every／tint／move 錯誤）全擋；新手村牆：計畫停在牆前 2 px、無碰撞時牆格本身擋下、實際 90 px 衝刺停在牆前；天空之城步道邊緣：有碰撞停在邊緣、拿掉碰撞時停在第一個無地板格前、實際衝刺仍在步道上；`stop_before_enemy` 停在怪前 22 px、偏離 30 px 不擋、太近不位移；自動戰鬥距離（100＋30、`auto_range_px`、雙重打擊 72、躍擊 220）；`lock`／`slow:0.5`／`free`；ui／死亡／換場景／重置／下一招五種中斷後 BodyRoot、速度、鏡頭立即歸位且不再移動；躍擊空中換場景、換身體圖、`shake_scale 0`；躍擊 0.19 秒最高 22 px、影子縮到 0.68、0.38 秒落地、落地 squash 與震動、0.8 秒後歸位；雙重打擊敵人 60 px 時 0.055 秒前進 12 px、0.215 秒共 20 px，30 px 時只前進 8 px，兩刀都命中、不貼近 22 px 以內。
   - 新增 `verify_motion_grip.gd`：六職業 × 男女 ×（預設武器、另一把手持武器＋圓盾並開啟 WP-005 疊圖）× 8 方向 ×（走路 6 格＋待機＋普攻 6 時點），共 **2496 個姿勢**的身體、武器、拳頭、副手全域位置／旋轉／縮放與 origin/master 錄下的基準（`tools/baselines/motion1_grip.json`）**0 差異**。遊戲中 WP-005 關閉疊圖，六職業武器都畫在身體圖裡。
-  - `capture_weapon_poses.gd` 六職業預設武器在 origin/master 與本分支各算一張，逐像素比對**完全相同**（`D:/dev/NewfoundExile/evidence/motion1/grip_pixel_diff.txt`）。
+  - `capture_weapon_poses.gd` 六職業預設武器在 origin/master 與本分支各算一張，逐像素比對**完全相同**（`tools/evidence/motion1/grip_pixel_diff.txt`）。
   - `verify_warrior_strikes` 181/181、`verify_ninja_double_strike` 18/18、`verify_ninja_skills_polish` 31/31、`verify_engine_skills` 210/210、`verify_camera_portal_scale` 476/476。
   - `Godot_v4.7.2-stable_win64_console.exe --headless --path . --quit`：無腳本錯誤。
-  - 實機截圖（Forward+，`capture_skill_motion.gd` → `make_motion_sheet.py`）：躍擊起跳／最高點／落地／落地後、雙重打擊施放前／第一步後／兩步之間／第二步後、90 px 衝刺撞新手村牆與天空之城步道邊緣前後、六職業握持，總表 `D:/dev/NewfoundExile/evidence/motion1/sheet.png`。
+  - 實機截圖（Forward+，`capture_skill_motion.gd` → `make_motion_sheet.py`）：躍擊起跳／最高點／落地／落地後、雙重打擊施放前／第一步後／兩步之間／第二步後、90 px 衝刺撞新手村牆與天空之城步道邊緣前後、六職業握持，總表 `tools/evidence/motion1/sheet.png`。
   - 試玩：`tools/play_skill_motion.cmd`（`--job=ninja`、`--scene=dungeon` 可選；F9 劍士／忍者、F10 回步道邊緣、F6 召喚怪物、F7 性別、F8 無敵；獨立存檔 `playtest_skill_motion`），已確認能啟動並放到天空之城步道邊緣。
 - 回歸與存檔：存檔格式、技能數值、傷害、冷卻、範圍、HUD、槍騎兵設定與施放函式均未改。雙重打擊前衝讓身體離敵人更近（不超過 20 px、不近於 22 px），判定距離數值不變。
 - 尚未驗證／風險：未跑全套舊測試；未由人實際操作試玩；`charge`／`release`／`stab`／`spin_facing`／`afterimage` 只有單元層級（驗證與事件），沒有正式技能使用（MOTION-2 槍騎兵）；地圖外邊界只驗證了不可走判定，沒有實際衝到地圖邊；鏡頭震動未接「減少特效」設定（目前只有 `shake_scale`）；若槍騎兵美化分支也改 `physics_tick` 或 `stop_channel`，後合併者需 rebase。
@@ -1266,10 +1266,10 @@ Git commit 或差異位置（如有）：
 依 DEC-358 與素材庫 v78 規格接入忍者普攻三連斬、Q 雙重打擊、W 分身斬、E 影刃突襲、R 閃現打擊及分身連動 11 組演出。接手 Codex 在 `codex/ninja-v78` 工作樹未提交的實作（負責人指示停用 Codex 後接手），改在 `claude/ninja-v78` 分支繼續。
 
 - 架構：每次施放記錄施放編號、刀次、來源、目標與預定時點，依戰鬥時間逐一處理本幀跨過的事件（`skill_executor.gd` 的 `_start_ninja`／`_tick_ninja`），演出由 `ninja_dash_fx.gd` 依同一時鐘播放，不決定傷害。命中紀錄在 `ninja_log`（時間、來源、目標、傷害、暴擊、回血、無敵）。
-- 本輪修正：① 分身追擊與擊中特效改以「命中成立」判定，有效傷害只用於吸血（原本以 hp 差判定，無 hp 變化的目標會漏追擊）；② 吸血按實際損失生命計，同次施放小數餘數累計，三刀分身 1.5＋1.5＋2 回 5 點；③ 忍者命中不再疊加通用金色火花，改由擊中.png、X 斬、Thousand Cuts 表現；④ 分身改為半透明深色內身、實心青綠描邊與發光雙眼，靈魂分裂只亮描邊；⑤ shadow-clone-sheet 黑煙轉為青綠發光煙；⑥ E 圖示縮為 256 × 256；⑦ 實機截圖腳本改在執行期載入怪物腳本並輸出到 `D:/dev/NewfoundExile/evidence/ninja_v78/`。
+- 本輪修正：① 分身追擊與擊中特效改以「命中成立」判定，有效傷害只用於吸血（原本以 hp 差判定，無 hp 變化的目標會漏追擊）；② 吸血按實際損失生命計，同次施放小數餘數累計，三刀分身 1.5＋1.5＋2 回 5 點；③ 忍者命中不再疊加通用金色火花，改由擊中.png、X 斬、Thousand Cuts 表現；④ 分身改為半透明深色內身、實心青綠描邊與發光雙眼，靈魂分裂只亮描邊；⑤ shadow-clone-sheet 黑煙轉為青綠發光煙；⑥ E 圖示縮為 256 × 256；⑦ 實機截圖腳本改在執行期載入怪物腳本並輸出到 `tools/evidence/ninja_v78/`。
 - 新增 `tools/verify_ninja_v78_acceptance.gd`（18 項）：速查表數值、低特效與 15 FPS 下傷害／吸血／時點不變、六刀各播一次擊中.png 且無通用火花、揮空無特效。
 - `tools/run_all_checks.ps1 -Suite unit` 45 支：39 支首輪通過，含 verify_ninja_skills 121、verify_ninja_double_strike 440、verify_ninja_skills_polish 150、verify_ninja_shuriken_art 40、verify_ninja_v78_acceptance 18、verify_basic_attacks 209、verify_engine_skills 212、verify_save_v3、劍士與槍騎兵全部。首輪失敗 6 支：E 圖示尺寸（已修，重匯入後通過）；verify_core_config、verify_combat_math、verify_login_flow、verify_equipment_7slots 為計時門檻，機器負載高時超標，單獨重跑全數通過（例：resolve_hit p50 45.8 ms、login 381.9 ms），乾淨 master 同時段亦通過；verify_art_paths 為 master 既有 `make_motion_sheet.py` 字型路徑問題，與本變更無關。
-- 實機：Godot 4.7.2 視窗模式、RTX 4060 Laptop、赤岩峽谷 I，`tools/run_all_checks.ps1 -Only capture_ninja_skills_polish` 以戰鬥時鐘逐格截取 11 組演出（男女兩列）及普攻 8 向、Q／E／R 8 向瞄準，共 222 張，命中紀錄寫入 `D:/dev/NewfoundExile/evidence/ninja_v78/combat.json`。截圖腳本手動推進時鐘、不推進 Tween，敵人受擊閃白在圖中會停留，實際遊戲為 0.07 秒。
+- 實機：Godot 4.7.2 視窗模式、RTX 4060 Laptop、赤岩峽谷 I，`tools/run_all_checks.ps1 -Only capture_ninja_skills_polish` 以戰鬥時鐘逐格截取 11 組演出（男女兩列）及普攻 8 向、Q／E／R 8 向瞄準，共 222 張，命中紀錄寫入 `tools/evidence/ninja_v78/combat.json`。截圖腳本手動推進時鐘、不推進 Tween，敵人受擊閃白在圖中會停留，實際遊戲為 0.07 秒。
 - 未驗證：負責人親手試玩（鍵盤滑鼠實操、自動戰鬥長時間）、密集敵群效能、各職業以外的武器類別套用忍者普攻、多次連續轉移的實機畫面（僅自動測試覆蓋）。
 
 ### LOG-066｜2026-12-21｜WP-NIN-01｜REVIEW
@@ -1303,6 +1303,6 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 
 - 搬移：234 個檔、107,810,492 bytes，保留子資料夾結構。逐檔比對 SHA-256，234 個全部相符後才 `git rm`；清單在 `evidence/_from_repo_manifest.sha256`。其中 13 個檔（`lancer_skills_polish/` 的 12 張截圖與 `sheet.png`）和外部同名檔內容不同，改放 `evidence/_from_repo/lancer_skills_polish/`，外部原檔未動。
 - 腳本：新增 `tools/evidence_paths.json`、`tools/evidence_paths.gd`；`capture_ninja_skills_polish.gd`、`capture_visual_evidence.gd`、`capture_monster_motion.gd` 的預設輸出改為 `<主題>/<日期_時間>/`。`capture_monster_motion.gd` 原本用 `res://../evidence`，在 worktree 中會寫錯位置，一併修正。其他截圖腳本的輸出位置由參數指定，預設不寫進 repo，未改。
-- 文件：`AGENTS.md`、`CLAUDE.md` 寫明證據不進 repo；`DEVLOG.md`、`PROGRESS_LOG.md`、`TASK_BOARD.md`、`ART_PIPELINE.md` 只更新舊證據路徑。舊的開發日誌不改，因為改了會和不得覆寫的外部鏡像不一致；對照方式見 DEC-362。
+- 文件：`AGENTS.md`、`CLAUDE.md` 寫明證據不進 repo；既有紀錄（`DECISIONS.md`、`DEVLOG.md`、`PROGRESS_LOG.md`、`TASK_BOARD.md`、`ART_PIPELINE.md` 的舊條目與舊開發日誌）依「只新增不改」保留原文，其中的 `tools/evidence/<路徑>` 現在位於 `D:/dev/NewfoundExile/evidence/<路徑>`，`lancer_skills_polish/` 則在 `evidence/_from_repo/lancer_skills_polish/`；對照見 DEC-362。
 - 測試（Windows、Godot 4.7.2 headless）：新增 `verify_evidence_paths` 123/123；`verify_art_paths` 107 項有 1 項失敗，是 LOG-067 已記錄的 `make_motion_sheet.py` 寫死字型路徑，本輪未修。headless 載入無腳本錯誤。三支截圖腳本以 headless 執行，都在新位置建立資料夾，repo 內沒有產生證據檔；另以一次性腳本確認 PNG 可寫入預設位置。測試用資料夾已清除。
 - 未驗證：headless 沒有畫面可擷取，三支截圖腳本沒有實際拍出圖（`capture_ninja_skills_polish`、`capture_monster_motion` 因此結束碼為 1）；全套 `run_all_checks` 未跑。
