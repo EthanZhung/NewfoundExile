@@ -6,8 +6,8 @@ extends SceneTree
 ##   E 龍捲風 tornado_<dir> 400 ms, the column rises at 100 ms and hits every 500 ms, 20 times
 ##   R 槍連擊 rush_<dir> 180 ms a round, hit at 60 ms; red back_<dir> + afterimages every round
 ## One cast is all new or all old; diagonal aims take the nearest direction; sprite offset and scale
-## never move, the feet only with a dash of the motion (DEC-355).
-## DEC-355 motion poses, shown in place of some frames (POSES): piercestretch (Q lunge),
+## never move, the feet only with a dash of the motion (DEC-361).
+## DEC-361 motion poses, shown in place of some frames (POSES): piercestretch (Q lunge),
 ## overlordcharge x2 (W crouch), tornadosummon x2 + tornadofloat x2 (E), rushalt x2 (every 2nd R round).
 ## Runs everything by default; `-- --part=1` (per-gender casts) or `-- --part=2` (snapshot, multi
 ## target, tornado cleanup, fallbacks) runs half, for machines where one run does not fit a time cap.
@@ -29,7 +29,7 @@ const CLIP_MS: Dictionary = {
 	"rush": [20, 20, 20, 40, 40, 40],
 }
 const SKILL_CLIP: Dictionary = {"SK-LAN-01": "pierce", "SK-LAN-02": "overlord", "SK-LAN-03": "tornado", "SK-LAN-04": "rush"}
-## Body shown over a cast (DEC-355): [start ms, clip, frame], ...; it ends with the clip (CLIP_MS).
+## Body shown over a cast (DEC-361): [start ms, clip, frame], ...; it ends with the clip (CLIP_MS).
 ## "rushalt" is the other stab every second R round.
 const POSES: Dictionary = {
 	"pierce": [[0, "pierce", 0], [40, "pierce", 1], [80, "piercestretch", 0], [120, "pierce", 3], [180, "pierce", 4], [240, "pierce", 5]],
@@ -38,7 +38,7 @@ const POSES: Dictionary = {
 	"rush": [[0, "rush", 0], [20, "rush", 1], [40, "rush", 2], [60, "rush", 3], [100, "rush", 4], [140, "rush", 5]],
 	"rushalt": [[0, "rushalt", 0], [60, "rushalt", 1], [120, "rush", 4], [150, "rush", 5]],
 }
-## DEC-355 pose clips and their frame counts (e/w/n/s, male and female).
+## DEC-361 pose clips and their frame counts (e/w/n/s, male and female).
 const POSE_CLIPS: Dictionary = {"piercestretch": 1, "overlordcharge": 2, "tornadosummon": 2, "tornadofloat": 2, "rushalt": 2}
 ## Skill -> background frame ms (W: 20 x 50 ms charge, 10 x 20 ms release).
 const BACK_MS: Dictionary = {
@@ -357,7 +357,7 @@ func _test_frames() -> void:
 			for d8: String in ["ne", "nw", "se", "sw"]:
 				if sf.has_animation("%s_%s" % [clip, d8]):
 					bad_pose.append("%s_%s exists" % [clip, d8])
-		_check(bad_pose.is_empty(), "%s: DEC-355 poses %s e/w/n/s only, 110x99, standing feet on the walk line (bad: %s)" % [g, str(POSE_CLIPS), str(bad_pose)])
+		_check(bad_pose.is_empty(), "%s: DEC-361 poses %s e/w/n/s only, 110x99, standing feet on the walk line (bad: %s)" % [g, str(POSE_CLIPS), str(bad_pose)])
 
 func _test_vfx_clips() -> void:
 	for sid: String in SKILL_CLIP:
@@ -837,7 +837,7 @@ func _test_r_toggle(g: String) -> void:
 func _test_art_on_body() -> void:
 	var root: Node2D = player.get("_body_root")
 	var body: Node2D = player.get("_sprite")
-	# R: BodyRoot raised by hand. E: its own motion lifts the body 10 px at 190 ms (DEC-355).
+	# R: BodyRoot raised by hand. E: its own motion lifts the body 10 px at 190 ms (DEC-361).
 	for case: Array in [["r", ["back", "ghost"], 0.04], ["e", ["ghost"], 0.19]]:
 		_setup("male")
 		var sid := "SK-LAN-04" if case[0] == "r" else "SK-LAN-03"

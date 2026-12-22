@@ -1,6 +1,6 @@
 extends "res://tools/play_warrior.gd"
 ## Same playground as play_warrior.gd, as a Lv.100 fourth-job lancer, to try the lancer's motion
-## timeline (DEC-355). Own save files (user://playtest_lancer_motion*.json). Started by
+## timeline (DEC-361). Own save files (user://playtest_lancer_motion*.json). Started by
 ## play_lancer_motion.cmd.
 
 func _init() -> void:

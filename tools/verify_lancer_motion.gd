@@ -1,6 +1,6 @@
 extends SceneTree
 
-## MOTION-2 (DEC-355): the lancer's four skills on the motion timeline.
+## MOTION-2 (DEC-361): the lancer's four skills on the motion timeline.
 ## - Q 突刺 lunges up to 40 px toward the aim (stopping in front of the first enemy) before the
 ##   thrust lands at 120 ms; W 霸王槍 crouches in two steps while charging, lands at 1000 ms, then
 ##   lunges up to 28 px; E 龍捲風 floats 10 px around its 100 ms column; R 槍連擊 leans left and right

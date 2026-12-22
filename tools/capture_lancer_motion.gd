@@ -1,5 +1,5 @@
 extends SceneTree
-## Screenshots of the lancer motion timeline (DEC-355) next to real wild monsters, male and female:
+## Screenshots of the lancer motion timeline (DEC-361) next to real wild monsters, male and female:
 ## Q lunge (stretch pose) and thrust, W first and second crouch and the release lunge, E raising the
 ## spear and floating, R the other stab of the second round.
 ## Saves <out>/<gender>_<shot>.png and sheet.png (genders in rows).

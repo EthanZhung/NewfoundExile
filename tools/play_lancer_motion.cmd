@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem Lv.100 fourth-job lancer in a wild map to try the Q/W/E/R motion timeline (DEC-355, male/female).
+rem Lv.100 fourth-job lancer in a wild map to try the Q/W/E/R motion timeline (DEC-361, male/female).
 rem Own save files (user://playtest_lancer_motion.json, playtest_lancer_motion_account.json); F6 = monsters around you, F7 = male / female, F8 = invincible.
 setlocal
 cd /d "%~dp0.."

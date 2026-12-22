@@ -54,8 +54,8 @@
 				"name": "sword",
 				"_doc": "WP-005/WP-006 (DEC-323, DEC-325): 劍士 sword-in-hand idle / walk / jump / swing (劍士/動作/<男|女>/{持劍待機,持劍走路,持劍跳躍,揮劍}). Death keeps the normal frames until 8-direction armed death art arrives (ART-WP006-01). Axe/hammer icons also show the sword art until dedicated sets exist (ART-WP006-04).",
 				"frames": "res://assets/characters/v2/warrior/%s_sword/sprite_frames.tres",
-				"_doc_skill_frames": "WP-008: extra clips for single skills (sweep_<dir> = 橫掃 SK-WAR-02; whirlready_ / whirl_ / whirlend_<dir> = 旋風斬 SK-WAR-01; slam_<dir> = 震地 SK-WAR-04; see body_clip in skills_config.json). A missing file or direction plays the normal swing instead.",
-				"skill_frames": ["res://assets/characters/v2/warrior/%s_sword_sweep/sprite_frames.tres", "res://assets/characters/v2/warrior/%s_sword_whirl/sprite_frames.tres", "res://assets/characters/v2/warrior/%s_sword_slam/sprite_frames.tres"],
+				"_doc_skill_frames": "WP-008/WAR-V2: extra clips for warrior (combo1..3_<dir> = basic triple slash; sweep_<dir> = 橫掃 SK-WAR-02; whirl12_0..11 + whirlready_/whirl_/whirlend_<dir> = 旋風斬 SK-WAR-01; slam_<dir> = 震地 SK-WAR-04). Missing files fall back to the normal swing.",
+				"skill_frames": ["res://assets/characters/v2/warrior/%s_sword_combo/sprite_frames.tres", "res://assets/characters/v2/warrior/%s_sword_sweep/sprite_frames.tres", "res://assets/characters/v2/warrior/%s_sword_whirl/sprite_frames.tres", "res://assets/characters/v2/warrior/%s_sword_slam/sprite_frames.tres"],
 				"icons": ["weapon_warrior_greatsword", "weapon_warrior_greataxe", "weapon_warrior_warhammer", "class_sword", "copper_sword", "iron_sword", "scimitar"],
 				"swing_arc": true,
 				"swing_arc_scale": 1.0
@@ -66,7 +66,7 @@
 				"name": "spear",
 				"_doc": "WP-006 (DEC-325): 槍騎兵 armed walk / jump / thrust / death (槍騎兵/動作/<男|女>/{持槍走路,持槍跳躍,長槍突刺,持長槍死亡}). Lance and spear share this art (ART-WP006-04). No armed idle art: idle holds jump frame 1, standing with the spear upright (ART-WP006-02).",
 				"frames": "res://assets/characters/v2/lancer/%s_spear/sprite_frames.tres",
-				"_doc_skill_frames": "DEC-347: pierce_ / overlord_ / tornado_ / rush_<e|w|n|s> = 突刺 / 霸王槍 / 龍捲風 / 槍連擊 (槍騎兵/動作/<招名>). A missing file or direction plays the whole cast with the old look. DEC-355 motion poses: piercestretch_ (突刺/伸展), overlordcharge_ (霸王槍/蓄力), tornadosummon_ / tornadofloat_ (龍捲風/召風, 飄浮), rushalt_ (槍連擊/刺姿2).",
+				"_doc_skill_frames": "DEC-347: pierce_ / overlord_ / tornado_ / rush_<e|w|n|s> = 突刺 / 霸王槍 / 龍捲風 / 槍連擊 (槍騎兵/動作/<招名>). A missing file or direction plays the whole cast with the old look. DEC-361 motion poses: piercestretch_ (突刺/伸展), overlordcharge_ (霸王槍/蓄力), tornadosummon_ / tornadofloat_ (龍捲風/召風, 飄浮), rushalt_ (槍連擊/刺姿2).",
 				"skill_frames": ["res://assets/characters/v2/lancer/%s_spear_pierce/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_overlord/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_tornado/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_rush/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_piercestretch/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_overlordcharge/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_tornadosummon/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_tornadofloat/sprite_frames.tres", "res://assets/characters/v2/lancer/%s_spear_rushalt/sprite_frames.tres"],
 				"icons": ["weapon_lancer_lance", "weapon_lancer_spear"],
 				"swing_arc": false

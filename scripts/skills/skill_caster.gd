@@ -74,7 +74,7 @@ static func _tier_label(tier: int) -> String:
 ## Call once the skill has actually fired (targets found, effect started).
 func commit_cast(skill: Dictionary) -> void:
 	var sid := str(skill.get("id", ""))
-	_cast_lock = SkillDataScript.rt_float("cast_lock_sec", 0.3)
+	_cast_lock = SkillDataScript.get_mech_float(skill, "cast_lock_sec", SkillDataScript.rt_float("cast_lock_sec", 0.3))
 	match str(skill.get("cooldown_trigger", "on_cast")):
 		"on_release":
 			_pending[sid] = "release"
