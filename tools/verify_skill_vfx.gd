@@ -37,32 +37,52 @@ func _test_data() -> void:
 	var with_art := 0
 	var bad: Array[String] = []
 	var pixels := 0
-	# The ninja's per-direction polish (DEC-346) has a budget of its own, so it never hides growth elsewhere.
-	var ninja_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(SkillVfx.NINJA_CLIPS_PATH))
-	var ninja_clips: Dictionary = (ninja_file as Dictionary).get("clips", {}) if ninja_file is Dictionary else {}
-	var ninja_pixels := 0
+	# Each job's per-direction polish (ninja DEC-346, lancer DEC-347) has a budget of its own, so it
+	# never hides growth elsewhere. Path -> MB.
+	var budgets := {
+		SkillVfx.POLISH_CLIPS_PATHS[0]: 14,
+		SkillVfx.POLISH_CLIPS_PATHS[1]: 28,
+		SkillVfx.POLISH_CLIPS_PATHS[2]: 12,
+	}
+	var polish_of: Dictionary = {} # "sid/clip" -> path
+	var polish_pixels: Dictionary = {}
+	for path: String in SkillVfx.POLISH_CLIPS_PATHS:
+		polish_pixels[path] = 0
+		var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var clips: Dictionary = (file as Dictionary).get("clips", {}) if file is Dictionary else {}
+		for sid: String in clips:
+			for clip: String in clips[sid]:
+				polish_of["%s/%s" % [sid, clip]] = path
+	var all_sids: Array[String] = []
 	for sid: Variant in skills.keys():
-		var layout: Dictionary = (SkillVfx._layout["skills"] as Dictionary).get(str(sid), {})
-		if not layout.is_empty():
+		all_sids.append(str(sid))
+	for extra_sid: Variant in SkillVfx._clips.keys():
+		if not all_sids.has(str(extra_sid)):
+			all_sids.append(str(extra_sid))
+	for sid: String in all_sids:
+		var layout: Dictionary = (SkillVfx._layout["skills"] as Dictionary).get(sid, {})
+		if skills.has(sid) and not layout.is_empty():
 			with_art += 1
 		for entry: String in layout.keys():
-			if not SkillVfx.has_entry(str(sid), entry):
+			if not SkillVfx.has_entry(sid, entry):
 				bad.append("%s.%s" % [sid, entry])
-		for clip: String in (SkillVfx._clips.get(str(sid), {}) as Dictionary).keys():
-			var c := SkillVfx.get_clip(str(sid), clip)
-			var tex := SkillVfx.get_sheet(str(sid), clip)
+		for clip: String in (SkillVfx._clips.get(sid, {}) as Dictionary).keys():
+			var c := SkillVfx.get_clip(sid, clip)
+			var tex := SkillVfx.get_sheet(sid, clip)
 			var cols := int(c["cols"])
 			var rows := ceili(float(c["frames"]) / float(cols))
 			if tex == null or tex.get_size() != Vector2(float(c["cell"][0]) * cols, float(c["cell"][1]) * rows):
 				bad.append("sheet %s.%s" % [sid, clip])
-			elif ((ninja_clips.get(str(sid), {}) as Dictionary)).has(clip):
-				ninja_pixels += int(tex.get_size().x * tex.get_size().y)
+			elif polish_of.has("%s/%s" % [sid, clip]):
+				polish_pixels[polish_of["%s/%s" % [sid, clip]]] += int(tex.get_size().x * tex.get_size().y)
 			else:
 				pixels += int(tex.get_size().x * tex.get_size().y)
 	_check(skills.size() == 26 and with_art == 26, "all 26 skills have a layout (%d)" % with_art)
 	_check(bad.is_empty(), "every layout entry has its clip and every sheet matches its grid %s" % str(bad))
-	_check(pixels * 4 < 32 * 1024 * 1024, "all job sheets except the ninja polish stay under 32 MB of texture memory (%.1f MB)" % (pixels * 4 / 1048576.0))
-	_check(ninja_pixels > 0 and ninja_pixels * 4 < 14 * 1024 * 1024, "the ninja polish sheets (DEC-346) stay under their own 14 MB (%.1f MB)" % (ninja_pixels * 4 / 1048576.0))
+	_check(pixels * 4 < 32 * 1024 * 1024, "all job sheets except the polish sets stay under 32 MB of texture memory (%.1f MB)" % (pixels * 4 / 1048576.0))
+	for path: String in budgets:
+		var px := int(polish_pixels[path])
+		_check(px > 0 and px * 4 < int(budgets[path]) * 1024 * 1024, "%s sheets stay under their own %d MB (%.1f MB)" % [path.get_file(), budgets[path], px * 4 / 1048576.0])
 
 func _test_schedule() -> void:
 	var host := Node2D.new()

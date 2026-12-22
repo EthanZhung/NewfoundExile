@@ -11,7 +11,12 @@ extends Node2D
 
 const CLIPS_PATH := "res://data/config/skill_vfx_clips.json"
 const LAYERED_CLIPS_PATH := "res://data/config/skill_vfx_layered_clips.json"
-const NINJA_CLIPS_PATH := "res://data/config/skill_vfx_ninja_clips.json"
+## Polished per-direction art (tools/import_skill_polish_vfx.py, tools/import_warrior_actions_v2.py).
+const POLISH_CLIPS_PATHS: Array[String] = [
+	"res://data/config/skill_vfx_ninja_clips.json",
+	"res://data/config/skill_vfx_lancer_clips.json",
+	"res://data/config/skill_vfx_warrior_clips.json",
+]
 const LAYOUT_PATH := "res://data/config/skill_vfx.json"
 const SHEET_DIR := "res://assets/vfx/skills/"
 const FADE_SEC := 0.25
@@ -73,9 +78,10 @@ static func _ensure_loaded() -> void:
 	var layered: Dictionary = layered_file.get("clips", {})
 	for sid: String in layered: # tools/import_layered_vfx.py
 		(_clips.get_or_add(sid, {}) as Dictionary).merge(layered[sid], true)
-	var ninja: Dictionary = _read_json(NINJA_CLIPS_PATH).get("clips", {})
-	for sid: String in ninja: # tools/import_ninja_skill_vfx.py
-		(_clips.get_or_add(sid, {}) as Dictionary).merge(ninja[sid], true)
+	for path: String in POLISH_CLIPS_PATHS:
+		var polish: Dictionary = _read_json(path).get("clips", {})
+		for sid: String in polish:
+			(_clips.get_or_add(sid, {}) as Dictionary).merge(polish[sid], true)
 	_layout = _read_json(LAYOUT_PATH)
 
 static func is_enabled() -> bool:
@@ -189,6 +195,8 @@ func _setup(p_skill_id: String, p_entry: String, opts: Dictionary) -> void:
 	var m := Transform2D.IDENTITY.translated(-_vec(layout.get("anchor", clip.get("center", [0, 0]))))
 	m = Transform2D(deg_to_rad(-float(layout.get("art_angle", 0.0))), Vector2.ZERO) * m
 	m = Transform2D.IDENTITY.scaled(Vector2(s, s / maxf(0.1, float(layout.get("squash", 1.0))))) * m
+	if bool(layout.get("flip_x", false)):
+		m = Transform2D.IDENTITY.scaled(Vector2(-1.0, 1.0)) * m
 	var dir: Vector2 = opts.get("dir", Vector2.ZERO)
 	if bool(layout.get("directional", false)) and dir.length() > 0.01:
 		if dir.x < 0.0 and not bool(layout.get("no_flip_y", false)): # mirror instead of turning the art upside down

@@ -1,6 +1,6 @@
 extends SceneTree
 
-## SK-WAR-02 / 04 hit timing (DEC-333; the held spin SK-WAR-01 has verify_warrior_whirlwind.gd): damage lands when the sword does, not on the key press.
+## SK-WAR-02 / 04 hit timing (DEC-333; the timed spin SK-WAR-01 has verify_warrior_whirlwind.gd): damage lands when the sword does, not on the key press.
 ## The player is stepped by hand at 60 Hz, so every "before / at the hit" check is exact. Dummies
 ## have no evasion and damage amounts are not compared, so nothing here depends on a dice roll.
 
@@ -27,17 +27,17 @@ func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node
 """
 ## slot -> [skill id, hit_sec, recover_sec, action_unlock_sec, cooldown, radius, rooted]
 const SPEC := {
-	"q": ["SK-WAR-02", 0.17, 0.42, 0.42, 5.0, 145.0, false],
-	"r": ["SK-WAR-04", 1.0, 1.46, 1.24, 12.0, 170.0, true],
+	"q": ["SK-WAR-02", 0.36, 0.80, 0.80, 1.5, 145.0, false],
+	"r": ["SK-WAR-04", 1.0, 1.46, 1.24, 6.0, 170.0, true],
 }
 
 ## Body animation of each skill (WP-008 / DEC-341).
 const BODY := {"q": "sweep_", "r": "slam_"}
 const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const DIRS4: Array[String] = ["e", "w", "s", "n"]
-const SWEEP_MS: Array[int] = [90, 80, 90, 60, 60, 40]
-## Start of F1-F6 in the game: 90/80/90/60/60/40 ms, total 420 ms (DEC-341).
-const SWEEP_AT: Array[float] = [0.0, 0.09, 0.17, 0.26, 0.32, 0.38]
+const SWEEP_MS: Array[int] = [22, 21, 22, 22, 21, 22, 43, 44, 43, 33, 34, 33, 32, 32, 32, 32, 32, 19, 19, 18, 19, 19, 18, 19, 19, 16, 16, 17, 16, 16, 17, 16, 16]
+## Start of F1-F33 in the game: continuous 33-frame draw-sword sweep over 800 ms, hit on frame 12 at 360 ms (DEC-357).
+const SWEEP_AT: Array[float] = [0.0, 0.022, 0.043, 0.065, 0.087, 0.108, 0.130, 0.173, 0.217, 0.260, 0.293, 0.327, 0.360, 0.392, 0.424, 0.456, 0.488, 0.520, 0.539, 0.558, 0.576, 0.595, 0.614, 0.632, 0.651, 0.670, 0.686, 0.702, 0.719, 0.735, 0.751, 0.768, 0.784]
 
 var game: Node2D
 var world: Node2D
@@ -202,7 +202,7 @@ func _test_config() -> void:
 		var m: Dictionary = sk["mechanics"]
 		_check(is_equal_approx(m["hit_sec"], s[1]) and is_equal_approx(m["recover_sec"], s[2]) and is_equal_approx(m["action_unlock_sec"], s[3]),
 			"%s timing is configured (%s / %s / %s)" % [s[0], m["hit_sec"], m["recover_sec"], m["action_unlock_sec"]])
-		_check(is_equal_approx(sk["cooldown_sec"], s[4]) and is_equal_approx(sk["radius_px"], s[5]) and int(sk["hits"]) == 1, "%s cooldown, radius and hit count are unchanged" % s[0])
+		_check(is_equal_approx(sk["cooldown_sec"], s[4]) and is_equal_approx(sk["radius_px"], s[5]) and int(sk["hits"]) == 1, "%s cooldown, radius and hit count match the spec" % s[0])
 	_check(is_equal_approx(SkillData.get_skill("SK-WAR-02")["mechanics"]["arc_degrees"], 270.0), "橫掃 covers 270 degrees")
 
 func _test_timing(slot: String) -> void:
@@ -423,8 +423,8 @@ func _test_quake_root_and_followup() -> void:
 	_cast("r")
 	await _tick(_ticks(1.24))
 	player.call("_do_primary_action", d.global_position)
-	await _tick(_ticks(0.1) + 1)
-	_check(d.get("hits") == 2 and String(sprite.animation).begins_with("attack_"), "a basic attack can follow from 1.24 s")
+	await _tick(_ticks(0.15) + 1)
+	_check(d.get("hits") == 2 and (String(sprite.animation).begins_with("attack_") or String(sprite.animation).begins_with("combo")), "a basic attack can follow from 1.24 s")
 	await _setup()
 	_cast("r")
 	await _tick(_ticks(1.46) - 1)
@@ -540,7 +540,7 @@ func _test_sweep_angles() -> void:
 		_cast("q", aim)
 		# Turning the mouse after the key press must not turn the sweep.
 		player.skill_aim_override = player.global_position - aim * 80.0
-		await _tick(_ticks(0.17))
+		await _tick(_ticks(0.36))
 		var bad: Array = []
 		for a: float in expect:
 			if ds[a].get("hits") != expect[a]:
@@ -596,26 +596,24 @@ func _test_hint_and_art() -> void:
 			continue
 		var hint: Node2D = hints[0]
 		var art: Node2D = arts[0]
-		var bright := 6 if slot == "r" else 2
+		var bright := 6 if slot == "r" else 12
 		_check(is_equal_approx(art.frame_time(bright), s[1]), "%s: the bright frame of the art is pinned to %.2f s" % [s[0], s[1]])
 		_check(is_equal_approx(hint.get("radius"), s[5]), "%s hint uses the hit radius" % s[0])
 		if slot == "q":
 			_check(hint.get("flash_shape") == "cone" and (hint.get("cone_dir") as Vector2).is_equal_approx(aim) and is_equal_approx(hint.get("cone_half_angle"), deg_to_rad(135.0)), "橫掃 hint is the same 270 degree fan as the hit test")
-			var inside := true
-			for p: Vector2 in art.get("_clip"):
-				inside = inside and (p.length() < 0.01 or absf(p.angle_to(aim)) <= deg_to_rad(135.0) + 0.001)
-			_check(inside and not (art.get("_clip") as PackedVector2Array).is_empty(), "橫掃 art is cut to the same fan")
+			_check((art.get("_starts") as Array).size() - 1 == 33 and art.z_index == 6, "橫掃 art uses the 33-frame body-aligned sweep VFX")
 		else:
 			_check(hint.get("flash_shape") == "ring", "%s hint is a full circle" % s[0])
 		await _tick(_ticks(s[1]) - 1)
 		if slot == "q":
-			_check(art.get_frame() == 1, "橫掃 art stays on F2 before the hit (frame %d)" % art.get_frame())
+			_check(art.get_frame() < 12, "橫掃 art stays before the hit frame before 170 ms (frame %d)" % art.get_frame())
 		elif slot == "r":
 			_check(bool(hint.get("quiet")), "震地 shows no range circle before the hit")
 		_check(not bool(hint.call("has_struck")), "%s hint has not flashed before the hit" % s[0])
 		var at := player.global_position # the next step lands the hit before it moves the player
+		var body_off: Vector2 = (player.get("_sprite") as Node2D).position
 		await _tick()
-		_check(bool(hint.call("has_struck")) and hint.global_position.distance_to(at) < 0.01 and (slot == "r" or art.global_position.distance_to(at) < 0.01), "%s hint and art flash at the hit centre" % s[0])
+		_check(bool(hint.call("has_struck")) and hint.global_position.distance_to(at) < 0.01 and (slot == "r" or art.global_position.distance_to(at + body_off) < 0.01), "%s hint and art flash at the hit centre" % s[0])
 		_check(is_equal_approx(art.get("_windup_alpha"), 1.0), "%s art is at full brightness on the damage step" % s[0])
 		var sprite: AnimatedSprite2D = player.get("_sprite")
 		_check(String(sprite.animation).begins_with(BODY[slot]) and sprite.frame == int(SkillData.get_skill(s[0])["mechanics"]["body_clip_hit_frame"]), "%s: the sword-down body frame shows at the hit (frame %d)" % [s[0], sprite.frame])
@@ -643,10 +641,10 @@ func _test_sweep_frames() -> void:
 		var bad: Array = []
 		for d: String in DIRS4:
 			var anim := "sweep_" + d
-			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 6 or sf.get_animation_loop(anim):
+			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 33 or sf.get_animation_loop(anim):
 				bad.append(anim)
 				continue
-			for i in range(6):
+			for i in range(33):
 				var tex := sf.get_frame_texture(anim, i)
 				var ms := roundi(sf.get_frame_duration(anim, i) / sf.get_animation_speed(anim) * 1000.0)
 				if tex == null or tex.get_size() != Vector2(110, 99) or ms != SWEEP_MS[i] \
@@ -655,8 +653,8 @@ func _test_sweep_frames() -> void:
 		for diag: String in ["ne", "nw", "se", "sw"]:
 			if sf.has_animation("sweep_" + diag):
 				bad.append("stale_" + diag)
-		_check(bad.is_empty(), "%s: 4 sweep directions x 6 frames, 110x99, 90/80/90/60/60/40 ms (bad: %s)" % [g, str(bad)])
-		var same := not plain.has_animation("sweep_e") and Array(sf.get_animation_names()).filter(func(n: String) -> bool: return not n.begins_with("whirl") and not n.begins_with("slam")).size() == plain.get_animation_names().size() + 4
+		_check(bad.is_empty(), "%s: 4 sweep directions x 33 continuous frames, 110x99, 800 ms total (bad: %s)" % [g, str(bad)])
+		var same := not plain.has_animation("sweep_e") and Array(sf.get_animation_names()).filter(func(n: String) -> bool: return not n.begins_with("whirl") and not n.begins_with("slam") and not n.begins_with("combo")).size() == plain.get_animation_names().size() + 4
 		for anim: StringName in plain.get_animation_names():
 			for i in range(plain.get_frame_count(anim)):
 				same = same and sf.get_frame_texture(anim, i) == plain.get_frame_texture(anim, i)
@@ -665,10 +663,10 @@ func _test_sweep_frames() -> void:
 		var off: Array = []
 		for d: String in DIRS4:
 			var rest := _boot_row(sf.get_frame_texture("attack_" + d, 0))
-			for i in range(6):
+			for i in range(33):
 				if absi(_boot_row(sf.get_frame_texture("sweep_" + d, i)) - rest) > 2:
 					off.append("%s_%d" % [d, i])
-		_check(off.is_empty(), "%s: boots stand on the same line as the normal swing (off: %s)" % [g, str(off)])
+		_check(off.is_empty(), "%s: boots stand on the same line as the normal swing across all 33 frames (off: %s)" % [g, str(off)])
 
 ## Lowest row with several boot-brown pixels.
 func _boot_row(tex: Texture2D) -> int:
@@ -703,25 +701,23 @@ func _test_sweep_body() -> void:
 			var want: String = "sweep_" + str(player.call("vec_to_dir4", aim_vec, DIRS8[k]))
 			_cast("q", aim_vec)
 			var seen: Array[int] = [sprite.frame]
-			var held := 0
 			var ok := sprite.animation == want and sprite.frame == 0
-			for i in range(1, 26):
+			for i in range(1, 48):
 				await _tick()
-				var t := i * DT + 0.0005
+				var t := i * DT + 0.00001
 				var expect := 0
-				for f in range(6):
+				for f in range(33):
 					if t >= SWEEP_AT[f]:
 						expect = f
-				held += 1 if sprite.frame == 2 else 0
-				ok = ok and sprite.animation == want and sprite.frame == expect and (sprite.frame >= 2) == (d.get("hits") == 1)
+				ok = ok and sprite.animation == want and sprite.frame == expect and (sprite.frame >= 12) == (d.get("hits") == 1)
 				if not seen.has(sprite.frame):
 					seen.append(sprite.frame)
 			await _tick(2)
-			ok = ok and held == 5 and seen == [0, 1, 2, 3, 4, 5] and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
+			ok = ok and seen.size() >= 32 and seen.has(0) and seen.has(12) and seen.has(31) and String(sprite.animation).begins_with("walk_" if moving else "idle_") and sprite.is_playing()
 			_move_key(false)
 			if not ok:
 				bad.append("%s %s" % [want, str(seen)])
-		_check(bad.is_empty(), "%s: all 8 aims map to 4 cardinal sweeps F1-F6 on time (90/80/90/60/60/40 ms), F3 shows on damage step and stays 0.083 s, then idle / walk (bad: %s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: all 8 aims map to 4 cardinal 33f continuous sweeps over 800 ms, frame 12 hits at 360 ms with no freeze, then idle / walk (bad: %s)" % [g, str(bad)])
 	await _setup()
 	player.call("set_character", "warrior", "male")
 
@@ -742,20 +738,20 @@ func _test_sweep_only() -> void:
 	var owners: Array = SkillData.get_all_skills().keys().filter(func(sid: Variant) -> bool:
 		return str(SkillData.get_mech(SkillData.get_skill(str(sid)), "body_clip", "")) != "")
 	owners.sort()
-	_check(owners == ["SK-NIN-01", "SK-NIN-03", "SK-NIN-04", "SK-WAR-01", "SK-WAR-02", "SK-WAR-04"], "only 雙重打擊, 連鎖手里劍, 閃現打擊, 旋風斬, 橫掃 and 震地 ask for their own body clip (%s)" % str(owners))
+	_check(owners == ["SK-LAN-01", "SK-LAN-02", "SK-LAN-03", "SK-LAN-04", "SK-NIN-01", "SK-NIN-03", "SK-NIN-04", "SK-WAR-01", "SK-WAR-02", "SK-WAR-04"], "only the four lancer skills, 雙重打擊, 連鎖手里劍, 閃現打擊, 旋風斬, 橫掃 and 震地 ask for their own body clip (%s)" % str(owners))
 	# A basic attack right after the sweep starts from the first swing frame.
 	await _setup()
 	_cast("q")
-	await _tick(_ticks(0.42) + 1)
+	await _tick(_ticks(0.80) + 1)
 	player.call("_do_primary_action", player.global_position + _dir * 50.0)
-	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 1, "a basic attack after the sweep starts with its wind-up")
+	_check((String(sprite.animation).begins_with("combo1_") and sprite.frame == 0) or (String(sprite.animation).begins_with("attack_") and sprite.frame == 1), "a basic attack after the sweep starts with its wind-up")
 	# Missing art: the normal swing is used and the hit still lines up.
 	await _setup()
 	var full := sprite.sprite_frames
 	sprite.sprite_frames = _plain_sword_frames("male")
 	var d2 := _dummy(_dir * 60.0)
 	_cast("q")
-	await _tick(_ticks(0.17))
+	await _tick(_ticks(0.36))
 	_check(String(sprite.animation).begins_with("attack_") and sprite.frame == 3 and d2.get("hits") == 1, "without sweep art 橫掃 falls back to the normal swing")
 	sprite.sprite_frames = full
 	_check(root.get_node("PixelArt").get_armed_sprite_frames(_sweep_config()["frames"], "male", "res://no_such/%s.tres") != null, "a missing clip file does not break the armed set")

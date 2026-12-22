@@ -33,7 +33,7 @@ func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node
 	last_damage = amount
 """
 ## job -> [attack interval, contact time]; intervals are the ones from before this change.
-const MELEE := {"novice": [0.30, 0.10], "warrior": [0.30, 0.10], "ninja": [0.20, 0.08], "lancer": [0.27, 0.10]}
+const MELEE := {"novice": [0.30, 0.10], "warrior": [0.42, 0.15], "ninja": [0.20, 0.08], "lancer": [0.27, 0.10]}
 const CONTACT := 3
 
 var game: Node2D
@@ -90,6 +90,11 @@ func _run() -> void:
 		(bot as Node).set_physics_process(false)
 
 	for job: String in MELEE:
+		if job == "ninja": # Player uses a three-hit cycle, bots retain the original swing.
+			await _test_bot(job)
+			await _test_interrupts(job)
+			await _test_ninja_chain()
+			continue
 		await _test_contact(job)
 		await _test_rate(job)
 		await _test_interrupts(job)
@@ -191,7 +196,19 @@ func _sprite() -> AnimatedSprite2D:
 	return player.get("_sprite")
 
 func _in_contact(sprite: AnimatedSprite2D) -> bool:
-	return String(sprite.animation).begins_with("attack_") and sprite.frame == CONTACT
+	var anim := String(sprite.animation)
+	if anim.begins_with("attack_"):
+		return sprite.frame == CONTACT
+	if anim.begins_with("combo1_"):
+		return sprite.frame == (5 if player.gender == "male" else 2)
+	if anim.begins_with("combo2_"):
+		return sprite.frame == (2 if player.gender == "male" else 1)
+	if anim.begins_with("combo3_"):
+		return sprite.frame == (2 if player.gender == "male" else 3)
+	return false
+
+static func _is_basic_attack_anim(anim: String) -> bool:
+	return anim.begins_with("attack_") or anim.begins_with("combo1_") or anim.begins_with("combo2_") or anim.begins_with("combo3_")
 
 # -------------------------------------------------------------------------------------------
 # Timing
@@ -214,7 +231,7 @@ func _test_contact(job: String) -> void:
 		_check(not early, "%s: no damage, arc or contact pose before %.3f s" % [tag, n * DT])
 		await _tick()
 		_check(d.get("hits") == 1 and _in_contact(_sprite()), "%s: damage lands on the first step of the contact frame" % tag)
-		_check(_arcs() - arcs == (0 if job == "lancer" or _bare_hands() else 1), "%s: the slash arc starts on the same step" % tag)
+		_check(_arcs() - arcs == (0 if job in ["lancer", "warrior"] or _bare_hands() else 1), "%s: the slash arc starts on the same step" % tag)
 		await _tick(45)
 		_check(d.get("hits") == 1, "%s: one swing lands once" % tag)
 
@@ -311,7 +328,7 @@ func _test_hotbar_switch(job: String) -> void:
 			seed(4242) # same rolls for every item, so equal stats give equal damage
 			player._physics_process(DT)
 			if bool(player.call("is_skill_swinging")):
-				ok = ok and _sprite().sprite_frames == frames and String(_sprite().animation).begins_with("attack_") and (player.get("_tool_sprite") as Node2D).visible == tool_shown
+				ok = ok and _sprite().sprite_frames == frames and _is_basic_attack_anim(String(_sprite().animation)) and (player.get("_tool_sprite") as Node2D).visible == tool_shown
 		if what == "nothing":
 			want = d.get("last_damage")
 			_check(ok and d.get("hits") == 1 and want > 0, "%s: reference damage %d" % [job, want])
@@ -366,7 +383,7 @@ func _test_skill_right_after() -> void:
 	await _tick(2)
 	player.skill_aim_override = d.global_position
 	_check(bool(player.call("try_use_skill_slot", "q")), "a skill can follow a swing right away")
-	await _tick(20)
+	await _tick(30)
 	_check(d.get("hits") == 2, "the swing and the skill both land (%d hits)" % d.get("hits"))
 
 func _test_moving() -> void:
@@ -375,7 +392,7 @@ func _test_moving() -> void:
 	var from := player.global_position
 	Input.action_press("move_right")
 	_swing()
-	await _tick(_ticks(0.10))
+	await _tick(_ticks(0.15))
 	Input.action_release("move_right")
 	_check(player.global_position.x > from.x + 1.0 and d.get("hits") == 1, "a swing lands while walking (%.1f px)" % (player.global_position.x - from.x))
 
@@ -392,18 +409,37 @@ func _test_auto_battle() -> void:
 	_check(d.get("hits") >= 3, "auto-battle swings land (%d hits in 1.5 s)" % d.get("hits"))
 	player.call("clear_mouse_move_target")
 
+func _test_ninja_chain() -> void:
+	for gender: String in ["male", "female"]:
+		await _setup("ninja", gender)
+		var d := _dummy(Vector2.RIGHT * 40.0)
+		player.slots[2] = {"id": "weapon_lancer_lance", "count": 1}
+		for combo in range(2):
+			_swing()
+			await _tick(3)
+			player.call("select_slot", 2)
+			_check(player.selected_slot == 0, "%s: hotbar cannot replace an active ninja combo" % gender)
+			await _tick(10)
+			_check(d.hits == combo * 3, "no damage before 220 ms")
+			await _tick(1)
+			_check(d.hits == combo * 3 + 1, "ninja makes contact at 220 ms")
+			await _tick(46)
+			_check(d.hits == (combo + 1) * 3, "%s: three contacts per second" % gender)
+
 func _test_shadow() -> void:
 	await _setup("ninja")
 	player.skill_executor.set("shadow_left", 60.0)
 	player.skill_executor.set("shadow_sync_slots", ["BASIC", "Q"] as Array[String])
 	var d := _dummy(Vector2(40, 0))
 	_swing()
-	await _tick(_ticks(0.08) - 1)
+	await _tick(_ticks(0.22) - 1)
 	_check(d.get("hits") == 0, "the shadow does not strike before contact either")
 	await _tick()
 	_check(d.get("hits") == 1, "the ninja's own blow lands first")
-	await create_timer(0.3, false, true).timeout
+	await _tick(_ticks(0.10))
 	_check(d.get("hits") == 2, "the shadow echoes that blow once (%d hits)" % d.get("hits"))
+	await _tick(_ticks(0.50))
+	_check(d.get("hits") == 6, "the third echo lands by 0.82 s")
 	player.skill_executor.set("shadow_left", 0.0)
 
 func _test_bot(job: String) -> void:
@@ -508,7 +544,7 @@ func _test_feedback_same_step() -> void:
 	var b := _monster(Vector2(30, 35))
 	player.computed_stats["hit"] = 1000000
 	_swing()
-	await _tick(_ticks(0.10) - 1)
+	await _tick(_ticks(0.15) - 1)
 	_check(_stacks().is_empty() and _sparks().is_empty() and not HitFeedback.is_flashing(a.get("_sprite")), "no number, spark or flash before contact")
 	await _tick()
 	_check(a.get("hp") < a.get("max_hp") and b.get("hp") < b.get("max_hp"), "both monsters in reach are hurt")
@@ -684,11 +720,11 @@ func _test_flash_and_spark() -> void:
 		var box: Rect2 = m.call("get_body_box")
 		var clip: Dictionary = HitSpark.clip(crit)
 		_check(is_equal_approx(float(sp.get("_width")), box.size.x * 1.6), "%s spark canvas is 1.6x the monster (%.0f of %.0f px)" % [tag, sp.get("_width"), box.size.x])
-		_check(int(clip["frames"]) == 6 and is_equal_approx(float(sp.call("length_sec")), 0.18), "%s spark: 6 frames in 0.18 s" % tag)
+		_check(int(clip["frames"]) == 12 and is_equal_approx(float(sp.call("length_sec")), 0.36), "%s spark: 12 frames in 0.36 s" % tag)
 		_check(sp.global_position.distance_to(m.global_position + Vector2(0, box.get_center().y)) < 0.1, "%s spark sits on the middle of the body" % tag)
 		_check(sp.z_index > 6 and sp.z_index < (m.get_meta("hit_numbers") as Node2D).z_index, "%s spark is in front of the monster and behind the number" % tag)
-		sp.call("_process", 0.17)
-		_check(int(sp.call("frame")) == 5 and not sp.is_queued_for_deletion(), "%s spark reaches its last frame" % tag)
+		sp.call("_process", 0.35)
+		_check(int(sp.call("frame")) == 11 and not sp.is_queued_for_deletion(), "%s spark reaches its last frame" % tag)
 		sp.call("_process", 0.02)
 		_check(sp.is_queued_for_deletion(), "%s spark goes away after one play" % tag)
 		await _tick()

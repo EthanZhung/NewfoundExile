@@ -45,6 +45,7 @@ $unitScripts = @(
     'tools/verify_save_v3.gd',
     'tools/verify_combat_math.gd',
     'tools/verify_input_bindings.gd',
+    'tools/verify_f_key_interact.gd',
     'tools/verify_login_flow.gd',
     'tools/verify_stats_and_lv150.gd',
     'tools/verify_ux_and_six_jobs.gd',
@@ -62,7 +63,12 @@ $unitScripts = @(
     'tools/verify_ninja_shuriken_art.gd',
     'tools/verify_ninja_double_strike.gd',
     'tools/verify_ninja_skills_polish.gd',
+    'tools/verify_ninja_v78_acceptance.gd',
+    'tools/verify_lancer_skills_polish.gd',
+    'tools/verify_lancer_motion.gd',
     'tools/verify_warrior_whirlwind.gd',
+    'tools/verify_warrior_actions_v2.gd',
+    'tools/verify_warrior_f6.gd',
     'tools/verify_skill_vfx.gd',
     'tools/verify_loot_and_auto.gd',
     'tools/verify_wild_monsters.gd',
@@ -73,7 +79,10 @@ $unitScripts = @(
     'tools/verify_debug_tools.gd',
     'tools/verify_wild_maps.gd',
     'tools/verify_camera_portal_scale.gd',
-    'tools/verify_safe_zones.gd'
+    'tools/verify_pixel_sharp.gd',
+    'tools/verify_safe_zones.gd',
+    'tools/verify_skill_motion.gd',
+    'tools/verify_motion_grip.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'
@@ -89,7 +98,7 @@ if ($Suite -eq 'all' -or $Suite -eq 'bench') {
 
 if ($Only.Count -gt 0) {
     $wanted = @($Only | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim() -replace '\.gd$', '' } | Where-Object { $_ })
-    $all = @($unitScripts + $benchScripts)
+    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd')
     $selected.Clear()
     foreach ($name in $wanted) {
         $match = @($all | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $name })
@@ -150,7 +159,11 @@ try {
         else {
             $prevPref = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
-            $rawOutput = & $GodotExe --headless --path $ProjectPath --script ("res://" + $rel) 2>&1
+            $displayArgs = @('--headless')
+            if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd')) {
+                $displayArgs = @('--resolution', '1280x720', '--max-fps', '60')
+            }
+            $rawOutput = & $GodotExe @displayArgs --path $ProjectPath --script ("res://" + $rel) 2>&1
             $exitCode = $LASTEXITCODE
             $ErrorActionPreference = $prevPref
 

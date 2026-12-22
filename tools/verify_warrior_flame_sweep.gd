@@ -26,7 +26,7 @@ func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node
 
 const DIRS4: Array[String] = ["e", "w", "s", "n"]
 const DIAG_DIRS: Array[String] = ["ne", "nw", "se", "sw"]
-const SWEEP_MS: Array[int] = [90, 80, 90, 60, 60, 40]
+const SWEEP_MS: Array[int] = [22, 21, 22, 22, 21, 22, 43, 44, 43, 33, 34, 33, 32, 32, 32, 32, 32, 19, 19, 18, 19, 19, 18, 19, 19, 16, 16, 17, 16, 16, 17, 16, 16]
 const STARTS_MS: Array[int] = [0, 90, 170, 260, 320, 380, 420]
 
 var game: Node2D
@@ -145,13 +145,13 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 	# Slot & config preservation (Q=SK-WAR-02, W=SK-WAR-01)
 	_check(SkillData.get_skill_id_for_slot("warrior", "Q") == "SK-WAR-02" \
 		and SkillData.get_skill_id_for_slot("warrior", "W") == "SK-WAR-01",
-		"warrior Q stays SK-WAR-02 and W stays SK-WAR-01 (whirlwind untouched)")
+		"warrior Q stays SK-WAR-02 and W stays SK-WAR-01")
 	var sk := SkillData.get_skill("SK-WAR-02")
 	var mech: Dictionary = sk["mechanics"]
 	_check(not mech.has("hits_behind") and is_equal_approx(float(mech["arc_degrees"]), 270.0) \
 		and is_equal_approx(float(sk["radius_px"]), 145.0) and is_equal_approx(float(sk["damage_mult"]), 2.0) \
-		and is_equal_approx(float(sk["cooldown_sec"]), 5.0),
-		"SK-WAR-02 config: 270 deg, radius 145, 2.0x, CD 5s, hits_behind removed")
+		and is_equal_approx(float(sk["cooldown_sec"]), 1.5),
+		"SK-WAR-02 config: 270 deg, radius 145, 2.0x, CD 1.5s, hits_behind removed")
 
 	# Male/Female 4-direction x 6 frames (110x99, 90/80/90/60/60/40 ms, no diagonal sweep clips)
 	var art_mgr: Node = root.get_node("PixelArt")
@@ -161,10 +161,10 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 		var bad: Array[String] = []
 		for d: String in DIRS4:
 			var anim := "sweep_" + d
-			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 6 or sf.get_animation_loop(anim):
+			if not sf.has_animation(anim) or sf.get_frame_count(anim) != 33 or sf.get_animation_loop(anim):
 				bad.append(anim)
 				continue
-			for i in range(6):
+			for i in range(33):
 				var tex := sf.get_frame_texture(anim, i)
 				var ms := roundi(sf.get_frame_duration(anim, i) / sf.get_animation_speed(anim) * 1000.0)
 				var want_path := "res://assets/characters/v2/warrior/%s_sword_sweep/%s_%d.png" % [g, anim, i]
@@ -173,7 +173,7 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 		for diag: String in DIAG_DIRS:
 			if sf.has_animation("sweep_" + diag):
 				bad.append("stale_diag_" + diag)
-		_check(bad.is_empty(), "%s: 4 cardinal sweep dirs x 6 frames, 110x99, 90/80/90/60/60/40 ms, no diagonal clips (bad=%s)" % [g, str(bad)])
+		_check(bad.is_empty(), "%s: 4 cardinal sweep dirs x 33 continuous frames, 110x99, 800 ms total, no diagonal clips (bad=%s)" % [g, str(bad)])
 
 	# 8-dir center mapping table & zero-vector fallback
 	var expected_map := {"e": "e", "ne": "e", "se": "e", "w": "w", "nw": "w", "sw": "w", "n": "n", "s": "s"}
@@ -273,8 +273,8 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 	_check(sprite.animation == &"sweep_s" and arts.size() == 1 and hints.size() == 1,
 		"46 deg cast picks cardinal body clip sweep_s (got %s)" % str(sprite.animation))
 	_check((hints[0].get("cone_dir") as Vector2).is_equal_approx(aim46) \
-		and ((arts[0].get("_matrix") as Transform2D) * Vector2(305.0, 160.0)).distance_to(aim46 * 145.0) < 0.05,
-		"body clip quantization does not alter unquantized flame/hint angle theta (46 deg)")
+		and (arts[0].get("_starts") as Array).size() - 1 == 33,
+		"body clip quantization keeps unquantized hint angle theta (46 deg) and plays 33-frame body-aligned sweep VFX")
 	_check(bool(player.get("_swing_arc_spawned")) and arc_children.is_empty(),
 		"SK-WAR-02 does not spawn an extra basic-attack swing arc")
 	# Walking west mid-swing must not switch sweep_s to another direction
@@ -294,84 +294,86 @@ func _test_group2_frame_boundaries_and_step_over() -> void:
 	_check(_cast_q(Vector2.RIGHT), "SK-WAR-02 casts")
 	var art: Node2D = _arts()[0]
 	_check(sprite.animation == &"sweep_e" and sprite.frame == 0 and art.get_frame() == 0 and d.get("hits") == 0,
-		"0 ms: F1 (frame 0) body & flame, 0 damage")
-	_check(is_equal_approx(player.skill_caster.get_cooldown_remaining("SK-WAR-02"), 5.0),
-		"cooldown 5.0 s starts immediately on cast")
+		"0 ms: F1 (frame 0) body & 33f sweep VFX, 0 damage")
+	_check(is_equal_approx(player.skill_caster.get_cooldown_remaining("SK-WAR-02"), 1.5),
+		"cooldown 1.5 s starts immediately on cast")
 
-	# 89 ms -> still F1; 90 ms -> F2
-	player._physics_process(0.089)
-	_check(sprite.frame == 0 and art.get_frame() == 0 and d.get("hits") == 0, "89 ms: still F1, 0 damage")
+	# 129 ms -> frame 5; 130 ms -> frame 6 (crouch grip -> draw sword from scabbard)
+	player._physics_process(0.129)
+	_check(sprite.frame == 5 and art.get_frame() == 5 and d.get("hits") == 0, "129 ms: frame 5 body & VFX 1:1 synced, 0 damage")
 	player._physics_process(0.001)
-	_check(sprite.frame == 1 and art.get_frame() == 1 and d.get("hits") == 0, "90 ms: F2 body & flame, 0 damage")
+	_check(sprite.frame == 6 and art.get_frame() == 6 and d.get("hits") == 0, "130 ms: frame 6 crouch-grip body & VFX 1:1 synced, 0 damage")
 
-	# 169 ms -> still F2, 0 damage
-	player._physics_process(0.079)
-	_check(sprite.frame == 1 and art.get_frame() == 1 and d.get("hits") == 0 \
+	# 260 ms -> frame 9 (half-drawn -> unsheathing), 0 damage
+	player._physics_process(0.130)
+	_check(sprite.frame == 9 and art.get_frame() == 9 and d.get("hits") == 0, "260 ms: frame 9 draw-out body & VFX 1:1 synced, 0 damage")
+
+	# 359 ms -> frame 11 (coiled whip windup), 0 damage
+	player._physics_process(0.099)
+	_check(sprite.frame == 11 and art.get_frame() == 11 and d.get("hits") == 0 \
 		and bool(player.skill_executor.is_strike_pending()),
-		"169 ms: F2, 0 damage, strike still pending")
+		"359 ms: frame 11, 0 damage, strike still pending")
 
-	# 170 ms -> F3, exactly 1 hit
+	# 360 ms -> frame 12 (slash launch), exactly 1 hit
 	player._physics_process(0.001)
-	_check(sprite.frame == 2 and art.get_frame() == 2 and d.get("hits") == 1 \
+	_check(sprite.frame == 12 and art.get_frame() == 12 and d.get("hits") == 1 \
 		and not bool(player.skill_executor.is_strike_pending()),
-		"170 ms: F3 body & flame, exactly 1 hit (hits=%d)" % d.get("hits"))
+		"360 ms: frame 12 body & VFX 1:1 synced, exactly 1 hit (hits=%d)" % d.get("hits"))
 
-	# 259 ms -> still F3, still 1 hit
-	player._physics_process(0.089)
-	_check(sprite.frame == 2 and art.get_frame() == 2 and d.get("hits") == 1,
-		"259 ms: still F3 body & flame, still 1 hit")
+	# 519 ms -> frame 16 (mid-slash sweep), still 1 hit
+	player._physics_process(0.159)
+	_check(sprite.frame == 16 and art.get_frame() == 16 and d.get("hits") == 1,
+		"519 ms: frame 16 body & VFX 1:1 synced, still 1 hit")
 
-	# 260 ms -> F4
+	# 520 ms -> frame 17 (follow-through)
 	player._physics_process(0.001)
-	_check(sprite.frame == 3 and art.get_frame() == 3 and d.get("hits") == 1,
-		"260 ms: F4 body & flame, still 1 hit")
+	_check(sprite.frame == 17 and art.get_frame() == 17 and d.get("hits") == 1,
+		"520 ms: frame 17 body & VFX 1:1 synced, still 1 hit")
 
-	# 320 ms -> F5, 380 ms -> F6
-	player._physics_process(0.060)
-	_check(sprite.frame == 4 and art.get_frame() == 4, "320 ms: F5 body & flame")
-	player._physics_process(0.060)
-	_check(sprite.frame == 5 and art.get_frame() == 5, "380 ms: F6 body & flame")
+	# 670 ms -> frame 25 (guard settle)
+	player._physics_process(0.150)
+	_check(sprite.frame == 25 and art.get_frame() == 25, "670 ms: frame 25 body & VFX 1:1 synced")
 
-	# 419 ms -> still locked (no basic attack, skill, jump, or hotbar cancel)
-	player._physics_process(0.039)
+	# 799 ms -> still locked (no basic attack, skill, jump, or hotbar cancel)
+	player._physics_process(0.129)
 	var locked_before: bool = bool(player.skill_executor.strike_locks_actions())
 	player.call("trigger_jump")
 	player.call("_do_primary_action", d.global_position)
 	var blocked_skill := bool(player.call("try_use_skill_slot", "r"))
 	player.call("select_slot", 2)
-	_check(locked_before and sprite.animation == &"sweep_e" and sprite.frame == 5 and art.get_frame() == 5 \
+	_check(locked_before and sprite.animation == &"sweep_e" and sprite.frame == 32 and art.get_frame() == 32 \
 		and not blocked_skill and float(player.get("_jump_timer")) <= 0.0 and d.get("hits") == 1,
-		"419 ms: still F6 & locked; jump/basic/skill/hotbar cannot cancel")
+		"799 ms: still frame 32 & locked (body & VFX 1:1); jump/basic/skill/hotbar cannot cancel")
 	player.call("select_slot", 0)
 
-	# 420 ms -> unlocked & cleared
+	# 800 ms -> unlocked & cleared
 	player._physics_process(0.001)
 	await process_frame
 	_check(not bool(player.skill_executor.strike_locks_actions()) and _arts().is_empty() and _hints().is_empty() \
 		and not String(sprite.animation).begins_with("sweep_") and d.get("hits") == 1,
-		"420 ms: unlocked, VFX/hint cleared, body returned to %s, still 1 hit" % str(sprite.animation))
+		"800 ms: unlocked, VFX/hint cleared, body returned to %s, still 1 hit" % str(sprite.animation))
 	player.call("trigger_jump")
-	_check(float(player.get("_jump_timer")) > 0.0, "420 ms+: jump is allowed immediately after unlock")
+	_check(float(player.get("_jump_timer")) > 0.0, "800 ms+: jump is allowed immediately after unlock")
 
-	# Single-step crossing 170 ms (0 -> 250 ms -> 450 ms) neither misses nor double-hits
+	# Single-step crossing 360 ms (0 -> 450 ms -> 900 ms) neither misses nor double-hits
 	_setup("male")
 	var d2 := _dummy(Vector2(80.0, 0.0))
 	_cast_q(Vector2.RIGHT)
-	player._physics_process(0.250)
-	_check(d2.get("hits") == 1 and sprite.frame == 2, "single 250 ms step crossing 170 ms hits exactly once (F3)")
-	player._physics_process(0.200)
+	player._physics_process(0.450)
+	_check(d2.get("hits") == 1 and sprite.frame == 14, "single 450 ms step crossing 360 ms hits exactly once (frame 14 mid-slash)")
+	player._physics_process(0.450)
 	await process_frame
 	_check(d2.get("hits") == 1 and not bool(player.skill_executor.strike_locks_actions()) and _arts().is_empty(),
-		"continuing past 420 ms does not double-hit and clears VFX")
+		"continuing past 800 ms does not double-hit and clears VFX")
 
-	# Single giant step crossing both 170 ms and 420 ms (0 -> 500 ms) hits once and clears
+	# Single giant step crossing both 360 ms and 800 ms (0 -> 900 ms) hits once and clears
 	_setup("male")
 	var d3 := _dummy(Vector2(80.0, 0.0))
 	_cast_q(Vector2.RIGHT)
-	player._physics_process(0.500)
+	player._physics_process(0.900)
 	await process_frame
 	_check(d3.get("hits") == 1 and not bool(player.skill_executor.strike_locks_actions()) and _arts().is_empty(),
-		"single 500 ms step crossing both 170 ms and 420 ms hits once and cleans up")
+		"single 900 ms step crossing both 360 ms and 800 ms hits once and cleans up")
 
 # -------------------------------------------------------------------------------------------
 # Group 3: 270-deg arc boundaries (+-135 in, +-136 & 180 out), 157/158 px reach, 2.0x mult
@@ -390,7 +392,7 @@ func _test_group3_arc_radius_and_stats() -> void:
 		var same := _dummy(Vector2.ZERO)
 		var back5 := _dummy(-aim * 5.0)
 		_cast_q(aim)
-		player._physics_process(0.170)
+		player._physics_process(0.360)
 		var bad: Array[String] = []
 		for rel: float in ang_cases:
 			if ds[rel].get("hits") != ang_cases[rel]:
@@ -407,7 +409,7 @@ func _test_group3_arc_radius_and_stats() -> void:
 	var dmg_dummy := _dummy(Vector2(60.0, 0.0))
 	seed(4242)
 	_cast_q(Vector2.RIGHT)
-	player._physics_process(0.170)
+	player._physics_process(0.360)
 	var base2x := int(floor(float(atk) * 2.0))
 	var dealt := int(dmg_dummy.get("last_damage"))
 	_check(dealt == base2x or dealt >= int(floor(float(base2x) * 1.5)),
@@ -420,8 +422,6 @@ func _test_group3_arc_radius_and_stats() -> void:
 func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 	# Move during windup: settles at new feet + locked original theta, flame pins there
 	_setup("male")
-	var move_dir := Vector2.RIGHT
-	var start := player.global_position
 	var locked_aim := Vector2.UP # aim North while walking East!
 	# Enemy far east+north: only in range after walking East
 	var d_east_front := _dummy(Vector2(25.0, -155.0))
@@ -431,37 +431,40 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 	for i in range(15):
 		player._physics_process(1.0 / 60.0)
 	var cast_pos := player.global_position
-	d_east_front.global_position = cast_pos + Vector2(30.0, -152.0) # out of 157? wait: sqrt(30^2 + 152^2) = 154.9 <= 157 at cast? Let's make it strictly outside at cast, inside after moving East!
-	d_east_front.global_position = cast_pos + Vector2(95.0, -140.0) # dist at cast = 169.2 > 157; after +30px East -> sqrt(65^2+140^2)=154.4 <= 157!
+	# At 161 px the target starts outside the 157 px reach. Walking East brings it inside.
+	d_east_front.global_position = cast_pos + Vector2(130.0, -110.0)
 	d_behind.global_position = cast_pos + Vector2(30.0, 80.0) # straight behind North aim (180 deg)
 	_cast_q(locked_aim)
 	# Change mouse aim to South after cast — must NOT turn locked North aim!
 	player.skill_aim_override = cast_pos + Vector2(0.0, 120.0)
 	var art: Node2D = _arts()[0]
-	for i in range(10): # 10 * 1/60 = 166.7 ms
+	for i in range(21): # 21 * 1/60 = 350 ms
 		player._physics_process(1.0 / 60.0)
+	var body_off: Vector2 = (player.get("_sprite") as Node2D).position
 	var before_hit_pos := player.global_position
-	_check(before_hit_pos.x > cast_pos.x + 15.0 and art.global_position.distance_to(before_hit_pos) < 5.0 and d_east_front.get("hits") == 0,
-		"during windup player walks freely and flame follows feet (moved %.1f px)" % (before_hit_pos.x - cast_pos.x))
-	# Cross 170 ms
+	_check(cast_pos.distance_to(d_east_front.global_position) > 157.0 \
+		and before_hit_pos.distance_to(d_east_front.global_position) < 157.0 \
+		and before_hit_pos.x > cast_pos.x + 15.0 and art.global_position.x > cast_pos.x + 15.0 and art.global_position.distance_to(before_hit_pos + body_off) < 12.0 and d_east_front.get("hits") == 0,
+		"during windup player walks freely and sweep VFX follows body (moved %.1f px)" % (before_hit_pos.x - cast_pos.x))
+	# Cross 360 ms
 	player._physics_process(1.0 / 60.0)
 	var hit_feet := before_hit_pos # _tick_engine_skills settles at feet at start of the hit step
 	_check(d_east_front.get("hits") == 1 and d_behind.get("hits") == 0 \
-		and art.global_position.distance_to(hit_feet) < 0.1,
-		"170 ms settles at new feet + original locked aim and pins flame there")
-	# Keep walking after 170 ms: flame stays pinned!
-	for i in range(8):
+		and art.global_position.distance_to(hit_feet + body_off) < 0.1,
+		"360 ms settles at new feet + original locked aim and pins sweep VFX there")
+	# Sample at 700 ms, before the 800 ms animation ends.
+	for i in range(20):
 		player._physics_process(1.0 / 60.0)
-	_check(player.global_position.x > hit_feet.x + 15.0 and art.global_position.distance_to(hit_feet) < 0.1,
-		"after 170 ms flame remains pinned at hit spot while player walks away")
+	_check(player.global_position.x > hit_feet.x + 15.0 and art.global_position.distance_to(hit_feet + body_off) < 0.1,
+		"after 360 ms sweep VFX remains pinned while walking (moved %.2f px, drift %.3f px)" % [player.global_position.x - hit_feet.x, art.global_position.distance_to(hit_feet + body_off)])
 	Input.action_release("move_right")
 
-	# Interrupt BEFORE 170 ms (ui, transition, death, scene): 0 damage, clears residual VFX/hint, no CD refund
+	# Interrupt BEFORE 360 ms (ui, transition, death, scene): 0 damage, clears residual VFX/hint, no CD refund
 	for reason: String in ["ui", "transition", "death", "scene"]:
 		_setup("male")
 		var d := _dummy(Vector2(60.0, 0.0))
 		_cast_q(Vector2.RIGHT)
-		player._physics_process(0.160)
+		player._physics_process(0.350)
 		match reason:
 			"ui":
 				player.ui_modal_open = true
@@ -474,19 +477,19 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 		player._physics_process(0.020)
 		player.ui_modal_open = false
 		player.transition_locked = false
-		player._physics_process(0.300)
+		player._physics_process(0.500)
 		await process_frame
 		_check(d.get("hits") == 0 and _arts().is_empty() and _hints().is_empty() \
-			and player.skill_caster.get_cooldown_remaining("SK-WAR-02") > 4.0,
-			"interrupt (%s) before 170 ms: 0 damage, clears VFX/hint, keeps cooldown" % reason)
+			and player.skill_caster.get_cooldown_remaining("SK-WAR-02") > 0.55,
+			"interrupt (%s) before 360 ms: 0 damage, clears VFX/hint, keeps cooldown" % reason)
 
-	# Interrupt AFTER 170 ms (at 200 ms, before 420 ms): keeps the 1 landed hit, no double-hit, clears residual VFX, keeps CD
+	# Interrupt AFTER 360 ms (at 400 ms, before 800 ms): keeps the 1 landed hit, no double-hit, clears residual VFX, keeps CD
 	for reason: String in ["ui", "death", "scene"]:
 		_setup("male")
 		var d := _dummy(Vector2(60.0, 0.0))
 		_cast_q(Vector2.RIGHT)
-		player._physics_process(0.200)
-		_check(d.get("hits") == 1, "post-hit setup (%s): already hit once at 200 ms" % reason)
+		player._physics_process(0.400)
+		_check(d.get("hits") == 1, "post-hit setup (%s): already hit once at 400 ms" % reason)
 		match reason:
 			"ui":
 				player.ui_modal_open = true
@@ -496,11 +499,11 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 				player.call("on_scene_changing")
 		player._physics_process(0.020)
 		player.ui_modal_open = false
-		player._physics_process(0.300)
+		player._physics_process(0.500)
 		await process_frame
 		_check(d.get("hits") == 1 and _arts().is_empty() and _hints().is_empty() \
-			and player.skill_caster.get_cooldown_remaining("SK-WAR-02") > 4.0,
-			"interrupt (%s) after 170 ms: keeps 1 hit (no rollback/double-hit), clears lingering VFX/hint, keeps CD" % reason)
+			and player.skill_caster.get_cooldown_remaining("SK-WAR-02") > 0.50,
+			"interrupt (%s) after 360 ms: keeps 1 hit (no rollback/double-hit), clears lingering VFX/hint, keeps CD" % reason)
 
 	# VFX disabled: identical hit judgment and 270-deg ground hint
 	_setup("male")
@@ -516,9 +519,9 @@ func _test_group4_move_interrupts_and_vfx_disabled() -> void:
 		and is_equal_approx(float(hints_off[0].get("radius")), 145.0) \
 		and is_equal_approx(float(hints_off[0].get("cone_half_angle")), deg_to_rad(135.0)),
 		"VFX disabled: no SkillVfx spawned, 270-deg r=145 ground hint shown")
-	player._physics_process(0.169)
-	_check(d_in.get("hits") == 0 and d_r157.get("hits") == 0, "VFX disabled: 0 damage at 169 ms")
+	player._physics_process(0.359)
+	_check(d_in.get("hits") == 0 and d_r157.get("hits") == 0, "VFX disabled: 0 damage at 359 ms")
 	player._physics_process(0.001)
 	_check(d_in.get("hits") == 1 and d_out.get("hits") == 0 and d_r157.get("hits") == 1 and d_r158.get("hits") == 0,
-		"VFX disabled: identical 270-deg & 157/158 px hit result at 170 ms")
+		"VFX disabled: identical 270-deg & 157/158 px hit result at 360 ms")
 	SkillVfx.set_enabled(true)

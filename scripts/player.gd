@@ -37,9 +37,7 @@ const BACKPACK_START := 8
 const MAX_LEVEL := 150
 const JOB_ADVANCE_LEVEL := 10
 const STAT_ALLOC_KEYS: Array[String] = ["attack", "defense", "max_hp", "hit", "evasion"]
-const NPC_CLICK_REACH := 128.0
 const HOTBAR_SLOTS := 8
-const REACH_PX := 82.0
 const JUMP_DURATION := 0.48
 const ATTACK_DURATION := 0.44
 const TOOL_SWING_DURATION := 0.36
@@ -112,6 +110,9 @@ var equipment_slots: Dictionary = {}
 var starter_weapon_id: String = ""
 
 var world_ref: Node2D
+## Parent of the body art, the held weapon and the off-hand (MOTION-1): skill motion lifts, squashes
+## and tilts it around the feet. Shadow, light, collision and the shadow partner stay outside.
+var _body_root: Node2D
 var _sprite: AnimatedSprite2D
 var _shadow: Sprite2D
 var _tool_pivot: Node2D
@@ -146,6 +147,19 @@ var _skill_swing_keys: Array = []
 ## The same pairs for the skill's own clip, used instead when that clip is shown.
 var _skill_swing_clip_keys: Array = []
 var _skill_swing_clip_hold: float = 0.0
+const BASIC_COMBO_WINDOW_SEC := 1.5
+const MALE_COMBO_WINDOW_SEC := 1.2
+const BASIC_COMBO_SPECS := [
+	{"clip": "combo1", "hit_frame": 2, "dur": 0.48, "vfx_offset": 0},
+	{"clip": "combo2", "hit_frame": 1, "dur": 0.44, "vfx_offset": 12},
+	{"clip": "combo3", "hit_frame": 3, "dur": 0.82, "vfx_offset": 20},
+]
+# Male sheets include the slash. Contact poses 6/15/25, split after frames 12 and 22.
+const MALE_COMBO_CONTACT := [5, 2, 2]
+var _basic_combo_step: int = 0
+var _basic_combo_reset_timer: float = 0.0
+var _basic_combo_vfx: Node2D = null
+var _basic_combo_vfx_offset: int = 0
 var _held_tool_stale: bool = false
 var _swing_aim_dir: Vector2 = Vector2.DOWN
 var _swing_duration: float = TOOL_SWING_DURATION
@@ -196,12 +210,16 @@ var _shadow_tick: int = 0
 var _shadow_look_tick: int = -1
 var _shadow_look: bool = false
 var _skill_leaping: bool = false
+## Skill motion (MOTION-1): dash velocity added to move_and_slide(), height of the lifted body.
+var _skill_motion_vel: Vector2 = Vector2.ZERO
+var _body_lift: float = 0.0
+var _shake_left: float = 0.0
+var _shake_sec: float = 0.0
+var _shake_amp: float = 0.0
+var _shake_hz: float = 0.0
 var _move_target: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
 var _locked_target: WeakRef = null
-var _has_pending_interact: bool = false
-var _pending_interact_cell: Vector2i = Vector2i(-999, -999)
-var _pending_interact_pos: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
@@ -254,6 +272,12 @@ func _ready() -> void:
 	_fist_sprite.z_index = 2
 	_sprite.add_child(_fist_sprite)
 
+	_body_root = Node2D.new()
+	_body_root.name = "BodyRoot"
+	add_child(_body_root)
+	for part: Node in [_sprite, _tool_pivot, _offhand_sprite]:
+		part.reparent(_body_root, false)
+
 	# SK-NIN-02 shadow partner: a tinted copy of the body sprite drawn behind the character.
 	_shadow_clone = AnimatedSprite2D.new()
 	_shadow_clone.name = "ShadowPartner"
@@ -278,12 +302,8 @@ func _ready() -> void:
 	_light.texture = PixelArt.get_light_texture()
 
 	if not has_node("Camera2D"):
-		var cam := Camera2D.new()
+		var cam: Camera2D = (load("res://scripts/core/pixel_camera.gd") as GDScript).new()
 		cam.name = "Camera2D"
-		cam.zoom = Vector2(2.8, 2.8)
-		cam.position_smoothing_enabled = true
-		cam.position_smoothing_speed = 9.0
-		cam.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS # required by physics interpolation
 		add_child(cam)
 
 	reset_new_character()
@@ -318,6 +338,8 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 	var want_armed_name := str(want_armed.get("name", ""))
 	if not force_reload and _sprite.sprite_frames != null and want_unarmed == _using_unarmed_frames and want_armed_name == _armed_set_name:
 		return
+	if skill_executor != null:
+		skill_executor.motion.cancel() # new body art: no tilt or lift left over from the old one
 
 	var prev_anim: StringName = _sprite.animation if _sprite.sprite_frames != null else &""
 	var prev_frame: int = _sprite.frame
@@ -355,7 +377,7 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 			_sprite.set_frame_and_progress(mini(prev_frame, fc - 1), prev_progress)
 	elif _is_dead:
 		_play_anim("die_" + _facing)
-	elif _jump_timer > 0.0:
+	elif _jump_timer > 0.0 or _skill_leaping:
 		_play_anim("jump_" + _facing)
 	elif _attack_timer > 0.0 and not want_unarmed and new_frames.has_animation("attack_" + _facing):
 		_play_anim("attack_" + _facing)
@@ -629,6 +651,9 @@ func set_character(new_job_id: String, new_gender: String = "") -> void:
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
 	_swing_arc_spawned = false
+	_basic_combo_step = 0
+	_basic_combo_reset_timer = 0.0
+	_end_skill_swing()
 	_sync_default_weapon_slot()
 	_reset_skill_state()
 	_reset_engine_skills()
@@ -672,6 +697,7 @@ func trigger_jump() -> void:
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
 	_swing_arc_spawned = false
+	_end_skill_swing()
 	_jump_timer = JUMP_DURATION
 	_play_anim("jump_" + _facing, 1.0, true)
 
@@ -754,11 +780,11 @@ func teleport_to(world_pos: Vector2) -> void:
 	var cam := get_node_or_null("Camera2D")
 	if cam is Camera2D:
 		(cam as Camera2D).reset_smoothing()
+	stop_camera_shake()
 
 func clear_mouse_move_target() -> void:
 	_has_move_target = false
 	_locked_target = null
-	_has_pending_interact = false
 
 func command_move_to(world_pos: Vector2) -> void:
 	if _is_dead or ui_modal_open or transition_locked:
@@ -766,7 +792,6 @@ func command_move_to(world_pos: Vector2) -> void:
 	_move_target = world_pos
 	_has_move_target = true
 	_locked_target = null
-	_has_pending_interact = false
 
 func command_attack_target(enemy: Node2D) -> void:
 	if _is_dead or ui_modal_open or transition_locked:
@@ -775,7 +800,6 @@ func command_attack_target(enemy: Node2D) -> void:
 		return
 	_locked_target = weakref(enemy)
 	_has_move_target = false
-	_has_pending_interact = false
 
 func get_primary_attack_range() -> float:
 	var item_id := _get_displayed_weapon_id()
@@ -892,8 +916,12 @@ func get_skill_cast_context(skill: Dictionary) -> Dictionary:
 		"live_summons": skill_executor.count_live_summons(sid) if skill_executor != null else 0,
 	}
 
-func try_cast_engine_slot(slot_id: String) -> bool:
+func try_cast_engine_slot(slot_id: String, automatic := false) -> bool:
 	var slot := slot_id.to_upper()
+	if slot == "W" and skill_executor.is_spinning():
+		return not automatic and skill_executor.request_spin_stop()
+	if not automatic and skill_executor.request_channel_stop(slot):
+		return true
 	var sid := get_engine_skill_id(slot)
 	if sid.is_empty():
 		var tier := SkillDataScript.get_slot_tier(slot)
@@ -911,7 +939,7 @@ func try_cast_engine_slot(slot_id: String) -> bool:
 	var aim := get_skill_aim_point()
 	if aim == Vector2.INF:
 		aim = global_position + _facing_vector() * 80.0
-	var res: Dictionary = skill_executor.execute(skill, aim)
+	var res: Dictionary = skill_executor.execute(skill, aim, automatic)
 	if not bool(res.get("ok", false)):
 		var fail_msg := str(res.get("message", ""))
 		if fail_msg != "":
@@ -969,7 +997,7 @@ func _tick_engine_skills(delta: float) -> void:
 		return
 	if ui_modal_open or transition_locked:
 		skill_executor.interrupt_strike() # before the tick, so it cannot land under an opened UI
-		if skill_executor.is_spinning():
+		if skill_executor.is_spinning() or skill_executor.is_leaping(): # a leap would land and hit
 			skill_executor.interrupt("ui")
 	var hold := false
 	var ch_slot := skill_executor.get_channel_slot()
@@ -981,19 +1009,12 @@ func _tick_engine_skills(delta: float) -> void:
 func apply_enemy_slow(ratio: float, sec: float) -> void:
 	if _is_dead or sec <= 0.0:
 		return
-	if skill_invincible_timer > 0.0:
+	if has_skill_invincibility():
 		_float_message("無敵", Color("#fde68a"), 15)
 		return
 	enemy_slow_ratio = clampf(ratio, 0.0, 0.9)
 	enemy_slow_timer = sec
 	_float_message("緩速", Color("#c084fc"), 15)
-
-## A window without focus gets no key release, so a held skill would never stop. Auto-battle holds by
-## itself and goes on.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if skill_executor != null and not skill_hold_override:
-			skill_executor.release_channel()
 
 ## Scene change (called by main before the new map loads): stop multi-frame skills, dismiss summons.
 func on_scene_changing() -> void:
@@ -1001,10 +1022,7 @@ func on_scene_changing() -> void:
 	enemy_slow_timer = 0.0
 	if skill_executor != null:
 		skill_executor.interrupt("scene_change")
-	_swing_timer = 0.0
-	_swing_uses_body_attack = false
-	_swing_arc_spawned = false
-	_end_skill_swing()
+	stop_skill_swing()
 
 func deal_skill_tick_damage(enemy: Node, mult: float, _kind: String = "", _skill_id: String = "") -> void:
 	if skill_executor != null and enemy is Node2D:
@@ -1045,12 +1063,11 @@ func leave_afterimage(tint: Color) -> void:
 	ghost.flip_h = _sprite.flip_h
 	ghost.offset = _sprite.offset
 	ghost.centered = _sprite.centered
-	ghost.scale = _sprite.scale
 	ghost.z_index = 3
 	ghost.modulate = Color(tint, 0.6)
 	ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_parent().add_child(ghost)
-	ghost.global_position = _sprite.global_position
+	ghost.global_transform = _sprite.global_transform
 	var tw := ghost.create_tween()
 	tw.tween_property(ghost, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(ghost.queue_free)
@@ -1088,7 +1105,7 @@ func get_slam_fist(skill_id: String) -> Dictionary:
 		return {}
 	return SkillVfxScript.get_fist_points(skill_id, gender, _facing)
 
-## Body of a held spin: <clip>ready_<dir> -> <clip>_<dir> for each of the 8 directions ->
+## Body of a timed spin: <clip>ready_<dir> -> <clip>_<dir> for each of the 8 directions ->
 ## <clip>end_<dir>. A direction or gender without that art shows the matching moment of the normal
 ## sword swing.
 func _show_spin_pose(pose: Dictionary) -> void:
@@ -1096,6 +1113,12 @@ func _show_spin_pose(pose: Dictionary) -> void:
 		return
 	_facing = str(pose["dir"])
 	var phase := str(pose["phase"])
+	if phase == "spin" and pose.has("idx12"):
+		var anim12 := "%s12_%d" % [pose["clip"], int(pose["idx12"])]
+		if _sprite.sprite_frames.has_animation(anim12):
+			_play_anim(anim12, 0.0)
+			_sprite.set_frame_and_progress(0, 0.0)
+			return
 	var anim := "%s%s_%s" % [pose["clip"], "" if phase == "spin" else phase, _facing]
 	if _sprite.sprite_frames.has_animation(anim):
 		var n := _sprite.sprite_frames.get_frame_count(anim)
@@ -1130,6 +1153,9 @@ func _show_skill_swing_frame() -> void:
 	if not _skill_swing_keys.is_empty():
 		var key_anim := clip_anim if has_clip else "attack_" + _facing
 		var keys := _skill_swing_clip_keys if has_clip and not _skill_swing_clip_keys.is_empty() else _skill_swing_keys
+		var other := keyed_clip(keys, _swing_elapsed()) if has_clip else ""
+		if other != "" and _sprite.sprite_frames.has_animation("%s_%s" % [other, clip_dir]):
+			key_anim = "%s_%s" % [other, clip_dir]
 		_play_anim(key_anim, 0.0)
 		if _sprite.animation != key_anim:
 			return
@@ -1139,6 +1165,7 @@ func _show_skill_swing_frame() -> void:
 	if has_clip:
 		_play_anim(clip_anim, 0.0)
 		_sprite.set_frame_and_progress(_skill_clip_frame_at(clip_anim, _swing_elapsed()), 0.0)
+		_sync_basic_combo_vfx()
 		return
 	var anim := "attack_" + _facing
 	_play_anim(anim, 0.0)
@@ -1174,11 +1201,29 @@ func _skill_clip_frame_at(anim: String, t: float) -> int:
 			return i
 	return last
 
-## True from the start of a wind-up skill, held spin or melee basic attack to the end of its swing.
+## True from the start of a wind-up skill, timed spin or melee basic attack to the end of its swing.
 func is_skill_swinging() -> bool:
 	return (skill_executor != null and skill_executor.is_spinning()) or _skill_swing_hit >= 0.0 and _swing_timer > 0.0
 
+## Ends the body swing of a skill now (a charge or hold stopped before its motion finished).
+func stop_skill_swing() -> void:
+	_swing_timer = 0.0
+	_swing_uses_body_attack = false
+	_swing_arc_spawned = false
+	_end_skill_swing()
+
+func _sync_basic_combo_vfx() -> void:
+	if is_instance_valid(_basic_combo_vfx) and _sprite != null:
+		_basic_combo_vfx.call("show_frame", _basic_combo_vfx_offset + _sprite.frame)
+
+func _clear_basic_combo_vfx() -> void:
+	if is_instance_valid(_basic_combo_vfx):
+		_basic_combo_vfx.queue_free()
+	_basic_combo_vfx = null
+	_basic_combo_vfx_offset = 0
+
 func _end_skill_swing() -> void:
+	_clear_basic_combo_vfx()
 	if _skill_swing_hit >= 0.0:
 		_skill_swing_hit = -1.0
 		_swing_blow = null
@@ -1192,23 +1237,71 @@ func _face_dir(dir: Vector2) -> void:
 	if dir.length() > 0.01:
 		_facing = _vec_to_dir8(dir)
 
+## The height of the leap is the skill's lift track (skills_config motion), not the jump timer.
 func begin_skill_leap(dir: Vector2, _duration: float) -> void:
 	_skill_leaping = true
 	_face_dir(dir)
 	clear_mouse_move_target()
-	_jump_timer = JUMP_DURATION
+	_jump_timer = 0.0
 	_play_anim("jump_" + _facing, 1.0, true)
 
 func end_skill_leap() -> void:
 	_skill_leaping = false
 	_jump_timer = 0.0
 
+## Skill motion of this physics step: body `lift` px up, `squash` scale and `lean` radians around the
+## feet, `vel` added to the walking velocity (MOTION-1, skill_motion.gd).
+func apply_skill_motion(lift: float, squash: Vector2, lean: float, vel: Vector2) -> void:
+	_body_lift = lift
+	_body_root.position = Vector2(0.0, -lift)
+	_body_root.scale = squash
+	_body_root.rotation = lean
+	_skill_motion_vel = vel
+
+func reset_skill_motion() -> void:
+	_body_lift = 0.0
+	_skill_motion_vel = Vector2.ZERO
+	_body_root.position = Vector2.ZERO
+	_body_root.scale = Vector2.ONE
+	_body_root.rotation = 0.0
+
+func set_skill_facing(dir8: String) -> void:
+	_facing = dir8
+
+## Camera shake of `amp` px that dies down over `sec`. A new shake replaces a weaker one.
+func shake_camera(amp: float, sec: float, hz: float) -> void:
+	if amp <= 0.0 or sec <= 0.0:
+		return
+	if _shake_left > 0.0 and _shake_amp * _shake_left / _shake_sec > amp:
+		return
+	_shake_amp = amp
+	_shake_sec = sec
+	_shake_left = sec
+	_shake_hz = hz
+
+func stop_camera_shake() -> void:
+	_shake_left = 0.0
+	var cam := get_node_or_null("Camera2D") as Camera2D
+	if cam != null:
+		cam.offset = Vector2.ZERO
+
+func _tick_camera_shake(delta: float) -> void:
+	if _shake_left <= 0.0:
+		return
+	_shake_left = maxf(0.0, _shake_left - delta)
+	var cam := get_node_or_null("Camera2D") as Camera2D
+	if cam == null:
+		return
+	var t := (_shake_sec - _shake_left) * _shake_hz * TAU
+	# Whole world units, so the pixel camera's snapped scroll stays sharp (DEC-350).
+	cam.offset = (Vector2(sin(t), cos(t * 1.37)) * _shake_amp * (_shake_left / _shake_sec)).round()
+
 func grant_skill_invincible(sec: float) -> void:
 	if sec > 0.0 and is_finite(sec) and not _is_dead:
 		skill_invincible_timer = maxf(skill_invincible_timer, sec)
 
 func has_skill_invincibility() -> bool:
-	return skill_invincible_timer > 0.0
+	return skill_invincible_timer > 0.0 or (skill_executor != null and skill_executor.ninja_guarded())
 
 func receive_skill_heal(amount: int) -> int:
 	if _is_dead or amount <= 0:
@@ -1225,6 +1318,9 @@ func get_shadow_buff_left() -> float:
 	return skill_executor.shadow_left if skill_executor != null else 0.0
 
 func _update_shadow_clone(delta: float) -> void:
+	if job_id == "ninja":
+		_shadow_clone.visible = false
+		return
 	_shadow_tick += 1
 	if _shadow_clone == null:
 		return
@@ -1275,6 +1371,15 @@ static func keyed_frame(keys: Array, t: float) -> int:
 	for key: Array in keys:
 		if t >= float(key[0]) - DelayedHit.TIME_EPS:
 			shown = int(key[1])
+	return shown
+
+## Clip of [[sec, frame, clip], ...] shown `t` seconds in: a key's third entry names another body
+## clip of the same direction to take that frame from ("" = the skill's own clip).
+static func keyed_clip(keys: Array, t: float) -> String:
+	var shown := ""
+	for key: Array in keys:
+		if t >= float(key[0]) - DelayedHit.TIME_EPS:
+			shown = str(key[2]) if key.size() > 2 else ""
 	return shown
 
 ## SK-NIN-02 (DEC-346): the shadow leaps toward `dir` in its own e/w/n/s clip, with its smoky
@@ -1344,9 +1449,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			var click_world: Vector2 = get_canvas_transform().affine_inverse() * event.position
-			if _try_click_npc(click_world):
-				get_viewport().set_input_as_handled()
-				return
 			auto_battle.notify_manual_input()
 			var clicked_enemy := find_clickable_enemy_at(click_world)
 			if clicked_enemy != null:
@@ -1355,10 +1457,6 @@ func _unhandled_input(event: InputEvent) -> void:
 					_do_primary_action(clicked_enemy.global_position)
 			else:
 				command_move_to(click_world)
-			get_viewport().set_input_as_handled()
-			return
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			_do_secondary_action()
 			get_viewport().set_input_as_handled()
 			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -1402,25 +1500,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			try_use_skill_slot("r")
 			get_viewport().set_input_as_handled()
 			return
-
-func _try_click_npc(click_world: Vector2) -> bool:
-	if world_ref == null or not world_ref.has_method("find_clickable_npc_at"):
-		return false
-	var hit: Dictionary = world_ref.find_clickable_npc_at(click_world)
-	if hit.is_empty():
-		return false
-	_await_world_release = true
-	if global_position.distance_to(hit.position) <= NPC_CLICK_REACH:
-		clear_mouse_move_target()
-		world_ref.try_interact_prop(hit.cell, self)
-	else:
-		_locked_target = null
-		_move_target = hit.position
-		_has_move_target = true
-		_has_pending_interact = true
-		_pending_interact_cell = hit.cell
-		_pending_interact_pos = hit.position
-	return true
 
 func select_slot(idx: int) -> void:
 	if skill_executor != null and skill_executor.is_combo_active() and idx != selected_slot:
@@ -1986,6 +2065,10 @@ func _physics_process(delta: float) -> void:
 
 	if _action_cd > 0.0:
 		_action_cd -= delta
+	if _basic_combo_reset_timer > 0.0:
+		_basic_combo_reset_timer = maxf(0.0, _basic_combo_reset_timer - delta)
+		if _basic_combo_reset_timer <= 0.0:
+			_basic_combo_step = 0
 	_tick_engine_skills(delta)
 	var skill_ticked := false
 	if skill_cd > 0.0:
@@ -2014,6 +2097,7 @@ func _physics_process(delta: float) -> void:
 		_sprite.modulate = Color.WHITE
 
 	if ui_modal_open or transition_locked:
+		_clear_basic_combo_vfx()
 		if skill_executor != null and skill_executor.locks_movement():
 			skill_executor.interrupt("ui")
 		clear_mouse_move_target()
@@ -2076,6 +2160,7 @@ func _physics_process(delta: float) -> void:
 		arrive_dist = INF
 		_move_vel = Vector2.ZERO
 		_knock_vel = Vector2.ZERO
+	_tick_camera_shake(delta)
 
 	if computed_stats.is_empty():
 		recalculate_stats()
@@ -2084,6 +2169,8 @@ func _physics_process(delta: float) -> void:
 	if enemy_slow_timer > 0.0:
 		enemy_slow_timer = maxf(0.0, enemy_slow_timer - delta)
 		cur_speed *= 1.0 - enemy_slow_ratio
+	if skill_executor != null:
+		cur_speed *= skill_executor.motion.move_speed_mult()
 	if _jump_timer > 0.0:
 		_jump_timer = maxf(0.0, _jump_timer - delta)
 		cur_speed *= 1.15
@@ -2091,6 +2178,10 @@ func _physics_process(delta: float) -> void:
 		var arc := sin(jt * PI)
 		_shadow.scale = Vector2(1.0 - arc * 0.32, 1.0 - arc * 0.32)
 		_shadow.modulate.a = 1.0 - arc * 0.35
+	elif _body_lift > 0.0:
+		var high := minf(1.0, _body_lift / maxf(1.0, SkillDataScript.rt_float("motion.shadow_full_lift_px", 20.0)))
+		_shadow.scale = Vector2.ONE * (1.0 - high * 0.32)
+		_shadow.modulate.a = 1.0 - high * 0.35
 	else:
 		_shadow.scale = Vector2.ONE
 		_shadow.modulate.a = 1.0
@@ -2108,9 +2199,18 @@ func _physics_process(delta: float) -> void:
 		_move_vel = _move_vel.move_toward(desired_vel, accel * delta)
 	else:
 		_move_vel = _move_vel.move_toward(Vector2.ZERO, decel * delta) if decel > 0.0 else Vector2.ZERO
-	velocity = _move_vel + _knock_vel
+	velocity = _move_vel + _knock_vel + _skill_motion_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 620.0 * delta)
+	var dashing := _skill_motion_vel != Vector2.ZERO and skill_executor != null
+	var before_step := global_position
+	if dashing: # the whole step of a skill dash, walking included, is checked from here
+		velocity = skill_executor.clamp_motion_velocity(velocity)
 	move_and_slide()
+	if dashing and not skill_executor.body_fits(global_position):
+		global_position = before_step # sliding along a wall must not end on a cell with no floor
+	var cam := get_node_or_null("Camera2D")
+	if cam != null and "follow_tight" in cam: # a leap or dash carries the view along, no trailing
+		cam.set("follow_tight", dashing or (skill_executor != null and skill_executor.is_leaping()))
 	# Drop the velocity component pushing into walls so releasing input doesn't "unstick" with a lurch
 	if get_slide_collision_count() > 0:
 		for ci in range(get_slide_collision_count()):
@@ -2118,17 +2218,8 @@ func _physics_process(delta: float) -> void:
 			if _move_vel.dot(n) < 0.0:
 				_move_vel = _move_vel.slide(n)
 	_report_movement_actions(move_dir, get_position_delta())
-	if _has_pending_interact and world_ref != null and global_position.distance_to(_pending_interact_pos) <= NPC_CLICK_REACH - 8.0:
-		var interact_cell := _pending_interact_cell
-		clear_mouse_move_target()
-		velocity = Vector2.ZERO
-		_move_vel = Vector2.ZERO
-		world_ref.try_interact_prop(interact_cell, self)
-		return
-
 	if _has_move_target and not Input.is_action_pressed("primary_action") and get_position_delta().length() < 0.25:
 		_has_move_target = false
-		_has_pending_interact = false
 
 	if world_ref:
 		var cur_cell: Vector2i = world_ref.world_to_tile(global_position)
@@ -2167,7 +2258,7 @@ func _physics_process(delta: float) -> void:
 	# Update 8-direction facing & play matching character animation
 	if skill_executor != null and skill_executor.is_spinning():
 		_show_spin_pose(skill_executor.get_spin_pose())
-	elif _jump_timer > 0.0:
+	elif _jump_timer > 0.0 or _skill_leaping:
 		if is_moving:
 			_facing = _vec_to_dir8_sticky(facing_vec, _facing)
 		_play_anim("jump_" + _facing, 1.0)
@@ -2217,6 +2308,9 @@ func _respawn_at_core() -> void:
 	_swing_timer = 0.0
 	_swing_uses_body_attack = false
 	_swing_arc_spawned = false
+	_basic_combo_step = 0
+	_basic_combo_reset_timer = 0.0
+	_end_skill_swing()
 	_facing = "s"
 	_reset_skill_state()
 	recalculate_stats()
@@ -2235,15 +2329,6 @@ func _respawn_at_core() -> void:
 	_refresh_held_tool()
 	_refresh_offhand_sprite()
 	status_message.emit("你在冒險途中倒下了，已回到此區域的入口！")
-
-func _get_target_cell(mouse_pos: Vector2) -> Vector2i:
-	var diff := mouse_pos - global_position
-	if diff.length() > REACH_PX:
-		diff = diff.normalized() * REACH_PX
-	var clamped_world := global_position + diff
-	if world_ref:
-		return world_ref.world_to_tile(clamped_world)
-	return Vector2i.ZERO
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
 	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
@@ -2325,16 +2410,41 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var reach: float = float(spec.get("reach", 62.0)) if using_default_wpn else float(info.get("attack_range", 66.0))
 	var dot_thresh: float = float(spec.get("dot_thresh", 0.15)) if using_default_wpn else 0.12
 	var kb_force: float = float(spec.get("knockback", 230.0)) if using_default_wpn else float(info.get("knockback", 230.0))
+	if job_id == "ninja" and (using_default_wpn or str(info.get("category", "")) in ["weapon", "class_weapon"]):
+		var base := SkillDataScript.rt_float("ninja_basic.reference_interval_sec", 0.2)
+		_action_cd *= SkillDataScript.rt_float("ninja_basic.cycle_sec", 1.0) / maxf(0.001, base)
+		skill_executor.begin_ninja_basic(aim_dir, reach, dot_thresh, _action_cd)
+		return
 	var arc := _melee_arc(item_id, info, using_default_wpn)
 	_apply_character_frames(false)
 	var hit_sec := DelayedHit.basic_hit_sec(job_id, _action_cd)
 	var attack := snapshot_attack()
+	var dir4 := vec_to_dir4(aim_dir, _facing)
+	var use_combo := job_id == "warrior" and not _armed_set.is_empty() and has_skill_clip("combo1", dir4)
+	var combo_entry := "back" if dir4 == "n" else "front"
+	var combo_clip := "%s_%s" % [combo_entry, dir4]
+	var baked_slash := use_combo and gender == "male"
+	var has_combo_vfx := use_combo and not baked_slash and SkillVfxScript.has_entry("SK-WAR-BASIC", combo_entry, combo_clip)
+	if baked_slash or has_combo_vfx:
+		arc = {}
 	var land := func() -> void:
 		if not arc.is_empty():
 			_spawn_swing_arc(str(arc["item"]), float(arc["scale"]), arc["tint"], aim_dir)
 		with_shadow_echo("basic", _land_melee_attack.bind(aim_dir, reach, dot_thresh, kb_force, attack))
 	var blow: DelayedHit = skill_executor.begin_basic_hit(hit_sec, land)
-	_begin_timed_swing(aim_dir, hit_sec, minf(ATTACK_DURATION, _action_cd + 0.12), DelayedHit.basic_contact_frame(), "", 0, blow)
+	if use_combo:
+		var c_spec: Dictionary = BASIC_COMBO_SPECS[_basic_combo_step]
+		var contact := int(MALE_COMBO_CONTACT[_basic_combo_step]) if baked_slash else int(c_spec["hit_frame"])
+		_basic_combo_step = (_basic_combo_step + 1) % BASIC_COMBO_SPECS.size()
+		_basic_combo_reset_timer = MALE_COMBO_WINDOW_SEC if gender == "male" else BASIC_COMBO_WINDOW_SEC
+		_begin_timed_swing(aim_dir, hit_sec, float(c_spec["dur"]), DelayedHit.basic_contact_frame(), str(c_spec["clip"]), contact, blow, [], true)
+		if has_combo_vfx:
+			_basic_combo_vfx = skill_executor.play_body_art("SK-WAR-BASIC", combo_entry, combo_clip, global_position + _sprite.position, {"follow": self, "offset": _sprite.position})
+			_basic_combo_vfx_offset = int(c_spec["vfx_offset"])
+			_sync_basic_combo_vfx()
+	else:
+		_basic_combo_step = 0
+		_begin_timed_swing(aim_dir, hit_sec, minf(ATTACK_DURATION, _action_cd + 0.12), DelayedHit.basic_contact_frame(), "", 0, blow)
 	_swing_arc_spawned = true # drawn by `land`, not by the weapon pose
 	_update_held_tool_pose(false)
 
@@ -2636,35 +2746,11 @@ func _spawn_whirlwind_vfx() -> void:
 		tw.tween_property(arc, "modulate:a", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.chain().tween_callback(arc.queue_free)
 
+## DEC-349: the interact key uses the closest target around the player, never the mouse position.
 func _do_secondary_action() -> void:
 	if ui_modal_open or transition_locked or world_ref == null:
 		return
-	var mouse_pos := get_global_mouse_position()
-	var cell := _get_target_cell(mouse_pos)
-
-	if world_ref.has_method("try_interact_prop"):
-		if world_ref.try_interact_prop(cell, self):
-			return
-		var pcell: Vector2i = world_ref.world_to_tile(global_position)
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				var nc := pcell + Vector2i(dx, dy)
-				if world_ref.try_interact_prop(nc, self):
-					return
-
-	if world_ref.has_method("is_near_core") and world_ref.is_near_core(global_position):
-		if Vector2(cell - world_ref.CORE_TILE).length() <= 2.4:
-			world_ref.interact_core(self)
-			return
-
-	var item_id := get_selected_item_id()
-	if item_id == "":
-		return
-	var info := ItemDB.get_item(item_id)
-	var cat: String = str(info.get("category", ""))
-	if cat == "consumable":
-		use_slot_item(selected_slot)
-		return
+	world_ref.interact_nearest(self)
 
 func record_combat_hit(enemy: Node) -> void:
 	last_combat_target = weakref(enemy)
@@ -2714,7 +2800,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
 	if _is_dead or _invuln_timer > 0.0:
 		return
-	if skill_invincible_timer > 0.0:
+	if has_skill_invincibility():
 		_float_message("無敵", Color("#fde68a"), 15)
 		return
 	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
@@ -2724,7 +2810,7 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	if _is_dead or _invuln_timer > 0.0:
 		return {"hit": false, "ignored": true}
 	var defender_stats := get_combat_stats()
-	if skill_invincible_timer > 0.0:
+	if has_skill_invincibility():
 		defender_stats = defender_stats.duplicate()
 		defender_stats["invincible"] = true
 	var res := CombatResolver.resolve_hit(attacker_stats, defender_stats, {"skill_mult": skill_mult}, rng_rolls, _get_combat_params())
@@ -2772,10 +2858,24 @@ func apply_attack_result(enemy: Node, res: Dictionary, knockback: Vector2) -> vo
 		HitFeedback.show_text(enemy, world_ref, "無敵", Color("#38bdf8"))
 		return
 	record_combat_hit(enemy)
+	# Ninja hits drain from the life the enemy really lost (overkill excluded); a target without
+	# an hp field counts its whole hit.
+	var tracks_hp := res.has("ninja_drain") and "hp" in enemy
+	var hp_before := int(enemy.get("hp")) if tracks_hp else 0
 	enemy.take_damage(int(res.get("total_damage", 1)), knockback, bool(res.get("is_crit", false)), self)
 	if _shadow_sync_depth > 0 and skill_executor != null and skill_executor.shadow_left > 0.0:
 		_queue_shadow_hit(enemy, int(res.get("total_damage", 1)), bool(res.get("is_crit", false)), knockback)
 	var heal := int(res.get("lifesteal_heal", 0))
+	if res.has("ninja_drain"):
+		var effective := int(res["total_damage"])
+		if tracks_hp:
+			var remaining := maxi(0, int(enemy.get("hp"))) if is_instance_valid(enemy) else 0
+			effective = clampi(hp_before - remaining, 0, effective)
+		res["effective"] = effective
+		# The fraction left over carries to the cast's next blow, so small echoes still add up.
+		var owed := effective * float(res["ninja_drain"]) + float(res.get("ninja_drain_carry", 0.0))
+		heal = floori(owed + 0.000001)
+		res["ninja_drain_rest"] = maxf(0.0, owed - heal)
 	if heal > 0 and not _is_dead:
 		var before := hp
 		hp = mini(max_hp, hp + heal)

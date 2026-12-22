@@ -1,17 +1,25 @@
 {
   "schema_version": 1,
-  "_notes": "Ninja back / ghost / flight / hit (DEC-346): one drawing per direction, the caller names it with opts.clip (back_<e|w|n|s>, ghost_<gender>_<dir>, flight_<dir>; `clip` here is only the default); anchor = clip centre (the body, the shuriken or the target), scale = the body sprite scale (opts.scale_mul), z: ghost behind back behind the body. Placement of each skill clip, tuned by hand. Coordinates are native pixels of the 192x192 source canvas. anchor: pixel that sits on the spawn point. ref: art pixels that should cover the skill's radius / length (scale = world size / ref); without ref the fixed `scale` is used. start/end: frame range. hits: frames that must land exactly on the damage waves. burst: [frame, sec] the frames from `frame` up to the hit all play within the last `sec` before it, so an impact never shows early. windup_alpha: opacity until the strike lands, so the hit is the brightest moment. spin_back / spin_front: layers of a held spin behind / in front of the character, from skill_vfx_layered_clips.json: 384x384 canvas drawn 1:1, so their scale must stay 1; the skill picks the frame (start, loop, tail). slam_back / slam_front: the same for 震地; the anchor is the point where the fist meets the ground. squash: vertical squash of the ground circle, undone before rotating. art_angle: tilt drawn into the art, in degrees. delay: seconds before a clip starts. ground_z / front_z are absolute z (characters are 3-5).",
+  "_notes": "Ninja back / ghost / flight / hit (DEC-346): one drawing per direction, the caller names it with opts.clip (back_<e|w|n|s>, ghost_<gender>_<dir>, flight_<dir>; `clip` here is only the default); the lancer (DEC-347) uses the same back / ghost / hit, SK-LAN-03 back being its wind column; anchor = clip centre (the body, the shuriken, the column or the target), scale = the body sprite scale (opts.scale_mul), z: ghost behind back behind the body. Placement of each skill clip, tuned by hand. Coordinates are native pixels of the 192x192 source canvas. anchor: pixel that sits on the spawn point. ref: art pixels that should cover the skill's radius / length (scale = world size / ref); without ref the fixed `scale` is used. start/end: frame range. hits: frames that must land exactly on the damage waves. burst: [frame, sec] the frames from `frame` up to the hit all play within the last `sec` before it, so an impact never shows early. windup_alpha: opacity until the strike lands, so the hit is the brightest moment. spin_back / spin_front: layers of a held spin behind / in front of the character, from skill_vfx_layered_clips.json: 384x384 canvas drawn 1:1, so their scale must stay 1; the skill picks the frame (start, loop, tail). slam_back / slam_front: the same for 震地; the anchor is the point where the fist meets the ground. squash: vertical squash of the ground circle, undone before rotating. art_angle: tilt drawn into the art, in degrees. delay: seconds before a clip starts. ground_z / front_z are absolute z (characters are 3-5).",
   "enabled": true,
   "ground_z": 2,
   "front_z": 12,
   "range_hint_alpha": 0.35,
   "skills": {
+    "SK-WAR-BASIC": {
+      "front": {"clip": "front_e", "z": 6},
+      "back": {"clip": "back_n", "z": 3}
+    },
     "SK-WAR-01": {
-      "spin_back": {"anchor": [192, 192]},
-      "spin_front": {"anchor": [192, 192], "layer": "front"}
+      "spin_back": {"anchor": [192, 192], "flip_x": true, "scale": 0.48},
+      "spin_front": {"anchor": [192, 192], "layer": "front", "flip_x": true, "scale": 0.48},
+      "gold_back": {"clip": "gold_back", "z": 3, "scale": 0.65},
+      "gold_front": {"clip": "gold_front", "z": 6, "scale": 0.65}
     },
     "SK-WAR-02": {
-      "once": {"anchor": [160, 160], "ref": 145, "directional": true, "no_flip_y": true}
+      "once": {"anchor": [160, 160], "ref": 145, "directional": true, "no_flip_y": true},
+      "sweep_front": {"clip": "sweep_front_e", "z": 6},
+      "sweep_back": {"clip": "sweep_back_n", "z": 3}
     },
     "SK-WAR-03": {
       "once": {"anchor": [96, 112], "ref": 58, "start": 6}
@@ -47,18 +55,30 @@
       "hit": {"layer": "front"}
     },
     "SK-LAN-01": {
-      "once": {"anchor": [48, 102], "ref": 84, "start": 1, "directional": true, "art_angle": -6, "layer": "front"}
+      "once": {"anchor": [48, 102], "ref": 84, "start": 1, "directional": true, "art_angle": -6, "layer": "front"},
+      "back": {"clip": "back_s", "z": 3},
+      "ghost": {"clip": "ghost_male_s", "z": 2},
+      "hit": {"layer": "front"}
     },
     "SK-LAN-02": {
       "charge": {"clip": "once", "end": 5, "anchor": [80, 94], "scale": 0.9, "layer": "front"}, 
-      "strike": {"clip": "once", "start": 5, "anchor": [51, 101], "ref": 82, "directional": true, "art_angle": -6, "layer": "front"}
+      "strike": {"clip": "once", "start": 5, "anchor": [51, 101], "ref": 82, "directional": true, "art_angle": -6, "layer": "front"},
+      "back": {"clip": "back_s", "z": 3},
+      "ghost": {"clip": "ghost_male_s", "z": 2},
+      "hit": {"layer": "front"}
     },
     "SK-LAN-03": {
       "once": {"anchor": [96, 128], "ref": 44, "end": 10, "layer": "front"}, 
-      "loop": {"delay": 0.55, "anchor": [96, 128], "ref": 44, "layer": "front", "alpha": 0.9}
+      "loop": {"delay": 0.55, "anchor": [96, 128], "ref": 44, "layer": "front", "alpha": 0.9},
+      "back": {"clip": "back_s", "layer": "front"},
+      "ghost": {"clip": "ghost_male_s", "z": 2},
+      "hit": {"layer": "front"}
     },
     "SK-LAN-04": {
-      "loop": {"anchor": [53, 96], "ref": 86, "directional": true, "layer": "front"}
+      "loop": {"anchor": [53, 96], "ref": 86, "directional": true, "layer": "front"},
+      "back": {"clip": "back_s", "z": 3},
+      "ghost": {"clip": "ghost_male_s", "z": 2},
+      "hit": {"layer": "front"}
     },
     "SK-MEC-01": {
       "missile": {"directional": true, "layer": "front", "art_angle": -4, "scale": 0.8}, 

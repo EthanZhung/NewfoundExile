@@ -1,6 +1,7 @@
 """Import the wild monsters and bosses from the art library as sprite sheets (WILD-MON-01).
 
-Four kinds of source art:
+Source art:
+    motion  七隻怪物動作 master frames, per-action anchors and combat keyframes
     seq     一般怪/<區域>/<名稱>/<待機|移動|攻擊|受擊|倒下>/01..04.png   640x576, feet at (320, 510)
     sheet   BOSS動畫序列圖/*_動畫4x4.png   rows: move, attack, ultimate, hit + fall
     caster  <待機與移動|空手魔法彈|法杖魔力束|亡靈召喚|受擊|倒下>/01...png   512x512, robe hem at (256, 457)
@@ -17,18 +18,16 @@ HEIGHTS is the idle body height in world pixels (the player is about 59). The sh
 the player's own pixel density, so a monster next to the player has pixels of the same size.
 
 Usage:
-    python tools/import_wild_monsters.py [<src_root>]      default: 怪物 in the art library (tools/art_paths.py)
+    python tools/import_wild_monsters.py [<src_root>] [--motion-only]      default: 怪物 in the art library (tools/art_paths.py)
 """
 
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage
 
 from art_paths import art_dir
 
@@ -42,21 +41,20 @@ COLS = 4
 SEQ_ANIMS = [("idle", "待機"), ("move", "移動"), ("attack", "攻擊"), ("hit", "受擊"), ("die", "倒下")]
 
 # id: (kind, source, idle height in world px, mirror the source so that it faces right)
+MOTION_DIR = "../素材盤點/七隻怪物動作_2026-12-19"
 MONSTERS = {
     "masked_swordsman": ("seq", "一般怪/蒼風草原/蒙面刀客", 58, False),
     "moving_statue": ("seq", "一般怪/幽影林地/移動雕像", 62, False),
     "blade_statue": ("seq", "一般怪/幽影林地/持刀雕像", 62, False),
-    "smiling_monkey": ("single", "一般怪/monster_赤岩高原_微笑面具野猴.png", 46, True),
-    "fierce_monkey": ("single", "一般怪/monster_赤岩高原_兇狠面具持刀猴.png", 58, False),
-    "wild_spellbook": ("single", "一般怪/monster_星輝群峰_失控魔法書.png", 42, False),
-    "angry_sprite": ("single", "一般怪/monster_星輝群峰_憤怒小精靈.png", 48, True),
+    "smiling_monkey": ("motion", MOTION_DIR, 46, False),
+    "fierce_monkey": ("motion", MOTION_DIR, 58, False),
+    "wild_spellbook": ("motion", MOTION_DIR, 42, False),
+    "angry_sprite": ("motion", MOTION_DIR, 48, False),
     "corrupted_deer": ("single", "一般怪/monster_翡翠森境_受污染梅花鹿.png", 66, True),
     "corrupted_cub": ("single", "一般怪/monster_翡翠森境_受污染小熊.png", 50, True),
-    "rogue_robot": ("seq", "一般怪/齒輪荒原/不受控機器人", 58, True),
-    # At 58 px one stride covers exactly what the monster walks at its speed of 108 px/s.
-    "masked_assassin": ("seq", "../素材盤點/蒙面黑衣人動畫小樣_2026-12-13_v2", 58, True),
-    # Summoned by the skeleton mage; the wand points left in the source.
-    "apprentice_skeleton": ("single", "一般怪/monster_星輝群峰_學徒小骷髏.png", 46, True),
+    "rogue_robot": ("motion", MOTION_DIR, 58, False),
+    "masked_assassin": ("motion", MOTION_DIR, 58, False),
+    "apprentice_skeleton": ("motion", MOTION_DIR, 46, False),
     "boss_skeleton_mage": ("caster", "../素材盤點/骷髏魔法師全套動作_2026-12-14", 100, False),
     "boss_gorilla": ("sheet", "BOSS動畫序列圖/boss_赤岩高原_巨大肌肉黑猩猩_動畫4x4.png", 112, False),
     "boss_corrupted_bear": ("sheet", "BOSS動畫序列圖/boss_翡翠森境_受污染的狂暴巨熊_動畫4x4.png", 100, False),
@@ -66,15 +64,17 @@ MONSTERS = {
 # hit, so the first two have to add up to windup_sec in enemies_config.json.
 HIT_MS, DIE_MS = [50, 80, 110, 120], [90, 110, 120, 550]
 FRAME_MS = {
-    "rogue_robot": {"idle": [170] * 4, "move": [210, 190, 210, 190], "attack": [250, 250, 80, 180], "hit": HIT_MS, "die": DIE_MS},
-    "masked_assassin": {"idle": [170] * 4, "move": [160, 90, 160, 90], "attack": [150, 150, 80, 160], "hit": HIT_MS, "die": DIE_MS},
+    "rogue_robot": {"attack": [250, 250, 80, 180], "hit": HIT_MS, "die": DIE_MS},
+    "masked_assassin": {"attack": [150, 150, 80, 160], "hit": HIT_MS, "die": DIE_MS},
 }
 FRAME_MS["boss_skeleton_mage"] = {"idle": [220] * 4, "move": [150] * 4, "attack": [140, 180, 80, 140],
                                   "beam": [220, 300, 120, 200], "die": [160, 200, 550]}
 # Glowing muzzle, palm or crystal at the moment of the shot: source pixels of the third attack frame.
 MUZZLES = {
-    "rogue_robot": {"attack": (149, 343)},
-    "apprentice_skeleton": {"idle": (368, 804)},
+    "rogue_robot": {"attack": (490, 196)},
+    "apprentice_skeleton": {"attack": (424, 152)},
+    "wild_spellbook": {"attack": (403, 135)},
+    "angry_sprite": {"attack": (392, 174)},
     "boss_skeleton_mage": {"attack": (392, 369), "beam": (387, 371)},
 }
 CASTER_ANIMS = [("idle", "待機與移動", 4), ("move", "待機與移動", 4), ("attack", "空手魔法彈", 4), ("beam", "法杖魔力束", 4),
@@ -126,6 +126,8 @@ def load_caster(folder: Path) -> dict[str, list[Frame]]:
 
 def load_sheet(path: Path) -> dict[str, list[Frame]]:
     """Cut by connected shape, not by grid line, so a blade that crosses a line stays whole."""
+    from scipy import ndimage
+
     a = load(path)
     cell = a.shape[0] // 4
     labels, n = ndimage.label(a[..., 3] > 0, structure=np.ones((3, 3)))
@@ -200,19 +202,66 @@ def pack(anims: dict[str, list[Frame]]) -> tuple[Image.Image, dict]:
     return Image.fromarray(sheet), {"cell": [w, h], "feet": [l, u], "cols": cols, "rows": len(anims), "anims": clips}
 
 
+# Body heights on the 640x360 masters exclude floating gaps, smoke and spell effects.
+BODY_PX = {
+    "wild_spellbook": 204, "apprentice_skeleton": 270, "angry_sprite": 254, "masked_assassin": 231,
+    "fierce_monkey": 284, "smiling_monkey": 245, "rogue_robot": 255,
+}
+
+
+def existing_fall(mid: str, clip: dict) -> list[Frame]:
+    """The four-action delivery lacks death frames. Keep the shipped fall at native scale."""
+    sheet = load(OUT_DIR / f"{mid}.png")
+    w, h = clip["cell"]
+    fall = clip["anims"]["die"]
+    y = fall["row"] * h
+    return [(sheet[y:y+h, i*w:(i+1)*w], *clip["feet"]) for i in range(fall["frames"])]
+
+
+def load_motion(folder: Path, mid: str) -> dict[str, list[Frame]]:
+    anchors = json.loads((folder / "inspection.json").read_text(encoding="utf-8"))["anchors"][mid]
+    keys = json.loads((folder / "game/selection.json").read_text(encoding="utf-8"))[mid]
+    # These two have a longer 360 ms hit reaction with a fourth pose for recovery.
+    if mid in ("masked_assassin", "rogue_robot"):
+        keys["hit"].append(29)
+    frames = {}
+    for name in ("idle", "move", "attack", "hit"):
+        indices = range(1, 31) if name in ("idle", "move") else keys[name]
+        frames[name] = [(load(folder / "master" / mid / name / f"{i:02d}.png"), *anchors[name]) for i in indices]
+    return frames
+
+
 def main() -> None:
-    src = art_dir(sys.argv[1] if len(sys.argv) > 1 else "怪物")
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("src_root", nargs="?", default="怪物")
+    parser.add_argument("--motion-only", action="store_true")
+    args = parser.parse_args()
+    src = art_dir(args.src_root)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    clips = {}
+    clips = json.loads(OUT_JSON.read_text(encoding="utf-8"))["clips"]
     for mid, (kind, rel, height, mirror) in MONSTERS.items():
-        anims = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single}[kind](src / rel)
-        idle, _, feet_y = anims["idle"][0]
-        scale = height / SPRITE_SCALE / (feet_y - top(idle))
+        if kind == "motion":
+            anims = load_motion(src / rel, mid)
+            scale = height / SPRITE_SCALE / BODY_PX[mid]
+        elif args.motion_only:
+            continue
+        else:
+            loader = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single}[kind]
+            anims = loader(src / rel)
+            idle, _, feet_y = anims["idle"][0]
+            scale = height / SPRITE_SCALE / (feet_y - top(idle))
         small = {name: [shrink(f, scale, mirror) for f in fs] for name, fs in anims.items()}
+        if kind == "motion" and "die" in FRAME_MS.get(mid, {}):
+            small["die"] = existing_fall(mid, clips[mid])
         fps = 0
         if mid in MOVE_STRIPS:
             small["move"], fps = load_strip(src / MOVE_STRIPS[mid], mid)
         sheet, meta = pack(small)
+        if kind == "motion":
+            for name in ("idle", "move"):
+                meta["anims"][name]["ms"] = [100] * len(small[name])
         if fps:
             meta["anims"]["move"]["fps"] = fps
         for name, ms in FRAME_MS.get(mid, {}).items():
@@ -221,6 +270,10 @@ def main() -> None:
             _, fx, fy = anims[name][0]
             meta["anims"][name]["muzzle"] = [round((fx - x if mirror else x - fx) * scale, 1), round((y - fy) * scale, 1)]
         sheet.save(OUT_DIR / f"{mid}.png", optimize=True)
+        # The nameplate and HP bar must clear hovering bodies, wings and idle effects.
+        if kind == "motion":
+            extent = max(fy - top(a) for name in ("idle", "move") for a, _, fy in small[name])
+            height = max(height, int(np.ceil(extent * SPRITE_SCALE)))
         clips[mid] = {"height": height, **meta}
         print(f"{mid:22s} {sheet.size} cell={meta['cell']} feet={meta['feet']}")
     OUT_JSON.write_text(

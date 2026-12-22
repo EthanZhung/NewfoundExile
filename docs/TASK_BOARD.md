@@ -224,6 +224,13 @@ SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前�
 | WP-010 | P1 | 忍者雙重打擊四向專用動作（`SK-NIN-01`） | SK-NIN-HIT-01, WP-004 | REVIEW | 負責人核准（`DEC-344`）。男女 4 向 × 8 格（64 格）匯入 `{male,female}_dagger_doublestrike/`，每格 30/30/50/40/70/40/20/20 ms，第 3 格 60 ms、第 6 格 220 ms 命中；斜向取最近 4 方位，紫刃對準出刀方向，缺圖退回 `attack_<dir>`。`verify_ninja_double_strike.gd` 17/17，`verify_ninja_skills`／`verify_ninja_shuriken_art`／`verify_engine_skills`／`verify_warrior_strikes` 通過，headless `--quit` 無錯誤；截圖 `tools/evidence/ninja_double_strike/`，試玩用 `tools/play_ninja_double_strike.cmd`。見 LOG-050 |
 | SAFE-001 | P1 | 有怪物的地方不放 NPC：天空之城改純城鎮、地下城中央安全區、天空史萊姆王移至地下城深處 | CAM-PORTAL-01 | REVIEW | 負責人核准（`DEC-345`）。天空之城不再出怪與 BOSS；地下城中央 9 格安全區內不生成、不進入、不追擊；`sky_king` 與原天空史萊姆移到地下城深處。新增 `tools/verify_safe_zones.gd`，並更新 `verify_input_bindings`、`verify_bots`、`verify_base_regression`、`verify_onboarding`、`verify_wild_monsters` 的場景假設（見 LOG-051）。 |
 | WP-011 | P1 | 忍者四招美化版接入（`SK-NIN-01`～`04`） | WP-010 | REVIEW | 負責人核准（`DEC-346`）。`Q` 兩道反向紫斬後景、`W` 分身騰空動作＋青綠影霧與殘影（本體命中後 100 ms 追擊）、`E` 冰藍飛行拖尾、`R` 撐地落地動作＋金紅疾光與殘影；四招命中光點畫在敵人身上（含斜向），只用東西南北。`verify_ninja_skills_polish.gd` 31/31，`verify_ninja_double_strike`／`verify_ninja_skills`／`verify_ninja_shuriken_art`／`verify_skill_vfx`／`verify_warrior_strikes`／`verify_engine_skills` 通過，headless `--quit` 無錯誤；截圖 `tools/evidence/ninja_skills_polish/`，試玩用 `tools/play_ninja_skills_polish.cmd`。見 LOG-052 |
+| WP-012 | P1 | 槍騎兵四招美化版接入（`SK-LAN-01`～`04`） | WP-011 | REVIEW | 負責人核准（`DEC-347`）。`Q` 青藍雙流線（120 ms 命中）、`W` 冠形金光（集氣滿 1000 ms 命中）、`E` 綠色風柱（100 ms 生成、每 500 ms 命中 20 次）、`R` 紅色三道速度線（每輪 60 ms 刺擊）；四招專用動作、男女殘影、命中光點畫在敵人身上，只用東西南北。`verify_lancer_skills_polish.gd` 110/110，`verify_engine_skills`／`verify_skill_vfx`／`verify_ninja_skills_polish` 通過，headless 載入無腳本錯誤；截圖在 `tools/evidence/lancer_skills_polish/`。待負責人試玩（`tools/play_lancer_skills_polish.cmd`）。 2026-12-20 已合併 master（#41～#44）並重測通過，合併後截圖在 repo 外 `evidence/lancer_skills_polish/`（LOG-053 補充）。2026-12-20 負責人試玩後 `R` 改切換式：按一下開始、再按停止、至少刺一次（`DEC-347` ⑧、LOG-053 補充），槍騎兵測試與 `verify_engine_skills` 通過，截圖在 repo 外 `evidence/lancer-r-toggle/`，待負責人再試玩。同日合併 master（含 #39 動作時間軸），身體圖層改跟 `BodyRoot`；`R` 冷卻改 4 秒（`DEC-347` ⑨），槍騎兵、引擎、動作時間軸與自動戰鬥測試通過。 |
+| MOTION-1 | P1 | 技能動作時間軸引擎（方案 B 第一階段）：`skill_motion.gd`、BodyRoot、`plan_dash` 卡位、驗證、自動戰鬥距離；樣本躍擊與雙重打擊 | WP-011 | REVIEW | 負責人選定方案 B（`DEC-348`）。新增 `verify_skill_motion.gd` 104/104、`verify_motion_grip.gd`（六職業 2496 個姿勢與 origin/master 座標一致）；截圖 `tools/evidence/motion1/sheet.png`；試玩 `tools/play_skill_motion.cmd`。2026-12-20 審查修正三項必修（落點保護、開介面中止躍擊、弱參照）＋鏡頭跟隨，合併 #41～#46，`verify_skill_motion` 133/133。待負責人實機手感驗收，見 LOG-054 |
+| MOTION-2 | P1 | 槍騎兵四招接上動作時間軸（方案 B 第二階段）＋ 72 張新動作格 | MOTION-1、WP-012 | REVIEW | 負責人核准（`DEC-361`）。Q 提膝伸展前衝、W 兩段蓄力、E 召風飄浮、R 兩種刺姿輪替；前搖、傷害、冷卻、自動戰鬥距離不變。`verify_lancer_skills_polish` 93＋60、`verify_skill_motion` 133、`verify_motion_grip`、新增 `verify_lancer_motion` 37 全過；截圖在 repo 外 `evidence/lancer-motion/`；試玩 `tools/play_lancer_motion.cmd`。見 LOG-068 |
+| INPUT-F-01 | P1 | NPC 與傳送門改為「靠近按 F」互動，取消滑鼠點擊與右鍵互動 | — | REVIEW | 負責人拍板方案 1（`DEC-349`，修訂 `DEC-302` 操作表）。左鍵點 NPC／傳送門只移動；`F` 取角色身邊最近目標（`world_config.json` `interaction`：NPC 64、傳送門 72、距離差 < 8 px NPC 優先），範圍外只提示、不喝藥；只有焦點名牌顯示「[F] 動作」，木門／寶箱／核心祭壇用泡泡；右鍵不互動。新增 `tools/verify_f_key_interact.gd`，更新 `verify_input_bindings`、`verify_onboarding`、`verify_ux_and_six_jobs`、`verify_world_map_and_hub`、`verify_wild_maps`、`verify_camera_portal_scale`；試玩用 `tools/play_f_key_interact.cmd`。見 LOG-055 |
+| PIXEL-SHARP-01 | P1 | 畫面清晰：整數倍率鏡頭與 2D 像素對齊（方案 A） | CAM-PORTAL-01 | REVIEW | 負責人拍板（`DEC-350`）。新增 `scripts/core/pixel_camera.gd`：zoom 依視窗算成整數倍率（1280×720 為 2 倍、1920×1080 為 3 倍，zoom 都是 3.0），改視窗或全螢幕時重算；開啟 2D 位置與頂點對齊；鏡頭依玩家內插位置取整並自帶平滑，走動不抖。頭頂文字、傷害數字、浮動文字、標籤底板改跟實際 zoom，改視窗或全螢幕時既有標籤與怪物名稱也會重繪。`verify_pixel_sharp.gd` 42/42（含 F 鍵泡泡與 BOSS 名稱）、`verify_camera_portal_scale.gd` 476/476、`verify_wild_monsters` 96/96、`verify_input_bindings` 53/53、`verify_onboarding` 163/163；`verify_basic_attacks` 216/217（影分身那項 master 同樣失敗）。試玩用 `tools/play_pixel_sharp.cmd`／`play_pixel_sharp_1080.cmd`。見 LOG-056 |
+| MERCHANT-V2 | P2 | 商人統一重畫 v2 接入，商人改為與玩家同高（1.0×） | CAM-PORTAL-01 | REVIEW | 負責人核准（`DEC-351`）。9 張新圖（SHA-256 與正式歸檔一致）複製為 `assets/npc_merchants/merchant_v2_*.png`；星環城、地下城、天空之城、六村商人全數換圖（六村攤棚組合不再使用），1.0×、錨點 (32, 66) 對齊玩家腳底，名牌改用 DEC-349 格式、站在商人旁按 F 可選中；其他 NPC 不動。`verify_camera_portal_scale` 503/503、`verify_asset_integration` 319/319、`verify_onboarding` 163/163、`verify_world_map_and_hub` 143/143、`verify_safe_zones` 23/23，headless 載入無錯誤；截圖 `D:\dev\NewfoundExile\evidence\merchant_v2\`（repo 外），試玩用 `tools/play_merchant_v2.cmd`。見 LOG-057 |
+| INSTRUCTOR-ALPHA-01 | P1 | 六村教官換成去半透修正版貼圖 | CAM-PORTAL-01 | REVIEW | 負責人核准（`DEC-352`）。六張 `instructor_*.png` 換成素材庫 `角色/NPC/村莊導師/村莊導師透明修正_2026-12-19/`，雜湊與來源一致；倍率、腳底、名牌、互動範圍不動。`verify_asset_integration` 337/337（新增 18 項：六張 48×56、半透明像素 0、腳底下緣 y=54；換回舊德魯伊圖時該項失敗 1225 px）、`verify_camera_portal_scale` 443/443（六村教官高度、腳底、名牌、碰撞盒）、`verify_ux_and_six_jobs` 17/17（教官轉職）、`verify_onboarding_assets` 23/23、`verify_f_key_interact` 43/43、`verify_pixel_sharp` 42/42（合併 master 28ff1053 後），headless `--quit` 與 `--import` 無錯誤；截圖（含舊圖對照）在 repo 外 `D:/dev/NewfoundExile/evidence/instructor_alpha/`，試玩用 `tools/play_instructor_alpha.cmd`。見 LOG-058 |
 
 ## 4. 星環新手教學
 
@@ -257,3 +264,56 @@ ID：<模組>-<編號>
 
 ### SAFE-001-FIX｜2026-12-16｜REVIEW
 PR #36：隔離測試存檔、逾時回報失敗、地下城野外 BOSS 排除安全區。 相關驗證通過，3 支既有戰鬥測試失敗，詳見 PROGRESS_LOG.md 的 SAFE-001-FIX。
+
+### WILD-ANIM-07｜2026-12-20｜IN_PROGRESS
+整合七隻怪物的待機、移動、攻擊與受擊，保留命中時間與死亡效果，驗證渲染及動作銜接。
+
+### WILD-ANIM-07｜2026-12-20｜REVIEW
+七隻動作已接入，五組回歸與視窗渲染通過。待負責人確認步態循環觀感。詳見 LOG-059、DEC-353。
+
+### SK-WAR-SPIN-02｜2026-12-20｜IN_PROGRESS
+劍士四技冷卻、旋風斬切換與自動施放實測。
+
+### SK-WAR-SPIN-02｜2026-12-20｜REVIEW
+六組分項共 779 項及視窗按鍵複測通過，待負責人確認手感。見 LOG-060、DEC-354。
+
+### PLAY-WAR-F6-07｜2026-12-20｜IN_PROGRESS
+劍士試玩 F6 一次召喚新版七種怪物各一隻，驗證技能命中與重召。
+
+### PLAY-WAR-F6-07｜2026-12-20｜REVIEW
+七怪召喚、重召、受擊及 W 提前停止驗證通過，待試玩確認。見 LOG-061。
+
+### WP-013｜2026-12-20｜IN_PROGRESS
+審查 `劍士動作修正版` 並於旁建立 `劍士動作修正版_v2` 修復女劍士 3 處姿勢與裁切問題，匯入普攻粉紅三段連斬、Q 藍白 33 幀橫掃、W 12 向金色旋風斬與 12 幀怪物受擊特效並完成遊戲內接線與實機截圖驗證。
+
+### WP-013｜2026-12-20｜REVIEW
+女劍士 3 處異常已於 `劍士動作修正版_v2` 修復並覆查通過（原檔未動），4 組動作與特效完整匯入並通過 11 組回歸驗證與 Forward+ 12 張實機截圖目視驗收，待負責人試玩確認手感。見 LOG-062、DEC-355、ART-WP013-01。
+
+### WP-014｜2026-12-20｜IN_PROGRESS
+依實機試玩回饋放慢劍士普攻三段、Q 拔劍橫掃與 W 旋風斬節奏（同步命中與判定），將 W 旋風斬全面轉為順時針並恢復 216 px 外圈旋風疊加 2 倍增亮金色內圈刀光。
+
+### WP-014｜2026-12-20｜REVIEW
+劍士三組動作放慢、W 雙層順時針旋風特效與判定同步皆已完成，11 組回歸測試全數 0 failures 並通過 `wild_red_rock_1` Forward+ 8 張實機截圖目視驗證，待負責人實機試玩複驗。見 LOG-063、DEC-356。
+
+### WP-015｜2026-12-20｜IN_PROGRESS
+重做男女劍士四向 Q 拔刀橫掃 33 幀連續補間動作（消除靜止重複格，補齊拔刀出鞘至揮擊收招過程）並將 W 外圈 216 px 火焰收束至貼近刀鋒位置。
+
+### WP-015｜2026-12-20｜REVIEW
+`劍士動作修正版_v2` 男女四向 Q 拔刀橫掃已升級為 12 組完整姿勢＋33 幀連續補間並與 33 幀藍白特效 1:1 鎖步（`body_clip_hit_frame = 12`、`body_clip_hit_hold_sec = 0.0`），W 外圈火焰已收束為 `scale: 0.48` 緊貼刀尖；11 組回歸測試全數 0 failures 並通過 Forward+ 13 張實機截圖目視驗證，待負責人試玩確認。見 LOG-064、DEC-357。
+### NIN-V78｜2026-12-21｜REVIEW
+忍者 v78 普攻、Q、W、E、R 與分身連動 11 組演出接入，自動測試與男女實機逐格截圖通過，待負責人試玩確認與美術校稿（A-046）。見 DEC-358、LOG-065。
+
+### WP-NIN-01｜2026-12-21｜REVIEW｜男劍士普攻與忍者冷卻
+男劍士四向三段普攻與忍者四技冷卻減半。Godot 4.7.2 七組測試共 1,067 項通過，待實機美術與手感確認。見 DEC-359、LOG-066。
+
+### TOOL-004｜2026-12-22｜REVIEW｜AI 規則與素材庫路徑更新
+素材庫路徑改為 `D:/dev/遊戲素材`，修正 `CLAUDE.md` 過時說明，必讀文件改為只讀相關段落，證據改存 repo 外。見 DEC-360、LOG-067。
+
+### MOTION-2｜2026-12-20｜IN_PROGRESS
+槍騎兵四招接上動作時間軸（方案 B 第二階段），匯入 72 張新動作格。
+
+### MOTION-2｜2026-12-20｜REVIEW
+槍騎兵、動作時間軸、握持與新增 verify_lancer_motion 測試通過，實機截圖在 repo 外。待負責人試玩手感（tools/play_lancer_motion.cmd）。見 LOG-068、DEC-361。
+
+### MOTION-2｜2026-12-20｜REVIEW（審查修正）
+Q 手動射程與 Q/E/W 走路鎖時序改回與 base 相同，W 命中後前衝保留；測試補齊。見 LOG-068、DEC-361。
