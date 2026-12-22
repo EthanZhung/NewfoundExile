@@ -1284,3 +1284,15 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - `docs/ART_PIPELINE.md`、`docs/ART_PROMPTS_WILD_MAPS.md`：更新素材庫位置。
 - 測試（Windows、Godot 4.7.2）：`run_all_checks.ps1 -Only verify_art_paths` 102 項，101 項通過、1 項失敗：`make_motion_sheet.py` 第 37 行寫死 `C:/Windows/Fonts/`。該檔與 `origin/master` 相同，本輪未修。`art_paths.art_dir()` 可找到新素材庫。副本未匯入貼圖，未跑其他測試。
 - 未驗證：沒有實際重新匯入素材；`capture_ninja_skills_polish.gd`、`capture_visual_evidence.gd` 的預設輸出位置沒有改。見 DEC-360。
+
+## 紀錄 LOG-068｜2026-12-20｜MOTION-2｜REVIEW
+
+依 DEC-361 把槍騎兵 Q/W/E/R 接上動作時間軸，並匯入 72 張新動作格（男女 × 東西南北）。Q 換提膝伸展格並前衝 40 px，W 兩段壓低蓄力、命中後前衝 28 px，E 舉槍召風後飄浮 10 px，R 雙數輪換刺姿 2 並左右交替前傾。背層、殘影與特效跟著 BodyRoot。
+
+- 從 origin/master 87a3fbbd（含 #39、#40）開分支。素材實際位置是 D:/dev/遊戲素材/…（D:/Gemini/遊戲素材 沒有槍騎兵），以絕對路徑匯入。
+- Godot 4.7.2 headless、隔離 APPDATA、每支 290 秒上限：verify_lancer_skills_polish --part=1 93/93、--part=2 60/60、verify_skill_motion 133/133、verify_motion_grip 2496 姿勢 0 失敗、新增 verify_lancer_motion 37/37；headless 載入無腳本錯誤。
+- 測試調整：verify_lancer_skills_polish 改以 POSES 釘住每招實際顯示的動作與格（含 R 雙數輪），Q／W 允許前衝移動腳底，E 的「身體抬起」改看動作時間軸實際抬升；verify_skill_motion 的「槍騎兵尚無 motion」改為四招 motion 皆有效。
+- 視窗實機截圖（男女各 8 張＋總表）在 D:/dev/NewfoundExile/evidence/lancer-motion/，以 tools/capture_lancer_motion.gd 產生。試玩：tools/play_lancer_motion.cmd（存檔 user://playtest_lancer_motion*.json）。
+- 未測：人工手感試玩、全套 run_all_checks、自動戰鬥長時間實戰、其他職業回歸（未改動）。
+- 2026-12-20 審查修正（PR #48）：①Q 貫穿線起點改為施放當下的位置，前衝不再把手動射程拉到 175 px 以上（正東 120／135 px 中、145／175 px 不中，與 base 相同）；②Q、W、E 的 motion 改 `move: "free"`，`locks_movement()` 時序回到 base（Q、E 不鎖，W 只鎖集氣 1000 ms），原紀錄「E 鎖到 280 ms」作廢；③verify_lancer_motion 新增 Q 射程、Q/E/W 走路鎖時序與中斷後無傷害斷言，41/41。DEC-361 同步更正。
+- 2026-12-22 合入 master（#49～#52）：衝突只在 DEVLOG、DECISIONS、PROGRESS_LOG、TASK_BOARD，兩邊條目都保留；DEC-355、LOG-062 已被 WP-013 使用，本任務改為 DEC-361、LOG-068。合併後重跑：verify_lancer_motion 41/41、verify_skill_motion 133/133、verify_lancer_skills_polish 93/93 與 60/60、headless 載入無腳本錯誤；verify_motion_grip 與全套 run_all_checks 未重跑。

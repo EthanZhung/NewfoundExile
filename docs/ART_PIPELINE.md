@@ -237,6 +237,18 @@ python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/槍連�
 python tools/import_skill_polish_vfx.py lancer
 ```
 
+槍騎兵四招動作時間軸（DEC-361）的姿勢格來自同一資料夾的子目錄 `<招名>/<姿勢>/<男|女>/<方向>/01～02.png`（`突刺/伸展` 只有 01），腳底 y=507、圖上沒有位移或特效；各自匯入成獨立動作，不改上面四組舊圖，由 `weapon_hold_styles.json` 的 `skill_frames` 合併、`body_clip_frames` 的 `[秒, 格, 動作名]` 取用。逐格時間由 `skills_config.json` 決定，`--durations` 只是預設值。
+
+```powershell
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/突刺/伸展" lancer spear --clip piercestretch --dirs e,w,n,s --durations piercestretch=10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/霸王槍/蓄力" lancer spear --clip overlordcharge --dirs e,w,n,s --durations overlordcharge=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風/召風" lancer spear --clip tornadosummon --dirs e,w,n,s --durations tornadosummon=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風/飄浮" lancer spear --clip tornadofloat --dirs e,w,n,s --durations tornadofloat=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/槍連擊/刺姿2" lancer spear --clip rushalt --dirs e,w,n,s --durations rushalt=2,4
+```
+
+上列相對路徑依 `tools/art_library.json` 的素材庫根目錄解析（目前 `D:/dev/遊戲素材`，DEC-360），不需再寫絕對路徑。
+
 持續旋轉的動作（每方向的蓄勢、收劍，加共用的一圈）以 `--whirl` 匯入，震地以 `--slam` 匯入：
 
 ```powershell

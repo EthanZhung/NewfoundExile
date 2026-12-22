@@ -500,9 +500,10 @@ static func _pin_on(art: Variant, feet: Vector2) -> void:
 	if is_instance_valid(art):
 		art.call("pin", feet + Vector2(0, -12) - art.call("art_centre"))
 
-## The lancer's own 4-direction body clip toward `dir` (DEC-347), on a fresh clock `from` seconds in.
-func _play_body_clip(skill: Dictionary, dir: Vector2, from: float = 0.0) -> void:
-	var keys: Array = SkillDataScript.get_mech(skill, "body_clip_frames", [])
+## The lancer's own 4-direction body clip toward `dir` (DEC-347), on a fresh clock `from` seconds in,
+## timed by the mechanics key `keys_key` (body_clip_frames, or body_clip_frames_alt for R's other stab).
+func _play_body_clip(skill: Dictionary, dir: Vector2, from: float = 0.0, keys_key: String = "body_clip_frames") -> void:
+	var keys: Array = SkillDataScript.get_mech(skill, keys_key, [])
 	var sec := SkillDataScript.get_mech_float(skill, "body_clip_sec", 0.0)
 	_body_clock = DelayedHit.start(0.0, Callable())
 	_body_clock.t = from
@@ -521,10 +522,19 @@ func _stop_body_clip(layers: Array) -> void:
 
 ## True when the lancer's polished art (DEC-347) has the body clip, background, afterimages and hit
 ## flash of `skill` in every direction of `dirs`.
+## Keys may take a frame from another clip (DEC-361: [sec, frame, clip]); those clips are needed too.
 func _lancer_polish(skill: Dictionary, dirs: Array) -> bool:
+	var extra: Array[String] = []
+	for keys_key: String in ["body_clip_frames", "body_clip_frames_alt"]:
+		for key: Variant in SkillDataScript.get_mech(skill, keys_key, []):
+			if key is Array and (key as Array).size() > 2 and not extra.has(str(key[2])):
+				extra.append(str(key[2]))
 	for d: String in dirs:
 		if not has_polish(str(skill["id"]), str(SkillDataScript.get_mech(skill, "body_clip", "")), d, ["back", "ghost", "hit"]):
 			return false
+		for clip: String in extra:
+			if not bool(player.call("has_skill_clip", clip, d)):
+				return false
 	return true
 
 ## Hits every enemy on the line once. With the polished art the strike layer `art` moves onto the
@@ -1154,6 +1164,7 @@ func _cast_line(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary
 	var dir := aim_direction(aim_world)
 	var polished := _lancer_polish(skill, [_clip_dir(dir)])
 	_begin_combo(skill, null, dir, _land_line)
+	_combo["origin"] = player.global_position # the lunge of its motion (DEC-361) does not lengthen the thrust
 	_combo["art"] = polished
 	_combo["col"] = col
 	if polished:
@@ -1168,7 +1179,7 @@ func _land_line(_index: int) -> void:
 	var length := SkillDataScript.get_mech_float(skill, "length_px", float(skill.get("range_px", 120.0)))
 	var width := SkillDataScript.get_mech_float(skill, "width_px", float(skill.get("radius_px", 22.0)) * 2.0)
 	var dir: Vector2 = _combo["dir"]
-	var origin := player.global_position
+	var origin: Vector2 = _combo["origin"]
 	var polished := bool(_combo["art"])
 	var landed := _strike_line(skill, origin, dir, length, width, 260.0, _combo["attack"], polished, _combo.get("slash"))
 	if not polished and play_art(str(skill["id"]), "once", origin + Vector2(0, -12), {"size": length, "dir": dir}) == null:
@@ -1447,8 +1458,11 @@ func _release_charge() -> void:
 	var dir := (target.global_position - player.global_position).normalized()
 	var hit_pos := target.global_position
 	var res := hit(target, float(skill["damage_mult"]), {"guaranteed_crit": bool(skill.get("guaranteed_crit", true))}, dir, 300.0)
+	var landed := _landed(res)
+	if landed:
+		motion.emit("hit")
 	if polished:
-		if _landed(res):
+		if landed:
 			_pin_on((ch["layers"] as Array).back(), hit_pos)
 			_play_hit_art(str(skill["id"]), hit_pos)
 	else:
@@ -1544,7 +1558,7 @@ func _tornado_tick(pos: Vector2, skill: Dictionary, polished: bool) -> void:
 ## is chosen once at the cast and kept by every round.
 func _cast_channel(skill: Dictionary, aim_world: Vector2, col: Color, automatic: bool) -> Dictionary:
 	var dir := aim_direction(aim_world)
-	_channel = {"skill": skill, "dir": dir, "t": 0.0, "timer": 0.0, "struck": false, "col": col, "stabs": 0,
+	_channel = {"skill": skill, "dir": dir, "t": 0.0, "timer": 0.0, "struck": false, "col": col, "stabs": 0, "rounds": 0,
 		"polished": _lancer_polish(skill, ["e", "w", "n", "s"]), "layers": [], "automatic": automatic}
 	caster.call("begin_busy", str(skill["id"]), "channeling")
 	_begin_round()
@@ -1568,11 +1582,14 @@ func _begin_round() -> void:
 		var aim: Vector2 = player.call("get_skill_aim_point")
 		if aim != Vector2.INF:
 			_channel["dir"] = aim_direction(aim)
+	_channel["rounds"] = int(_channel["rounds"]) + 1
 	if bool(_channel["polished"]):
 		var dir: Vector2 = _channel["dir"]
 		var into := float(_channel["timer"])
 		_channel["layers"] = _play_clip_layers(str(skill["id"]), _clip_dir(dir), true, true, into)
-		_play_body_clip(skill, dir, into)
+		# DEC-361: every second round stabs with the other pose, when the skill has one.
+		var alt := int(_channel["rounds"]) % 2 == 0 and not (SkillDataScript.get_mech(skill, "body_clip_frames_alt", []) as Array).is_empty()
+		_play_body_clip(skill, dir, into, "body_clip_frames_alt" if alt else "body_clip_frames")
 
 func _channel_stab() -> void:
 	var skill: Dictionary = _channel["skill"]

@@ -485,8 +485,20 @@
         "recover_sec": 0.12,
         "body_clip": "pierce",
         "body_clip_4dir": true,
-        "body_clip_frames": [[0.0, 0], [0.04, 1], [0.08, 2], [0.12, 3], [0.18, 4], [0.24, 5]],
-        "body_clip_sec": 0.3
+        "body_clip_frames": [[0.0, 0], [0.04, 1], [0.08, 0, "piercestretch"], [0.12, 3], [0.18, 4], [0.24, 5]],
+        "body_clip_sec": 0.3,
+        "auto_range_px": 123.5,
+        "motion": {
+          "move": "free",
+          "tracks": [
+            {"on": "cast", "t": 0.0, "type": "squash", "sx": 0.92, "sy": 1.06, "dur": 0.05, "ease": "out"},
+            {"on": "cast", "t": 0.05, "type": "dash", "dist_px": 40.0, "dur": 0.07, "ease": "out", "dir": "aim", "stop_before_enemy": true, "min_px": 4.0},
+            {"on": "cast", "t": 0.05, "type": "lean", "deg": 8.0, "dur": 0.14, "ease": "in_out"},
+            {"on": "cast", "t": 0.05, "type": "squash", "sx": 1.12, "sy": 0.92, "dur": 0.1, "ease": "out"},
+            {"on": "cast", "t": 0.05, "type": "afterimage", "count": 2, "interval": 0.04},
+            {"on": "hit", "t": 0.0, "type": "shake", "amp_px": 1.2, "dur": 0.08, "hz": 30.0}
+          ]
+        }
       }
     },
     "SK-LAN-02": {
@@ -520,8 +532,21 @@
         "interrupt_refunds_cooldown": true,
         "body_clip": "overlord",
         "body_clip_4dir": true,
-        "body_clip_frames": [[0.0, 0], [0.1, 1], [0.25, 2], [1.0, 3], [1.08, 4], [1.14, 5]],
-        "body_clip_sec": 1.2
+        "body_clip_frames": [[0.0, 0], [0.1, 1], [0.25, 0, "overlordcharge"], [0.6, 1, "overlordcharge"], [1.0, 3], [1.08, 4], [1.14, 5]],
+        "body_clip_sec": 1.2,
+        "motion": {
+          "move": "free",
+          "tracks": [
+            {"on": "charge", "t": 0.25, "type": "squash", "sx": 1.04, "sy": 0.96, "dur": 0.75, "ease": "in"},
+            {"on": "charge", "t": 0.6, "type": "squash", "sx": 1.05, "sy": 0.95, "dur": 0.4, "ease": "in"},
+            {"on": "charge", "t": 0.7, "type": "shake", "amp_px": 0.5, "dur": 0.3, "hz": 20.0},
+            {"on": "release", "t": 0.0, "type": "dash", "dist_px": 28.0, "dur": 0.07, "ease": "out", "dir": "aim", "stop_before_enemy": true, "min_px": 4.0},
+            {"on": "release", "t": 0.0, "type": "squash", "sx": 1.15, "sy": 0.9, "dur": 0.12, "ease": "out"},
+            {"on": "release", "t": 0.0, "type": "lean", "deg": 10.0, "dur": 0.16, "ease": "in_out"},
+            {"on": "release", "t": 0.0, "type": "afterimage", "count": 3, "interval": 0.03},
+            {"on": "hit", "t": 0.0, "type": "shake", "amp_px": 3.0, "dur": 0.18, "hz": 26.0}
+          ]
+        }
       }
     },
     "SK-LAN-03": {
@@ -557,8 +582,19 @@
         "recover_sec": 0.1,
         "body_clip": "tornado",
         "body_clip_4dir": true,
-        "body_clip_frames": [[0.0, 0], [0.05, 1], [0.1, 2], [0.28, 3], [0.32, 4], [0.36, 5]],
-        "body_clip_sec": 0.4
+        "body_clip_frames": [[0.0, 0, "tornadosummon"], [0.05, 1, "tornadosummon"], [0.1, 0, "tornadofloat"], [0.19, 1, "tornadofloat"], [0.28, 3], [0.32, 4], [0.36, 5]],
+        "body_clip_sec": 0.4,
+        "motion": {
+          "move": "free",
+          "tracks": [
+            {"on": "cast", "t": 0.0, "type": "squash", "sx": 0.94, "sy": 1.08, "dur": 0.05, "ease": "out"},
+            {"on": "cast", "t": 0.05, "type": "squash", "sx": 1.08, "sy": 0.9, "dur": 0.06, "ease": "out"},
+            {"on": "cast", "t": 0.1, "type": "lift", "height_px": 10.0, "dur": 0.18, "curve": "arc"},
+            {"on": "cast", "t": 0.1, "type": "afterimage", "count": 3, "interval": 0.06, "tint": "#7dd3fc"},
+            {"on": "cast", "t": 0.28, "type": "squash", "sx": 1.1, "sy": 0.9, "dur": 0.06, "ease": "out"},
+            {"on": "cast", "t": 0.28, "type": "shake", "amp_px": 1.0, "dur": 0.1, "hz": 24.0}
+          ]
+        }
       }
     },
     "SK-LAN-04": {
@@ -595,7 +631,18 @@
         "body_clip": "rush",
         "body_clip_4dir": true,
         "body_clip_frames": [[0.0, 0], [0.02, 1], [0.04, 2], [0.06, 3], [0.1, 4], [0.14, 5]],
-        "body_clip_sec": 0.18
+        "body_clip_frames_alt": [[0.0, 0, "rushalt"], [0.06, 1, "rushalt"], [0.12, 4], [0.15, 5]],
+        "body_clip_sec": 0.18,
+        "motion": {
+          "move": "lock",
+          "tracks": [
+            {"on": "stab", "t": 0.0, "type": "lean", "deg": 5.0, "dur": 0.08, "ease": "in_out", "alt": true},
+            {"on": "stab", "t": 0.0, "type": "squash", "sx": 1.06, "sy": 0.96, "dur": 0.06, "ease": "out"},
+            {"on": "stab", "t": 0.0, "type": "afterimage", "count": 1, "every": 3},
+            {"on": "stab", "t": 0.0, "type": "shake", "amp_px": 0.6, "dur": 0.05, "hz": 30.0, "every": 2},
+            {"on": "end", "t": 0.0, "type": "squash", "sx": 0.96, "sy": 1.04, "dur": 0.1, "ease": "out"}
+          ]
+        }
       }
     },
     "SK-MEC-01": {
