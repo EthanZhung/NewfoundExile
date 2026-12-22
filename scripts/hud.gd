@@ -2197,6 +2197,8 @@ func _refresh_all() -> void:
 			elif (enc.get("monsters", []) as Array).is_empty():
 				goal = "BOSS 尚未登場，可從入口傳送門返回%s。"
 			_goal_lbl.text = goal % Registry.scene(Registry.wild(scene_id).previous).display_name
+		elif scene_id == Registry.SCENE_SKY_CITY:
+			_goal_lbl.text = "討伐四島精英，靠近風晶按 %s 查進度" % InputCfg.get_action_key_label("secondary_action")
 		elif world_ref.core_is_active:
 			_goal_lbl.text = "風晶聖殿：遠古核心共鳴守護中！" if is_sky else "遠古核心：已覺醒！(地心守護啟用中)"
 		else:

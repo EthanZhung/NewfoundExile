@@ -85,6 +85,7 @@ $unitScripts = @(
     'tools/verify_pixel_sharp.gd',
     'tools/verify_safe_zones.gd',
     'tools/verify_sky_dual.gd',
+    'tools/verify_sky_training.gd',
     'tools/verify_skill_motion.gd',
     'tools/verify_motion_grip.gd'
 )
@@ -164,7 +165,7 @@ try {
             $prevPref = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
             $displayArgs = @('--headless')
-            if ($rel -eq 'tools/verify_sky_dual.gd' -and $env:SKY_DUAL_CAPTURE -eq '1') {
+            if ($rel -in @('tools/verify_sky_dual.gd', 'tools/verify_sky_training.gd') -and $env:SKY_DUAL_CAPTURE -eq '1') {
                 $displayArgs = @('--resolution', '1440x1440', '--max-fps', '60')
             }
             if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd')) {

@@ -240,8 +240,7 @@ static func _build_scenes() -> Dictionary:
 			"sky_gradient": PackedColorArray([Color("#4fa3f7"), Color("#86cbfc"), Color("#c7e9ff"), Color("#eef8ff")]),
 			"sky_gradient_offsets": PackedFloat32Array([0.0, 0.42, 0.78, 1.0]),
 			"lantern_energy": 0.12, "lantern_color": Color("#dff6ff"), "lantern_shadows": false,
-			# Phase 3 builds both maps before enabling encounters.
-			"reveal_radius": 48, "has_enemies": false, "has_boss": false, "has_bots": true,
+			"reveal_radius": 48, "has_enemies": true, "has_boss": false, "has_bots": true,
 			"minimap_zoomed": true, "spawn_offset": Vector2i(0, 3),
 		},
 		SCENE_TUTORIAL: _safe_scene("星環原野", Color("#8ab9fa"), _layout_spawn_offset(SCENE_TUTORIAL, Vector2i(-6, 1))),
@@ -249,6 +248,7 @@ static func _build_scenes() -> Dictionary:
 	var ring: Dictionary = scenes[SCENE_SKY_CITY].duplicate(true)
 	ring["display_name"] = "天空之城 2"
 	ring["has_bots"] = false
+	ring["has_enemies"] = false
 	ring["accent"] = Color("#ffcd8d")
 	ring["sky_gradient"] = PackedColorArray([Color("#946baf"), Color("#fba08b"), Color("#ffc59d"), Color("#ad91cd")])
 	scenes[SCENE_SKY_RING] = ring

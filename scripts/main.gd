@@ -61,6 +61,7 @@ func _ready() -> void:
 
 	hud.setup(player, world, self, self)
 	hud.set_reduced_ancient_vfx(initial_reduced_ancient_vfx)
+	world.sky_progress_requested.connect(_show_sky_progress)
 	world.shop_npc_interacted.connect(hud.open_shop_panel)
 	world.star_guide_interacted.connect(hud.open_star_guide)
 	world.instructor_interacted.connect(hud.open_instructor_dialogue)
@@ -476,7 +477,7 @@ func switch_scene(target_scene: String) -> void:
 	if _is_transitioning or not _change_scene(target_scene):
 		return
 	if target_scene == Registry.SCENE_SKY_CITY:
-		hud.show_toast("已傳送至【天空之城】！可透過領域傳送師或返回傳送門前往其他區域。")
+		hud.show_toast("天空之城 1｜沿四座橋前往浮島，擊敗各島的精英。")
 	elif target_scene == Registry.SCENE_DUNGEON:
 		hud.show_toast("已進入【地下城】！可透過領域傳送師或返回傳送門移動。")
 
@@ -583,8 +584,8 @@ func _rotate_hunters() -> void:
 	_assign_hunt_slots()
 
 func _assign_hunt_slots() -> void:
-	# Towns (Sky City since DEC-345) have no monsters, so no adventurer is sent hunting there.
-	var limit := 2 if Registry.scene(world.current_scene).get("has_enemies", false) else 0
+	var solo: bool = world.current_scene == Registry.SCENE_SKY_CITY
+	var limit := 2 if not solo and Registry.scene(world.current_scene).get("has_enemies", false) else 0
 	var remaining := limit
 	for i in range(active_bots.size()):
 		var bot := active_bots[(_hunt_cursor + i) % active_bots.size()]
@@ -658,8 +659,38 @@ func _adjust_window_to_screen() -> void:
 	var pos := usable.position + (usable.size - win_size) / 2
 	DisplayServer.window_set_position(pos)
 
+const SKY_DIRECTIONS := ["西北", "東北", "西南", "東南"]
+
+func _show_sky_progress() -> void:
+	if active_account_slot < 0:
+		hud.show_toast("中央風晶｜請從登入畫面選擇帳號角色以保存討伐進度")
+		return
+	var completed := AccountSaveScript.sky_elite_regions(_account_data)
+	var missing := PackedStringArray()
+	for i in SKY_DIRECTIONS.size():
+		if not completed.has(world.SkyLayout.FIRST_ARENA + i):
+			missing.append(SKY_DIRECTIONS[i])
+	var state := "尚缺 " + "、".join(missing)
+	if AccountSaveScript.sky_city_2_unlocked(_account_data):
+		state = "帳號已永久解鎖天空之城 2"
+	hud.show_toast("風晶討伐 %d/4｜%s\n入場需求 Lv.60｜目前 Lv.%d" % [completed.size(), state, player.level])
+
+func _on_sky_elite_defeated(region: int) -> void:
+	if active_account_slot < 0:
+		_show_sky_progress()
+		return
+	if not AccountSaveScript.record_sky_elite(_account_data, region):
+		return
+	if not save_active_account_slot():
+		hud.show_toast("討伐進度尚未寫入，請在暫停選單重試儲存。")
+		return
+	_show_sky_progress()
+
 func _spawn_enemies_for_scene(scene_id: String) -> void:
 	if not Registry.scene(scene_id).get("has_enemies", false):
+		return
+	if scene_id == Registry.SCENE_SKY_CITY:
+		WildSpawner.fill_sky(world, player, _on_sky_elite_defeated)
 		return
 	if not Registry.wild(scene_id).is_empty():
 		WildSpawner.fill_zones(world, scene_id, player)
@@ -694,6 +725,9 @@ func _monster_cells(min_dist: float, max_dist: float) -> Array[Vector2i]:
 
 func _replenish_enemies() -> void:
 	if not Registry.scene(world.current_scene).get("has_enemies", false):
+		return
+	if world.current_scene == Registry.SCENE_SKY_CITY:
+		WildSpawner.fill_sky(world, player, _on_sky_elite_defeated)
 		return
 	if not Registry.wild(world.current_scene).is_empty():
 		WildSpawner.fill_zones(world, world.current_scene, player)

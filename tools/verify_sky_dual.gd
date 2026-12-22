@@ -76,7 +76,7 @@ func _check_map(second: bool) -> void:
 				_check(zones[next] == zone - 4, "unexpected arena link %s" % cell)
 	print("VERIFY_SKY_GRID ", world.current_scene, " ", counts)
 	_check(counts[0] == 208, "plaza area")
-	_check(world.enemy_container.get_child_count() == 0 and world.boss_container.get_child_count() == 0, "phase 3 has no encounters")
+	_check((world.enemy_container.get_child_count() == 0) == second and world.boss_container.get_child_count() == 0, "only first city has training enemies")
 	for index in 4:
 		_check(counts[index + 5] == (624 if second else 416), "arena area %d" % index)
 		_check_bridge(index, 20 if second else 24)

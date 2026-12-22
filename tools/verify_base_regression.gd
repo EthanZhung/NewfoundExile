@@ -211,8 +211,8 @@ func _check_base_04() -> void:
 	_check(world.loot_container.get_child_count() >= expected_drop_count,
 		"Killing boss spawns gold and guaranteed drop items")
 	game.switch_scene(Registry.SCENE_SKY_CITY)
-	_check(world.boss_container.get_child_count() == 0 and world.enemy_container.get_child_count() == 0,
-		"Sky City is a pure town: no boss and no monsters (DEC-345)")
+	_check(world.boss_container.get_child_count() == 0 and world.enemy_container.get_child_count() > 0,
+		"Sky City has training monsters and no boss")
 
 func _check_base_05() -> void:
 	game.switch_scene(Registry.SCENE_DUNGEON)

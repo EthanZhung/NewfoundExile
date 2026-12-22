@@ -158,8 +158,8 @@ func _sample_scene_switch_pair() -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	game.switch_scene("sky_city")
 	var to_sky_ms := float(Time.get_ticks_usec() - t0) / 1000.0
-	_expect(world.current_scene == "sky_city" and world.enemy_container.get_child_count() == 0 and world.boss_container.get_child_count() == 0,
-		"Sky City is a town (scene=%s enemies=%d bosses=%d)" % [world.current_scene, world.enemy_container.get_child_count(), world.boss_container.get_child_count()])
+	_expect(world.current_scene == "sky_city" and world.enemy_container.get_child_count() > 0 and world.boss_container.get_child_count() == 0,
+		"Sky City has training monsters (scene=%s enemies=%d bosses=%d)" % [world.current_scene, world.enemy_container.get_child_count(), world.boss_container.get_child_count()])
 	await process_frame
 
 	var t1 := Time.get_ticks_usec()

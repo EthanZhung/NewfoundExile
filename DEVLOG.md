@@ -645,3 +645,11 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - Godot 4.7.2 隔離存檔測試 12 組通過 11 組。雙城含截圖 8490/8490、無畫面 8486/8486。另通過 bots、base_regression、safe_zones、camera_portal_scale、asset_integration、ux_and_six_jobs、save_v3、wild_monsters、enhancement、skill_motion。
 - verify_combat_math 86/87，唯一失敗為一萬次 resolve_hit 的中位時間 176.086 ms，單跑 106.018 ms，再測 164.797 ms，門檻 50 ms。未修改公式或門檻，未跑全套。
 - 待負責人目視及試玩確認。僅由驗證場景切入第二城，風晶、復活標記目前只保留位置。未啟用雙城怪物、Boss、解鎖、跨城傳送及重登規則。
+
+## 2026-12-22｜SKY-DUAL-04｜第一城練功與帳號解鎖
+
+- 接續已核准的 PR #55 地圖。第一城四島各 6 隻一般怪、1 隻精英。以出生區限制追擊與補怪。一般怪脫戰回原位補滿，精英每秒回復 5%。實際平衡待試玩。
+- 帳號層依四區記錄討伐並立即保存。沿用角色召喚物歸屬，不接受 AI 冒險者代打。中央風晶列出缺區、永久解鎖狀態及 Lv.60 需求。保留登入前舊模式的練功功能，只有帳號角色可記錄進度。
+- Godot 4.7.2 透過 `./tools/run_all_checks.ps1 -Only` 分批通過 10 組。verify_sky_training 含截圖 160/160、無畫面 157/157，verify_sky_dual 8490/8490、無畫面 8486/8486，verify_save_v3 67/67。另通過 verify_safe_zones、verify_bots、verify_base_regression、verify_camera_portal_scale、verify_wild_monsters、verify_ux_and_six_jobs、verify_asset_integration。
+- 初測修正型別、舊純城鎮斷言、測試載入時機及退橋後物理更新順序。實測隔離帳號換角、重建主場景從磁碟重讀、重複討伐、舊資料與獨立帳號，未手動重啟客戶端或跑全套。上階段戰鬥公式效能未重測。
+- 設 `$env:SKY_DUAL_CAPTURE="1"` 再執行 `./tools/run_all_checks.ps1 -Only verify_sky_training`。截圖在 `D:/dev/NewfoundExile/evidence/sky_training_04/20261222_160545/`。未啟用跨城傳送、復活與重登新規則或第二城 Boss。

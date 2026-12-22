@@ -8,6 +8,8 @@ const _JobSystem = preload("res://scripts/core/job_system.gd")
 const _EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const _EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 
+const _SkyLayout = preload("res://scripts/sky_layout.gd")
+
 const ACCOUNT_VERSION := 3
 const MAX_CHARACTER_SLOTS := 3
 const MAX_LEVEL := 150
@@ -37,6 +39,7 @@ static func create_empty_account() -> Dictionary:
 		"account_version": ACCOUNT_VERSION,
 		"active_slot": -1,
 		"shared_stash": [],
+		"sky_elite_regions": [],
 		"settings": {
 			"keybinds": {},
 			"reduced_ancient_vfx": false,
@@ -45,6 +48,34 @@ static func create_empty_account() -> Dictionary:
 		"processed_tx_ids": [],
 		"migrated_from_legacy": false,
 	}
+
+static func _is_sky_arena(region: int) -> bool:
+	return region >= _SkyLayout.FIRST_ARENA and region < _SkyLayout.FIRST_ARENA + _SkyLayout.QUADRANTS.size()
+
+static func sky_elite_regions(account: Dictionary) -> Array[int]:
+	var regions: Array[int] = []
+	var saved: Variant = account.get("sky_elite_regions", [])
+	if saved is Array:
+		for value: Variant in saved:
+			if not (value is int or value is float):
+				continue
+			var region := int(value)
+			if region == value and _is_sky_arena(region) and not regions.has(region):
+				regions.append(region)
+	return regions
+
+static func record_sky_elite(account: Dictionary, region: int) -> bool:
+	if account.is_empty() or not _is_sky_arena(region):
+		return false
+	var regions := sky_elite_regions(account)
+	if regions.has(region):
+		return false
+	regions.append(region)
+	account["sky_elite_regions"] = regions
+	return true
+
+static func sky_city_2_unlocked(account: Dictionary) -> bool:
+	return sky_elite_regions(account).size() == _SkyLayout.QUADRANTS.size()
 
 static func _default_equipment(starter_weapon_id: String = "") -> Dictionary:
 	var eq: Dictionary = {}
@@ -353,6 +384,7 @@ static func _normalize_item_entry(entry: Dictionary) -> void:
 static func normalize_account(data: Dictionary) -> Dictionary:
 	data["account_version"] = int(data["account_version"])
 	data["active_slot"] = int(data["active_slot"])
+	data["sky_elite_regions"] = sky_elite_regions(data)
 	var chars: Array = data["characters"]
 	for i in range(chars.size()):
 		if chars[i] == null:

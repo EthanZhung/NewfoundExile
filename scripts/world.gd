@@ -103,6 +103,7 @@ enum TileIdx {
 }
 
 signal job_shrine_interacted
+signal sky_progress_requested
 signal shop_npc_interacted
 signal star_guide_interacted
 signal instructor_interacted(village_meta: Dictionary)
@@ -1621,7 +1622,7 @@ func find_interact_target(from: Vector2) -> Dictionary:
 		var core_pos := tile_to_world(CORE_TILE)
 		if core_pos.distance_to(from) <= float(cfg.get("core_radius", 92.0)):
 			candidates.append({"cell": CORE_TILE, "kind": CORE_ALTAR_KIND, "position": core_pos,
-				"group": InteractGroup.OBJECT, "distance": core_pos.distance_to(from), "verb": "嵌入碎片"})
+				"group": InteractGroup.OBJECT, "distance": core_pos.distance_to(from), "verb": "查看討伐" if current_scene == SCENE_SKY_CITY else "嵌入碎片"})
 	var closest := INF
 	for c: Dictionary in candidates:
 		closest = minf(closest, float(c.distance))
@@ -2335,6 +2336,9 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 func interact_core(player: Node) -> bool:
 	if not is_instance_valid(core_node):
 		return false
+	if current_scene == SCENE_SKY_CITY:
+		sky_progress_requested.emit()
+		return true
 	if core_is_active:
 		if not sky_regions.is_empty():
 			status_message.emit("天空風晶紀念碑與遠古核心共鳴中！風之庇護正守護著空島。")
