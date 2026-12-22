@@ -1,9 +1,10 @@
 extends SceneTree
 
+const EvidencePaths = preload("res://tools/evidence_paths.gd")
 const IDS := ["smiling_monkey", "fierce_monkey", "wild_spellbook", "angry_sprite",
 	"masked_assassin", "apprentice_skeleton", "rogue_robot"]
 var actors: Array[CharacterBody2D] = []
-var output := ProjectSettings.globalize_path("res://../evidence/monster_motion_%d" % int(Time.get_unix_time_from_system()))
+var output := EvidencePaths.new_run_dir("monster_motion")
 var failed := false
 var samples: Array[Image] = []
 
@@ -18,7 +19,6 @@ func _snap(label: String) -> void:
 		failed = true
 
 func _run() -> void:
-	DirAccess.make_dir_recursive_absolute(output)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 	current_scene = game

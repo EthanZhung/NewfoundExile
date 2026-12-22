@@ -317,3 +317,6 @@ PR #36：隔離測試存檔、逾時回報失敗、地下城野外 BOSS 排除�
 
 ### MOTION-2｜2026-12-20｜REVIEW（審查修正）
 Q 手動射程與 Q/E/W 走路鎖時序改回與 base 相同，W 命中後前衝保留；測試補齊。見 LOG-068、DEC-361。
+
+### CLEAN-002｜2026-12-22｜REVIEW｜精簡第二批：證據截圖搬出 repo
+`tools/evidence/` 234 個檔（約 103 MiB）搬到 `D:/dev/NewfoundExile/evidence/`，雜湊全部相符後從 repo 移除；三支截圖腳本的預設輸出改到同一處。待負責人確認。見 DEC-362、LOG-069。
