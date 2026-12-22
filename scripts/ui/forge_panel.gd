@@ -143,12 +143,9 @@ func setup(player: Node, key_label: String) -> void:
 		_player = player
 		if is_instance_valid(_player):
 			# Stones picked up, gold spent or gear swapped while the window is open.
-			if _player.has_signal("inventory_changed"):
-				_player.connect("inventory_changed", _on_player_changed)
-			if _player.has_signal("progression_changed"):
-				_player.connect("progression_changed", _on_player_changed.unbind(4))
-			if _player.has_signal("equipment_changed"):
-				_player.connect("equipment_changed", _on_player_changed.unbind(1))
+			_player.connect("inventory_changed", _on_player_changed)
+			_player.connect("progression_changed", _on_player_changed.unbind(4))
+			_player.connect("equipment_changed", _on_player_changed.unbind(1))
 	_close_btn.text = "關閉 (%s)" % key_label
 	_msg_lbl.text = ""
 	refresh()
@@ -182,7 +179,7 @@ func get_tab() -> int:
 	return _tab
 
 func refresh() -> void:
-	if not is_instance_valid(_player) or not _player.has_method("list_forge_items"):
+	if not is_instance_valid(_player):
 		return
 	_entries = _player.call("list_forge_items")
 	_list.clear()
