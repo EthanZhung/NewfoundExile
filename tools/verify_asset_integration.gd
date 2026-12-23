@@ -253,6 +253,7 @@ func _verify_weapon_grips_and_combat(pixel_art: Node) -> void:
 		"With round_shield: offhand sprite visible and +4 defense bonus")
 	player.hp = 100
 	player._invuln_timer = 0.0
+	player.base_shield.drain() # SHIELD-001: measure HP mitigation, not the base shield
 	player.take_damage(10, Vector2.ZERO)
 	_check(player.hp == 94, "round_shield mitigates 10 incoming damage to 6 (HP 100 -> 94)")
 	player._invuln_timer = 0.0

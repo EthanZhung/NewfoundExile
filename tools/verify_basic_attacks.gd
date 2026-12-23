@@ -269,7 +269,8 @@ func _test_interrupts(job: String) -> void:
 		"an opened window": func() -> void: player.ui_modal_open = true,
 		"a scene change": func() -> void: player.call("on_scene_changing"),
 		"a transition": func() -> void: player.transition_locked = true,
-		"death": func() -> void: player.call("take_damage", 10000000, Vector2.ZERO),
+		# SHIELD-001: drain the base shield first so the blow kills instead of taking a layer.
+		"death": func() -> void: player.base_shield.drain(); player.call("take_damage", 10000000, Vector2.ZERO),
 	}
 	for what: String in cases:
 		await _setup(job)
@@ -474,6 +475,7 @@ func _test_bot(job: String) -> void:
 	_check(d.get("hits") == 1, "adventurer %s: one swing lands once" % job)
 	bot.call("_attack", d)
 	await _bot_tick(bot)
+	bot.base_shield.drain() # SHIELD-001: one blow must down the adventurer
 	bot.call("take_damage", 10000000, Vector2.ZERO)
 	_check(bot.call("is_downed"), "adventurer %s goes down during the swing" % job)
 	var fell_at := bot.global_position

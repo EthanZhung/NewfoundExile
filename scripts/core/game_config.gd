@@ -183,6 +183,28 @@ func _validate_combat(data: Dictionary) -> Array[String]:
 		var exp_base: Variant = m.get("hp_exp_base", null)
 		if not _SafeMath.is_finite_number(exp_base) or float(exp_base) < 1.0:
 			errors.append("combat.monster_growth.hp_exp_base must be >= 1.0")
+	errors.append_array(_validate_shield(data.get("shield", null)))
+	return errors
+
+## SHIELD-001: optional `shield` block (base shield of every player-side character).
+func _validate_shield(raw: Variant) -> Array[String]:
+	var errors: Array[String] = []
+	if raw == null:
+		return errors
+	if not (raw is Dictionary):
+		errors.append("combat.shield must be an object")
+		return errors
+	var sh := raw as Dictionary
+	var layers: Variant = sh.get("max_layers", 5)
+	if not _is_whole_int(layers) or int(layers) < 1 or int(layers) > 99:
+		errors.append("combat.shield.max_layers must be an integer in [1, 99]")
+	for key: String in ["regen_after_break_sec", "absorbed_hit_invuln_sec", "shockwave_radius_px", "shockwave_push_px", "partial_regen_delay_sec", "partial_regen_interval_sec"]:
+		var v: Variant = sh.get(key, 0.0)
+		if not _SafeMath.is_finite_number(v) or float(v) < 0.0:
+			errors.append("combat.shield.%s must be a finite number >= 0" % key)
+	for key: String in ["enabled", "absorbed_hit_grants_invuln", "absorbed_hit_knockback", "absorbed_hit_hurt_flash", "partial_regen", "shockwave_push_elite", "shockwave_push_boss", "dot_takes_layer"]:
+		if sh.has(key) and typeof(sh[key]) != TYPE_BOOL:
+			errors.append("combat.shield.%s must be true or false" % key)
 	return errors
 
 func _validate_jobs(data: Dictionary) -> Array[String]:
@@ -421,6 +443,23 @@ func _default_domain(domain: String) -> Dictionary:
 					"boss_base_hp": 680.0,
 					"hp_linear_per_level": 0.15,
 					"hp_exp_base": 1.03,
+				},
+				"shield": {
+					"enabled": true,
+					"max_layers": 5,
+					"regen_after_break_sec": 10.0,
+					"absorbed_hit_grants_invuln": true,
+					"absorbed_hit_invuln_sec": 0.72,
+					"absorbed_hit_knockback": false,
+					"absorbed_hit_hurt_flash": false,
+					"partial_regen": true,
+					"partial_regen_delay_sec": 8.0,
+					"partial_regen_interval_sec": 3.0,
+					"shockwave_radius_px": 120.0,
+					"shockwave_push_px": 160.0,
+					"shockwave_push_elite": true,
+					"shockwave_push_boss": false,
+					"dot_takes_layer": false,
 				},
 			}
 		"jobs":

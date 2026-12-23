@@ -68,6 +68,7 @@ func _stand(offset: Vector2) -> void:
 	player.max_hp = 100000000
 	player.hp = player.max_hp
 	player._invuln_timer = 0.0
+	player.base_shield.drain() # SHIELD-001: these checks measure monster damage on HP
 
 func _simulate(sec: float) -> void:
 	for i in range(roundi(sec / STEP)):

@@ -179,6 +179,7 @@ func _reset_player() -> void:
 	player.hp = 1000000
 	player._is_dead = false
 	player._invuln_timer = 0.0
+	player.base_shield.drain() # SHIELD-001: these checks measure monster damage on HP
 	player._knock_vel = Vector2.ZERO
 	player.enemy_slow_timer = 0.0
 	player.global_position = home

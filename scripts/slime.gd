@@ -4,6 +4,7 @@ const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
+const BaseShield = preload("res://scripts/combat/base_shield.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 
 const TIERS := {
@@ -15,6 +16,8 @@ const TIERS := {
 		"drops": {"slime_core": 1.0, "high_potion": 0.60, "hp_potion": 0.55, "core_shard": 0.60}},
 }
 const EXP_RADIUS := 320.0
+## px/s² the knockback velocity slows by (take_damage and the shield shockwave).
+const KNOCK_DECEL := 600.0
 const EFFECT_RADIUS := 450.0
 
 var kind: String = "green"
@@ -148,6 +151,10 @@ func _pick_wander() -> void:
 	_wander_dir = Vector2(cos(ang), sin(ang)) if randf() < 0.7 else Vector2.ZERO
 	_wander_timer = randf_range(1.0, 2.4)
 
+## A shield shockwave is still carrying the monster. It does not walk meanwhile, otherwise chasing
+## the player would eat a third of the push.
+var _shocked := false
+
 func _physics_process(delta: float) -> void:
 	if _is_dead:
 		return
@@ -190,8 +197,10 @@ func _physics_process(delta: float) -> void:
 	if EnemySkillStatus.is_rooted(self):
 		desired_vel = Vector2.ZERO
 		_knock_vel = Vector2.ZERO
+	if _carried_by_shockwave():
+		desired_vel = Vector2.ZERO
 	velocity = desired_vel + _knock_vel
-	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 600.0 * delta)
+	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, KNOCK_DECEL * delta)
 	if _in_safe_zone(global_position + velocity * delta):
 		velocity = Vector2.ZERO
 		_wander_timer = 0.0
@@ -257,6 +266,18 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 	_knock_vel = knockback
 	if hp <= 0:
 		_die(attacker)
+
+## SHIELD-001: a player-side base shield broke nearby. Pushes the monster `distance` px along `dir`
+## through the same knockback velocity take_damage uses; no damage. Bosses override this.
+func receive_shield_shockwave(dir: Vector2, distance: float) -> void:
+	if _is_dead or hp <= 0 or is_queued_for_deletion():
+		return
+	_knock_vel = dir.normalized() * BaseShield.push_speed(distance, KNOCK_DECEL)
+	_shocked = true
+
+func _carried_by_shockwave() -> bool:
+	_shocked = _shocked and _knock_vel != Vector2.ZERO
+	return _shocked
 
 ## Drawn part of the standing picture around the monster's origin; places and sizes the hit spark.
 func get_body_box() -> Rect2:

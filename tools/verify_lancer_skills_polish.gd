@@ -671,6 +671,7 @@ func _test_tornado_cleanup() -> void:
 		await _tick_to(1.0)
 		var hits_before := (t.get("hits") as Array).size()
 		var seen_before := _seen.size()
+		player.base_shield.drain() # SHIELD-001: the blow must kill, not take a shield layer
 		player.call("take_damage", player.hp + 999999, Vector2.ZERO, null)
 		await _tick_to(1.7)
 		var drawn_after: Array = _seen.values().slice(seen_before)
@@ -820,6 +821,7 @@ func _test_r_toggle(g: String) -> void:
 		var seen_before := _seen.size()
 		match how:
 			"death":
+				player.base_shield.drain() # SHIELD-001: the blow must kill, not take a shield layer
 				player.call("take_damage", player.hp + 999999, Vector2.ZERO, null)
 			"scene change":
 				_leave_map()

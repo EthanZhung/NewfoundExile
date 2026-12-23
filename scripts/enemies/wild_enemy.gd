@@ -179,8 +179,10 @@ func _physics_process(delta: float) -> void:
 	if EnemySkillStatus.is_rooted(self):
 		desired = Vector2.ZERO
 		_knock_vel = Vector2.ZERO
+	if _carried_by_shockwave():
+		desired = Vector2.ZERO
 	velocity = desired + _knock_vel
-	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 600.0 * delta)
+	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, KNOCK_DECEL * delta)
 	if _in_safe_zone(global_position + velocity * delta):
 		velocity = Vector2.ZERO
 		_wander_timer = 0.0

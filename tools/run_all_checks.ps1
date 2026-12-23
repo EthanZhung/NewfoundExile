@@ -90,7 +90,8 @@ $unitScripts = @(
     'tools/verify_sky_dual.gd',
     'tools/verify_sky_training.gd',
     'tools/verify_skill_motion.gd',
-    'tools/verify_motion_grip.gd'
+    'tools/verify_motion_grip.gd',
+    'tools/verify_base_shield.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'
@@ -106,7 +107,7 @@ if ($Suite -eq 'all' -or $Suite -eq 'bench') {
 
 if ($Only.Count -gt 0) {
     $wanted = @($Only | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim() -replace '\.gd$', '' } | Where-Object { $_ })
-    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd' + 'tools/capture_sky_garden.gd' + 'tools/bench_skill_balance.gd')
+    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd' + 'tools/capture_sky_garden.gd' + 'tools/capture_base_shield.gd' + 'tools/bench_skill_balance.gd')
     $selected.Clear()
     foreach ($name in $wanted) {
         $match = @($all | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $name })
@@ -171,7 +172,7 @@ try {
             if ($rel -in @('tools/verify_sky_garden.gd', 'tools/verify_sky_dual.gd', 'tools/verify_sky_training.gd') -and $env:SKY_DUAL_CAPTURE -eq '1') {
                 $displayArgs = @('--resolution', '1440x1440', '--max-fps', '60')
             }
-            if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd')) {
+            if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd', 'tools/capture_base_shield.gd')) {
                 $displayArgs = @('--resolution', '1280x720', '--max-fps', '60')
             }
             if ($rel -eq 'tools/bench_skill_balance.gd') {

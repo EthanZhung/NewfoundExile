@@ -93,6 +93,10 @@ var _help_lbl: Label
 var _char_lbl: Label
 var _hp_bar: ProgressBar
 var _hp_lbl: Label
+## SHIELD-001: base shield layers (one pip each) and refill countdown, under the HP bar.
+var _shield_box: HBoxContainer
+var _shield_pips: Array[ColorRect] = []
+var _shield_lbl: Label
 var _goal_lbl: Label
 var _coord_lbl: Label
 var _scene_switch_btn: Button
@@ -232,6 +236,10 @@ func setup(p_player: Node, p_world: Node, party_manager: Node = null, stash_prov
 	_refresh_all()
 	refresh_stat_panel()
 	_on_hp_changed(player_ref.hp, player_ref.max_hp)
+	var shield: Variant = player_ref.get("base_shield")
+	if shield != null:
+		shield.changed.connect(_on_shield_changed)
+		_on_shield_changed(shield.layers, shield.max_layers, shield.regen_left)
 	on_scene_changed(world_ref.current_scene if "current_scene" in world_ref else "dungeon")
 	_minimap_dirty = true
 
@@ -876,6 +884,9 @@ func _refresh_engine_skill_slots() -> void:
 
 func _process(delta: float) -> void:
 	_refresh_engine_skill_slots()
+	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
+	if shield != null and _shield_lbl != null and (shield.is_broken() or shield.is_partial_regenerating()):
+		_update_shield_label(shield.layers, shield.max_layers, shield.regen_left)
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast_panel:
@@ -1007,6 +1018,15 @@ func _build_ui() -> void:
 	_hp_lbl.text = "HP 100/100"
 	_hp_lbl.add_theme_font_size_override("font_size", 15)
 	hp_row.add_child(_hp_lbl)
+
+	_shield_box = HBoxContainer.new()
+	_shield_box.name = "ShieldBox"
+	_shield_box.add_theme_constant_override("separation", 2)
+	_shield_box.tooltip_text = "護盾：每次被擊中擋下一次傷害，全部擋完會震開周圍怪物"
+	info_vb.add_child(_shield_box) # its own row: the countdown text must not widen the panel
+	_shield_lbl = Label.new()
+	_shield_lbl.add_theme_font_size_override("font_size", 14)
+	_shield_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
 
 	_exp_bar = ProgressBar.new()
 	_exp_bar.show_percentage = false
@@ -2286,6 +2306,44 @@ func _update_slot_visual(slot: Dictionary, icon: TextureRect, cnt: Label) -> voi
 
 func _on_hotbar_selected(_idx: int) -> void:
 	_refresh_all()
+
+func _on_shield_changed(layers: int, max_layers: int, regen_left: float) -> void:
+	if _shield_box == null:
+		return
+	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
+	_shield_box.visible = shield == null or bool(shield.is_enabled())
+	if _shield_pips.size() != max_layers:
+		for pip in _shield_pips:
+			pip.queue_free()
+		_shield_pips.clear()
+		if _shield_lbl.get_parent() == _shield_box:
+			_shield_box.remove_child(_shield_lbl)
+		for i in max_layers:
+			var pip := ColorRect.new()
+			pip.custom_minimum_size = Vector2(7, 14)
+			pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_shield_box.add_child(pip)
+			_shield_pips.append(pip)
+		_shield_box.add_child(_shield_lbl)
+	for i in _shield_pips.size():
+		_shield_pips[i].color = Color("#38bdf8") if i < layers else Color("#334155")
+	_update_shield_label(layers, max_layers, regen_left)
+
+## Broken: countdown to the full refill. Damaged: seconds until the next layer comes back.
+func _update_shield_label(layers: int, max_layers: int, regen_left: float) -> void:
+	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
+	if layers <= 0 and regen_left > 0.0:
+		_shield_lbl.text = "護盾補回 %.1f 秒" % regen_left
+		_shield_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
+	elif shield != null and bool(shield.is_partial_regenerating()):
+		_shield_lbl.text = "護盾 %d/%d · 回層 %.1f 秒" % [layers, max_layers, float(shield.partial_left)]
+		_shield_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
+	else:
+		_shield_lbl.text = "護盾 %d/%d" % [layers, max_layers]
+		_shield_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
+
+func get_shield_text() -> String:
+	return _shield_lbl.text if _shield_lbl != null else ""
 
 func _on_hp_changed(cur: int, mx: int) -> void:
 	_hp_bar.max_value = mx

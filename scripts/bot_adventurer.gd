@@ -7,6 +7,7 @@ enum State { PATROL, HUNT, FOLLOW, ASSIST, DOWNED }
 const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
 const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
+const BaseShieldScript = preload("res://scripts/combat/base_shield.gd")
 const DIRS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const BOT_LAYER := 32
 const SOLID_MASK := 1 | 16
@@ -59,6 +60,8 @@ var _revive_time := 0.0
 var _flash_time := 0.0
 ## SK-DRU-03 Holy Guard: seconds of skill invincibility granted by the player's druid.
 var skill_invincible_timer := 0.0
+## SHIELD-001 base shield, same rules as the player's; a new map spawns new adventurers (full).
+var base_shield = BaseShieldScript.new()
 var _flash_color := Color.WHITE
 var _sprite: AnimatedSprite2D
 var _shadow: Sprite2D
@@ -98,6 +101,7 @@ func _ready() -> void:
 	hit_shape.shape = circle
 	add_child(hit_shape)
 	_build_visuals()
+	base_shield.attach(self)
 	_world.navigation_changed.connect(_on_navigation_changed)
 
 func _build_visuals() -> void:
@@ -218,6 +222,7 @@ func _physics_process(delta: float) -> void:
 		_blow.tick(delta)
 	_next_attack = maxf(0.0, _next_attack - delta)
 	skill_invincible_timer = maxf(0.0, skill_invincible_timer - delta)
+	base_shield.tick(delta)
 	_attack_animation = maxf(0.0, _attack_animation - delta)
 	_path_refresh = maxf(0.0, _path_refresh - delta)
 	_target_refresh = maxf(0.0, _target_refresh - delta)
@@ -536,14 +541,23 @@ func _update_animation(move_direction: Vector2) -> void:
 		_set_facing(move_direction)
 	_sprite.play(("walk_" if moving else "idle_") + _facing)
 
-func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null) -> void:
+## `is_dot`: a damage-over-time tick; takes HP past the base shield (`shield.dot_takes_layer`).
+func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null, is_dot: bool = false) -> void:
 	if amount <= 0 or is_downed():
 		return
 	if skill_invincible_timer > 0.0:
 		return
 	_reset_combat_idle()
+	if (not is_dot or base_shield.dot_takes_layer()) and bool(base_shield.absorb_on(self, _world)["absorbed"]):
+		if base_shield.keeps_knockback():
+			_knockback = knockback
+		if base_shield.shows_hurt_flash():
+			_flash_time = 0.13
+			_flash_color = Color("#fca5a5")
+		return
 	hp = maxi(0, hp - amount)
-	_knockback = knockback
+	if not is_dot:
+		_knockback = knockback
 	_update_health_bar()
 	_flash_time = 0.13
 	_flash_color = Color("#fca5a5")
@@ -551,6 +565,8 @@ func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null) ->
 		return
 	_cancel_blow()
 	_state = State.DOWNED
+	base_shield.refill(false)
+	base_shield.set_hidden(true)
 	_revive_time = RESPAWN_DELAY
 	_target = null
 	collision_layer = 0
@@ -604,6 +620,7 @@ func _respawn() -> void:
 	reset_physics_interpolation()
 	_progress_position = global_position
 	hp = max_hp
+	base_shield.set_hidden(false)
 	_state = State.FOLLOW if in_party else State.PATROL
 	_patrol_goal = global_position
 	collision_layer = BOT_LAYER

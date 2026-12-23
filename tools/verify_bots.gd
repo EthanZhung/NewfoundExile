@@ -229,6 +229,7 @@ func _check_battle() -> void:
 	_check(player.collision_layer == 2 and player.collision_mask == 17 and party[0].collision_layer == 32 and party[0].collision_mask == 17,
 		"Player and bot physics masks permit passing")
 	party[1].global_position = arena + Vector2(321, 0)
+	party[2].base_shield.drain() # SHIELD-001: one blow must down the bot, not take a shield layer
 	party[2].take_damage(10000, Vector2.ZERO)
 	_check(party[2].is_downed() and party[2].collision_layer == 0 and party[2].in_party, "Downed bot retains slot and party with no collision")
 	var before: Array[int] = []
@@ -255,6 +256,7 @@ func _check_battle() -> void:
 	party[2].set_physics_process(true)
 	await _frames(366)
 	_check(not party[2].is_downed() and party[2].in_party and party[2].hp == party[2].max_hp, "Revival after six seconds restores HP and party")
+	party[2].base_shield.drain() # SHIELD-001: the recovery check needs real HP damage
 	party[2].take_damage(45, Vector2.ZERO)
 	var damaged: int = party[2].hp
 	await _frames(295)
