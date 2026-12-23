@@ -75,7 +75,10 @@ func _check_map(second: bool) -> void:
 			elif zone >= 5 and zones[next] != zone:
 				_check(zones[next] == zone - 4, "unexpected arena link %s" % cell)
 	print("VERIFY_SKY_GRID ", world.current_scene, " ", counts)
-	_check(counts[0] == 208, "plaza area")
+	var plaza_and_landings := 221 + 4 * (3 * 6 + 3 * 7)
+	var pool_and_beds := 21 + 4 * 3
+	var solid_props := 6 if second else 7
+	_check(counts[0] == plaza_and_landings - pool_and_beds - solid_props, "walkable plaza and landings")
 	_check((world.enemy_container.get_child_count() == 0) == second and world.boss_container.get_child_count() == 0, "only first city has training enemies")
 	for index in 4:
 		_check(counts[index + 5] == (624 if second else 416), "arena area %d" % index)
@@ -98,16 +101,18 @@ func _check_bridge(index: int, last: int) -> void:
 	var core: Vector2i = world.CORE_TILE
 	# Projection along/across a diagonal is (x+y)/sqrt(2), (x-y)/sqrt(2).
 	# Include the extra step of tiles on the bridge to cover stair-step edges.
-	for along in range(2, last + 10):
-		var bridge := along >= 11 and along <= last
-		var width := 6 if bridge else 5
+	var first := 17
+	var landing_depth := ceili(6 * sqrt(2.0))
+	for along in range(first - landing_depth, last + landing_depth + 1):
+		var bridge := along >= first and along <= last
+		var width := 6 if along >= 11 and along <= last else 5
 		for across in range(-width, width + 1):
 			if (along + across) % 2 != 0:
 				continue
 			var cell := core + sign_xy * (Vector2i(along + across, along - across) / 2)
 			_check(world.is_cell_walkable_for_bot(cell), "obstruction %s" % cell)
-			if bridge:
-				_check(world.sky_regions.get(cell) == index + 1, "bridge region %s" % cell)
+			var expected := index + 1 if bridge else (0 if along < first else index + 5)
+			_check(world.sky_regions.get(cell) == expected, "bridge or landing region %s" % cell)
 	var arena: Vector2 = world.tile_to_world(core + sign_xy * 18)
 	var safe: Vector2 = world.tile_to_world(core + sign_xy * 8)
 	_check(not world.allows_sky_combat(arena, safe) and not world.allows_sky_combat(safe, arena), "block attacks across boundary")
@@ -126,10 +131,10 @@ func _check_bridge(index: int, last: int) -> void:
 	var direction := Vector2(sign_xy).normalized()
 	var origin: Vector2 = world.tile_to_world(core)
 	var end_distance: float = (last + 0.5) * world.TILE_SIZE / sqrt(2.0)
-	for lane in [-3.5, 0.0, 3.5]:
+	for lane in [-3.5, -2.5, -1.5, -0.5, 0.0, 0.5, 1.5, 2.5, 3.5]:
 		var offset: Vector2 = direction.orthogonal() * float(lane) * world.TILE_SIZE
-		var start: Vector2 = origin + direction * 4.0 * world.TILE_SIZE + offset
-		var finish: Vector2 = origin + direction * (end_distance + 5.5 * world.TILE_SIZE) + offset
+		var start: Vector2 = origin + direction * ((first - 0.5) / sqrt(2.0) - 6.0) * world.TILE_SIZE + offset
+		var finish: Vector2 = origin + direction * (end_distance + 6.0 * world.TILE_SIZE) + offset
 		for pair in [[start, finish], [finish, start]]:
 			var hit := player.test_move(Transform2D(0.0, pair[0]), pair[1] - pair[0])
 			_check(not hit, "player collision bridge %d lane %.1f" % [index, lane])

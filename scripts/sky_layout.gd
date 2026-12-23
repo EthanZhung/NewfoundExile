@@ -8,6 +8,8 @@ const PLAZA := 0
 const FIRST_BRIDGE := 1
 const FIRST_ARENA := 5
 const PLAZA_RADIUS := 10
+# The existing diagonal paving doubles as a clear six-tile landing before the bridge.
+const BRIDGE_START := 17
 const RING_RADIUS := 34
 const ISLAND_OFFSET := 20
 const SECTOR_OFFSET := 17
@@ -40,7 +42,7 @@ static func build(second: bool) -> Dictionary:
 			if x + y < entrance:
 				if absi(x - y) > BRIDGE_HALF_SPAN:
 					continue
-				region = FIRST_BRIDGE
+				region = PLAZA if x + y < BRIDGE_START else FIRST_BRIDGE
 			elif second:
 				if mini(x, y) < 3 or offset.length_squared() > RING_RADIUS * RING_RADIUS:
 					continue
@@ -49,5 +51,5 @@ static func build(second: bool) -> Dictionary:
 				if maxi(delta.x, delta.y) > ISLAND_HALF_SIZE or delta.x + delta.y > ISLAND_BEVEL_LIMIT:
 					continue
 			for index in range(QUADRANTS.size()):
-				cells[offset * QUADRANTS[index]] = region + index
+				cells[offset * QUADRANTS[index]] = PLAZA if region == PLAZA else region + index
 	return cells

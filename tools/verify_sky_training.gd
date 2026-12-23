@@ -78,7 +78,7 @@ func _kill(region: int, count: int, summoned := false) -> void:
 	_check(Account.sky_elite_regions(Saves.load_account()).size() == count, "saved progress %d" % count)
 	game._replenish_enemies()
 	_check(_enemy(region, true) == null, "no respawn beside player")
-	player.teleport_to(world.tile_to_world(world.CORE_TILE + Vector2i.DOWN))
+	player.teleport_to(world.tile_to_world(world.CORE_TILE) + Vector2.DOWN * 80)
 	game._replenish_enemies()
 	_check(_enemy(region, true) != null, "replenished after leaving")
 
@@ -150,7 +150,7 @@ func _run() -> void:
 	game.free()
 	_login(0)
 	_check(Account.sky_city_2_unlocked(game._account_data), "first character reloads unlock")
-	player.teleport_to(world.tile_to_world(world.CORE_TILE + Vector2i.DOWN))
+	player.teleport_to(world.tile_to_world(world.CORE_TILE) + Vector2.DOWN * 80)
 	world.interact_nearest(player)
 	_check("永久解鎖" in game.hud._toast_lbl.text and world.current_scene == "sky_city", "unlock hint only")
 	await _capture("unlocked")

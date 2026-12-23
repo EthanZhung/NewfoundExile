@@ -658,3 +658,17 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - Godot 4.7.2 透過 `./tools/run_all_checks.ps1 -Only` 分批通過 10 組。verify_sky_training 含截圖 160/160、無畫面 157/157，verify_sky_dual 8490/8490、無畫面 8486/8486，verify_save_v3 67/67。另通過 verify_safe_zones、verify_bots、verify_base_regression、verify_camera_portal_scale、verify_wild_monsters、verify_ux_and_six_jobs、verify_asset_integration。
 - 初測修正型別、舊純城鎮斷言、測試載入時機及退橋後物理更新順序。實測隔離帳號換角、重建主場景從磁碟重讀、重複討伐、舊資料與獨立帳號，未手動重啟客戶端或跑全套。上階段戰鬥公式效能未重測。
 - 設 `$env:SKY_DUAL_CAPTURE="1"` 再執行 `./tools/run_all_checks.ps1 -Only verify_sky_training`。截圖在 `D:/dev/NewfoundExile/evidence/sky_training_04/20261222_160545/`。未啟用跨城傳送、復活與重登新規則或第二城 Boss。
+
+## 2026-12-23｜SKY-GARDEN-01｜天空之城皇家花園整合（待確認）
+
+- 兩城廣場接上 A-047 素材：雙層噴泉與懸浮風晶、四座弧形花壇、花藤涼亭、兩張長椅、左右天馬、補給與旅行 NPC 道具，加上 8 種環境動態。第一城藍白，第二城粉紫與暖金燈光。造景由 `scripts/sky_garden.gd` 產生。
+- 水池半徑 64 px 與花壇石槽不可穿越，花草可穿越，機器人路徑同步避開。長椅按互動鍵坐下，移動、攻擊、技能、跳躍、受傷、傳送或換場景時起身，沒有額外恢復或屬性。坐姿為 14 張單張靜態圖，沒有起身過渡動作。
+- 天馬、花盆、拱門與長椅原本壓到橋口 8 × 6 格淨空，已移開。拱門柱、長椅與天馬沒有碰撞，規格只要求水池與石槽阻擋。
+- 新增 `verify_sky_garden`（無畫面 269 項、含截圖 273 項）與試玩腳本 `play_sky_garden.gd`。新增 `docs/.gdignore`，避免 Godot 匯入文件圖片。
+- 測試（Windows、Godot 4.7.2、存檔隔離）：全套 53 支，47 支通過、6 支失敗。
+  - `verify_core_config`、`verify_combat_math`、`verify_login_flow` 各 1 項計時超過門檻，`verify_art_paths` 1 項是 `make_motion_sheet.py` 寫死字型路徑。這 4 支在沒有花園改動的程式上也失敗在相同項目，本輪未修。
+  - `verify_warrior_flame_sweep` 在全套中失敗 1 項，單獨重跑 60/60 通過，不穩定的原因未查。
+  - `verify_skill_motion` 失敗 1 項：移除舊燈後，測試改挑到另一個走道邊緣，關閉碰撞時剛好壓線，浮點誤差約 0.0005 px。遊戲有碰撞時，抽查的 24 個邊緣都提早約 2 px 停下。測試改為容許 0.01 px，未改遊戲程式。
+  - 修正後重跑 `verify_skill_motion` 133/133、`verify_sky_garden` 269/269、`verify_sky_dual` 8846/8846、`verify_sky_training` 157/157，全數通過；全套未再重跑。
+- 截圖在 `D:/dev/NewfoundExile/evidence/sky_garden/20261223_095516/`，地標、配置與花色和核准圖相符。開關特效的畫面時間都約 16.7 ms，但受 60 FPS 上限限制，只能確認沒有低於 60 FPS。
+- 未驗證：人工試玩、坐姿與特效的美術確認、較低階裝置的流暢度。第二城風晶仍顯示原有的「嵌入碎片」，沒有更動。存檔格式未改。

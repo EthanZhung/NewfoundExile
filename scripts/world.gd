@@ -9,6 +9,8 @@ const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 const RETURN_PORTAL_OFFSET := Vector2i(3, 2)
 const TRAVEL_NPC_OFFSET := Vector2i(-4, 0)
 const SkyLayout = preload("res://scripts/sky_layout.gd")
+const SkyGarden = preload("res://scripts/sky_garden.gd")
+var garden: SkyGarden
 const SkyOrnaments = preload("res://scripts/sky_ornaments.gd")
 const SKY_TRAVEL_NPC_OFFSET := Vector2i(8, 0)
 const SKY_SHOP_OFFSET := Vector2i(-8, 0)
@@ -410,6 +412,7 @@ func clear_scene() -> void:
 	indestructible_walls.clear()
 	placed_props.clear()
 	water_cells.clear()
+	garden = null
 	sky_regions.clear()
 	_sky_chest_keys.clear()
 	sky_walkable_cells.clear()
@@ -1173,13 +1176,9 @@ func _generate_sky_city() -> void:
 	_place_prop(CORE_TILE + SKY_SHOP_OFFSET, "shop_npc")
 	_place_prop(CORE_TILE + SKY_TRAVEL_NPC_OFFSET, "travel_npc")
 	_place_prop(CORE_TILE + SKY_RETURN_OFFSET, "sky_lantern" if second else "portal_to_hub")
-	# Keep the four diagonal axes clear. Only the cardinal tips hold solid props.
-	for axis: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+	for axis: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
 		_place_prop(CORE_TILE + axis * 10, "sky_lantern")
-		_place_prop(CORE_TILE + axis * 9 + Vector2i(-axis.y, axis.x), "sky_lantern")
-	if second:
-		_place_prop(CORE_TILE + Vector2i(0, -8), "sky_pillar")
-	else:
+	if not second:
 		_place_sky_chest(Vector2i(0, -8), 0)
 		for index in range(4):
 			_place_sky_chest(SkyLayout.center(false, index) + SkyLayout.QUADRANTS[index] * 6, index + 1)
@@ -1315,19 +1314,9 @@ func _spawn_sky_crystal_monument() -> void:
 	core_node.position = tile_to_world(CORE_TILE)
 	props_container.add_child(core_node)
 
-	var spr := Sprite2D.new()
-	spr.texture = PixelArt.get_tex("sky_crystal")
-	spr.position = Vector2(0, -14)
-	spr.scale = Vector2(1.18, 1.18)
-	core_node.add_child(spr)
-	_animated_decor.append({
-		"node": spr,
-		"mode": "bob",
-		"base_pos": spr.position,
-		"amp": 2.2,
-		"freq": 1.9,
-		"phase": 0.0,
-	})
+	garden = SkyGarden.new()
+	core_node.add_child(garden)
+	garden.setup(current_scene == Registry.SCENE_SKY_RING)
 
 	core_light = PointLight2D.new()
 	core_light.texture = PixelArt.get_light_texture()
@@ -1342,15 +1331,6 @@ func _spawn_sky_crystal_monument() -> void:
 		"amp": 0.05,
 		"freq": 3.2,
 	})
-
-	var sb := StaticBody2D.new()
-	sb.collision_layer = 16
-	var col := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(36, 26)
-	col.shape = rect
-	sb.add_child(col)
-	core_node.add_child(sb)
 
 func _spawn_floor_decor(tex_key: String, world_pos: Vector2) -> void:
 	var s := Sprite2D.new()
@@ -1464,7 +1444,7 @@ func is_cell_walkable_for_bot(cell: Vector2i) -> bool:
 		return false
 	# The floating bridge has no floor tile so the clouds are visible beneath it.
 	if not sky_regions.is_empty():
-		if not sky_walkable_cells.has(cell):
+		if not sky_walkable_cells.has(cell) or (garden and garden.blocks_walk(Vector2(cell - CORE_TILE) * TILE_SIZE, 10.0)):
 			return false
 	elif get_floor_type(cell) == -1:
 		return false
@@ -1538,7 +1518,9 @@ func get_bot_spawn_cells(count: int, safe_only: bool = false) -> Array[Vector2i]
 	for cell in _nearby_nav_cells(CORE_TILE if sky_plaza else spawn, 8 if sky_plaza or not safe_only else 4):
 		if sky_plaza:
 			var local := (cell - CORE_TILE).abs()
-			if not is_safe_cell(cell) or absi(local.x - local.y) < 6:
+			if not is_safe_cell(cell) or local.x + local.y > SkyLayout.PLAZA_RADIUS:
+				continue
+			if mini(local.x, local.y) != 1 or maxi(local.x, local.y) not in [5, 6]:
 				continue
 		if cell.distance_squared_to(spawn) <= 1 or not _can_place_bot_at(cell):
 			continue
@@ -1620,6 +1602,12 @@ func find_interact_target(from: Vector2) -> Dictionary:
 					"distance": distance, "verb": _interact_verb(kind, data)})
 	if is_instance_valid(core_node):
 		var core_pos := tile_to_world(CORE_TILE)
+		if garden:
+			for offset: Vector2 in SkyGarden.BENCHES:
+				var seat := core_pos + offset
+				if seat.distance_to(from) <= float(radius[InteractGroup.OBJECT]):
+					candidates.append({"cell": world_to_tile(seat), "kind": "garden_bench", "position": seat,
+						"group": InteractGroup.OBJECT, "distance": seat.distance_to(from), "verb": "坐下休息"})
 		if core_pos.distance_to(from) <= float(cfg.get("core_radius", 92.0)):
 			candidates.append({"cell": CORE_TILE, "kind": CORE_ALTAR_KIND, "position": core_pos,
 				"group": InteractGroup.OBJECT, "distance": core_pos.distance_to(from), "verb": "查看討伐" if current_scene == SCENE_SKY_CITY else "嵌入碎片"})
@@ -1641,6 +1629,8 @@ func interact_nearest(player: Node2D) -> bool:
 	if target.is_empty():
 		status_message.emit("附近沒有可互動對象")
 		return false
+	if target.kind == "garden_bench":
+		return player.sit_on_garden_bench(target.position)
 	if target.kind == CORE_ALTAR_KIND:
 		return interact_core(player)
 	return try_interact_prop(target.cell, player)
@@ -1675,6 +1665,8 @@ func _register_interact_tag(label: Label, tag_name: String, verb: String) -> voi
 func _update_interact_focus() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	var target := find_interact_target(player.global_position) if is_instance_valid(player) else {}
+	if garden and is_instance_valid(player) and player.is_garden_seated():
+		target = {}
 	var key := "" if target.is_empty() else "%s|%s|%s" % [target.kind, str(target.cell), target.verb]
 	if key == _interact_focus_key:
 		return
@@ -1728,6 +1720,8 @@ func _show_interact_bubble(text: String) -> void:
 		return
 	_interact_bubble.text = text
 	_interact_bubble.position = (_interact_focus.position as Vector2) + Vector2(-INTERACT_BUBBLE_WIDTH * 0.5 * PORTAL_TAG_SCALE, -52.0)
+	if garden and _interact_focus.kind == CORE_ALTAR_KIND:
+		_interact_bubble.position.y -= 72
 
 func _is_story_npc(kind: String) -> bool:
 	return kind == "star_guide_npc" or kind.begins_with("instructor_")
@@ -2185,6 +2179,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			spr.position = Vector2(0, -12)
 		elif kind == "sky_lantern":
 			spr.position = Vector2(0, -8)
+			if garden and absi(cell.x - CORE_TILE.x) == 10:
+				spr.position.x = signi(cell.x - CORE_TILE.x) * 29
 		elif _is_themed_lantern(kind):
 			spr.position = Vector2(0, -14)
 		elif _is_themed_landmark(kind):
@@ -2210,7 +2206,10 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		elif kind == "sky_lantern":
 			var sl := PointLight2D.new()
 			sl.texture = PixelArt.get_light_texture()
-			sl.color = Color("#7ef9ff")
+			sl.color = Color("#ffbc55") if current_scene == Registry.SCENE_SKY_RING else Color("#7ef9ff")
+			if garden:
+				sl.position = spr.position
+				spr.modulate = Color("#ffe4ad") if current_scene == Registry.SCENE_SKY_RING else Color("#b3efff")
 			sl.energy = 0.22
 			sl.texture_scale = 1.7
 			node.add_child(sl)
@@ -2219,7 +2218,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 				"phase": randf() * TAU,
 				"base_energy": 0.22,
 				"amp": 0.04,
-				"freq": 4.5,
+				"freq": 1.6 if current_scene == Registry.SCENE_SKY_RING else 4.5,
 			})
 		elif _is_themed_lantern(kind):
 			var accent: Color = village_theme.get("accent", Registry.ORIGIN_THEME.accent)

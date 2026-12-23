@@ -110,7 +110,9 @@ func _draw_avenues() -> void:
 			draw_line(a, b, GOLD, 4)
 			var inset := sideways * float(side) * 10
 			draw_line(a - inset, b - inset, JADE, 3)
-		var center := forward * ((distance + 206) * 0.5)
+		var threshold := forward * ((Layout.BRIDGE_START - 0.5) * STEP / sqrt(2.0))
+		draw_line(threshold - sideways * 120, threshold + sideways * 120, GOLD, 3)
+		var center := (threshold + forward * distance) * 0.5
 		draw_line(forward * 212, forward * (distance - 18), Color("#d89c49bb"), 3)
 		_star(center, 40, 4, GOLD, IVORY)
 		_star(center, 22, 4, JADE, BLUE)
@@ -123,7 +125,7 @@ func _draw() -> void:
 		var zone: int = _cells[cell]
 		var wash := Color("#ffe7c997") if _second else Color("#fff4d97d")
 		if zone < Layout.FIRST_ARENA:
-			wash = Color("#fff7d89a")
+			wash = Color("#ffc78688") if _second else Color("#fff7d89a")
 		draw_rect(Rect2(p - Vector2(16, 16), Vector2(32, 32)), wash)
 		for direction: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
 			var neighbor := cell + direction
@@ -163,12 +165,6 @@ func _draw() -> void:
 		var stud := Vector2.from_angle(i * TAU / 16) * 196
 		draw_circle(stud, 7, GOLD)
 		draw_circle(stud, 4, IVORY)
-	for sign_y in [-1, 1]:
-		var point := Vector2(0, sign_y * 96)
-		draw_circle(point, 34, GOLD)
-		draw_circle(point, 31, IVORY)
-		draw_circle(point, 28, Color("#27cfa5") if sign_y < 0 else Color("#3888ea"))
-		_star(point, 25, 8, IVORY, Color("#adfbff"))
 
 
 func _medallion(p: Vector2, radius: float, symbol: int) -> void:
