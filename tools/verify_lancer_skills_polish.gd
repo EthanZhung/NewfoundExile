@@ -299,7 +299,7 @@ func _test_config() -> void:
 		"E: the column rises at 100 ms, then hits every 500 ms, 20 times")
 	_check(r["mechanics"].get("hit_times_sec") == [0.06] and is_equal_approx(float(r["tick_interval_sec"]), 0.18) and _starts(CLIP_MS["rush"])[3] == 60,
 		"R: a round every 180 ms, its stab at 60 ms as frame 4 starts")
-	var numbers := [[q, 1.5, 2.5, 130.0], [w, 3.0, 8.0, 150.0], [e, 0.55, 11.0, 300.0], [r, 0.85, 4.0, 120.0]]
+	var numbers := [[q, 1.5, 1.25, 130.0], [w, 3.0, 4.0, 150.0], [e, 0.55, 5.5, 300.0], [r, 0.85, 3.0, 120.0]]
 	var bad: Array = []
 	for n: Array in numbers:
 		var sk: Dictionary = n[0]
@@ -307,7 +307,7 @@ func _test_config() -> void:
 			bad.append(sk["id"])
 	_check(bad.is_empty() and is_equal_approx(float(q["mechanics"]["length_px"]), 130.0) and is_equal_approx(float(q["mechanics"]["width_px"]), 44.0)
 		and is_equal_approx(float(e["radius_px"]), 64.0) and is_equal_approx(float(e["dot_mult_per_tick"]), 0.55) and is_equal_approx(float(r["max_channel_sec"]), 5.0)
-		and is_equal_approx(float(r["mechanics"]["length_px"]), 120.0), "damage, cooldowns and ranges unchanged (bad: %s)" % str(bad))
+		and is_equal_approx(float(r["mechanics"]["length_px"]), 120.0), "damage and ranges unchanged, cooldowns halved (DEC-370) (bad: %s)" % str(bad))
 
 func _test_frames() -> void:
 	var art: Node = root.get_node("PixelArt")
@@ -758,7 +758,7 @@ func _test_r_toggle(g: String) -> void:
 	var caster: RefCounted = player.skill_caster
 	var running := func() -> bool: return bool(player.skill_executor.call("is_channeling"))
 	var cooling := func() -> bool:
-		return str(caster.call("get_state", "SK-LAN-04")) == "cooldown" and is_equal_approx(float(caster.call("get_cooldown_total", "SK-LAN-04")), 4.0)
+		return str(caster.call("get_state", "SK-LAN-04")) == "cooldown" and is_equal_approx(float(caster.call("get_cooldown_total", "SK-LAN-04")), 3.0)
 	var gone := func() -> bool:
 		return _live_arts("SK-LAN-04", "back").is_empty() and _live_arts("SK-LAN-04", "ghost").is_empty() \
 			and not String((player.get("_sprite") as AnimatedSprite2D).animation).begins_with("rush")
@@ -775,7 +775,7 @@ func _test_r_toggle(g: String) -> void:
 	var off: bool = not running.call() and cooling.call() and gone.call()
 	await _tick_to(1.5)
 	_check(on and stabs == 6 and pressed and off and (t.get("hits") as Array).size() == 6,
-		"%s R toggle: one press stabs on with no key held (6 stabs in 1 s, no cooldown yet), the second press stops it, clears the art and starts the 4 s cooldown (on %s, %d stabs, press %s, off %s, %d after)" % [
+		"%s R toggle: one press stabs on with no key held (6 stabs in 1 s, no cooldown yet), the second press stops it, clears the art and starts the 3 s cooldown (on %s, %d stabs, press %s, off %s, %d after)" % [
 			g, on, stabs, pressed, off, (t.get("hits") as Array).size()])
 	_check(not _press_r() and not running.call(), "%s R toggle: a press during the cooldown does not start it again" % g)
 

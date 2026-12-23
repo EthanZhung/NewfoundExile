@@ -176,7 +176,7 @@ func _test_caster_rules() -> void:
 	var thrusts := SkillData.get_skill("SK-LAN-04")
 	c.commit_cast(thrusts)
 	_check(c.is_pending("SK-LAN-04") and c.get_cooldown_remaining("SK-LAN-04") == 0.0, "on_release skill waits for release before cooling down")
-	_check(c.resolve_pending(thrusts, "release") and is_equal_approx(c.get_cooldown_total("SK-LAN-04"), 4.0), "release starts the 4 s cooldown")
+	_check(c.resolve_pending(thrusts, "release") and is_equal_approx(c.get_cooldown_total("SK-LAN-04"), 3.0), "release starts the 3 s cooldown")
 	_check(not c.resolve_pending(thrusts, "release"), "a second release never restarts the cooldown")
 	# on_all_summons_dead
 	var bots := SkillData.get_skill("SK-MEC-03")
@@ -187,7 +187,7 @@ func _test_caster_rules() -> void:
 	var live := mctx.duplicate()
 	live["live_summons"] = 1
 	_check(str(c.check_cast(bots, live)["reason"]) == "summon_alive", "live summons block recast")
-	_check(c.resolve_pending(bots, "summons") and is_equal_approx(c.get_cooldown_total("SK-MEC-03"), 20.0), "last summon gone starts the 20 s cooldown")
+	_check(c.resolve_pending(bots, "summons") and is_equal_approx(c.get_cooldown_total("SK-MEC-03"), 10.0), "last summon gone starts the 10 s cooldown")
 	_check(not c.resolve_pending(bots, "summons"), "summon cooldown starts only once")
 	# busy + charge refund
 	var charge := SkillData.get_skill("SK-LAN-02")
@@ -446,7 +446,7 @@ func _test_lancer() -> void:
 	_check(_events(d).is_empty() and player.velocity.length() < 1.0, "charge deals no damage yet and roots the player")
 	await _wait(0.65)
 	_check(_events(d).size() == 1 and bool((_events(d)[0] as Dictionary)["crit"]), "霸王槍 fires once after 1 s and always crits")
-	_check(is_equal_approx(_cd_total("SK-LAN-02"), 8.0), "霸王槍 cooldown 8 s starts when it fires")
+	_check(is_equal_approx(_cd_total("SK-LAN-02"), 4.0), "霸王槍 cooldown 4 s starts when it fires")
 	await _setup_job("lancer")
 	d = _dummy(_dir * 100.0)
 	_cast("w", _dir * 100.0)
@@ -462,7 +462,7 @@ func _test_lancer() -> void:
 	var far := _dummy(-_dir * 900.0)
 	Engine.time_scale = 4.0
 	_check(_cast("e", _dir * 80.0), "SK-LAN-03 龍捲風 casts")
-	_check(is_equal_approx(_cd_total("SK-LAN-03"), 11.0), "龍捲風 cooldown 11 s starts on cast")
+	_check(is_equal_approx(_cd_total("SK-LAN-03"), 5.5), "龍捲風 cooldown 5.5 s starts on cast")
 	await _wait(10.8)
 	Engine.time_scale = 1.0
 	_check(_events(near).size() == 20, "龍捲風 ticks exactly 20 times in 10 s (%d)" % _events(near).size())
@@ -477,7 +477,7 @@ func _test_lancer() -> void:
 	_check(player.skill_caster.get_state("SK-LAN-04") == "channeling" and _cd("SK-LAN-04") == 0.0, "no cooldown while channeling")
 	_check(bool(player.call("try_use_skill_slot", "r")), "a second R press is taken")
 	await _frames(2)
-	_check(player.skill_caster.get_state("SK-LAN-04") == "cooldown" and is_equal_approx(_cd_total("SK-LAN-04"), 4.0), "the second press stops 槍連擊 and starts the 4 s cooldown")
+	_check(player.skill_caster.get_state("SK-LAN-04") == "cooldown" and is_equal_approx(_cd_total("SK-LAN-04"), 3.0), "the second press stops 槍連擊 and starts the 3 s cooldown")
 	var after := _events(line).size()
 	await _wait(0.4)
 	_check(_events(line).size() == after, "no stabs after the second press")
@@ -502,7 +502,7 @@ func _test_mechanist() -> void:
 	_check(_events(hit).is_empty(), "手榴彈 explodes after its flight, not instantly")
 	await _wait(0.7)
 	_check(_events(hit).size() == 1 and _events(miss).is_empty(), "手榴彈 hits inside 88 px only")
-	_check(is_equal_approx(_cd_total("SK-MEC-02"), 2.0), "手榴彈 cooldown 2 s")
+	_check(is_equal_approx(_cd_total("SK-MEC-02"), 1.0), "手榴彈 cooldown 1 s")
 
 	await _setup_job("mechanist")
 	var stats: Dictionary = player.call("get_combat_stats")
@@ -529,9 +529,9 @@ func _test_mechanist() -> void:
 		_check(_cd("SK-MEC-03") == 0.0 and player.skill_executor.count_live_summons("SK-MEC-03") == 1, "one robot down: still no cooldown")
 		bots[1].call("die")
 		await _frames(2)
-		_check(is_equal_approx(_cd_total("SK-MEC-03"), 20.0) and _cd("SK-MEC-03") > 19.5, "both robots down: 20 s cooldown starts")
+		_check(is_equal_approx(_cd_total("SK-MEC-03"), 10.0) and _cd("SK-MEC-03") > 9.5, "both robots down: 10 s cooldown starts")
 		await _wait(0.5)
-		_check(_cd("SK-MEC-03") < 19.6, "summon cooldown is started only once")
+		_check(_cd("SK-MEC-03") < 9.6, "summon cooldown is started only once")
 
 	await _setup_job("mechanist")
 	var zone := _dummy(_dir * 150.0)
@@ -540,7 +540,7 @@ func _test_mechanist() -> void:
 	_check(_events(zone).is_empty(), "轟炸 waits for the 0.5 s warning circle")
 	await _wait(1.0)
 	_check(_events(zone).size() == 3, "轟炸 lands 3 waves (%d)" % _events(zone).size())
-	_check(is_equal_approx(_cd_total("SK-MEC-04"), 30.0), "轟炸 cooldown 30 s")
+	_check(is_equal_approx(_cd_total("SK-MEC-04"), 15.0), "轟炸 cooldown 15 s")
 
 # -------------------------------------------------------------------------------------------
 # Druid
@@ -556,7 +556,7 @@ func _test_druid() -> void:
 	_check(player.hp == hp_before and bool(res.get("invincible_blocked", false)), "invincible player takes no damage")
 	await _wait(3.2)
 	_check(float(player.skill_invincible_timer) == 0.0, "invincibility expires")
-	_check(is_equal_approx(_cd_total("SK-DRU-03"), 20.0), "神聖守護 cooldown 20 s")
+	_check(is_equal_approx(_cd_total("SK-DRU-03"), 10.0), "神聖守護 cooldown 10 s")
 
 	await _setup_job("druid")
 	var stats: Dictionary = player.call("get_combat_stats")
@@ -570,7 +570,7 @@ func _test_druid() -> void:
 		_check(not _cast("e", _dir * 60.0), "cannot resummon while the archangel is alive")
 		angels[0].call("take_damage", 999999, Vector2.ZERO, null)
 		await _frames(2)
-		_check(is_equal_approx(_cd_total("SK-DRU-04"), 20.0), "archangel death starts the 20 s cooldown")
+		_check(is_equal_approx(_cd_total("SK-DRU-04"), 10.0), "archangel death starts the 10 s cooldown")
 
 	await _setup_job("druid")
 	var center := _dummy(_dir * 150.0)
@@ -579,7 +579,7 @@ func _test_druid() -> void:
 	_check(_cast("r", _dir * 150.0), "SK-DRU-05 神聖之光 casts")
 	await _wait(0.5)
 	_check(_events(center).size() == 1 and _events(edge).size() == 1 and _events(outside).is_empty(), "神聖之光 hits within 165 px")
-	_check(is_equal_approx(_cd_total("SK-DRU-05"), 5.0), "神聖之光 cooldown 5 s")
+	_check(is_equal_approx(_cd_total("SK-DRU-05"), 2.5), "神聖之光 cooldown 2.5 s")
 
 # -------------------------------------------------------------------------------------------
 # Mage
@@ -591,7 +591,7 @@ func _test_mage() -> void:
 	var inside := _dummy(_dir * 150.0)
 	var late := _dummy(_dir * 150.0 + _perp * 300.0)
 	_check(_cast("w", _dir * 150.0), "SK-MAG-03 蔓藤地獄 casts")
-	_check(is_equal_approx(_cd_total("SK-MAG-03"), 12.0), "蔓藤地獄 cooldown 12 s starts on cast")
+	_check(is_equal_approx(_cd_total("SK-MAG-03"), 6.0), "蔓藤地獄 cooldown 6 s starts on cast")
 	_check(EnemyStatus.is_rooted(inside) and not EnemyStatus.is_rooted(late), "蔓藤地獄 roots enemies inside the 120 px area")
 	late.global_position = inside.global_position + _perp * 20.0
 	Engine.time_scale = 4.0
@@ -607,7 +607,7 @@ func _test_mage() -> void:
 	var tgt := _dummy(_dir * 150.0)
 	_check(_cast("e", _dir * 150.0), "SK-MAG-04 三重攻擊 casts")
 	_check(_events(tgt).size() == 3, "三重攻擊 opens with 3 strikes")
-	_check(is_equal_approx(_cd_total("SK-MAG-04"), 10.0), "三重攻擊 cooldown 10 s starts on cast")
+	_check(is_equal_approx(_cd_total("SK-MAG-04"), 5.0), "三重攻擊 cooldown 5 s starts on cast")
 	var opening := 0
 	for ev: Dictionary in _events(tgt):
 		opening += int(ev["amount"])
@@ -633,7 +633,7 @@ func _test_mage() -> void:
 	_check(_events(m).is_empty(), "火隕石 falls for 0.6 s before exploding")
 	await _wait(0.5)
 	_check(_events(m).size() == 1 and _events(m_out).is_empty(), "火隕石 hits inside 155 px only")
-	_check(is_equal_approx(_cd_total("SK-MAG-05"), 5.0), "火隕石 cooldown 5 s")
+	_check(is_equal_approx(_cd_total("SK-MAG-05"), 2.5), "火隕石 cooldown 2.5 s")
 
 # -------------------------------------------------------------------------------------------
 # Q (tier-1) skills through the engine
@@ -686,7 +686,7 @@ func _test_q_skills() -> void:
 	await _wait(0.15) # the thrust lands 120 ms into the motion (DEC-347)
 	_check(_events(l_near).size() == 1 and _events(l_tip).size() == 1 and _events(l_side).is_empty() and _events(l_back).is_empty(),
 		"突刺 pierces every enemy on the 130 px line only (near %d, tip %d, side %d, back %d)" % [_events(l_near).size(), _events(l_tip).size(), _events(l_side).size(), _events(l_back).size()])
-	_check(is_equal_approx(_cd_total("SK-LAN-01"), 2.5), "突刺 cooldown 2.5 s")
+	_check(is_equal_approx(_cd_total("SK-LAN-01"), 1.25), "突刺 cooldown 1.25 s")
 
 	# Mechanist Q 雙重射擊: 2 shots x 0.9 at a target in 300 px, CD 2 s.
 	await _setup_job("mechanist", 1)
@@ -698,7 +698,7 @@ func _test_q_skills() -> void:
 	_check(_events(m_t).is_empty(), "雙重射擊 shots travel before hitting")
 	await _wait(0.7)
 	_check(_events(m_t).size() == 2, "雙重射擊 lands 2 shots (%d)" % _events(m_t).size())
-	_check(is_equal_approx(_cd_total("SK-MEC-01"), 2.0), "雙重射擊 cooldown 2 s")
+	_check(is_equal_approx(_cd_total("SK-MEC-01"), 1.0), "雙重射擊 cooldown 1 s")
 
 	# Druid Q 治療術: heal self + party in 220 px by 1.0x attack, capped at max HP, CD 3 s.
 	await _setup_job("druid", 1)
@@ -712,7 +712,7 @@ func _test_q_skills() -> void:
 	player.hp = player.max_hp - 3
 	_cast("q", Vector2.ZERO)
 	_check(player.hp == player.max_hp, "治療術 never overheals past max HP")
-	_check(is_equal_approx(_cd_total("SK-DRU-02"), 3.0), "治療術 cooldown 3 s")
+	_check(is_equal_approx(_cd_total("SK-DRU-02"), 1.5), "治療術 cooldown 1.5 s")
 
 	# Mage Q 連鎖閃電: target in 280 px + one jump within 160 px, 1.8x, instant, CD 3.5 s.
 	await _setup_job("mage", 1)
@@ -721,7 +721,7 @@ func _test_q_skills() -> void:
 	var c := _dummy(_dir * 150.0 - _perp * 290.0)
 	_check(_cast("q", _dir * 150.0), "SK-MAG-02 連鎖閃電 casts")
 	_check(_events(a).size() == 1 and _events(b).size() == 1 and _events(c).is_empty(), "連鎖閃電 hits the target and jumps once, instantly (a %d, b %d, c %d)" % [_events(a).size(), _events(b).size(), _events(c).size()])
-	_check(is_equal_approx(_cd_total("SK-MAG-02"), 3.5), "連鎖閃電 cooldown 3.5 s")
+	_check(is_equal_approx(_cd_total("SK-MAG-02"), 1.75), "連鎖閃電 cooldown 1.75 s")
 
 	# Q is gated like W/E/R.
 	await _setup_job("warrior", 1)
@@ -904,7 +904,7 @@ func _test_interrupts_and_scene_change() -> void:
 	_check(player.skill_executor.count_live_summons("SK-MEC-03") == 2, "robots summoned before the scene change")
 	game.call("switch_scene", "village_ninja")
 	await _frames(3)
-	_check(player.skill_executor.count_live_summons("SK-MEC-03") == 0 and is_equal_approx(_cd_total("SK-MEC-03"), 20.0), "scene change dismisses summons and starts their cooldown")
+	_check(player.skill_executor.count_live_summons("SK-MEC-03") == 0 and is_equal_approx(_cd_total("SK-MEC-03"), 10.0), "scene change dismisses summons and starts their cooldown")
 	game.call("switch_scene", "village_warrior")
 	await _frames(3)
 	_pick_open_direction()

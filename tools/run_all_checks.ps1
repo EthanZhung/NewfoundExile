@@ -56,6 +56,7 @@ $unitScripts = @(
     'tools/verify_fist_overlay.gd',
     'tools/verify_armed_sets.gd',
     'tools/verify_engine_skills.gd',
+    'tools/verify_skill_cooldowns.gd',
     'tools/verify_warrior_strikes.gd',
     'tools/verify_warrior_flame_sweep.gd',
     'tools/verify_basic_attacks.gd',
@@ -105,7 +106,7 @@ if ($Suite -eq 'all' -or $Suite -eq 'bench') {
 
 if ($Only.Count -gt 0) {
     $wanted = @($Only | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim() -replace '\.gd$', '' } | Where-Object { $_ })
-    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd' + 'tools/capture_sky_garden.gd')
+    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd' + 'tools/capture_sky_garden.gd' + 'tools/bench_skill_balance.gd')
     $selected.Clear()
     foreach ($name in $wanted) {
         $match = @($all | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $name })
@@ -173,6 +174,10 @@ try {
             if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd')) {
                 $displayArgs = @('--resolution', '1280x720', '--max-fps', '60')
             }
+            if ($rel -eq 'tools/bench_skill_balance.gd') {
+                # Reference balance bench: fixed 60 fps so it runs as fast as the CPU allows.
+                $displayArgs = @('--headless', '--fixed-fps', '60')
+            }
             if ($rel -eq 'tools/capture_sky_garden.gd') {
                 $displayArgs = @('--resolution', '1672x941', '--max-fps', '60')
             }
@@ -182,7 +187,7 @@ try {
 
             foreach ($item in $rawOutput) {
                 $line = "$item"
-                if ($exitCode -ne 0 -or $line.TrimStart() -match '^(VERIFY_|BASE_CHECK|BENCH_BASELINE|\[FAIL\]|ERROR|SCRIPT ERROR)') {
+                if ($exitCode -ne 0 -or $line.TrimStart() -match '^(VERIFY_|BASE_CHECK|BENCH_BASELINE|BENCH_SKILL_BALANCE|\[FAIL\]|ERROR|SCRIPT ERROR)') {
                     $keyLines.Add($line)
                 }
             }

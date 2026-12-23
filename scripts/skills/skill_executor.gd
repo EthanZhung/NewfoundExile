@@ -1914,7 +1914,7 @@ func _on_summon_exited(skill_id: String) -> void:
 	_summons.erase(skill_id)
 	var skill := SkillDataScript.get_skill(skill_id)
 	if caster.call("resolve_pending", skill, "summons"):
-		player.emit_signal("status_message", "【%s】的召喚物全數離場，開始冷卻 %d 秒" % [str(skill.get("name", "")), int(float(skill.get("cooldown_sec", 0.0)))])
+		player.emit_signal("status_message", "【%s】的召喚物全數離場，開始冷卻 %.1f 秒" % [str(skill.get("name", "")), float(skill.get("cooldown_sec", 0.0))])
 
 func dismiss_all_summons() -> void:
 	for sid: Variant in _summons.keys():
