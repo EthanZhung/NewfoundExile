@@ -729,3 +729,16 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 測試（`run_all_checks.ps1 -Only`，Windows、Godot 4.7.2、存檔隔離）：`verify_skill_cooldowns` 60/60、`verify_engine_skills` 213/213。真實狂暴巨熊兩次施放各束縛 3 秒，之後恢復移動、可放必殺，兩片重疊時中間至少有 2.8 秒可行動。`verify_skill_cooldowns` 第一次有 4 項失敗，原因是測試沒有取得 BOSS 位置，修正測試後通過，遊戲程式未改。
 - 未驗證：依負責人指示未跑全套與平衡基準。故意改錯設定的反向測試延到合併後。人工試玩未做。存檔格式未改。
 - 證據：`D:/dev/NewfoundExile/evidence/skill_cooldown_half/20261224_review_fixes/`。
+
+## 2026-12-24｜SHIELD-001｜所有角色基礎護盾（LOG-080、DEC-371）
+
+- 玩家與 AI 冒險者各有 5 層護盾，每次命中扣 1 層、不扣血。破盾放出半徑 120 px 衝擊波，把怪推開 160 px、不造成傷害，10 秒後補滿。沒破盾時停止受擊 8 秒後每 3 秒回 1 層。規則與四個待決問題的做法見 DEC-371，數值全在 `combat_config.json` 的 `shield`。
+- 程式：核心 `scripts/combat/base_shield.gd`、特效 `base_shield_vfx.gd` 與三張特效圖搬自舊工作區 `base-shield`（該工作區未更動），受擊流程依現行 `player.gd` 重新套用，排在跨島、受擊無敵、技能無敵與 MISS 之後。
+- 比舊版多做：衝擊波只推同一座天空島上的怪；被推開的怪滑行時不走路，原本會邊退邊追而推不到 160 px；持續傷害不再被受擊無敵擋掉；長椅上被護盾擋下也會起身。
+- HUD：HP 條下方新增一列護盾格與倒數。原本放在 HP 條右邊，截圖發現倒數文字會把左上面板從 399 撐到 465 px，並壓到頂部提示列，所以改成獨立一列。
+- 測試（Windows、Godot 4.7.2、存檔隔離）：貼圖匯入檢查 7747 個目標、0 個缺少。相關測試 13 支全部通過，新增 `verify_base_shield` 143/143。相關測試跑完後只改了 HUD 版面，改後重跑 `verify_base_shield` 通過。
+- **整套測試沒跑完**：負責人 2026-12-24 指示提早收尾，55 支加新增 1 支中跑了 29 支後停止，25 支通過、4 支失敗。失敗的 `verify_core_config`、`verify_combat_math`、`verify_login_flow`、`verify_equipment_7slots` 都是計時超過門檻，與 `9d637c08`、`c8bfabb` 的紀錄是同一項目。其餘 27 支沒有在整套中跑，其中 6 支已在相關測試通過。
+- **獨立驗收沒做**，負責人同意先合併。未驗證：人工試玩、平衡影響（依指示不做平衡基準）。
+- 平衡風險：BOSS 大招也只扣 1 層；群怪至少要約 3 秒才能打破護盾；神聖守護冷卻減半後與護盾疊加，隊伍更難倒下。覺得太簡單時，先調 `absorbed_hit_invuln_sec`，再調回層秒數。
+- 存檔：護盾不寫入存檔，格式未改，讀檔一律滿盾。
+- 證據：`D:/dev/NewfoundExile/evidence/base_shield/`（`20261224_000013/` 四張截圖、`run_all_checks_unit.log` 未跑完的整套紀錄）。

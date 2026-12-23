@@ -21,6 +21,7 @@ const SkillCasterScript = preload("res://scripts/skills/skill_caster.gd")
 const SkillExecutorScript = preload("res://scripts/skills/skill_executor.gd")
 const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 const AutoBattleScript = preload("res://scripts/combat/auto_battle_controller.gd")
+const BaseShieldScript = preload("res://scripts/combat/base_shield.gd")
 
 signal inventory_changed
 signal equipment_changed(equipment_slots: Dictionary)
@@ -172,6 +173,8 @@ var _attack_timer: float = 0.0
 var _jump_timer: float = 0.0
 var _hurt_flash_timer: float = 0.0
 var _invuln_timer: float = 0.0
+## SHIELD-001 base shield (layers, refill clock, layer indicator); never saved.
+var base_shield = BaseShieldScript.new()
 var _death_timer: float = 0.0
 var _is_dead: bool = false
 var last_combat_target: WeakRef = null
@@ -227,6 +230,7 @@ func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 2
 	collision_mask = 1 | 16
+	base_shield.attach(self)
 
 	if has_node("Shadow"):
 		_shadow = $Shadow
@@ -1073,6 +1077,7 @@ func apply_enemy_slow(ratio: float, sec: float) -> void:
 func on_scene_changing() -> void:
 	leave_garden_bench()
 	auto_battle.on_scene_changing()
+	base_shield.refill(false)
 	enemy_slow_timer = 0.0
 	if skill_executor != null:
 		skill_executor.interrupt("scene_change")
@@ -2126,6 +2131,7 @@ func _physics_process(delta: float) -> void:
 		if _basic_combo_reset_timer <= 0.0:
 			_basic_combo_step = 0
 	_tick_engine_skills(delta)
+	base_shield.tick(delta)
 	var skill_ticked := false
 	if skill_cd > 0.0:
 		skill_cd = maxf(0.0, skill_cd - delta)
@@ -2356,6 +2362,8 @@ func _report_movement_actions(requested: Vector2, traveled: Vector2) -> void:
 
 func _respawn_at_core() -> void:
 	_is_dead = false
+	base_shield.refill(false)
+	base_shield.set_hidden(false)
 	clear_mouse_move_target()
 	hp = max_hp
 	_knock_vel = Vector2.ZERO
@@ -2840,6 +2848,8 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
+		base_shield.refill(false)
+		base_shield.set_hidden(true)
 		enemy_slow_timer = 0.0
 		if skill_executor != null:
 			skill_executor.interrupt("death")
@@ -2857,16 +2867,27 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 			_offhand_sprite.visible = false
 		_play_anim("die_" + _facing, 1.0, true)
 
-func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
+## `is_dot`: a damage-over-time tick. It is not a hit: it takes HP past the base shield (switchable:
+## `shield.dot_takes_layer`) and past the short post-hit invulnerability, and starts neither that
+## invulnerability nor a knockback. Skill invincibility still blocks it.
+func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null, is_dot: bool = false) -> void:
 	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(source_enemy, self):
 		return
-	if _is_dead or _invuln_timer > 0.0:
+	var plain_dot: bool = is_dot and not base_shield.dot_takes_layer()
+	if _is_dead or (_invuln_timer > 0.0 and not plain_dot):
 		return
 	if has_skill_invincibility():
 		_float_message("無敵", Color("#fde68a"), 15)
 		return
+	if not plain_dot and _absorb_with_shield(knockback, source_enemy):
+		return
 	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
+	var invuln_before := _invuln_timer
+	var knock_before := _knock_vel
 	_apply_hp_loss(mitigated, knockback, source_enemy)
+	if plain_dot:
+		_invuln_timer = invuln_before
+		_knock_vel = knock_before
 
 func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: Vector2, source_enemy: Node = null, rng_rolls: Dictionary = {}) -> Dictionary:
 	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(source_enemy, self):
@@ -2885,8 +2906,29 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	if bool(res.get("invincible_blocked", false)):
 		_float_message("無敵", Color("#38bdf8"), 15)
 		return res
+	if _absorb_with_shield(knockback, source_enemy):
+		res["shield_absorbed"] = true
+		return res
 	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
 	return res
+
+## SHIELD-001: a real hit while the base shield has layers takes one layer and no HP. By default
+## (DEC-371, switchable in `shield`) the short post-hit invulnerability still starts, so a crowd
+## cannot strip every layer in one instant, and the hit neither knocks back nor flashes red.
+func _absorb_with_shield(knockback: Vector2, source_enemy: Node) -> bool:
+	if not bool(base_shield.absorb_on(self, world_ref)["absorbed"]):
+		return false
+	leave_garden_bench()
+	if is_instance_valid(source_enemy):
+		last_attacker_enemy = weakref(source_enemy)
+	var invuln: float = base_shield.absorbed_invuln_sec()
+	if invuln > 0.0:
+		_invuln_timer = invuln
+	if base_shield.keeps_knockback():
+		_knock_vel = knockback
+	if base_shield.shows_hurt_flash():
+		_hurt_flash_timer = 0.22
+	return true
 
 ## Attack values of this moment. Passed as extra_spec of a hit that lands later, so switching the
 ## hotbar weapon in between does not change the damage.
@@ -3074,6 +3116,8 @@ func restore_progress(data: Dictionary) -> void:
 			slots[i] = {}
 	selected_slot = clampi(int(data.get("selected_slot", 0)), 0, HOTBAR_SLOTS - 1)
 	_is_dead = false
+	base_shield.refill(false) # never saved: a loaded character starts with a full shield
+	base_shield.set_hidden(false)
 	clear_mouse_move_target()
 	_invuln_timer = 0.0
 	_hurt_flash_timer = 0.0

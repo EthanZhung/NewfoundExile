@@ -5,6 +5,9 @@ const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
+## px/s² the knockback velocity slows by.
+const KNOCK_DECEL := 650.0
+const BaseShield = preload("res://scripts/combat/base_shield.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
@@ -270,7 +273,7 @@ func _physics_process(delta: float) -> void:
 		_knock_vel = Vector2.ZERO
 		_charge_timer = 0.0
 	velocity = desired_vel + _knock_vel
-	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, 650.0 * delta)
+	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, KNOCK_DECEL * delta)
 	if _in_safe_zone(global_position + velocity * delta):
 		velocity = Vector2.ZERO
 		_charge_timer = 0.0
@@ -330,6 +333,16 @@ func is_targeting(actor: Node) -> bool:
 
 func is_engaged_with_player_side() -> bool:
 	return _damaged_by_player_side or (is_instance_valid(_target) and _is_player_side(_target))
+
+## SHIELD-001: a breaking player shield interrupts the charge attack. The king is only pushed when
+## `shield.shockwave_push_boss` is on (`distance` is 0 otherwise).
+func receive_shield_shockwave(dir: Vector2, distance: float) -> void:
+	if _is_dead or hp <= 0:
+		return
+	_telegraph_timer = 0.0
+	_charge_timer = 0.0
+	if distance > 0.0:
+		_knock_vel = dir.normalized() * BaseShield.push_speed(distance, KNOCK_DECEL)
 
 func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacker: Node = null) -> void:
 	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(attacker, self):

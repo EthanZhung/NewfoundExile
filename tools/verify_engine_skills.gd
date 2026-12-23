@@ -551,6 +551,7 @@ func _test_druid() -> void:
 	_check(_cast("w", Vector2.ZERO), "SK-DRU-03 神聖守護 casts")
 	_check(is_equal_approx(float(player.skill_invincible_timer), 3.0), "神聖守護 grants 3 s invincibility")
 	var hp_before: int = player.hp
+	player.base_shield.drain() # SHIELD-001: the invincibility must block, not the shield
 	player.call("take_damage", 50, Vector2.ZERO, null)
 	var res: Dictionary = player.call("take_combat_hit", {"attack": 500, "hit": 9999, "level": 100}, 1.0, Vector2.ZERO, null)
 	_check(player.hp == hp_before and bool(res.get("invincible_blocked", false)), "invincible player takes no damage")

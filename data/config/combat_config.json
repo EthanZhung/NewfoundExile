@@ -108,5 +108,54 @@
     "base": 60,
     "linear_per_level": 35,
     "high_tier_quad_factor": 4
+  },
+  "shield": {
+    "enabled": true,
+    "max_layers": 5,
+    "regen_after_break_sec": 10.0,
+    "absorbed_hit_grants_invuln": true,
+    "absorbed_hit_invuln_sec": 0.72,
+    "absorbed_hit_knockback": false,
+    "absorbed_hit_hurt_flash": false,
+    "partial_regen": true,
+    "partial_regen_delay_sec": 8.0,
+    "partial_regen_interval_sec": 3.0,
+    "shockwave_radius_px": 120.0,
+    "shockwave_push_px": 160.0,
+    "shockwave_push_elite": true,
+    "shockwave_push_boss": false,
+    "dot_takes_layer": false,
+    "text": "護盾",
+    "text_color": "#7dd3fc",
+    "text_size": 15,
+    "vfx": {
+      "color": "#7dd3fc",
+      "block_flash_sec": 0.18,
+      "layers": {
+        "texture": "res://assets/vfx/shield/shield_layers.png",
+        "frames": 5,
+        "frame_size": [96, 96],
+        "anchor": [48, 48],
+        "offset": [0, -25],
+        "alpha": 0.85
+      },
+      "break": {
+        "texture": "res://assets/vfx/shield/shield_break.png",
+        "frames": 8,
+        "frame_size": [256, 256],
+        "anchor": [128, 128],
+        "offset": [0, 0],
+        "design_radius_px": 120.0,
+        "sec": 0.45
+      },
+      "refill": {
+        "texture": "res://assets/vfx/shield/shield_refill.png",
+        "frames": 8,
+        "frame_size": [160, 160],
+        "anchor": [80, 80],
+        "offset": [0, -25],
+        "sec": 0.5
+      }
+    }
   }
 }

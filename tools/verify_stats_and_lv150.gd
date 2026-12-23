@@ -233,6 +233,7 @@ func _test_live_combat_level_diff_and_defense() -> void:
 		"take_combat_hit handles evasion miss with 0 HP lost")
 
 	player._invuln_timer = 0.0
+	player.base_shield.drain() # SHIELD-001: measure HP mitigation, not the base shield
 	var hit_rolls := {"hit_roll": 0.0, "crit_roll": 0.99}
 	var expected_in: Dictionary = CombatResolver.resolve_hit(under_slime_stats, player.get_combat_stats(), {"skill_mult": 1.0}, hit_rolls, combat_cfg)
 	var hit_res: Dictionary = player.take_combat_hit(under_slime_stats, 1.0, Vector2.ZERO, slime, hit_rolls)

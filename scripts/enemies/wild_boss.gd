@@ -162,6 +162,15 @@ func _jump_to(point: Vector2) -> void:
 			reset_physics_interpolation()
 			return
 
+## SHIELD-001: a breaking player shield interrupts what a boss is doing. It is only pushed when
+## `shield.shockwave_push_boss` is on (`distance` is 0 otherwise).
+func receive_shield_shockwave(dir: Vector2, distance: float) -> void:
+	if _is_dead or hp <= 0:
+		return
+	_cancel_actions()
+	if distance > 0.0:
+		super.receive_shield_shockwave(dir, distance)
+
 func _cancel_actions() -> void:
 	super._cancel_actions()
 	if _charge_left > 0.0:
