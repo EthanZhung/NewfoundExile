@@ -802,7 +802,7 @@ func _refresh_engine_q_panel() -> void:
 		_q_engine_style = style_key
 		_style_panel(_skill_panel, bg, border, 2, 8, 8, 6)
 	if _skill_btn:
-		var tip := "%s（%s）\n冷卻 %.1f 秒" % [name_text, sid, float(st.get("cooldown_sec", 0.0))]
+		var tip := "%s（%s）\n冷卻 %s 秒" % [name_text, sid, String.num(float(st.get("cooldown_sec", 0.0)), 2).trim_suffix(".0")]
 		if _skill_btn.tooltip_text != tip:
 			_skill_btn.tooltip_text = tip
 
