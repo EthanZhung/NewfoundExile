@@ -3,6 +3,8 @@ extends RefCounted
 ## Puts wild monsters and bosses into a scene according to `encounters` in enemies_config.json.
 ## Scenes without an encounter, or players below its level, keep their old monsters.
 
+const SkyEnemy = preload("res://scripts/enemies/sky_enemy.gd")
+const SkyLayout = preload("res://scripts/sky_layout.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const WildEnemyScript = preload("res://scripts/enemies/wild_enemy.gd")
@@ -104,3 +106,31 @@ static func try_spawn_boss(world: Node2D, scene_id: String, player_level: int, c
 	if free_cells.is_empty():
 		return null
 	return spawn_boss(world, str(pool.pick_random()), roll_level(enc, player_level), world.tile_to_world(free_cells.pick_random()))
+
+static func fill_sky(world: Node2D, player: Node2D, on_elite_kill: Callable) -> void:
+	var enc := EnemyDataScript.encounter(Registry.SCENE_SKY_CITY)
+	var occupied := {}
+	for actor in world.enemy_container.get_children():
+		if actor is SkyEnemy and not actor.is_queued_for_deletion():
+			occupied[world.world_to_tile(actor.home)] = true
+			occupied[world.world_to_tile(actor.global_position)] = true
+	var player_cell: Vector2i = world.world_to_tile(player.global_position)
+	var slots: Array[Vector2i] = [Vector2i.ZERO]
+	for offset: Array in enc["normal_offsets"]:
+		slots.append(Vector2i(int(offset[0]), int(offset[1])))
+	for index in range(SkyLayout.QUADRANTS.size()):
+		var region := SkyLayout.FIRST_ARENA + index
+		var center: Vector2i = world.CORE_TILE + SkyLayout.center(false, index)
+		for slot in slots:
+			var cell: Vector2i = center + slot * SkyLayout.QUADRANTS[index]
+			if occupied.has(cell) or cell.distance_to(player_cell) < float(enc["spawn_min_tiles_from_player"]):
+				continue
+			if world.sky_regions.get(cell) != region or not world.is_cell_walkable_for_bot(cell):
+				continue
+			var enemy := SkyEnemy.new()
+			enemy.setup_island(world, world.tile_to_world(cell), region, slot == Vector2i.ZERO,
+				enc["monsters"][index], roll_level(enc, player.level), enc)
+			if enemy.is_sky_elite:
+				enemy.elite_defeated.connect(on_elite_kill)
+			world.enemy_container.add_child(enemy)
+			occupied[cell] = true

@@ -8,10 +8,17 @@ const FloatingText = preload("res://scripts/floating_text.gd")
 const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 const RETURN_PORTAL_OFFSET := Vector2i(3, 2)
 const TRAVEL_NPC_OFFSET := Vector2i(-4, 0)
-const SKY_TRAVEL_NPC_OFFSET := Vector2i(-4, 1)
+const SkyLayout = preload("res://scripts/sky_layout.gd")
+const SkyGarden = preload("res://scripts/sky_garden.gd")
+var garden: SkyGarden
+const SkyOrnaments = preload("res://scripts/sky_ornaments.gd")
+const SKY_TRAVEL_NPC_OFFSET := Vector2i(8, 0)
+const SKY_SHOP_OFFSET := Vector2i(-8, 0)
+const SKY_RETURN_OFFSET := Vector2i(0, 8)
+const SKY_RESPAWN_OFFSET := Vector2i(0, -3)
 const SHRINE_OFFSET := Vector2i(3, 2)
 const SHOP_OFFSET := Vector2i(-3, 2)
-const SKY_CHEST_OFFSETS := [Vector2i(4, -1), Vector2i(15, 0), Vector2i(-15, 0), Vector2i(0, -14), Vector2i(0, 11)]
+const LEGACY_SKY_CHEST_OFFSETS := [Vector2i(4, -1), Vector2i(15, 0), Vector2i(-15, 0), Vector2i(0, -14), Vector2i(0, 11)]
 
 const TILE_SIZE := 32
 const MAP_W := 121
@@ -44,6 +51,7 @@ const SCENE_MERCHANT_KEYS := {
 	SCENE_HUB: "star_ring_supply_merchant",
 	SCENE_DUNGEON: "dungeon_supply_merchant",
 	SCENE_SKY_CITY: "sky_city_supply_merchant",
+	Registry.SCENE_SKY_RING: "sky_city_supply_merchant",
 }
 
 enum TileIdx {
@@ -97,6 +105,7 @@ enum TileIdx {
 }
 
 signal job_shrine_interacted
+signal sky_progress_requested
 signal shop_npc_interacted
 signal star_guide_interacted
 signal instructor_interacted(village_meta: Dictionary)
@@ -135,6 +144,8 @@ var projectile_container: Node2D
 var indestructible_walls: Dictionary = {} # Vector2i -> bool
 var placed_props: Dictionary = {} # Vector2i -> Dictionary
 var water_cells: Dictionary = {} # Vector2i -> bool
+var sky_regions: Dictionary = {}
+var _sky_chest_keys: Dictionary = {}
 var sky_walkable_cells: Dictionary = {} # Vector2i -> bool
 var sky_bridge_cells: Dictionary = {} # Vector2i -> bool
 var portal_cells: Dictionary = {} # Vector2i -> String (target scene)
@@ -401,6 +412,9 @@ func clear_scene() -> void:
 	indestructible_walls.clear()
 	placed_props.clear()
 	water_cells.clear()
+	garden = null
+	sky_regions.clear()
+	_sky_chest_keys.clear()
 	sky_walkable_cells.clear()
 	sky_bridge_cells.clear()
 	portal_cells.clear()
@@ -462,7 +476,7 @@ func load_scene(scene_id: String) -> bool:
 	explored.fill(0)
 
 	match current_scene:
-		SCENE_SKY_CITY:
+		SCENE_SKY_CITY, Registry.SCENE_SKY_RING:
 			_generate_sky_city()
 		SCENE_DUNGEON:
 			_generate_dungeon()
@@ -492,12 +506,14 @@ func get_scene_landmark_cell(landmark_key: String) -> Vector2i:
 		"altar", "shrine":
 			return CORE_TILE + SHRINE_OFFSET
 		"merchant", "shop":
-			return CORE_TILE + SHOP_OFFSET
+			return CORE_TILE + (SKY_SHOP_OFFSET if not sky_regions.is_empty() else SHOP_OFFSET)
 		"core":
 			return CORE_TILE
 	return CORE_TILE
 
 func is_bridge_cell(cell: Vector2i) -> bool:
+	if sky_bridge_cells.has(cell):
+		return true
 	var ft := get_floor_type(cell)
 	return ft >= 0 and _bridge_tile_ids.has(ft)
 
@@ -1134,137 +1150,48 @@ func _decorate_dungeon_sanctuary() -> void:
 # SCENE 2: 天空之城 (Sky City) — Sunlit Floating Citadel & Archipelago
 # ==============================================================================
 func _generate_sky_city() -> void:
-	# 1) Populate deep sunlit sky backdrop: drifting clouds, distant garden islands, hovering rocks
+	var second := current_scene == Registry.SCENE_SKY_RING
+	var cells := SkyLayout.build(second)
 	_spawn_sky_backdrop_scenery()
-
-	# 2) Build Central Floating Citadel Plaza (dx = -6..6, dy = -4..4)
-	_build_sky_platform(CORE_TILE, -6, 6, -4, 4, true)
-
-	# Wind-rune inlaid courtyard pathways radiating from the central Wind-Crystal Monument
-	for dx in range(-5, 6):
-		_set_sky_floor(CORE_TILE + Vector2i(dx, 0), TileIdx.SKY_FLOOR_WIND)
-	for dy in range(-4, 4):
-		_set_sky_floor(CORE_TILE + Vector2i(0, dy), TileIdx.SKY_FLOOR_WIND)
-	for off in [
-		Vector2i(-2, -2), Vector2i(-1, -2), Vector2i(1, -2), Vector2i(2, -2),
-		Vector2i(-2, 2), Vector2i(-1, 2), Vector2i(1, 2), Vector2i(2, 2),
-		Vector2i(-2, -1), Vector2i(2, -1), Vector2i(-2, 1), Vector2i(2, 1),
-		Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1),
-	]:
-		_set_sky_floor(CORE_TILE + off, TileIdx.SKY_FLOOR_WIND)
-
-	# Blossom-moss accents in plaza terrace corners
-	for foff in [
-		Vector2i(-5, -3), Vector2i(-4, -3), Vector2i(-5, -2),
-		Vector2i(5, -3), Vector2i(4, -3), Vector2i(5, -2),
-		Vector2i(-5, 3), Vector2i(-4, 3), Vector2i(5, 3), Vector2i(4, 3),
-		Vector2i(-3, 2), Vector2i(3, 2),
-	]:
-		_set_sky_floor(CORE_TILE + foff, TileIdx.SKY_FLOOR_FLOWER)
-
-	# Northern parapet along central plaza (leaving central 3-tile archway dx = -1..1 open!)
-	for dx in range(-6, 7):
-		if abs(dx) <= 1:
-			continue
-		var c := CORE_TILE + Vector2i(dx, -5)
-		_set_indestructible_wall(c, TileIdx.SKY_WALL_STONE if abs(dx) == 2 or abs(dx) == 6 else TileIdx.SKY_WALL_RAIL)
-
-	# 3) East Floating Bridge (dx = 7..9, dy = 0) & East Sunlit Terrace Island (dx = 10..17, dy = -4..4)
-	_build_sky_horizontal_bridge(CORE_TILE + Vector2i(8, 0))
-	_build_sky_platform(CORE_TILE, 10, 17, -4, 4, false)
-	for dx in range(11, 17):
-		_set_sky_floor(CORE_TILE + Vector2i(dx, 0), TileIdx.SKY_FLOOR_WIND)
-	for dy in range(-2, 3):
-		_set_sky_floor(CORE_TILE + Vector2i(13, dy), TileIdx.SKY_FLOOR_WIND)
-		_set_sky_floor(CORE_TILE + Vector2i(14, dy), TileIdx.SKY_FLOOR_WIND)
-	for dx in range(10, 18):
-		_set_indestructible_wall(CORE_TILE + Vector2i(dx, -5), TileIdx.SKY_WALL_RAIL)
-
-	# 4) West Floating Bridge (dx = -9..-7, dy = 0) & West Ruin Garden Island (dx = -17..-10, dy = -4..4)
-	_build_sky_horizontal_bridge(CORE_TILE + Vector2i(-8, 0))
-	_build_sky_platform(CORE_TILE, -17, -10, -4, 4, false)
-	for dy in range(-3, 4):
-		for dx in range(-16, -11):
-			if ((dx + dy) & 1) == 0:
-				_set_sky_floor(CORE_TILE + Vector2i(dx, dy), TileIdx.SKY_FLOOR_FLOWER)
-	for dx in range(-16, -10):
-		_set_sky_floor(CORE_TILE + Vector2i(dx, 0), TileIdx.SKY_FLOOR_WIND)
-	for dx in range(-17, -9):
-		_set_indestructible_wall(CORE_TILE + Vector2i(dx, -5), TileIdx.SKY_WALL_RAIL)
-
-	# 5) North Archway Causeway (dx = -1..1, dy = -8..-5) & North Wind Shrine Island (dx = -5..5, dy = -15..-9)
-	for dy in range(-8, -4):
-		for dx in range(-1, 2):
-			var c := CORE_TILE + Vector2i(dx, dy)
-			_set_sky_floor(c, TileIdx.SKY_FLOOR_WIND if dx == 0 else TileIdx.SKY_FLOOR_WHITE)
-	_build_sky_platform(CORE_TILE, -5, 5, -15, -9, false)
-	for dy in range(-13, -10):
-		for dx in range(-2, 3):
-			_set_sky_floor(CORE_TILE + Vector2i(dx, dy), TileIdx.SKY_FLOOR_WIND)
-	for dx in range(-5, 6):
-		_set_indestructible_wall(CORE_TILE + Vector2i(dx, -16), TileIdx.SKY_WALL_STONE if abs(dx) <= 1 else TileIdx.SKY_WALL_RAIL)
-
-	# 6) South Causeway (dx = -1..1, dy = 5..7) & South Cloud-View Garden Island (dx = -5..5, dy = 8..13)
-	for dy in range(5, 8):
-		for dx in range(-1, 2):
-			var c := CORE_TILE + Vector2i(dx, dy)
-			_set_sky_floor(c, TileIdx.SKY_FLOOR_WIND if dx == 0 else TileIdx.SKY_FLOOR_WHITE)
-	# Keep south rim opening on central plaza seamless
-	for dx in range(-1, 2):
-		_set_sky_floor(CORE_TILE + Vector2i(dx, 4), TileIdx.SKY_FLOOR_WIND if dx == 0 else TileIdx.SKY_FLOOR_WHITE)
-	_build_sky_platform(CORE_TILE, -5, 5, 8, 13, false)
-	for dy in range(9, 12):
-		for dx in range(-4, 5):
-			if abs(dx) >= 2:
-				_set_sky_floor(CORE_TILE + Vector2i(dx, dy), TileIdx.SKY_FLOOR_FLOWER)
-	for dy in range(8, 12):
-		_set_sky_floor(CORE_TILE + Vector2i(0, dy), TileIdx.SKY_FLOOR_WIND)
-
-	# 7) Automatic Invisible Safety Barrier Ring around ALL floating islands & bridges
-	_seal_sky_void_barriers()
-
-	# 8) Central Wind-Crystal Monument (acts as Sky City sanctuary monument + core altar!)
-	_spawn_sky_crystal_monument()
-
-	# 9) Decorate Citadel Plaza & Outer Islands (archway, pillars, banners, lanterns, waterfalls, chests, portal)
-	_decorate_sky_city()
-
-	# Reveal the whole sunlit archipelago on minimap!
-	reveal_around(CORE_TILE, 22)
-
-func _build_sky_platform(origin: Vector2i, min_dx: int, max_dx: int, min_dy: int, max_dy: int, is_central: bool) -> void:
-	for dy in range(min_dy, max_dy + 1):
-		for dx in range(min_dx, max_dx + 1):
-			var c := origin + Vector2i(dx, dy)
-			var tile := TileIdx.SKY_FLOOR_WHITE
-			if dy == max_dy:
-				tile = TileIdx.SKY_FLOOR_GOLD
-			elif not is_central and ((dx * 7 + dy * 13) & 7) == 0:
+	for offset: Vector2i in cells:
+		var cell := CORE_TILE + offset
+		var region: int = cells[offset]
+		sky_regions[cell] = region
+		sky_walkable_cells[cell] = true
+		if region >= SkyLayout.FIRST_BRIDGE and region < SkyLayout.FIRST_ARENA:
+			sky_bridge_cells[cell] = true
+		var tile := TileIdx.SKY_FLOOR_WHITE
+		if not second and region >= SkyLayout.FIRST_ARENA:
+			var local := offset - SkyLayout.center(false, region - SkyLayout.FIRST_ARENA)
+			if local.length_squared() > 108 and posmod(offset.x * 7 + offset.y * 3, 5) == 0:
 				tile = TileIdx.SKY_FLOOR_FLOWER
-			_set_sky_floor(c, tile)
+		floor_layer.set_cell(cell, 0, Vector2i(tile, 0))
+	_seal_sky_void_barriers()
+	var art := SkyOrnaments.new()
+	art.position = tile_to_world(CORE_TILE)
+	art.z_index = -2
+	props_container.add_child(art)
+	art.setup(cells, second)
+	_spawn_sky_crystal_monument()
+	_place_prop(CORE_TILE + SKY_SHOP_OFFSET, "shop_npc")
+	_place_prop(CORE_TILE + SKY_TRAVEL_NPC_OFFSET, "travel_npc")
+	_place_prop(CORE_TILE + SKY_RETURN_OFFSET, "sky_lantern" if second else "portal_to_hub")
+	for axis: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+		_place_prop(CORE_TILE + axis * 10, "sky_lantern")
+	if not second:
+		_place_sky_chest(Vector2i(0, -8), 0)
+		for index in range(4):
+			_place_sky_chest(SkyLayout.center(false, index) + SkyLayout.QUADRANTS[index] * 6, index + 1)
+	reveal_around(CORE_TILE, 48)
 
-func _set_sky_floor(cell: Vector2i, tile_idx: int) -> void:
-	floor_layer.set_cell(cell, 0, Vector2i(tile_idx, 0))
-	sky_walkable_cells[cell] = true
+func _place_sky_chest(offset: Vector2i, index: int) -> void:
+	# Landmark rewards are keyed by their original world coordinates in v3 saves.
+	_sky_chest_keys[CORE_TILE + offset] = CORE_TILE + LEGACY_SKY_CHEST_OFFSETS[index]
+	_place_prop(CORE_TILE + offset, "chest")
 
 func _set_indestructible_wall(cell: Vector2i, tile_idx: int) -> void:
 	wall_layer.set_cell(cell, 0, Vector2i(tile_idx, 0))
 	indestructible_walls[cell] = true
-
-func _build_sky_horizontal_bridge(center_cell: Vector2i) -> void:
-	for dx in [-1, 0, 1]:
-		var c := center_cell + Vector2i(dx, 0)
-		# Leave floor_layer empty under the stone arch so drifting clouds show beneath!
-		floor_layer.erase_cell(c)
-		sky_walkable_cells[c] = true
-		sky_bridge_cells[c] = true
-
-	var br := Sprite2D.new()
-	br.texture = PixelArt.get_tex("sky_bridge")
-	br.position = tile_to_world(center_cell) + Vector2(0, 2)
-	br.scale = Vector2(1.08, 1.08)
-	br.z_index = -2 # Effective world z = -1 (above sky clouds -5 & floor -2, below player 3/4)
-	props_container.add_child(br)
 
 func _seal_sky_void_barriers() -> void:
 	var dirs: Array[Vector2i] = [
@@ -1284,20 +1211,20 @@ func _spawn_sky_backdrop_scenery() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20260418
 	var center_px := tile_to_world(CORE_TILE)
-	var min_x := center_px.x - 1150.0
-	var max_x := center_px.x + 1150.0
+	var min_x := center_px.x - 1650.0
+	var max_x := center_px.x + 1650.0
 
 	# Layered drifting cumulus cloud sea across the entire viewport & archipelago
-	for i in range(68):
+	for i in range(35):
 		var cl := Sprite2D.new()
 		cl.texture = PixelArt.get_tex("sky_cloud")
 		var cx := rng.randf_range(min_x, max_x)
-		var cy := center_px.y + rng.randf_range(-780.0, 780.0)
-		var sc := rng.randf_range(0.85, 2.05)
+		var cy := center_px.y + rng.randf_range(-1480.0, 1480.0)
+		var sc := rng.randf_range(1.15, 3.45)
 		cl.position = Vector2(cx, cy)
 		cl.scale = Vector2(sc, sc * rng.randf_range(0.88, 1.08))
 		cl.flip_h = rng.randf() < 0.5
-		cl.modulate = Color(1.0, 1.0, 1.0, rng.randf_range(0.65, 0.96))
+		cl.modulate = Color(1.0, 1.0, 1.0, rng.randf_range(0.12, 0.27))
 		cl.z_index = -2 if sc > 1.4 else -1
 		backdrop_container.add_child(cl)
 		_animated_decor.append({
@@ -1330,7 +1257,7 @@ func _spawn_sky_backdrop_scenery() -> void:
 	for isp in island_spots:
 		var isl := Sprite2D.new()
 		isl.texture = PixelArt.get_tex("sky_island")
-		var pos := tile_to_world(CORE_TILE + isp[0])
+		var pos := tile_to_world(CORE_TILE + isp[0] * 2)
 		var sc: float = float(isp[1])
 		isl.position = pos
 		isl.scale = Vector2(sc, sc)
@@ -1387,19 +1314,9 @@ func _spawn_sky_crystal_monument() -> void:
 	core_node.position = tile_to_world(CORE_TILE)
 	props_container.add_child(core_node)
 
-	var spr := Sprite2D.new()
-	spr.texture = PixelArt.get_tex("sky_crystal")
-	spr.position = Vector2(0, -14)
-	spr.scale = Vector2(1.18, 1.18)
-	core_node.add_child(spr)
-	_animated_decor.append({
-		"node": spr,
-		"mode": "bob",
-		"base_pos": spr.position,
-		"amp": 2.2,
-		"freq": 1.9,
-		"phase": 0.0,
-	})
+	garden = SkyGarden.new()
+	core_node.add_child(garden)
+	garden.setup(current_scene == Registry.SCENE_SKY_RING)
 
 	core_light = PointLight2D.new()
 	core_light.texture = PixelArt.get_light_texture()
@@ -1415,107 +1332,6 @@ func _spawn_sky_crystal_monument() -> void:
 		"freq": 3.2,
 	})
 
-	var sb := StaticBody2D.new()
-	sb.collision_layer = 16
-	var col := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(36, 26)
-	col.shape = rect
-	sb.add_child(col)
-	core_node.add_child(sb)
-
-func _decorate_sky_city() -> void:
-	# Grand Wind-Crystal Archway framing the northern gateway of Central Plaza (walk underneath!)
-	var arch := Sprite2D.new()
-	arch.texture = PixelArt.get_tex("sky_archway")
-	arch.position = tile_to_world(CORE_TILE + Vector2i(0, -5)) + Vector2(0, -32)
-	arch.z_index = 5 # World z = 6 (overhead arch above player!)
-	props_container.add_child(arch)
-
-	# Royal blue-gold sky banners flanking the grand archway & northern parapets (no overlap with south railings!)
-	for bpos in [
-		Vector2i(-2, -5), Vector2i(2, -5),
-		Vector2i(13, -5), Vector2i(-13, -5),
-		Vector2i(-2, -16), Vector2i(2, -16),
-	]:
-		var ban := Sprite2D.new()
-		ban.texture = PixelArt.get_tex("sky_banner")
-		ban.position = tile_to_world(CORE_TILE + bpos) + Vector2(0, 4)
-		ban.z_index = 1
-		props_container.add_child(ban)
-
-	# Symmetrical ivory stone railings along the south scenic overlook edges (clear of waterfalls!)
-	for rpos in [Vector2i(-5, 4), Vector2i(5, 4), Vector2i(12, 4), Vector2i(-12, 4)]:
-		var rail := Sprite2D.new()
-		rail.texture = PixelArt.get_tex("sky_railing")
-		rail.position = tile_to_world(CORE_TILE + rpos) + Vector2(0, 12)
-		rail.z_index = 0
-		props_container.add_child(rail)
-
-	# Cascading Sky Waterfalls spilling off the south cliff edges into the cloud sea (clear of railings!)
-	var wf_spots: Array = [
-		[Vector2i(2, 4), Vector2(12, 42)],
-		[Vector2i(16, 4), Vector2(0, 42)],
-		[Vector2i(-16, 4), Vector2(0, 42)],
-		[Vector2i(2, 13), Vector2(0, 42)],
-	]
-	for wf in wf_spots:
-		var w := Sprite2D.new()
-		w.texture = PixelArt.get_tex("sky_waterfall")
-		w.position = tile_to_world(CORE_TILE + wf[0]) + wf[1]
-		w.z_index = -3 # Relative to Props(1) -> world z = -2 (tucked cleanly under cliff rim, over clouds!)
-		props_container.add_child(w)
-
-	# Central Plaza carved wind pillars & glowing wind-crystal lanterns
-	_place_prop(CORE_TILE + Vector2i(-3, -3), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(3, -3), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(-5, -2), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(5, -2), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(-3, 3), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(3, 3), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(-2, -3), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(2, -3), "sky_lantern")
-
-	_place_prop(CORE_TILE + SKY_TRAVEL_NPC_OFFSET, "travel_npc")
-	_place_prop(CORE_TILE + RETURN_PORTAL_OFFSET, "portal_to_hub")
-	_place_prop(CORE_TILE + SHOP_OFFSET, "shop_npc")
-	_place_prop(CORE_TILE + Vector2i(4, -1), "chest")
-
-	# East Floating Island landmarks (pillars, wind crystal, lanterns, chest)
-	_place_prop(CORE_TILE + Vector2i(11, -3), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(16, -3), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(14, -2), "sky_crystal")
-	_place_prop(CORE_TILE + Vector2i(11, 2), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(16, 2), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(15, 0), "chest")
-	_place_prop(CORE_TILE + Vector2i(16, -1), "sky_pillar_broken")
-
-	# West Floating Ruin Island landmarks (broken mossy pillars, crystals, lanterns, chest)
-	_place_prop(CORE_TILE + Vector2i(-12, -3), "sky_pillar_broken")
-	_place_prop(CORE_TILE + Vector2i(-16, -2), "sky_pillar_broken")
-	_place_prop(CORE_TILE + Vector2i(-14, -2), "sky_crystal")
-	_place_prop(CORE_TILE + Vector2i(-11, 2), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(-16, 2), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(-15, 0), "chest")
-
-	# North Wind Shrine Island landmarks (shrine crystal, 4 pillars, relic chest!)
-	_place_prop(CORE_TILE + Vector2i(0, -12), "sky_crystal")
-	_place_prop(CORE_TILE + Vector2i(-3, -14), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(3, -14), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(-3, -10), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(3, -10), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(0, -14), "chest")
-
-	# South Cloud-View Garden Terrace landmarks
-	_place_prop(CORE_TILE + Vector2i(-3, 9), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(3, 9), "sky_lantern")
-	_place_prop(CORE_TILE + Vector2i(-4, 11), "sky_pillar_broken")
-	_place_prop(CORE_TILE + Vector2i(4, 11), "sky_pillar")
-	_place_prop(CORE_TILE + Vector2i(0, 11), "chest")
-
-# ==============================================================================
-# SHARED TILE / PROP / CORE / LOOT API
-# ==============================================================================
 func _spawn_floor_decor(tex_key: String, world_pos: Vector2) -> void:
 	var s := Sprite2D.new()
 	s.texture = PixelArt.get_tex(tex_key)
@@ -1627,8 +1443,8 @@ func is_cell_walkable_for_bot(cell: Vector2i) -> bool:
 	if (cell == CORE_TILE and is_instance_valid(core_node)) or has_wall(cell) or has_barrier(cell) or water_cells.has(cell):
 		return false
 	# The floating bridge has no floor tile so the clouds are visible beneath it.
-	if current_scene == SCENE_SKY_CITY:
-		if not sky_walkable_cells.has(cell):
+	if not sky_regions.is_empty():
+		if not sky_walkable_cells.has(cell) or (garden and garden.blocks_walk(Vector2(cell - CORE_TILE) * TILE_SIZE, 10.0)):
 			return false
 	elif get_floor_type(cell) == -1:
 		return false
@@ -1667,7 +1483,25 @@ func get_safe_zone_radius(scene_id: String = current_scene) -> float:
 		return 0.0
 	return float(((zones as Dictionary)[scene_id] as Dictionary).get("radius_tiles", 0.0))
 
+func allows_sky_hit(attacker: Node, target: Node2D) -> bool:
+	if sky_regions.is_empty():
+		return true
+	if not attacker is Node2D or not allows_sky_combat(attacker.global_position, target.global_position):
+		return false
+	if attacker.has_method("get_summon_owner"):
+		var caster: Node2D = attacker.get_summon_owner()
+		return is_instance_valid(caster) and allows_sky_combat(caster.global_position, target.global_position)
+	return true
+
+func allows_sky_combat(source: Vector2, target: Vector2) -> bool:
+	if sky_regions.is_empty():
+		return true
+	var zone: int = sky_regions.get(world_to_tile(source), -1)
+	return zone >= SkyLayout.FIRST_ARENA and sky_regions.get(world_to_tile(target), -1) == zone
+
 func is_safe_cell(cell: Vector2i) -> bool:
+	if not sky_regions.is_empty():
+		return int(sky_regions.get(cell, SkyLayout.FIRST_ARENA)) < SkyLayout.FIRST_ARENA
 	return _safe_zone_radius > 0.0 and float(cell.distance_squared_to(CORE_TILE)) < _safe_zone_radius * _safe_zone_radius
 
 func get_bot_spawn_cells(count: int, safe_only: bool = false) -> Array[Vector2i]:
@@ -1680,7 +1514,14 @@ func get_bot_spawn_cells(count: int, safe_only: bool = false) -> Array[Vector2i]
 		return result
 	var anchor := anchors[0]
 	var nearby: Array[Vector2i] = []
-	for cell in _nearby_nav_cells(spawn, 4 if safe_only else 8):
+	var sky_plaza := not sky_regions.is_empty()
+	for cell in _nearby_nav_cells(CORE_TILE if sky_plaza else spawn, 8 if sky_plaza or not safe_only else 4):
+		if sky_plaza:
+			var local := (cell - CORE_TILE).abs()
+			if not is_safe_cell(cell) or local.x + local.y > SkyLayout.PLAZA_RADIUS:
+				continue
+			if mini(local.x, local.y) != 1 or maxi(local.x, local.y) not in [5, 6]:
+				continue
 		if cell.distance_squared_to(spawn) <= 1 or not _can_place_bot_at(cell):
 			continue
 		if _nav_grid.get_id_path(anchor, cell).is_empty():
@@ -1761,9 +1602,15 @@ func find_interact_target(from: Vector2) -> Dictionary:
 					"distance": distance, "verb": _interact_verb(kind, data)})
 	if is_instance_valid(core_node):
 		var core_pos := tile_to_world(CORE_TILE)
+		if garden:
+			for offset: Vector2 in SkyGarden.BENCHES:
+				var seat := core_pos + offset
+				if seat.distance_to(from) <= float(radius[InteractGroup.OBJECT]):
+					candidates.append({"cell": world_to_tile(seat), "kind": "garden_bench", "position": seat,
+						"group": InteractGroup.OBJECT, "distance": seat.distance_to(from), "verb": "坐下休息"})
 		if core_pos.distance_to(from) <= float(cfg.get("core_radius", 92.0)):
 			candidates.append({"cell": CORE_TILE, "kind": CORE_ALTAR_KIND, "position": core_pos,
-				"group": InteractGroup.OBJECT, "distance": core_pos.distance_to(from), "verb": "嵌入碎片"})
+				"group": InteractGroup.OBJECT, "distance": core_pos.distance_to(from), "verb": "查看討伐" if current_scene == SCENE_SKY_CITY else "嵌入碎片"})
 	var closest := INF
 	for c: Dictionary in candidates:
 		closest = minf(closest, float(c.distance))
@@ -1782,6 +1629,8 @@ func interact_nearest(player: Node2D) -> bool:
 	if target.is_empty():
 		status_message.emit("附近沒有可互動對象")
 		return false
+	if target.kind == "garden_bench":
+		return player.sit_on_garden_bench(target.position)
 	if target.kind == CORE_ALTAR_KIND:
 		return interact_core(player)
 	return try_interact_prop(target.cell, player)
@@ -1816,6 +1665,8 @@ func _register_interact_tag(label: Label, tag_name: String, verb: String) -> voi
 func _update_interact_focus() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	var target := find_interact_target(player.global_position) if is_instance_valid(player) else {}
+	if garden and is_instance_valid(player) and player.is_garden_seated():
+		target = {}
 	var key := "" if target.is_empty() else "%s|%s|%s" % [target.kind, str(target.cell), target.verb]
 	if key == _interact_focus_key:
 		return
@@ -1869,6 +1720,8 @@ func _show_interact_bubble(text: String) -> void:
 		return
 	_interact_bubble.text = text
 	_interact_bubble.position = (_interact_focus.position as Vector2) + Vector2(-INTERACT_BUBBLE_WIDTH * 0.5 * PORTAL_TAG_SCALE, -52.0)
+	if garden and _interact_focus.kind == CORE_ALTAR_KIND:
+		_interact_bubble.position.y -= 72
 
 func _is_story_npc(kind: String) -> bool:
 	return kind == "star_guide_npc" or kind.begins_with("instructor_")
@@ -1908,6 +1761,9 @@ func try_interact_prop(cell: Vector2i, player: Node) -> bool:
 		return true
 
 	if kind == "travel_npc":
+		if current_scene == Registry.SCENE_SKY_RING:
+			status_message.emit("離城請經中央風晶返回天空之城 1。")
+			return true
 		travel_npc_interacted.emit()
 		return true
 
@@ -2008,9 +1864,11 @@ func try_interact_prop(cell: Vector2i, player: Node) -> bool:
 
 func _landmark_chest_key(cell: Vector2i) -> String:
 	var offset := cell - CORE_TILE
-	if (current_scene == SCENE_DUNGEON and offset == Vector2i(8, 1)) or (current_scene == SCENE_SKY_CITY and offset in SKY_CHEST_OFFSETS):
-		return "%s:%d,%d" % [current_scene, cell.x, cell.y]
-	return ""
+	if _sky_chest_keys.has(cell):
+		cell = _sky_chest_keys[cell]
+	elif current_scene != SCENE_DUNGEON or offset != Vector2i(8, 1):
+		return ""
+	return "%s:%d,%d" % [current_scene, cell.x, cell.y]
 
 func _spawn_chest_rewards(pos: Vector2, key: String, reward: Dictionary) -> void:
 	for id: String in reward:
@@ -2046,8 +1904,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		var light := PointLight2D.new()
 		light.texture = PixelArt.get_light_texture()
 		light.color = Color("#ffae42")
-		light.energy = 0.22 if current_scene == SCENE_SKY_CITY else 0.50
-		light.texture_scale = 1.9 if current_scene == SCENE_SKY_CITY else 2.4
+		light.energy = 0.22 if not sky_regions.is_empty() else 0.50
+		light.texture_scale = 1.9 if not sky_regions.is_empty() else 2.4
 		light.shadow_enabled = (current_scene == SCENE_DUNGEON)
 		light.shadow_filter = PointLight2D.SHADOW_FILTER_PCF5
 		light.shadow_filter_smooth = 2.0
@@ -2056,7 +1914,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			"light": light,
 			"phase": randf() * TAU,
 			"base_energy": light.energy,
-			"amp": 0.05 if current_scene == SCENE_SKY_CITY else 0.08,
+			"amp": 0.05 if not sky_regions.is_empty() else 0.08,
 			"freq": 7.5,
 		})
 	elif _portal_destination(kind) != "" or kind == "portal_to_hub":
@@ -2137,7 +1995,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			var going_back: bool = destination == Registry.wild(current_scene).get("previous", "")
 			tag_name = {
 				SCENE_SKY_CITY: "天空之城",
-				SCENE_DUNGEON: "返回地下城" if current_scene == SCENE_SKY_CITY else "前往地下城",
+				SCENE_DUNGEON: "返回地下城" if not sky_regions.is_empty() else "前往地下城",
 				SCENE_TUTORIAL: "前往星環原野" if current_scene == SCENE_HUB else "返回星環原野",
 				SCENE_HUB: "前往星環城",
 			}.get(destination, ("返回%s" if going_back else "前往%s") % get_scene_display_name(destination))
@@ -2263,7 +2121,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			var shop_light := PointLight2D.new()
 			shop_light.texture = PixelArt.get_light_texture()
 			shop_light.color = Color("#fde047")
-			shop_light.energy = 0.36 if current_scene == SCENE_SKY_CITY else 0.52
+			shop_light.energy = 0.36 if not sky_regions.is_empty() else 0.52
 			if current_scene == SCENE_HUB:
 				shop_light.energy = 0.07
 			shop_light.texture_scale = 1.9
@@ -2321,6 +2179,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			spr.position = Vector2(0, -12)
 		elif kind == "sky_lantern":
 			spr.position = Vector2(0, -8)
+			if garden and absi(cell.x - CORE_TILE.x) == 10:
+				spr.position.x = signi(cell.x - CORE_TILE.x) * 29
 		elif _is_themed_lantern(kind):
 			spr.position = Vector2(0, -14)
 		elif _is_themed_landmark(kind):
@@ -2346,7 +2206,10 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		elif kind == "sky_lantern":
 			var sl := PointLight2D.new()
 			sl.texture = PixelArt.get_light_texture()
-			sl.color = Color("#7ef9ff")
+			sl.color = Color("#ffbc55") if current_scene == Registry.SCENE_SKY_RING else Color("#7ef9ff")
+			if garden:
+				sl.position = spr.position
+				spr.modulate = Color("#ffe4ad") if current_scene == Registry.SCENE_SKY_RING else Color("#b3efff")
 			sl.energy = 0.22
 			sl.texture_scale = 1.7
 			node.add_child(sl)
@@ -2355,7 +2218,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 				"phase": randf() * TAU,
 				"base_energy": 0.22,
 				"amp": 0.04,
-				"freq": 4.5,
+				"freq": 1.6 if current_scene == Registry.SCENE_SKY_RING else 4.5,
 			})
 		elif _is_themed_lantern(kind):
 			var accent: Color = village_theme.get("accent", Registry.ORIGIN_THEME.accent)
@@ -2472,8 +2335,11 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 func interact_core(player: Node) -> bool:
 	if not is_instance_valid(core_node):
 		return false
+	if current_scene == SCENE_SKY_CITY:
+		sky_progress_requested.emit()
+		return true
 	if core_is_active:
-		if current_scene == SCENE_SKY_CITY:
+		if not sky_regions.is_empty():
 			status_message.emit("天空風晶紀念碑與遠古核心共鳴中！風之庇護正守護著空島。")
 		else:
 			status_message.emit("遠古核心已完全覺醒！地心之力正在守護基地。")
@@ -2484,8 +2350,8 @@ func interact_core(player: Node) -> bool:
 		if core_shards_inserted >= CORE_SHARDS_REQUIRED:
 			core_is_active = true
 			if is_instance_valid(core_light):
-				core_light.energy = 0.55 if current_scene == SCENE_SKY_CITY else 1.05
-				core_light.texture_scale = 4.0 if current_scene == SCENE_SKY_CITY else 5.5
+				core_light.energy = 0.55 if not sky_regions.is_empty() else 1.05
+				core_light.texture_scale = 4.0 if not sky_regions.is_empty() else 5.5
 			status_message.emit("遠古核心已覺醒！你成功點亮了地心與天空之光！")
 			core_activated.emit()
 		else:
@@ -2543,9 +2409,9 @@ func _spawn_hit_particles(pos: Vector2, col: Color) -> void:
 
 func get_open_spawn_cells(min_dist: float, max_dist: float) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	if current_scene == SCENE_SKY_CITY:
+	if not sky_regions.is_empty():
 		for cell: Vector2i in sky_walkable_cells.keys():
-			if has_wall(cell) or has_barrier(cell) or placed_props.has(cell) or sky_bridge_cells.has(cell):
+			if is_safe_cell(cell) or not is_cell_walkable_for_bot(cell):
 				continue
 			var d := Vector2(cell - CORE_TILE).length()
 			if d >= min_dist and d <= max_dist:

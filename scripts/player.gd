@@ -114,6 +114,7 @@ var world_ref: Node2D
 ## Parent of the body art, the held weapon and the off-hand (MOTION-1): skill motion lifts, squashes
 ## and tilts it around the feet. Shadow, light, collision and the shadow partner stay outside.
 var _body_root: Node2D
+var _garden_seated_sprite: Sprite2D
 var _sprite: AnimatedSprite2D
 var _shadow: Sprite2D
 var _tool_pivot: Node2D
@@ -644,6 +645,7 @@ func export_account_character(base_ch: Dictionary) -> Dictionary:
 	return out
 
 func set_character(new_job_id: String, new_gender: String = "") -> void:
+	leave_garden_bench()
 	var jobs := PixelArt.get_character_jobs()
 	job_id = new_job_id if new_job_id in jobs else "novice"
 	if new_gender != "":
@@ -690,6 +692,7 @@ func reset_cell_tracking() -> void:
 	_last_cell = Vector2i(-999, -999)
 
 func trigger_jump() -> void:
+	leave_garden_bench()
 	if _is_dead or _jump_timer > 0.0:
 		return
 	if skill_executor != null and skill_executor.strike_locks_actions():
@@ -771,8 +774,49 @@ func _get_move_tuning(key: String, default_val: float) -> float:
 			return f
 	return default_val
 
+func is_garden_seated() -> bool:
+	return _garden_seated_sprite != null
+
+func sit_on_garden_bench(seat_center: Vector2) -> bool:
+	if _is_dead or ui_modal_open or transition_locked or _jump_timer > 0.0 or _swing_timer > 0.0:
+		return false
+	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
+		return false
+	var job := JobSystemScript.normalize_job_id(job_id)
+	var pose := load("res://assets/sky_city/royal/seated/%s_%s_sit.png" % [job, gender]) as Texture2D
+	if pose == null:
+		return false
+	clear_mouse_move_target()
+	auto_battle.notify_manual_input()
+	velocity = Vector2.ZERO
+	_move_vel = Vector2.ZERO
+	_knock_vel = Vector2.ZERO
+	_facing = "s"
+	if not is_garden_seated():
+		_garden_seated_sprite = Sprite2D.new()
+		_garden_seated_sprite.name = "GardenSeated"
+		_garden_seated_sprite.z_index = 6
+		add_child(_garden_seated_sprite)
+	_garden_seated_sprite.texture = pose
+	_garden_seated_sprite.global_position = seat_center + Vector2(0, -12)
+	_garden_seated_sprite.reset_physics_interpolation()
+	_body_root.hide()
+	_shadow.hide()
+	_shadow_clone.hide()
+	return true
+
+func leave_garden_bench() -> void:
+	if not is_garden_seated():
+		return
+	remove_child(_garden_seated_sprite)
+	_garden_seated_sprite.queue_free()
+	_garden_seated_sprite = null
+	_body_root.show()
+	_shadow.show()
+
 ## Teleport without the physics-interpolation smear and with the camera snapped to the new spot.
 func teleport_to(world_pos: Vector2) -> void:
+	leave_garden_bench()
 	global_position = world_pos
 	velocity = Vector2.ZERO
 	_move_vel = Vector2.ZERO
@@ -790,6 +834,7 @@ func clear_mouse_move_target() -> void:
 func command_move_to(world_pos: Vector2) -> void:
 	if _is_dead or ui_modal_open or transition_locked:
 		return
+	leave_garden_bench()
 	_move_target = world_pos
 	_has_move_target = true
 	_locked_target = null
@@ -799,6 +844,7 @@ func command_attack_target(enemy: Node2D) -> void:
 		return
 	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not enemy.is_inside_tree():
 		return
+	leave_garden_bench()
 	_locked_target = weakref(enemy)
 	_has_move_target = false
 
@@ -829,6 +875,7 @@ func find_clickable_enemy_at(world_pos: Vector2, pick_radius: float = 28.0) -> N
 func try_use_skill_slot(slot_id: String) -> bool:
 	if _is_dead or ui_modal_open or transition_locked or InputCfg.is_text_input_focused(get_viewport()):
 		return false
+	leave_garden_bench()
 	var normalized := slot_id.to_lower()
 	if normalized == "q" and not uses_engine_q():
 		# Legacy Q (novice 鼓舞衝刺, or Q taken out of runtime.engine_slots).
@@ -1019,6 +1066,7 @@ func apply_enemy_slow(ratio: float, sec: float) -> void:
 
 ## Scene change (called by main before the new map loads): stop multi-frame skills, dismiss summons.
 func on_scene_changing() -> void:
+	leave_garden_bench()
 	auto_battle.on_scene_changing()
 	enemy_slow_timer = 0.0
 	if skill_executor != null:
@@ -1319,6 +1367,8 @@ func get_shadow_buff_left() -> float:
 	return skill_executor.shadow_left if skill_executor != null else 0.0
 
 func _update_shadow_clone(delta: float) -> void:
+	if is_garden_seated():
+		return
 	if job_id == "ninja":
 		_shadow_clone.visible = false
 		return
@@ -2122,6 +2172,7 @@ func _physics_process(delta: float) -> void:
 	var move_dir := Vector2.ZERO
 	var arrive_dist := INF
 	if key_dir.length() > 0.01:
+		leave_garden_bench()
 		auto_battle.notify_manual_input()
 		clear_mouse_move_target()
 		move_dir = key_dir
@@ -2332,6 +2383,7 @@ func _respawn_at_core() -> void:
 	status_message.emit("你在冒險途中倒下了，已回到此區域的入口！")
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
+	leave_garden_bench()
 	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
 		return
 	_end_skill_swing()
@@ -2525,6 +2577,7 @@ func _facing_vector() -> Vector2:
 func try_use_active_skill() -> bool:
 	if _is_dead or ui_modal_open or transition_locked:
 		return false
+	leave_garden_bench()
 	var skill := ItemDB.get_active_skill(job_id)
 	var skill_name: String = str(skill.get("name", "主動技"))
 	if skill_cd > 0.0:
@@ -2770,6 +2823,7 @@ func can_invite_bot_level(bot_level: int) -> bool:
 	return level >= JOB_ADVANCE_LEVEL or bot_level <= maxi(level + 3, 5)
 
 func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> void:
+	leave_garden_bench()
 	if is_instance_valid(source_enemy):
 		last_attacker_enemy = weakref(source_enemy)
 	hp = maxi(0, hp - dmg)
@@ -2799,6 +2853,8 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 		_play_anim("die_" + _facing, 1.0, true)
 
 func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> void:
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(source_enemy, self):
+		return
 	if _is_dead or _invuln_timer > 0.0:
 		return
 	if has_skill_invincibility():
@@ -2808,6 +2864,8 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null) -> 
 	_apply_hp_loss(mitigated, knockback, source_enemy)
 
 func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: Vector2, source_enemy: Node = null, rng_rolls: Dictionary = {}) -> Dictionary:
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(source_enemy, self):
+		return {"hit": false, "ignored": true}
 	if _is_dead or _invuln_timer > 0.0:
 		return {"hit": false, "ignored": true}
 	var defender_stats := get_combat_stats()
@@ -2851,6 +2909,8 @@ func resolve_attack_against(enemy: Node, skill_mult: float = 1.0, extra_spec: Di
 
 func apply_attack_result(enemy: Node, res: Dictionary, knockback: Vector2) -> void:
 	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+		return
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_hit") and not world_ref.allows_sky_hit(self, enemy):
 		return
 	if not bool(res.get("hit", false)):
 		HitFeedback.show_text(enemy, world_ref, "MISS", Color("#94a3b8"))

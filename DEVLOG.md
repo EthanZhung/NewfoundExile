@@ -1,5 +1,10 @@
 # NewfoundExile 開發日誌（DEVLOG，原 CoreKeeperGodot）
 
+## 2026-12-22｜SKY-GARDEN-SPEC｜天空之城皇家花園（文件）
+
+- 核准晨曦、暮光兩張構圖。新增雙城安全區專章與參考圖，登錄 DEC-367、A-047、LOG-074。追蹤噴泉與花壇碰撞、座椅互動、橋口淨空及 8 種環境動畫。
+- 文件驗證涵蓋圖檔與來源比對、相對連結及差異檢查。未變更遊戲程式、場景、執行素材或存檔。遊戲整合、碰撞與效能尚待實機驗收。
+
 本檔案追蹤每個小階段的實作內容、異動檔案、驗證結果與後續待辦，確保專案能以小步快跑、每步可驗證的方式穩定推進。
 
 ---
@@ -637,3 +642,33 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - **實作重點**：掉率與費用全讀設定檔；交易先檢查後一次提交，重送與連點只算一次；倍率分段閉式計算（極大等級安全）；面板顯示目前／下一級屬性、需求與持有量、不足原因。
 - **驗證**：`verify_enhancement.gd` 62/62；詳見 PROGRESS_LOG LOG-071，規則見 DEC-364。
 - **2026-12-22 收尾**：合入最新 master；三條強化規則經負責人核准；新增 `tools/verify_forge_mid_cast.gd`（施放中按 `O` 強化，353/353）與試玩 `tools/play_forge.cmd`；截圖改存 repo 外。
+
+## 2026-12-22｜SKY-DUAL-03｜天空之城雙城地圖（待確認）
+
+- 沿用第一城存檔識別，建置四座練功浮島與第二城四座大型 Boss 扇區。廣場各 208 格可走，四區各 416／624 格。兩城合計 8 座斜橋，兩端各保留 8 × 6 格淨空。同步調整小地圖、碰撞、安全判定、投射物及機器人路徑。
+- 日間及夕照背景搭配懸空花園、地標、瀑布與地紋。實機截圖在 `D:/dev/NewfoundExile/evidence/sky_dual_03/20261222_155231/`。透過 `$env:SKY_DUAL_CAPTURE="1"` 及 `./tools/run_all_checks.ps1 -Only verify_sky_dual` 重現。
+- Godot 4.7.2 隔離存檔測試 12 組通過 11 組。雙城含截圖 8490/8490、無畫面 8486/8486。另通過 bots、base_regression、safe_zones、camera_portal_scale、asset_integration、ux_and_six_jobs、save_v3、wild_monsters、enhancement、skill_motion。
+- verify_combat_math 86/87，唯一失敗為一萬次 resolve_hit 的中位時間 176.086 ms，單跑 106.018 ms，再測 164.797 ms，門檻 50 ms。未修改公式或門檻，未跑全套。
+- 待負責人目視及試玩確認。僅由驗證場景切入第二城，風晶、復活標記目前只保留位置。未啟用雙城怪物、Boss、解鎖、跨城傳送及重登規則。
+
+## 2026-12-22｜SKY-DUAL-04｜第一城練功與帳號解鎖
+
+- 接續已核准的 PR #55 地圖。第一城四島各 6 隻一般怪、1 隻精英。以出生區限制追擊與補怪。一般怪脫戰回原位補滿，精英每秒回復 5%。實際平衡待試玩。
+- 帳號層依四區記錄討伐並立即保存。沿用角色召喚物歸屬，不接受 AI 冒險者代打。中央風晶列出缺區、永久解鎖狀態及 Lv.60 需求。保留登入前舊模式的練功功能，只有帳號角色可記錄進度。
+- Godot 4.7.2 透過 `./tools/run_all_checks.ps1 -Only` 分批通過 10 組。verify_sky_training 含截圖 160/160、無畫面 157/157，verify_sky_dual 8490/8490、無畫面 8486/8486，verify_save_v3 67/67。另通過 verify_safe_zones、verify_bots、verify_base_regression、verify_camera_portal_scale、verify_wild_monsters、verify_ux_and_six_jobs、verify_asset_integration。
+- 初測修正型別、舊純城鎮斷言、測試載入時機及退橋後物理更新順序。實測隔離帳號換角、重建主場景從磁碟重讀、重複討伐、舊資料與獨立帳號，未手動重啟客戶端或跑全套。上階段戰鬥公式效能未重測。
+- 設 `$env:SKY_DUAL_CAPTURE="1"` 再執行 `./tools/run_all_checks.ps1 -Only verify_sky_training`。截圖在 `D:/dev/NewfoundExile/evidence/sky_training_04/20261222_160545/`。未啟用跨城傳送、復活與重登新規則或第二城 Boss。
+
+## 2026-12-23｜SKY-GARDEN-01｜天空之城皇家花園整合（待確認）
+
+- 兩城廣場接上 A-047 素材：雙層噴泉與懸浮風晶、四座弧形花壇、花藤涼亭、兩張長椅、左右天馬、補給與旅行 NPC 道具，加上 8 種環境動態。第一城藍白，第二城粉紫與暖金燈光。造景由 `scripts/sky_garden.gd` 產生。
+- 水池半徑 64 px 與花壇石槽不可穿越，花草可穿越，機器人路徑同步避開。長椅按互動鍵坐下，移動、攻擊、技能、跳躍、受傷、傳送或換場景時起身，沒有額外恢復或屬性。坐姿為 14 張單張靜態圖，沒有起身過渡動作。
+- 天馬、花盆、拱門與長椅原本壓到橋口 8 × 6 格淨空，已移開。拱門柱、長椅與天馬沒有碰撞，規格只要求水池與石槽阻擋。
+- 新增 `verify_sky_garden`（無畫面 269 項、含截圖 273 項）與試玩腳本 `play_sky_garden.gd`。新增 `docs/.gdignore`，避免 Godot 匯入文件圖片。
+- 測試（Windows、Godot 4.7.2、存檔隔離）：全套 53 支，47 支通過、6 支失敗。
+  - `verify_core_config`、`verify_combat_math`、`verify_login_flow` 各 1 項計時超過門檻，`verify_art_paths` 1 項是 `make_motion_sheet.py` 寫死字型路徑。這 4 支在沒有花園改動的程式上也失敗在相同項目，本輪未修。
+  - `verify_warrior_flame_sweep` 在全套中失敗 1 項，單獨重跑 60/60 通過，不穩定的原因未查。
+  - `verify_skill_motion` 失敗 1 項：移除舊燈後，測試改挑到另一個走道邊緣，關閉碰撞時剛好壓線，浮點誤差約 0.0005 px。遊戲有碰撞時，抽查的 24 個邊緣都提早約 2 px 停下。測試改為容許 0.01 px，未改遊戲程式。
+  - 修正後重跑 `verify_skill_motion` 133/133、`verify_sky_garden` 269/269、`verify_sky_dual` 8846/8846、`verify_sky_training` 157/157，全數通過；全套未再重跑。
+- 截圖在 `D:/dev/NewfoundExile/evidence/sky_garden/20261223_095516/`，地標、配置與花色和核准圖相符。開關特效的畫面時間都約 16.7 ms，但受 60 FPS 上限限制，只能確認沒有低於 60 FPS。
+- 未驗證：人工試玩、坐姿與特效的美術確認、較低階裝置的流暢度。第二城風晶仍顯示原有的「嵌入碎片」，沒有更動。存檔格式未改。

@@ -238,9 +238,9 @@ func _run() -> void:
 	_verify_merchant(world, world.CORE_TILE + world.SHOP_OFFSET, "dungeon shop_npc")
 
 	world.load_scene(Registry.SCENE_SKY_CITY)
-	_verify_portal(world, world.CORE_TILE + world.RETURN_PORTAL_OFFSET, EXPECTED_CRYSTAL_SCALE, "sky_city return portal", true, false)
+	_verify_portal(world, world.CORE_TILE + world.SKY_RETURN_OFFSET, EXPECTED_CRYSTAL_SCALE, "sky_city return portal", true, false)
 	_verify_npc(world, world.CORE_TILE + world.SKY_TRAVEL_NPC_OFFSET, Vector2(24, 17), 70.0, 77.0, "sky_city travel_npc")
-	_verify_merchant(world, world.CORE_TILE + world.SHOP_OFFSET, "sky_city shop_npc")
+	_verify_merchant(world, world.CORE_TILE + world.SKY_SHOP_OFFSET, "sky_city shop_npc")
 
 	# 7. Non-regression: player sprite_scale, bot companions, enemy sprite_scale, skill radius untouched
 	var player_spr: AnimatedSprite2D = player.get_node_or_null("BodyRoot/Sprite") as AnimatedSprite2D

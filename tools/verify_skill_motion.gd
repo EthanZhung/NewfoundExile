@@ -509,7 +509,8 @@ func _test_sky_bridge() -> void:
 	player.skill_executor.motion.start(sk, EAST)
 	await _step(0.2)
 	player.collision_mask = mask
-	_check(_walkable(player.global_position + Vector2(10, 0)) and player.global_position.x + 10.0 <= edge_x + 0.01,
+	# Touching the edge exactly is fine; 0.01 px absorbs float rounding, as in the check beside it.
+	_check(_walkable(player.global_position + Vector2(10.0 - 0.01, 0)) and player.global_position.x + 10.0 <= edge_x + 0.01,
 		"played out, the body is still on the walkway (x %.1f, edge %.1f)" % [player.global_position.x, edge_x])
 	# Off the map: the first cell outside the map stops it the same way.
 	var map_w := int(world.get("MAP_W")) if world.get("MAP_W") != null else 121

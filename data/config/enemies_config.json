@@ -69,6 +69,15 @@
       "projectile": {"speed": 165.0, "radius": 4.5, "color": "#a5b4fc"}}
   },
   "encounters": {
+    "sky_city": {
+      "level_min": 1,
+      "level_max": 60,
+      "monsters": ["angry_sprite", "moving_statue", "blade_statue", "wild_spellbook"],
+      "normal_offsets": [[-6, 5], [5, -6], [5, 1], [1, 5], [-5, 2], [2, -5]],
+      "spawn_min_tiles_from_player": 4,
+      "elite_regen_per_second": 0.05,
+      "home_timeout_sec": 8.0
+    },
     "dungeon": {
       "min_player_level": 10,
       "wild_share": 0.6,

@@ -52,6 +52,9 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	var next := global_position + direction * speed * delta
+	if is_instance_valid(world_ref) and world_ref.has_method("allows_sky_combat") and not world_ref.allows_sky_combat(global_position, next):
+		queue_free()
+		return
 	var query := PhysicsRayQueryParameters2D.create(global_position, next, WALL_MASK)
 	if not get_world_2d().direct_space_state.intersect_ray(query).is_empty():
 		queue_free()

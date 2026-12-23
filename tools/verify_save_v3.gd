@@ -56,6 +56,7 @@ func _run() -> void:
 	_test_legacy_migrations()
 	_test_atomic_write_and_bak_recovery()
 	_test_idempotent_stash_transactions()
+	_test_sky_elite_account()
 	_test_perf_roundtrip()
 
 	_cleanup()
@@ -333,6 +334,50 @@ func _make_equipment_snapshot(slot_name: String, idx: int) -> Dictionary:
 		"enhance_level": idx % 16,
 		"affixes": affixes,
 	}
+
+func _test_sky_elite_account() -> void:
+	var path := _track(_prefix + "_sky.json")
+	var other_path := _track(_prefix + "_other.json")
+	var old := AccountSaveScript.create_empty_account()
+	old.erase("sky_elite_regions")
+	old["characters"][0] = AccountSaveScript.create_character(0, "Eve", "female")
+	old["characters"][1] = AccountSaveScript.create_character(1, "Eli", "male")
+	old["active_slot"] = 0
+	old["shared_stash"] = [{"id": "berry", "count": 3}]
+	old["characters"][0]["world_state"]["core_is_active"] = true
+	_check(_write_raw(path, JSON.stringify(old)), "Write pre-sky v3 account")
+	_check(Saves.save_account(AccountSaveScript.create_empty_account(), other_path), "Write independent account")
+	var acc := Saves.load_account(path)
+	_check(acc.has("sky_elite_regions") and AccountSaveScript.sky_elite_regions(acc).is_empty(),
+		"Pre-sky account starts without credit")
+	if acc.is_empty():
+		return
+	var baseline := acc.duplicate(true)
+	_check(acc["characters"][0]["world_state"]["core_is_active"] and acc["characters"][1]["name"] == "Eli"
+		and acc["shared_stash"][0]["count"] == 3, "Old progress remains when adding sky field")
+	_check(not AccountSaveScript.record_sky_elite(acc, 4) and not AccountSaveScript.record_sky_elite(acc, 9),
+		"Only training grounds can grant credit")
+	_check(AccountSaveScript.record_sky_elite(acc, 7) and Saves.save_account(acc, path), "Slot zero earns SW")
+	acc = Saves.load_account(path)
+	acc["active_slot"] = 1
+	_check(not AccountSaveScript.record_sky_elite(acc, 7), "Slot one cannot repeat SW")
+	_check(AccountSaveScript.record_sky_elite(acc, 5) and AccountSaveScript.record_sky_elite(acc, 8)
+		and not AccountSaveScript.sky_city_2_unlocked(acc), "Three distinct islands do not unlock")
+	_check(AccountSaveScript.record_sky_elite(acc, 6) and Saves.save_account(acc, path), "Slot one finishes NE")
+	acc = Saves.load_account(path)
+	_check(AccountSaveScript.sky_city_2_unlocked(acc) and acc["active_slot"] == 1,
+		"Unlock persists after loading slot one")
+	acc["active_slot"] = 0
+	_check(AccountSaveScript.sky_city_2_unlocked(acc) and not AccountSaveScript.record_sky_elite(acc, 5),
+		"Returning character keeps permanent unlock")
+	_check(acc["characters"] == baseline["characters"] and acc["shared_stash"] == baseline["shared_stash"],
+		"Character progress and shared stash are preserved")
+	_check(AccountSaveScript.sky_elite_regions(Saves.load_account(other_path)).is_empty(), "Other file stays isolated")
+	old["sky_elite_regions"] = [5, 5, 6, 7, 8.5, "8", true, 9]
+	_check(_write_raw(path, JSON.stringify(old)), "Write malformed sky progress")
+	var recovered := Saves.load_account(path)
+	_check(AccountSaveScript.sky_elite_regions(recovered) == [5, 6, 7]
+		and not AccountSaveScript.sky_city_2_unlocked(recovered), "Invalid entries do not grant credit")
 
 func _test_perf_roundtrip() -> void:
 	var acc := AccountSaveScript.create_empty_account()

@@ -294,9 +294,9 @@ func _verify_layouts_and_scenes() -> void:
 		"Dungeon has shop_npc, travel_npc, return portal, and no job_shrine")
 
 	world.load_scene(Registry.SCENE_SKY_CITY)
-	var s_shop: Sprite2D = world.placed_props[world.CORE_TILE + world.SHOP_OFFSET].sprite
+	var s_shop: Sprite2D = world.placed_props[world.CORE_TILE + world.SKY_SHOP_OFFSET].sprite
 	var s_travel_kind: String = str(world.placed_props.get(world.CORE_TILE + world.SKY_TRAVEL_NPC_OFFSET, {}).get("kind", ""))
-	var s_hub_kind: String = str(world.placed_props.get(world.CORE_TILE + world.RETURN_PORTAL_OFFSET, {}).get("kind", ""))
+	var s_hub_kind: String = str(world.placed_props.get(world.CORE_TILE + world.SKY_RETURN_OFFSET, {}).get("kind", ""))
 	var s_has_shrine := false
 	for pdata: Dictionary in world.placed_props.values():
 		if str(pdata.get("kind", "")) == "job_shrine":

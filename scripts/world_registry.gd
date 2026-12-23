@@ -4,6 +4,7 @@ extends RefCounted
 const SCENE_TUTORIAL := "star_ring_origin"
 const SCENE_DUNGEON := "dungeon"
 const SCENE_SKY_CITY := "sky_city"
+const SCENE_SKY_RING := "sky_city_2"
 const SCENE_HUB := "star_ring_city"
 
 enum OnboardingPhase {
@@ -234,17 +235,23 @@ static func _build_scenes() -> Dictionary:
 			"minimap_zoomed": false, "spawn_offset": Vector2i(0, 2),
 		},
 		SCENE_SKY_CITY: {
-			"display_name": "天空之城", "accent": Color("#7dd3fc"),
+			"display_name": "天空之城 1", "accent": Color("#7dd3fc"),
 			"light_color": Color(0.88, 0.93, 1.0, 1.0),
 			"sky_gradient": PackedColorArray([Color("#4fa3f7"), Color("#86cbfc"), Color("#c7e9ff"), Color("#eef8ff")]),
 			"sky_gradient_offsets": PackedFloat32Array([0.0, 0.42, 0.78, 1.0]),
 			"lantern_energy": 0.12, "lantern_color": Color("#dff6ff"), "lantern_shadows": false,
-			# Pure town since DEC-345: NPCs and adventurers only, no monsters or bosses.
-			"reveal_radius": 22, "has_enemies": false, "has_boss": false, "has_bots": true,
-			"minimap_zoomed": true, "spawn_offset": Vector2i(0, 2),
+			"reveal_radius": 48, "has_enemies": true, "has_boss": false, "has_bots": true,
+			"minimap_zoomed": true, "spawn_offset": Vector2i(0, 3),
 		},
 		SCENE_TUTORIAL: _safe_scene("星環原野", Color("#8ab9fa"), _layout_spawn_offset(SCENE_TUTORIAL, Vector2i(-6, 1))),
 	}
+	var ring: Dictionary = scenes[SCENE_SKY_CITY].duplicate(true)
+	ring["display_name"] = "天空之城 2"
+	ring["has_bots"] = false
+	ring["has_enemies"] = false
+	ring["accent"] = Color("#ffcd8d")
+	ring["sky_gradient"] = PackedColorArray([Color("#946baf"), Color("#fba08b"), Color("#ffc59d"), Color("#ad91cd")])
+	scenes[SCENE_SKY_RING] = ring
 	scenes[SCENE_TUTORIAL]["fit_camera_to_ground"] = true
 	var hub := _safe_scene("星環城", Color("#7dd3fc"), _layout_spawn_offset(SCENE_HUB, Vector2i(0, 3)))
 	# The city is one painting that already has its own light and shadow.

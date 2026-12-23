@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## SAFE-001 / DEC-345: where monsters roam there are no NPCs.
-## - Sky City is a pure town (no monsters, no boss).
+## - Sky City has four training islands, safe bridges and no boss.
 ## - The dungeon keeps its NPCs inside a central safe zone that monsters never spawn in,
 ##   walk into or chase into; the Sky City slime king now lives in the dungeon depths.
 
@@ -51,7 +51,7 @@ func _run() -> void:
 	await physics_frame
 
 	_check_config()
-	_check_sky_city_is_town()
+	_check_sky_training()
 	_check_dungeon_population()
 	await _check_monsters_stay_out()
 	_check_npcs_inside_safe_zone()
@@ -68,15 +68,20 @@ func _check_config() -> void:
 	var bosses: Array = world_cfg.get("dungeon_population", {}).get("bosses", [])
 	_check(bosses.has("dungeon_king") and bosses.has("sky_king"), "Dungeon population config lists both slime kings")
 
-func _check_sky_city_is_town() -> void:
+func _check_sky_training() -> void:
 	var meta: Dictionary = Registry.scene(Registry.SCENE_SKY_CITY)
-	_check(not meta.has_enemies and not meta.has_boss, "Sky City registry entry has no enemies and no boss")
+	_check(meta.has_enemies and not meta.has_boss, "Sky City has training enemies but no boss")
 	game.switch_scene(Registry.SCENE_SKY_CITY)
 	_check(world.current_scene == Registry.SCENE_SKY_CITY, "Switched to Sky City")
-	_check(world.enemy_container.get_child_count() == 0, "Sky City spawns no monsters")
+	_check(world.enemy_container.get_child_count() > 0 and world.enemy_container.get_children().all(
+		func(e: Node2D) -> bool: return not world.is_safe_cell(world.world_to_tile(e.global_position))),
+		"Sky City training stays outside safe cells")
 	_check(world.boss_container.get_child_count() == 0, "Sky City spawns no boss")
+	world._clear_container(world.enemy_container)
 	game._replenish_enemies()
-	_check(world.enemy_container.get_child_count() == 0, "Sky City replenish adds no monsters")
+	_check(world.enemy_container.get_child_count() > 0 and world.enemy_container.get_children().all(
+		func(e: Node2D) -> bool: return not world.is_safe_cell(world.world_to_tile(e.global_position))),
+		"Sky City training stays outside safe cells")
 	_check(game.active_bots.all(func(b: CharacterBody2D) -> bool: return not b.hunt_allowed),
 		"No adventurer is sent hunting in Sky City")
 	_check(_count_props(["shop_npc", "travel_npc"]) == 2, "Sky City keeps its merchant and travel NPC")

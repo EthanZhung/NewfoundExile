@@ -97,7 +97,7 @@ func _run() -> void:
 	_check(world.current_scene == Registry.SCENE_SKY_CITY, "Travel NPC teleports player to Sky City")
 
 	# Interact with Sky City return portal -> verify Star Ring Origin + 6 villages, teleport to village_lancer
-	var sky_hub_cell: Vector2i = world.CORE_TILE + world.RETURN_PORTAL_OFFSET
+	var sky_hub_cell: Vector2i = world.CORE_TILE + world.SKY_RETURN_OFFSET
 	_check(world.try_interact_prop(sky_hub_cell, player) and hud._travel_panel.visible,
 		"Return portal opens hub selection menu")
 	var has_origin := hud.find_child("TravelTo_star_ring_origin", true, false) != null

@@ -211,8 +211,8 @@ func _check_base_04() -> void:
 	_check(world.loot_container.get_child_count() >= expected_drop_count,
 		"Killing boss spawns gold and guaranteed drop items")
 	game.switch_scene(Registry.SCENE_SKY_CITY)
-	_check(world.boss_container.get_child_count() == 0 and world.enemy_container.get_child_count() == 0,
-		"Sky City is a pure town: no boss and no monsters (DEC-345)")
+	_check(world.boss_container.get_child_count() == 0 and world.enemy_container.get_child_count() > 0,
+		"Sky City has training monsters and no boss")
 
 func _check_base_05() -> void:
 	game.switch_scene(Registry.SCENE_DUNGEON)
@@ -289,8 +289,9 @@ func _check_base_07() -> void:
 		"village_mage",
 		"dungeon",
 		"sky_city",
+		"sky_city_2",
 	]
-	_check(Registry.SCENES.size() == 10 + Registry.WILD_MAPS.size(), "WorldRegistry.SCENES defines 10 scenes and the wild maps")
+	_check(Registry.SCENES.size() == 11 + Registry.WILD_MAPS.size(), "WorldRegistry.SCENES defines 11 scenes and the wild maps")
 	for scene_id: String in expected_scenes:
 		_check(Registry.SCENES.has(scene_id) and Registry.is_valid_scene(scene_id),
 			"WorldRegistry.SCENES contains " + scene_id)

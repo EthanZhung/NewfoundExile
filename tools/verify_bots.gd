@@ -95,7 +95,7 @@ func _check_roster_and_saves() -> void:
 		await process_frame
 	_check(world.current_scene == "sky_city", "Travel NPC uses the normal switch flow")
 	_check_roster()
-	_check(world.enemy_container.get_child_count() == 0, "Sky City (a town since DEC-345) has no monsters")
+	_check(world.enemy_container.get_child_count() > 0, "Sky City has training monsters")
 	_check(game.get_party_bots().is_empty() and (not is_instance_valid(before) or not before.is_inside_tree()), "Switch removes old actors and dissolves party")
 	_check(not is_instance_valid(stray) or not stray.is_inside_tree(), "Switch removes even projectiles outside their container")
 	_check(game.invite_all_eligible() == 0, "Lv.1 cannot invite Lv.8–11 sky candidates")
@@ -290,24 +290,25 @@ func _check_navigation() -> void:
 	_check(world.try_interact_prop(door, player) and not world.is_cell_walkable_for_bot(door), "Closing the door restores blocking")
 	game.switch_scene("sky_city")
 	_check_roster()
-	_check(game.active_bots.filter(func(bot: CharacterBody2D) -> bool: return bot.hunt_allowed).is_empty(), "Sky City (a town) sends no bot hunting")
+	_check(game.active_bots.filter(func(bot: CharacterBody2D) -> bool: return bot.hunt_allowed).is_empty(), "Solo Sky City sends no bot hunting")
 	world._clear_container(world.enemy_container)
 	game._replenish_enemies()
-	_check(world.enemy_container.get_child_count() == 0, "Sky City never replenishes monsters (DEC-345)")
+	_check(world.enemy_container.get_child_count() > 0, "Sky City replenishes training monsters")
 	player.gain_exp(1800)
 	game.invite_all_eligible()
 	var follower: CharacterBody2D = game.get_party_bots()[0]
-	var start: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(5, 0))
-	var finish: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(13, 0))
+	var start: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(5, 5))
+	var finish: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(14, 14))
 	var path: PackedVector2Array = world.find_bot_path(start, finish)
-	_check(path.has(world.tile_to_world(world.CORE_TILE + Vector2i(8, 0))), "Path uses floorless one-tile bridge")
+	_check(path.has(world.tile_to_world(world.CORE_TILE + Vector2i(8, 8))), "Path uses the southeast bridge")
 	follower.global_position = start
-	player.global_position = finish
 	for member in game.get_party_bots():
 		member.set_physics_process(member == follower)
-	await _frames(170)
-	_check(follower.global_position.x > world.tile_to_world(world.CORE_TILE + Vector2i(10, 0)).x,
-		"Follower physically crosses the bridge within the snap-back range")
+	for step in range(1, 4):
+		player.global_position = start.lerp(finish, step / 3.0)
+		await _frames(90)
+	_check(world.world_to_tile(follower.global_position).x >= world.CORE_TILE.x + 12,
+		"Follower physically crosses the diagonal bridge within the snap-back range")
 	follower.global_position = finish + Vector2(500, 0)
 	await _frames(3)
 	_check(follower.global_position.distance_to(finish) <= 64.0, "Distant follower safely rejoins")
