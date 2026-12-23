@@ -1007,6 +1007,7 @@
       "mechanics": {
         "shape": "root_dot_aoe",
         "root_sec": 10.0,
+        "boss_root_sec": 3.0,
         "affects_late_entrants": false,
         "total_ticks": 10
       }
