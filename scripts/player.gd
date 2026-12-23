@@ -797,6 +797,11 @@ func sit_on_garden_bench(seat_center: Vector2) -> bool:
 		_garden_seated_sprite.name = "GardenSeated"
 		_garden_seated_sprite.z_index = 6
 		add_child(_garden_seated_sprite)
+		var seat_shadow := Sprite2D.new() # stays with the seat and goes when the sprite does
+		seat_shadow.texture = _shadow.texture
+		seat_shadow.position = Vector2(0, 37)
+		seat_shadow.show_behind_parent = true
+		_garden_seated_sprite.add_child(seat_shadow)
 	_garden_seated_sprite.texture = pose
 	_garden_seated_sprite.global_position = seat_center + Vector2(0, -12)
 	_garden_seated_sprite.reset_physics_interpolation()

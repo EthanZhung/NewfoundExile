@@ -49,6 +49,11 @@ func _run() -> void:
 		_check(world.current_scene == city and not player.is_garden_seated(), "enter standing")
 		center = world.tile_to_world(world.CORE_TILE)
 		_check_plaza(city == "sky_city")
+		_check_lanes_clear()
+		_check_terrace()
+		_check_troughs()
+		_check_service_panels(city == "sky_city")
+		_check_effects()
 		await _check_arrival_and_respawn()
 		for bot in game.active_bots:
 			var offset: Vector2 = bot.global_position - center
@@ -165,6 +170,111 @@ func _check_plaza(first: bool) -> void:
 			for signum in [-1, 1]:
 				_check(not _blocked(bed + bed.normalized() * (13 * signum)), "clear beside trough %s" % bed)
 				_check(not _blocked(bed + tangent * (41 * signum)), "clear beyond trough %s" % bed)
+
+
+## No opaque pixel of the stonework, flowers, wings or lamps may lie in the strip 8 tiles wide and
+## 6 deep in front of a bridge. Along and across are measured on the diagonal of that bridge.
+func _check_lanes_clear() -> void:
+	var near := 17 * 32 / sqrt(2.0) - 6 * 32
+	var pieces: Array[Sprite2D] = []
+	for node in world.garden.find_children("*", "Sprite2D", true, false):
+		if not world.garden._shade.is_ancestor_of(node) and node.is_visible_in_tree():
+			pieces.append(node)
+	for cell: Vector2i in world.placed_props:
+		if world.placed_props[cell].kind == "sky_lantern":
+			pieces.append(world.placed_props[cell].sprite)
+	_check(pieces.size() > 40, "garden pieces found")
+	var images := {}
+	for piece in pieces:
+		if piece.texture is GradientTexture2D: # the glow behind the pavilion door
+			continue
+		if not images.has(piece.texture):
+			images[piece.texture] = piece.texture.get_image()
+		var image: Image = images[piece.texture]
+		var region := Rect2i(piece.region_rect) if piece.region_enabled else Rect2i(Vector2i.ZERO, image.get_size())
+		var to_garden: Transform2D = Transform2D(0.0, -center) * piece.global_transform
+		var origin := piece.get_rect().position
+		var middle := to_garden * (origin + region.size / 2.0)
+		if middle.length() + region.size.length() * maxf(piece.global_scale.x, piece.global_scale.y) / 2 < near:
+			continue # wholly inside the ring, cannot reach a lane
+		var hits := 0
+		for y in region.size.y:
+			for x in region.size.x:
+				var at := to_garden * (origin + Vector2(x + 0.5, y + 0.5))
+				at = at.abs()
+				if (at.x + at.y) / sqrt(2.0) < near or absf(at.x - at.y) / sqrt(2.0) >= 128.0:
+					continue
+				var from_x := region.size.x - 1 - x if piece.flip_h else x
+				if image.get_pixel(region.position.x + from_x, region.position.y + y).a > 0.5:
+					hits += 1
+		_check(hits == 0, "%s at %s covers %d px of a bridge lane" % [piece.texture.resource_path.get_file(), to_garden.origin.round(), hits])
+
+
+## The drawn foot of every trough follows the lower edge of its collision capsule.
+func _check_troughs() -> void:
+	var garden: Node2D = world.garden
+	var reach: float = garden.STONE_RADIUS * sqrt(2.0)
+	for i in range(0, garden._flowers.size(), 3): # the first picture of each bed is its stone base
+		var base: Sprite2D = garden._flowers[i]
+		var image := base.texture.get_image()
+		var pose: Transform2D = Transform2D(0.0, -center) * base.global_transform
+		var foot := {}
+		for y in image.get_height():
+			for x in image.get_width():
+				if image.get_pixel(x, y).a > 0.5:
+					var at := pose * (base.get_rect().position + Vector2(x + 0.5, y + 0.5))
+					var column := roundi(at.x)
+					foot[column] = maxf(foot.get(column, -INF), at.y)
+		var side: Vector2 = (base.get_parent().position + Vector2(0, 17)).sign()
+		for step in [-16, 0, 16]:
+			var x: float = 78 * side.x + step
+			var edge: float = side.y * (156 - absf(x)) + reach
+			_check(absf(foot[roundi(x)] - edge) <= 10, "trough foot %s at x %d: drawn %.0f, solid %.0f" % [side, x, foot[roundi(x)], edge])
+
+
+## The added stone is scenery: never walkable, always behind a barrier.
+func _check_terrace() -> void:
+	for offset: Vector2i in world.SkyLayout.terrace():
+		var cell: Vector2i = world.CORE_TILE + offset
+		_check(not world.sky_regions.has(cell) and not world.is_cell_walkable_for_bot(cell), "terrace %s stays closed" % offset)
+	for from: Vector2 in [Vector2(0, -304), Vector2(0, 288), Vector2(288, 0), Vector2(-288, 0)]:
+		_check(player.test_move(Transform2D(0.0, center + from), from.normalized() * 120), "no way out at %s" % from)
+
+
+## Really opens and closes trade and travel, without buying or leaving.
+## The guide of the second city only points back to the wind crystal (existing rule), without a panel.
+func _check_service_panels(first: bool) -> void:
+	var hud: Node = game.get_node("HUD")
+	for spot: Array in [[Vector2(-224, 0), "_shop_panel"], [Vector2(224, 0), "_travel_panel"]]:
+		player.teleport_to(center + spot[0])
+		_check(world.interact_nearest(player), "use " + spot[1])
+		var opens: bool = first or spot[1] == "_shop_panel"
+		_check(hud.get(spot[1]).visible == opens, "%s opens: %s" % [spot[1], opens])
+		hud.close_panels()
+		_check(not hud.get(spot[1]).visible, spot[1] + " closes")
+
+
+## Steps the garden clock through 12 s and looks at where each moving part really goes.
+func _check_effects() -> void:
+	var garden: Node2D = world.garden
+	garden.set_process(false)
+	var seen := {"streams": {}, "gem": {}, "sway": {}}
+	var glinted := [false, false]
+	for step in 240:
+		garden._process(0.05)
+		seen.streams[garden._streams[0].texture] = true
+		seen.gem[roundi(garden._gem.position.y)] = true
+		seen.sway[roundi(garden._flowers[0].skew * 100)] = true
+		for i in 2:
+			var bed: Vector2 = garden.BED_CENTER * (-1 if i == 0 else 1)
+			_check(garden._butterflies[i].position.distance_to(bed) < 62, "butterfly %d stays at its bed" % i)
+			glinted[i] = glinted[i] or garden._glints[i].modulate.a > 0.9
+		for petal: Sprite2D in garden._petals:
+			_check(absf(petal.position.x) < 60 and petal.position.y > -360 and petal.position.y < -230, "petal falls at the arch")
+	_check(seen.streams.size() == 4 and garden._streams.size() == 4, "four animated streams")
+	_check(seen.gem.size() >= 6 and seen.sway.size() >= 4, "gem floats and flowers sway")
+	_check(glinted == [true, true], "both wings glint")
+	garden.set_process(true)
 
 
 func _capture(city: String) -> void:

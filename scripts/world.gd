@@ -37,6 +37,8 @@ const CORE_ALTAR_KIND := "core_altar"
 enum InteractGroup { NPC, OBJECT, PORTAL }
 const GATE_PREFIX := "gate_"
 const PORTAL_THEMED_SCALE := 1.30
+## [energy, texture scale]. Low enough that the white stone and the props keep their shading.
+const GARDEN_LIGHTS := {"core": [0.18, 2.4], "core_awake": [0.28, 3.0], "shop": [0.2, 1.5], "travel": [0.16, 1.7], "portal": [0.24, 1.7]}
 const PORTAL_SKY_CRYSTAL_SCALE := 1.35
 const PORTAL_PURPLE_CRYSTAL_SCALE := 1.45
 const PORTAL_TAG_SCALE := 0.60
@@ -1323,6 +1325,7 @@ func _spawn_sky_crystal_monument() -> void:
 	core_light.color = Color("#7ef9ff")
 	core_light.energy = 0.55 if core_is_active else 0.28
 	core_light.texture_scale = 4.0 if core_is_active else 2.6
+	_dim_garden_light(core_light, "core_awake" if core_is_active else "core")
 	core_node.add_child(core_light)
 	_flicker_lights.append({
 		"light": core_light,
@@ -1605,9 +1608,10 @@ func find_interact_target(from: Vector2) -> Dictionary:
 		if garden:
 			for offset: Vector2 in SkyGarden.BENCHES:
 				var seat := core_pos + offset
-				if seat.distance_to(from) <= float(radius[InteractGroup.OBJECT]):
+				var reach_from := (seat + SkyGarden.BENCH_FRONT).distance_to(from)
+				if reach_from <= float(radius[InteractGroup.OBJECT]):
 					candidates.append({"cell": world_to_tile(seat), "kind": "garden_bench", "position": seat,
-						"group": InteractGroup.OBJECT, "distance": seat.distance_to(from), "verb": "坐下休息"})
+						"group": InteractGroup.OBJECT, "distance": reach_from, "verb": "坐下休息"})
 		if core_pos.distance_to(from) <= float(cfg.get("core_radius", 92.0)):
 			candidates.append({"cell": CORE_TILE, "kind": CORE_ALTAR_KIND, "position": core_pos,
 				"group": InteractGroup.OBJECT, "distance": core_pos.distance_to(from), "verb": "查看討伐" if current_scene == SCENE_SKY_CITY else "嵌入碎片"})
@@ -1959,6 +1963,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 		if current_scene == SCENE_HUB or not Registry.wild(current_scene).is_empty():
 			pl.energy = 0.10 # these paintings are already fully lit
 		pl.texture_scale = 2.4 if is_to_sky else 2.0
+		if garden:
+			_dim_garden_light(pl, "portal")
 		node.add_child(pl)
 		_flicker_lights.append({
 			"light": pl,
@@ -2125,6 +2131,8 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			if current_scene == SCENE_HUB:
 				shop_light.energy = 0.07
 			shop_light.texture_scale = 1.9
+			if garden:
+				_dim_garden_light(shop_light, "shop")
 			spr.add_child(shop_light)
 			_flicker_lights.append({
 				"light": shop_light,
@@ -2179,8 +2187,9 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			spr.position = Vector2(0, -12)
 		elif kind == "sky_lantern":
 			spr.position = Vector2(0, -8)
-			if garden and absi(cell.x - CORE_TILE.x) == 10:
-				spr.position.x = signi(cell.x - CORE_TILE.x) * 29
+			if garden:
+				var side := signi(cell.x - CORE_TILE.x)
+				spr.position = SkyGarden.SIDE_LAMP * Vector2(side, 1) if side else SkyGarden.SOUTH_LAMP
 		elif _is_themed_lantern(kind):
 			spr.position = Vector2(0, -14)
 		elif _is_themed_landmark(kind):
@@ -2275,6 +2284,10 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 			if pending_chest_loot.has(key):
 				_spawn_chest_rewards(tile_to_world(cell), key, pending_chest_loot[key])
 
+func _dim_garden_light(light: PointLight2D, source: String) -> void:
+	light.energy = GARDEN_LIGHTS[source][0]
+	light.texture_scale = GARDEN_LIGHTS[source][1]
+
 func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	var guide := kind == "star_guide_npc"
 	var travel := kind == "travel_npc"
@@ -2292,6 +2305,8 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	light.color = accent
 	light.energy = 0.56 if (guide or travel) else 0.30
 	light.texture_scale = 3.2 if (guide or travel) else 2.4
+	if garden:
+		_dim_garden_light(light, "travel")
 	node.add_child(light)
 
 	var plate := PanelContainer.new()
@@ -2352,6 +2367,8 @@ func interact_core(player: Node) -> bool:
 			if is_instance_valid(core_light):
 				core_light.energy = 0.55 if not sky_regions.is_empty() else 1.05
 				core_light.texture_scale = 4.0 if not sky_regions.is_empty() else 5.5
+				if garden:
+					_dim_garden_light(core_light, "core_awake")
 			status_message.emit("遠古核心已覺醒！你成功點亮了地心與天空之光！")
 			core_activated.emit()
 		else:
