@@ -9,6 +9,7 @@ extends SceneTree
 ##   on_release, on_all_summons_dead) starts at the table value, exactly once, and ends on time.
 ## - Live game: slot state / HUD tooltip / summon-gone message show the new values, each of the 16
 ##   changed skills is blocked until its new cooldown ends and can be cast again right after.
+## - Vine root on bosses: 3 s per cast (10 s on everything else), never chained by the next field.
 ## - Overlap (Q5): two 龍捲風 and two 蔓藤地獄 now live at once; both deal their full ticks, death
 ##   stops both tornadoes, and every effect is cleared afterwards. 三重攻擊 recast back to back.
 
@@ -52,6 +53,11 @@ const CHANGED: Array[String] = ["SK-LAN-01", "SK-LAN-02", "SK-LAN-03", "SK-LAN-0
 	"SK-MEC-03", "SK-MEC-04", "SK-DRU-02", "SK-DRU-03", "SK-DRU-04", "SK-DRU-05", "SK-MAG-02", "SK-MAG-03",
 	"SK-MAG-04", "SK-MAG-05"]
 const CAST_LOCK_SEC := 0.3
+## The warrior / ninja cooldowns on master 9d637c08 (DEC-354, DEC-359), which this task must not touch.
+const KEPT := {"SK-WAR-01": 1.5, "SK-WAR-02": 1.5, "SK-WAR-03": 3.5, "SK-WAR-04": 6.0,
+	"SK-NIN-01": 1.25, "SK-NIN-02": 7.5, "SK-NIN-03": 2.5, "SK-NIN-04": 4.5}
+const VINE_ROOT_SEC := 10.0
+const VINE_BOSS_ROOT_SEC := 3.0
 
 const DUMMY_SRC := """extends CharacterBody2D
 var hp: int = 1000000
@@ -125,6 +131,9 @@ func _run() -> void:
 	await _test_live_recast()
 	await _test_tornado_overlap()
 	await _test_vine_overlap()
+	var lair: Vector2 = await _open_lair()
+	await _test_vine_root_kinds(lair)
+	await _test_vine_boss_cycle(lair)
 	await _test_tri_element_back_to_back()
 
 	_cleanup()
@@ -156,11 +165,15 @@ func _test_config() -> void:
 		if not is_equal_approx(float(SkillData.get_skill(sid).get("cooldown_sec", -1.0)), float(TABLE[sid][2]) * 0.5):
 			half_bad.append(sid)
 	_check(CHANGED.size() == 16 and half_bad.is_empty(), "the 16 lancer / mechanist / druid / mage skills are half their cbef52bc value (bad: %s)" % str(half_bad))
-	var kept := 0
-	for sid: String in TABLE.keys():
-		if sid.begins_with("SK-WAR") or sid.begins_with("SK-NIN"):
-			kept += 1 if not CHANGED.has(sid) else 0
-	_check(kept == 8, "warrior / ninja keep their 8 master values (1.5/1.5/3.5/6, 1.25/7.5/2.5/4.5)")
+	var kept_bad: Array = []
+	for sk: Dictionary in all.values():
+		var sid := str(sk.get("id", ""))
+		if str(sk.get("job_id", "")) in ["warrior", "ninja"] and not is_equal_approx(float(sk.get("cooldown_sec", -1.0)), float(KEPT.get(sid, -2.0))):
+			kept_bad.append("%s=%s" % [sid, str(sk.get("cooldown_sec"))])
+	for sid: String in KEPT.keys():
+		if SkillData.get_skill(sid).is_empty():
+			kept_bad.append(sid + " missing")
+	_check(kept_bad.is_empty(), "warrior / ninja keep their 8 master values (1.5/1.5/3.5/6, 1.25/7.5/2.5/4.5) (bad: %s)" % str(kept_bad))
 	_check(float(SkillData.get_skill("SK-DRU-01").get("cooldown_sec", -1.0)) == 0.0 and float(SkillData.get_skill("SK-MAG-01").get("cooldown_sec", -1.0)) == 0.0,
 		"魔法彈 / 冰霜彈 stay at 0")
 	var rt := SkillData.get_runtime()
@@ -411,7 +424,7 @@ func _test_slot_state_and_hud() -> void:
 	_check(e_status.contains("冷卻") and (e_status.contains("5.5") or e_status.contains("5.4")), "HUD E slot counts down from 5.5 s after 龍捲風 (%s)" % e_status)
 	d.free()
 
-## The summon-gone message shows one decimal (Q4) and the cooldown starts at 10 s, once.
+## The summon-gone message shows seconds like the HUD (10, 1.25) and the cooldown starts at 10 s, once.
 func _test_summon_messages() -> void:
 	for pair: Array in [["druid", "SK-DRU-04", "天使長"], ["mechanist", "SK-MEC-03", "小型機器人"]]:
 		await _setup_job(str(pair[0]))
@@ -424,7 +437,7 @@ func _test_summon_messages() -> void:
 				s.call("take_damage", 99999999, Vector2.ZERO, null)
 		await _frames(3)
 		var msg := _messages[-1] if not _messages.is_empty() else ""
-		_check(msg.contains("【%s】的召喚物全數離場，開始冷卻 10.0 秒" % pair[2]), "summon-gone message says 10.0 s (%s)" % msg)
+		_check(msg.contains("【%s】的召喚物全數離場，開始冷卻 10 秒" % pair[2]), "summon-gone message says 10 s (%s)" % msg)
 		_check(is_equal_approx(_cd_total(sid), 10.0) and _cd(sid) > 9.9, "%s cooldown starts at 10 s when the last summon is gone" % pair[2])
 		await _wait(0.5)
 		_check(_cd(sid) < 9.6, "%s cooldown is started only once" % pair[2])
@@ -581,10 +594,117 @@ func _test_vine_overlap() -> void:
 		if int(ev["amount"]) != tick_amt:
 			all_same = false
 	_check(ticks == 20 and all_same, "two fields deal 10 + 10 ticks of 0.5x attack (%d ticks, %d each, before #2: %d)" % [ticks, tick_amt, first_ticks])
-	print("VERIFY_SKILL_COOLDOWNS overlap 蔓藤地獄 one=%d dmg (10 ticks) two=%d dmg (%d ticks)" % [tick_amt * 10, _damage(d), ticks])
+	print("VERIFY_SKILL_COOLDOWNS overlap 蔓藤地獄 two=%d dmg measured (%d ticks x %d); one field = %d computed (10 x %d), not measured here" % [_damage(d), ticks, tick_amt, tick_amt * 10, tick_amt])
 	_check(not EnemyStatus.is_rooted(d) and _dots(d, "SK-MAG-03") == 0, "root and DoTs end after the later field")
 	await _wait(0.6)
 	_check(_effects_left() <= base_fx, "no vine zone or art is left (%d left, %d before)" % [_effects_left(), base_fx])
+
+## Opens the bear's lair without its boss or AI adventurers and puts the mage next to the lair's
+## centre. Returns the centre.
+func _open_lair() -> Vector2:
+	game.call("switch_scene", "wild_emerald_boss")
+	await _frames(3)
+	(game.get("_respawn_timer") as Timer).stop()
+	for bot: Node in get_nodes_in_group("bots"):
+		bot.free()
+	var spot: Vector2 = (world.get("boss_container") as Node).get_child(0).global_position
+	await _setup_job("mage")
+	for k in range(8):
+		var p := spot + Vector2.RIGHT.rotated(TAU * float(k) / 8.0) * 200.0
+		if bool(world.call("is_cell_walkable_for_bot", world.call("world_to_tile", p))):
+			player.call("teleport_to", p)
+			break
+	await _frames(1)
+	return spot
+
+func _root_left(e: Node) -> float:
+	var st: Node = EnemyStatus.get_status(e)
+	return float(st.get("root_left")) if st != null else 0.0
+
+## One cast over every real boss kind, a sky elite and a normal monster: 3 s for bosses, 10 s for the rest.
+func _test_vine_root_kinds(spot: Vector2) -> void:
+	var spawner: GDScript = load("res://scripts/enemies/wild_spawner.gd")
+	var data: GDScript = load("res://scripts/enemies/enemy_data.gd")
+	var units := {}
+	for id: String in (data.call("bosses") as Dictionary).keys():
+		units[id] = [spawner.call("spawn_boss", world, id, 70, spot), VINE_BOSS_ROOT_SEC]
+	for id: String in ["dungeon_king", "sky_king"]:
+		var king := CharacterBody2D.new()
+		king.set_script(load("res://scripts/slime_king.gd"))
+		king.call("setup", id, spot, world)
+		(world.get("boss_container") as Node).add_child(king)
+		units[id] = [king, VINE_BOSS_ROOT_SEC]
+	var elite: CharacterBody2D = (load("res://scripts/enemies/sky_enemy.gd") as GDScript).new()
+	elite.call("setup_island", world, spot, 5, true, "angry_sprite", 50, data.call("encounter", "sky_city"))
+	(world.get("enemy_container") as Node).add_child(elite)
+	units["sky elite"] = [elite, VINE_ROOT_SEC]
+	units["normal monster"] = [spawner.call("spawn_monster", world, "angry_sprite", 50, "normal", spot), VINE_ROOT_SEC]
+	_messages.clear()
+	_check(_cast("w", spot - player.global_position), "蔓藤地獄 casts over %d kinds of enemy" % units.size())
+	var bad: Array = []
+	for id: String in units.keys():
+		var left := _root_left(units[id][0])
+		if not is_equal_approx(left, float(units[id][1])) or _dots(units[id][0], "SK-MAG-03") != 1:
+			bad.append("%s %.2f s" % [id, left])
+	_check(units.size() == 8 and bad.is_empty(), "4 wild bosses and 2 slime kings are rooted 3 s, a sky elite and a normal monster 10 s, all take the DoT (bad: %s)" % str(bad))
+	_check(not _messages.is_empty() and _messages[-1].contains("10 秒（BOSS 3 秒）"), "the cast message names both times (%s)" % (_messages[-1] if not _messages.is_empty() else ""))
+	_clear_field()
+
+## A real boss through two casts, 6 s apart: held 3 s from each cast, then it walks / uses its ultimate
+## although both fields still tick.
+func _test_vine_boss_cycle(spot: Vector2) -> void:
+	player.skill_caster.reset_all()
+	var boss: CharacterBody2D = (load("res://scripts/enemies/wild_spawner.gd") as GDScript).call("spawn_boss", world, "boss_corrupted_bear", 70, spot)
+	boss.set("max_hp", 1000000)
+	boss.set("hp", 1000000)
+	boss.set("_ult_cd", 999.0)
+	await _frames(2)
+	var cast_at: Array[float] = []
+	var root_end: Array[float] = []
+	var moved_rooted := 0.0
+	var first_move := -1.0
+	var ult_at := -1.0
+	var dots_at_second := 0
+	var t := 0.0
+	var step := 1.0 / float(Engine.physics_ticks_per_second)
+	var was_rooted := false
+	var last := boss.global_position
+	while t < 12.0:
+		if cast_at.size() < 2 and _state("SK-MAG-03") == "ready" and _cast("w", boss.global_position - player.global_position):
+			cast_at.append(t)
+			was_rooted = true
+			last = boss.global_position
+			if cast_at.size() == 2:
+				dots_at_second = _dots(boss, "SK-MAG-03")
+				boss.set("_ult_cd", 0.0) # its ultimate is ready while it is held
+		await physics_frame
+		t += step
+		player.hp = player.max_hp
+		var moved := boss.global_position.distance_to(last)
+		last = boss.global_position
+		var rooted := EnemyStatus.is_rooted(boss)
+		if rooted:
+			moved_rooted += moved
+		elif was_rooted:
+			root_end.append(t)
+		elif moved > 0.1 and first_move < 0.0:
+			first_move = t
+		if ult_at < 0.0 and cast_at.size() == 2 and bool(boss.call("is_casting")):
+			ult_at = t
+		was_rooted = rooted
+	if cast_at.size() < 2 or root_end.size() < 2:
+		_check(false, "boss cycle: two casts and two releases in 12 s (casts %s, releases %s)" % [str(cast_at), str(root_end)])
+		return
+	var tol := 0.1
+	_check(absf(root_end[0] - cast_at[0] - 3.0) <= tol and absf(root_end[1] - cast_at[1] - 3.0) <= tol and root_end.size() == 2,
+		"the bear is held 3 s from each cast; later ticks never renew it (casts %s, releases %s)" % [str(cast_at), str(root_end)])
+	_check(dots_at_second == 2 and cast_at[1] - root_end[0] >= 2.8, "two fields overlap (%d DoTs), yet the bear is free %.2f s between the roots" % [dots_at_second, cast_at[1] - root_end[0]])
+	_check(moved_rooted < 1.0 and first_move >= root_end[0] and first_move <= root_end[0] + 0.5, "it stands still while held (%.2f px) and walks again right after (at %.2f s)" % [moved_rooted, first_move])
+	_check(ult_at >= root_end[1] - step and ult_at <= root_end[1] + 1.5, "a ready ultimate waits for the root to end, then starts (released %.2f s, ultimate %.2f s)" % [root_end[1], ult_at])
+	_clear_field()
+	game.call("switch_scene", "village_warrior")
+	await _frames(3)
+	_pick_open_direction()
 
 func _test_tri_element_back_to_back() -> void:
 	await _setup_job("mage")

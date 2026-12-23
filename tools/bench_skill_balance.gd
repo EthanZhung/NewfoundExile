@@ -105,17 +105,19 @@ func _run() -> void:
 			_add_row(await _overlap(run, s))
 	_print_summary()
 	var dir := EvidencePaths.new_run_dir("skill_cooldown_half")
+	var written := false
 	var f := FileAccess.open(dir.path_join("bench_skill_balance.md"), FileAccess.WRITE)
 	if f != null:
-		f.store_string("\n".join(_out) + "\n")
+		written = f.store_string("\n".join(_out) + "\n")
 		f.close()
+	if written:
 		print("BENCH_SKILL_BALANCE written %s" % dir.path_join("bench_skill_balance.md"))
 	else:
 		printerr("[FAIL] cannot write bench output to %s" % dir)
 	game.free()
 	Saves.delete_save()
 	Saves.delete_account_save()
-	quit(0)
+	quit(0 if written else 1)
 
 func _add_row(row: Dictionary) -> void:
 	_rows.append(row)
@@ -193,8 +195,12 @@ func _fight(job: String, target: Dictionary, s: int, uptime: bool, run: Dictiona
 		var dealt := boss_max - hp_last
 		row["hp_left_pct"] = snappedf(100.0 * float(hp_last) / maxf(1.0, float(boss_max)), 0.01)
 		row["dps"] = snappedf(float(dealt) / maxf(t, STEP), 0.1)
-		# Kill time: measured when the boss died, else projected as max HP / DPS.
-		row["kill_sec"] = snappedf(t, 0.01) if killed else (snappedf(float(boss_max) / (float(dealt) / t), 0.1) if dealt > 0 else -1.0)
+		# Kill time: measured when the boss died, else projected as max HP / DPS. A run without any
+		# damage has none, so it gets no kill_sec and stays out of the kill-time statistics.
+		if killed:
+			row["kill_sec"] = snappedf(t, 0.01)
+		elif dealt > 0:
+			row["kill_sec"] = snappedf(float(boss_max) / (float(dealt) / t), 0.1)
 	row["casts"] = _casts.duplicate()
 	if uptime:
 		row["invincible_ratio"] = snappedf(inv_t / maxf(t, STEP), 0.0001) if bool(run["invincible"]) else null
@@ -298,12 +304,13 @@ func _print_summary() -> void:
 			var dps: Array[float] = []
 			var kills := 0
 			for r: Dictionary in _rows:
-				if r["kind"] == "fight" and r["label"] == target["label"] and r["job"] == job and r.has("kill_sec"):
-					secs.append(float(r["kill_sec"]))
+				if r["kind"] == "fight" and r["label"] == target["label"] and r["job"] == job and r.has("dps"):
+					if r.has("kill_sec"):
+						secs.append(float(r["kill_sec"]))
 					dps.append(float(r["dps"]))
 					kills += 1 if bool(r["killed"]) else 0
-			_say("| %s | %s | %s | %.0f | %d/%d |" % [target["label"], job, _stats(secs), _avg(dps), kills, secs.size()])
-	_say("（未在 %.0f 秒內擊殺者以 最大 HP ÷ DPS 推估擊殺秒數）" % MAX_FIGHT_SEC)
+			_say("| %s | %s | %s | %.0f | %d/%d |" % [target["label"], job, _stats(secs), _avg(dps), kills, dps.size()])
+	_say("（未在 %.0f 秒內擊殺者以 最大 HP ÷ DPS 推估擊殺秒數，零傷害的場次不列入擊殺秒數）" % MAX_FIGHT_SEC)
 	_say("")
 	_say("| 60 秒量測 | 平均 | 最小 | 最大 |")
 	_say("|---|---:|---:|---:|")
