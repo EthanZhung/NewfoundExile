@@ -1914,7 +1914,7 @@ func _on_summon_exited(skill_id: String) -> void:
 	_summons.erase(skill_id)
 	var skill := SkillDataScript.get_skill(skill_id)
 	if caster.call("resolve_pending", skill, "summons"):
-		player.emit_signal("status_message", "【%s】的召喚物全數離場，開始冷卻 %.1f 秒" % [str(skill.get("name", "")), float(skill.get("cooldown_sec", 0.0))])
+		player.emit_signal("status_message", "【%s】的召喚物全數離場，開始冷卻 %s 秒" % [str(skill.get("name", "")), String.num(float(skill.get("cooldown_sec", 0.0)), 2).trim_suffix(".0")])
 
 func dismiss_all_summons() -> void:
 	for sid: Variant in _summons.keys():
@@ -2014,6 +2014,9 @@ func _cast_root_zone(skill: Dictionary, aim_world: Vector2, col: Color) -> Dicti
 	var point := clamp_point(aim_world, float(skill.get("range_px", 240.0)))
 	var radius := float(skill.get("radius_px", 120.0))
 	var root_sec := SkillDataScript.get_mech_float(skill, "root_sec", float(skill.get("duration_sec", 10.0)))
+	# Bosses are held for a shorter time per cast (DEC-370), so recasting never keeps one rooted for good.
+	var boss_root_sec := minf(root_sec, SkillDataScript.get_mech_float(skill, "boss_root_sec", root_sec))
+	var boss_hit := false
 	var interval := float(skill.get("tick_interval_sec", 1.0))
 	var ticks := int(SkillDataScript.get_mech_float(skill, "total_ticks", float(skill.get("hits", 10))))
 	var mult := float(skill.get("dot_mult_per_tick", 0.5))
@@ -2022,14 +2025,16 @@ func _cast_root_zone(skill: Dictionary, aim_world: Vector2, col: Color) -> Dicti
 		var st := EnemyStatusScript.get_or_create(e)
 		if st == null:
 			continue
-		st.call("add_root", root_sec)
+		var is_boss := e.is_in_group("bosses")
+		boss_hit = boss_hit or is_boss
+		st.call("add_root", boss_root_sec if is_boss else root_sec)
 		st.call("add_dot", "vine", ticks, interval, mult, player, str(skill["id"]))
 	play_art(str(skill["id"]), "once", point, {"size": radius})
 	var art := play_art(str(skill["id"]), "loop", point, {"size": radius, "duration": root_sec})
 	spawn_effect("zone", point, {"color": col, "radius": radius, "duration": root_sec, "strength": _strength(art)})
 	flash_ring(point, radius, col, 0.35, _strength(art))
 	_pose(aim_direction(point), 1.1)
-	return {"ok": true, "point": point, "victims": victims, "message": _announce(skill, col, "束縛 %d 個敵人 %.0f 秒" % [victims.size(), root_sec])}
+	return {"ok": true, "point": point, "victims": victims, "message": _announce(skill, col, "束縛 %d 個敵人 %.0f 秒%s" % [victims.size(), root_sec, "（BOSS %.0f 秒）" % boss_root_sec if boss_hit else ""])}
 
 func _cast_tri_element(skill: Dictionary, aim_world: Vector2, col: Color) -> Dictionary:
 	var target := pick_target(aim_world, float(skill.get("range_px", 260.0)))

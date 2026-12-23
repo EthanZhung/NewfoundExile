@@ -677,7 +677,7 @@ func _test_q_skills() -> void:
 	_check(_events(n1).size() == 2 and _events(n2).is_empty(), "雙重打擊 strikes its one target twice (%d / %d)" % [_events(n1).size(), _events(n2).size()])
 	_check(is_equal_approx(_cd_total("SK-NIN-01"), 1.25), "雙重打擊 cooldown 1.25 s")
 
-	# Lancer Q 突刺: 130 x 44 line in front, 1.5x, CD 2.5 s.
+	# Lancer Q 突刺: 130 x 44 line in front, 1.5x, CD 1.25 s.
 	await _setup_job("lancer", 1)
 	var l_near := _dummy(_dir * 40.0)
 	var l_tip := _dummy(_dir * 125.0)
@@ -689,7 +689,7 @@ func _test_q_skills() -> void:
 		"突刺 pierces every enemy on the 130 px line only (near %d, tip %d, side %d, back %d)" % [_events(l_near).size(), _events(l_tip).size(), _events(l_side).size(), _events(l_back).size()])
 	_check(is_equal_approx(_cd_total("SK-LAN-01"), 1.25), "突刺 cooldown 1.25 s")
 
-	# Mechanist Q 雙重射擊: 2 shots x 0.9 at a target in 300 px, CD 2 s.
+	# Mechanist Q 雙重射擊: 2 shots x 0.9 at a target in 300 px, CD 1 s.
 	await _setup_job("mechanist", 1)
 	var m_far := _dummy(_dir * 420.0)
 	_check(not _cast("q", _dir * 420.0) and _cd("SK-MEC-01") == 0.0, "雙重射擊 with no target in 300 px is cancelled without cooldown")
@@ -701,7 +701,7 @@ func _test_q_skills() -> void:
 	_check(_events(m_t).size() == 2, "雙重射擊 lands 2 shots (%d)" % _events(m_t).size())
 	_check(is_equal_approx(_cd_total("SK-MEC-01"), 1.0), "雙重射擊 cooldown 1 s")
 
-	# Druid Q 治療術: heal self + party in 220 px by 1.0x attack, capped at max HP, CD 3 s.
+	# Druid Q 治療術: heal self + party in 220 px by 1.0x attack, capped at max HP, CD 1.5 s.
 	await _setup_job("druid", 1)
 	var heal := _atk()
 	player.hp = maxi(1, player.max_hp - heal - 20)
@@ -715,7 +715,7 @@ func _test_q_skills() -> void:
 	_check(player.hp == player.max_hp, "治療術 never overheals past max HP")
 	_check(is_equal_approx(_cd_total("SK-DRU-02"), 1.5), "治療術 cooldown 1.5 s")
 
-	# Mage Q 連鎖閃電: target in 280 px + one jump within 160 px, 1.8x, instant, CD 3.5 s.
+	# Mage Q 連鎖閃電: target in 280 px + one jump within 160 px, 1.8x, instant, CD 1.75 s.
 	await _setup_job("mage", 1)
 	var a := _dummy(_dir * 150.0)
 	var b := _dummy(_dir * 150.0 + _perp * 110.0)
