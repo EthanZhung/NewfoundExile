@@ -20,6 +20,25 @@ const SECTOR_START := 21
 # spans 12 / sqrt(2) tiles perpendicular to travel, clearing the 8-tile minimum.
 const BRIDGE_HALF_SPAN := 6
 
+## Stone laid over the gaps around the plaza so the furniture stands on something. Looks only:
+## these cells stay out of build(), keep their barrier and can never be walked on.
+static func terrace() -> Dictionary:
+	var cells := {}
+	for side in [-1, 1]:
+		cells[Vector2i(2 * side, -9)] = true
+		for x in range(1, 4):
+			cells[Vector2i(x * side, -10)] = true
+			cells[Vector2i(x * side, 10)] = true
+		cells[Vector2i(2 * side, 9)] = true
+		for x in range(2, 5):
+			cells[Vector2i(x * side, 11)] = true
+			cells[Vector2i(x * side, 12)] = true
+		for reach in [[9, 2], [10, 2], [11, 1], [12, 0]]:
+			for y in range(-reach[1], reach[1] + 1):
+				if reach[0] + absi(y) > PLAZA_RADIUS:
+					cells[Vector2i(reach[0] * side, y)] = true
+	return cells
+
 static func center(second: bool, index: int) -> Vector2i:
 	return QUADRANTS[index] * (SECTOR_OFFSET if second else ISLAND_OFFSET)
 

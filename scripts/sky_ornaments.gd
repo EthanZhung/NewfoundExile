@@ -11,6 +11,7 @@ const BLUE := Color("#234f7c")
 const STEP := 32
 
 var _cells: Dictionary
+var _terrace: Dictionary = Layout.terrace()
 var _second: bool
 
 
@@ -57,8 +58,7 @@ func _draw_skirt(layer: Node2D) -> void:
 			elif cell.x % 6 == 0:
 				_stamp(layer, "sky_banner", p + Vector2(0, 34))
 		else:
-			layer.draw_rect(Rect2(p + Vector2(-16, 12), Vector2(32, 21)), BRASS)
-			layer.draw_rect(Rect2(p + Vector2(-15, 12), Vector2(30, 16)), Color("#cdb297"))
+			_draw_face(layer, p)
 	# Everything here renders behind the terrain, including overhanging foliage.
 	if _second:
 		for i in range(56):
@@ -82,12 +82,33 @@ func _draw_skirt(layer: Node2D) -> void:
 			var side := signf(island.x)
 			_vignette(layer, LANDMARKS, index, island + Vector2(side * 427, -100), 332)
 			_vignette(layer, GARDENS, 2, island + Vector2(-side * 138, -357), 181)
+	_draw_terrace_skirt(layer)
+
+
+func _draw_face(layer: Node2D, p: Vector2) -> void:
+	layer.draw_rect(Rect2(p + Vector2(-16, 12), Vector2(32, 21)), BRASS)
+	layer.draw_rect(Rect2(p + Vector2(-15, 12), Vector2(30, 16)), Color("#cdb297"))
+
+
+## Rock, hanging flowers and the south waterfall under the terraces.
+func _draw_terrace_skirt(layer: Node2D) -> void:
 	for side in [-1.0, 1.0]:
-		_vignette(layer, GARDENS, 1, Vector2(315 * float(side), 0), 190)
-		_vignette(layer, GARDENS, 3, Vector2(102 * float(side), 267), 160)
-		_vignette(layer, GARDENS, 1, Vector2(98 * float(side), -264), 154)
-	_vignette(layer, GARDENS, 2, Vector2(0, -341), 265)
-	_vignette(layer, GARDENS, 0 if _second else 3, Vector2(0, 322), 186)
+		_vignette(layer, GARDENS, 1, Vector2(352 * float(side), 2), 190)
+		# The rock below the pavilion's garden, whose own ends taper off.
+		_cut(layer, 2, Rect2(75, 415, 480, 185), Rect2(Vector2(96 * float(side) - 74, 390), Vector2(148, 78)))
+	_cut(layer, 3, Rect2(250, 318, 128, 262), Rect2(-36, 330, 72, 147))
+	for cell: Vector2i in _terrace:
+		if not _has_floor(cell + Vector2i.DOWN):
+			_draw_face(layer, Vector2(cell) * STEP)
+
+
+func _has_floor(cell: Vector2i) -> bool:
+	return _cells.has(cell) or _terrace.has(cell)
+
+
+func _cut(layer: Node2D, index: int, source: Rect2, target: Rect2) -> void:
+	source.position += Vector2(index % 2, index / 2) * GARDENS.get_size() * 0.5
+	layer.draw_texture_rect_region(GARDENS, target, source)
 
 
 func _vignette(layer: Node2D, atlas: Texture2D, index: int, point: Vector2, width: float) -> void:
@@ -120,23 +141,28 @@ func _draw_avenues() -> void:
 
 
 func _draw() -> void:
-	for cell: Vector2i in _cells:
+	var paving: Texture2D = PixelArt.get_tex("sky_floor_white")
+	for cell: Vector2i in _cells.keys() + _terrace.keys():
 		var p := Vector2(cell) * STEP
-		var zone: int = _cells[cell]
+		var zone: int = _cells.get(cell, Layout.PLAZA)
 		var wash := Color("#ffe7c997") if _second else Color("#fff4d97d")
 		if zone < Layout.FIRST_ARENA:
-			wash = Color("#ffc78688") if _second else Color("#fff7d89a")
+			wash = Color("#ffceb48c") if _second else Color("#fff1dcb8")
+		if _terrace.has(cell):
+			draw_texture_rect(paving, Rect2(p - Vector2(16, 16), Vector2(32, 32)), false)
 		draw_rect(Rect2(p - Vector2(16, 16), Vector2(32, 32)), wash)
 		for direction: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
 			var neighbor := cell + direction
 			var normal := Vector2(direction)
 			var end := p + normal * 16
 			var tangent := normal.orthogonal() * 16
-			if not _cells.has(neighbor):
+			# The south ledge keeps a curb against the walkable floor: it is not a way out.
+			var curb := _cells.has(cell) and _terrace.has(neighbor) and neighbor.y > Layout.PLAZA_RADIUS
+			if curb or not _has_floor(neighbor):
 				draw_line(end - tangent, end + tangent, BRASS, 9)
 				draw_line(end - tangent, end + tangent, IVORY, 6)
 				draw_line(end - tangent, end + tangent, GOLD, 2)
-			elif _cells[cell] > 0 and _cells[cell] <= 4 and _cells[neighbor] >= 5:
+			elif zone > 0 and zone <= 4 and int(_cells.get(neighbor, 0)) >= 5:
 				draw_line(end - tangent, end + tangent, JADE, 7)
 				draw_line(end - tangent, end + tangent, IVORY, 2)
 	_draw_avenues()

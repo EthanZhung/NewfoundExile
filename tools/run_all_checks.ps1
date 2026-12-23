@@ -85,6 +85,7 @@ $unitScripts = @(
     'tools/verify_pixel_sharp.gd',
     'tools/verify_safe_zones.gd',
     'tools/verify_sky_garden.gd',
+    'tools/verify_sky_walk.gd',
     'tools/verify_sky_dual.gd',
     'tools/verify_sky_training.gd',
     'tools/verify_skill_motion.gd',
@@ -104,7 +105,7 @@ if ($Suite -eq 'all' -or $Suite -eq 'bench') {
 
 if ($Only.Count -gt 0) {
     $wanted = @($Only | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim() -replace '\.gd$', '' } | Where-Object { $_ })
-    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd')
+    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd' + 'tools/capture_sky_garden.gd')
     $selected.Clear()
     foreach ($name in $wanted) {
         $match = @($all | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $name })
@@ -171,6 +172,9 @@ try {
             }
             if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd')) {
                 $displayArgs = @('--resolution', '1280x720', '--max-fps', '60')
+            }
+            if ($rel -eq 'tools/capture_sky_garden.gd') {
+                $displayArgs = @('--resolution', '1672x941', '--max-fps', '60')
             }
             $rawOutput = & $GodotExe @displayArgs --path $ProjectPath --script ("res://" + $rel) 2>&1
             $exitCode = $LASTEXITCODE
