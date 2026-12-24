@@ -1553,3 +1553,10 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 合併 master（PR 67）。因編號與其重複，DRU-SK-01 的決策與日誌改編為 DEC-381、LOG-091。
 - 在雲端 Linux、Godot 4.7.2 執行 59 支 unit 測試。LANCER_RESULT `verify_motion_grip` 因普攻格數改變而重錄德魯伊的基準，其他五個職業未變，身體位置未變，重跑通過。`verify_warrior_flame_sweep` 失敗 3 項，未改動的版本也會失敗。
 - 狀態 REVIEW。已用真實繪製截圖檢查男女四方向走路與普攻、三方向倒地。未驗證：Windows 實機、效能與平衡基準、日誌鏡像同步。
+
+### LOG-093｜2026-12-24｜DRU-WALK-01｜德魯伊動作圖放大並統一身高（DEC-383）
+
+- 負責人試玩後反映男女動作圖偏小。男角統一為 71 像素、女角 72 像素。男角背面的普攻與四招放大約兩成，其他方向約 3% 至 5%。女角放大約一成多。
+- 男角待機改用新版站姿，女角跳躍舊圖同步放大。手持物的握點一併調整，德魯伊的握持基準重錄，其他職業與德魯伊的身體位置不變。
+- 執行 `verify_druid_skills`、`verify_weapon_hold`、`verify_motion_grip`、`verify_movement_smoothness`、`verify_basic_attacks`、`verify_asset_integration`、`verify_base_shield`、`verify_armed_sets`，全部通過。以遊戲截圖檢查男女四方向走路與普攻。
+- 狀態 REVIEW。待負責人在 Windows 再試玩確認。

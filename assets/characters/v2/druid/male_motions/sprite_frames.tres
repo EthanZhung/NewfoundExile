@@ -1,7 +1,8 @@
-[gd_resource type="SpriteFrames" load_steps=278 format=3]
+[gd_resource type="SpriteFrames" load_steps=287 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/characters/v2/druid/male_motions/walk.png" id="1"]
 [ext_resource type="Texture2D" path="res://assets/characters/v2/druid/male_motions/attack.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/v2/druid/male_motions/idle.png" id="3"]
 
 [sub_resource type="AtlasTexture" id="a1"]
 atlas = ExtResource("1")
@@ -1103,6 +1104,38 @@ region = Rect2(1260, 417, 140, 139)
 atlas = ExtResource("2")
 region = Rect2(1400, 417, 140, 139)
 
+[sub_resource type="AtlasTexture" id="a276"]
+atlas = ExtResource("3")
+region = Rect2(0, 0, 140, 139)
+
+[sub_resource type="AtlasTexture" id="a277"]
+atlas = ExtResource("3")
+region = Rect2(0, 0, 140, 139)
+
+[sub_resource type="AtlasTexture" id="a278"]
+atlas = ExtResource("3")
+region = Rect2(0, 0, 140, 139)
+
+[sub_resource type="AtlasTexture" id="a279"]
+atlas = ExtResource("3")
+region = Rect2(0, 139, 140, 139)
+
+[sub_resource type="AtlasTexture" id="a280"]
+atlas = ExtResource("3")
+region = Rect2(0, 139, 140, 139)
+
+[sub_resource type="AtlasTexture" id="a281"]
+atlas = ExtResource("3")
+region = Rect2(0, 139, 140, 139)
+
+[sub_resource type="AtlasTexture" id="a282"]
+atlas = ExtResource("3")
+region = Rect2(0, 278, 140, 139)
+
+[sub_resource type="AtlasTexture" id="a283"]
+atlas = ExtResource("3")
+region = Rect2(0, 417, 140, 139)
+
 [resource]
 animations = [{
 "frames": [{
@@ -2008,5 +2041,69 @@ animations = [{
 }],
 "loop": false,
 "name": &"attack_s",
+"speed": 100.0
+}, {
+"frames": [{
+"duration": 25.0,
+"texture": SubResource("a276")
+}],
+"loop": true,
+"name": &"idle_e",
+"speed": 100.0
+}, {
+"frames": [{
+"duration": 25.0,
+"texture": SubResource("a277")
+}],
+"loop": true,
+"name": &"idle_ne",
+"speed": 100.0
+}, {
+"frames": [{
+"duration": 25.0,
+"texture": SubResource("a278")
+}],
+"loop": true,
+"name": &"idle_se",
+"speed": 100.0
+}, {
+"frames": [{
+"duration": 25.0,
+"texture": SubResource("a279")
+}],
+"loop": true,
+"name": &"idle_w",
+"speed": 100.0
+}, {
+"frames": [{
+"duration": 25.0,
+"texture": SubResource("a280")
+}],
+"loop": true,
+"name": &"idle_nw",
+"speed": 100.0
+}, {
+"frames": [{
+"duration": 25.0,
+"texture": SubResource("a281")
+}],
+"loop": true,
+"name": &"idle_sw",
+"speed": 100.0
+}, {
+"frames": [{
+"duration": 25.0,
+"texture": SubResource("a282")
+}],
+"loop": true,
+"name": &"idle_n",
+"speed": 100.0
+}, {
+"frames": [{
+"duration": 25.0,
+"texture": SubResource("a283")
+}],
+"loop": true,
+"name": &"idle_s",
 "speed": 100.0
 }]

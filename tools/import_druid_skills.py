@@ -8,7 +8,7 @@ Sources:
                  is cut out of their flat dark background here (replace when transparent masters are delivered)
 Output:
     assets/characters/v2/druid/<gender>_skills/<clip>.png + sprite_frames.tres   rows e/w/n/s: heal wolf guard light
-    assets/characters/v2/druid/<gender>_motions/<clip>.png + sprite_frames.tres  walk, attack (+ die, idle female)
+    assets/characters/v2/druid/<gender>_motions/<clip>.png + sprite_frames.tres  walk, attack, idle, her jump and die
     assets/characters/v2/portraits/druid/female.png                              her new portrait
     assets/characters/summons/druid_wolf/wolf.png + sprite_frames.tres       idle, run, attack; art faces right
     assets/vfx/skills/sk_dru_0N_<clip>.png + data/config/skill_vfx_druid_clips.json
@@ -48,6 +48,10 @@ CASTS = {
 DIRS = (("e", "東"), ("w", None), ("n", "北"), ("s", "南"))
 CELL_W, CELL_H = 140, 139  # centre = centre of the 110x99 body canvas, so the sprite offset still fits
 FOOT_BELOW_CENTRE = 88 - 99 / 2
+# Hair top to boot sole of a standing druid, on the 110x99 canvas (DEC-383). The other jobs stand 67 to 73 high;
+# her art is slimmer than his, so she gets one pixel more. One number per gender keeps every clip the same size.
+BODY_HEIGHT = {"male": 71, "female": 72}
+OLD_HEIGHT = {"male": 69, "female": 65}  # the 6-frame art, still used for jumps
 EDGE_FADE = 90  # source px: the beast of R is cut by the canvas edge, see fade_edges()
 
 # Motions (DRU-WALK-01) that replace the 6-frame ones. Source frame numbers per direction.
@@ -103,6 +107,34 @@ def body_metrics(im: Image.Image) -> tuple[int, int, float]:
     return top, bottom, float(xs.mean())
 
 
+def stand_height(im: Image.Image) -> int:
+    """Hair top to boot sole. Follows the column through the head, so staff and leaves do not count."""
+    from scipy import ndimage
+
+    a = np.asarray(im.convert("RGBA")).astype(int)
+    solid = a[..., 3] > 150
+    rows = np.where(solid.any(1))[0]
+    span = rows[-1] - rows[0]
+    hair = solid & (a[..., 0] > 75) & (a[..., 0] - a[..., 1] > 30) & (a[..., 2] < 90)
+    hair[rows[0] + span // 2 :] = False
+    labels, count = ndimage.label(hair, np.ones((3, 3)))
+    head = labels == 1 + int(np.argmax(ndimage.sum(hair, labels, range(1, count + 1))))
+    ys, xs = np.where(head)
+    mid, half = int(np.median(xs)), max(2, span // 18)
+    column = solid[:, mid - half : mid + half + 1].sum(1) >= half
+    top = int(ys.min())
+    while top > 0 and column[top - 1]:
+        top -= 1
+    return int(rows[-1]) - top + 1
+
+
+def check_cell(cell: Image.Image, frame: Image.Image, name: str) -> None:
+    """Says so when the cell cuts off part of a scaled frame."""
+    lost = int((np.asarray(frame)[..., 3] > 60).sum() - (np.asarray(cell)[..., 3] > 60).sum())
+    if lost > 0:
+        print(f"  warning: {name} loses {lost} px at the cell edge")
+
+
 def fade_edges(im: Image.Image, side: bool) -> Image.Image:
     """The beast dissolves into flecks towards the cut instead of ending in a line; staff and body stay whole."""
     a = np.asarray(im).astype(float).copy()
@@ -155,10 +187,10 @@ def import_body(gender: str) -> None:
         sheet = Image.new("RGBA", (CELL_W * len(picks), CELL_H * len(DIRS)))
         for row, (d, cn) in enumerate(DIRS):
             cn = cn or "東"
-            game_top, game_bottom, game_x = body_metrics(Image.open(GAME_BODY / gender / f"jump_{'e' if d == 'w' else d}_0.png"))
+            _top, _bottom, game_x = body_metrics(Image.open(GAME_BODY / gender / f"jump_{'e' if d == 'w' else d}_0.png"))
             frames = [Image.open(src / f"{name}({key})" / cn / f"{name}{cn} ({n}).png").convert("RGBA") for n in picks]
-            top, bottom, foot_x = body_metrics(frames[0])
-            scale = (game_bottom - game_top) / (bottom - top)
+            _top, bottom, foot_x = body_metrics(frames[0])
+            scale = BODY_HEIGHT[gender] / stand_height(frames[0])
             ox = round(CELL_W / 2 + (game_x - 55) - foot_x * scale)
             oy = round(CELL_H / 2 + FOOT_BELOW_CENTRE - (bottom + 1) * scale)
             for col, im in enumerate(frames):
@@ -167,6 +199,7 @@ def import_body(gender: str) -> None:
                 small = resize_clean(im, round(im.width * scale), round(im.height * scale))
                 cell = Image.new("RGBA", (CELL_W, CELL_H))
                 cell.paste(small, (ox, oy))
+                check_cell(cell, small, f"{gender} {clip}_{d} {picks[col]}")
                 if d == "w":
                     cell = cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                 sheet.paste(cell, (col * CELL_W, row * CELL_H))
@@ -184,7 +217,9 @@ def hair_x(im: Image.Image) -> float:
 
 
 def write_anchors(gender: str, counts: dict[str, int]) -> None:
-    """Spreads the fist path of the 6-frame clips over the longer ones, for items carried in the hand."""
+    """Spreads the fist path of the 6-frame clips over the longer ones, in the new size, for carried items."""
+    grow = BODY_HEIGHT[gender] / OLD_HEIGHT[gender]
+    sole = FOOT_BELOW_CENTRE * 0.84 - 25  # below the player's origin, see the sprite offset in player.gd
     folder = REPO / "assets/characters"
     base = json.loads((folder / "hand_anchors.json").read_text(encoding="utf-8"))["jobs"]["druid"][gender]
     path = folder / "hand_anchor_overrides.json"
@@ -193,9 +228,10 @@ def write_anchors(gender: str, counts: dict[str, int]) -> None:
     side = {n: d for d, names in ALSO.items() for n in names}
     for name, count in counts.items():
         clip, d = name.split("_")
-        if clip not in ("walk", "attack"):
+        if clip == "die":
             continue
-        pts = np.array(base[f"{clip}_{side.get(d, d)}"])
+        pts = np.array(base[f"{clip}_{d if clip == 'jump' else side.get(d, d)}"])
+        pts = np.column_stack([pts[:, 0] * grow, sole + (pts[:, 1] - sole) * grow])
         if clip == "walk":
             at = np.arange(count) * len(pts) / count  # a loop
         else:
@@ -226,21 +262,43 @@ def motion_frames(gender: str, clip: str, d: str) -> tuple[list[Image.Image], li
     return frames, list(picks.values()), stand
 
 
+def grow_jump(gender: str, out_dir: Path) -> list:
+    """No new jump art: the old frames in the new size, so she does not shrink in the air."""
+    grow = BODY_HEIGHT[gender] / OLD_HEIGHT[gender]
+    order = ("s", "se", "e", "ne", "n", "nw", "w", "sw")
+    sheet = Image.new("RGBA", (CELL_W * 6, CELL_H * len(order)))
+    anims = []
+    for row, d in enumerate(order):
+        regions = []
+        for i, ticks in enumerate((8, 12, 9, 12, 9, 15)):
+            old = Image.open(GAME_BODY / gender / f"jump_{d}_{i}.png").convert("RGBA")
+            small = resize_clean(old, round(old.width * grow), round(old.height * grow))
+            cell = Image.new("RGBA", (CELL_W, CELL_H))
+            cell.paste(small, (round(CELL_W / 2 - 55 * grow), round(CELL_H / 2 + FOOT_BELOW_CENTRE - 88 * grow)))
+            check_cell(cell, small, f"{gender} jump_{d}")
+            sheet.paste(cell, (i * CELL_W, row * CELL_H))
+            regions.append((i * CELL_W, row * CELL_H, CELL_W, CELL_H, ticks))
+        anims.append((f"jump_{d}", False, regions, 100.0))
+    sheet.save(out_dir / "jump.png", optimize=True)
+    return anims
+
+
 def import_motions(gender: str) -> None:
     out_dir = GAME_BODY / f"{gender}_motions"
     out_dir.mkdir(parents=True, exist_ok=True)
     cols, order = 11, ("e", "w", "n", "s")
     anims = []
-    for clip in ("walk", "attack") + (("die", "idle") if gender == "female" else ()):
+    for clip in ("walk", "attack", "idle") + (("die",) if gender == "female" else ()):
         cells: dict[str, list[Image.Image]] = {}
         times: dict[str, list[float]] = {}
         for d in ("e", "n", "s"):
             frames, times[d], stand = motion_frames(gender, clip, d)
             walk = clip == "walk"
             game = Image.open(GAME_BODY / gender / f"{'walk' if walk else 'jump'}_{d}_0.png").convert("RGBA")
-            game_top, game_bottom, game_x = body_metrics(game)
-            spans = [body_metrics(f) for f in (frames if walk else [stand])]
-            scale = (game_bottom - game_top) / float(np.median([b - t for t, b, _x in spans]))
+            _top, _bottom, game_x = body_metrics(game)
+            measured = frames if walk else [stand]
+            spans = [body_metrics(f) for f in measured]
+            scale = BODY_HEIGHT[gender] / float(np.median([stand_height(f) for f in measured]))
             ground = max(b for _t, b, _x in spans)
             cells[d] = []
             for im in frames:
@@ -249,6 +307,7 @@ def import_motions(gender: str) -> None:
                 cell = Image.new("RGBA", (CELL_W, CELL_H))
                 small = resize_clean(im, round(im.width * scale), round(im.height * scale))
                 cell.paste(small, (x, round(CELL_H / 2 + FOOT_BELOW_CENTRE - (ground + 1) * scale)))
+                check_cell(cell, small, f"{gender} {clip}_{d}")
                 cells[d].append(cell)
             print(f"{gender} {clip}_{d}: {len(frames)} frames, scale {scale:.3f}")
         cells["w"] = [c.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for c in cells["e"]]
@@ -268,6 +327,8 @@ def import_motions(gender: str) -> None:
             for name in (d, *ALSO.get(d, ())):
                 anims.append((f"{clip}_{name}", clip in ("walk", "idle"), regions, fps))
         sheet.save(out_dir / f"{clip}.png", optimize=True)
+    if gender == "female":
+        anims += grow_jump(gender, out_dir)
     write_anchors(gender, {name: len(regions) for name, _loop, regions, _fps in anims})
     path = f"res://assets/characters/v2/druid/{gender}_motions/{{clip}}.png"
     (out_dir / "sprite_frames.tres").write_text(tres(path, anims), encoding="utf-8", newline="\n")
