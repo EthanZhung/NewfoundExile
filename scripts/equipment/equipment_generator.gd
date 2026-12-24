@@ -6,6 +6,7 @@ const _SafeMath = preload("res://scripts/core/safe_math.gd")
 const _EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const _ItemDB = preload("res://scripts/item_db.gd")
 const _JobSystem = preload("res://scripts/core/job_system.gd")
+const _Appraisal = preload("res://scripts/equipment/appraisal.gd")
 
 const _MAX_SAFE_INT: int = _SafeMath.MAX_SAFE_INT
 const _MAX_SAFE_FLOAT: float = float(_SafeMath.MAX_SAFE_INT)
@@ -298,6 +299,8 @@ static func create_starter_weapon(
 		"count": 1,
 	}
 
+## A monster drop: random item, quality and potential (AFX-001). `create_instance` alone gives an
+## item without potential, for starter gear and tests.
 static func generate_random_equipment(
 	player_level: int,
 	slot_filter: String = "",
@@ -330,7 +333,7 @@ static func generate_random_equipment(
 				r_idx = i
 				break
 		var locked_level: int = player_level if player_level > 1 else 1
-		return _build_fast_instance(tpl, locked_level, _rarity_ids[r_idx], _rarity_mults[r_idx], _rarity_affixes[r_idx])
+		return _Appraisal.roll_drop(_build_fast_instance(tpl, locked_level, _rarity_ids[r_idx], _rarity_mults[r_idx], _rarity_affixes[r_idx]), gen_rng)
 
 	var slot_id := slot_filter if (slot_filter in _EquipmentInstance.SLOT_ORDER) else _EquipmentInstance.SLOT_ORDER[gen_rng.randi() % _EquipmentInstance.SLOT_ORDER.size()]
 	var candidates: Array[String] = []
@@ -345,4 +348,4 @@ static func generate_random_equipment(
 		candidates.append(tid)
 	if candidates.is_empty():
 		return {}
-	return create_instance(candidates[gen_rng.randi() % candidates.size()], player_level, "", gen_rng, override_eq_cfg, override_jobs_cfg)
+	return _Appraisal.roll_drop(create_instance(candidates[gen_rng.randi() % candidates.size()], player_level, "", gen_rng, override_eq_cfg, override_jobs_cfg), gen_rng, override_eq_cfg)

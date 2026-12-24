@@ -23,6 +23,7 @@ const AutoBattlePanelScript = preload("res://scripts/ui/auto_battle_panel.gd")
 const ForgePanelScript = preload("res://scripts/ui/forge_panel.gd")
 const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
@@ -2248,6 +2249,7 @@ func _refresh_equipment_slots() -> void:
 			ic.texture = PixelArt.get_tex(EquipmentInstance.get_slot_placeholder_icon(slot_key))
 			ic.modulate = Color(0.55, 0.62, 0.72, 0.35)
 			_set_rarity_art(ic, "")
+			_set_unappraised_mark(ic, false)
 			nm.text = "%s：未穿戴" % slot_label
 			nm.add_theme_color_override("font_color", Color("#64748b"))
 			badge.text = ""
@@ -2266,6 +2268,7 @@ func _refresh_equipment_slots() -> void:
 			nm.text = "%s｜Lv.%d %s" % [slot_label, lv, str(info.get("name", tid))]
 			nm.add_theme_color_override("font_color", rarity_col)
 			badge.text = EquipmentInstance.get_rarity_short_tag(rarity_id)
+			_set_unappraised_mark(ic, Appraisal.needs_appraisal(equipped))
 			badge.add_theme_color_override("font_color", rarity_col)
 			_style_panel(box, Color(0.11, 0.15, 0.24, 0.96), Color("#facc15") if is_selected else rarity_col, 2, 6, 6, 4)
 
@@ -2294,9 +2297,31 @@ func _set_rarity_art(icon: TextureRect, rarity_id: String) -> void:
 		art.texture = PixelArt.get_tex("rarity_%s_%s" % [kind, rarity_id])
 		art.visible = true
 
+## AFX-003: a yellow "?" in the top right corner of an item that still has to be appraised.
+func _set_unappraised_mark(icon: TextureRect, shown: bool) -> void:
+	var mark := icon.get_node_or_null("UnappraisedMark") as Label
+	if mark == null:
+		if not shown:
+			return
+		mark = Label.new()
+		mark.name = "UnappraisedMark"
+		mark.text = "?"
+		mark.add_theme_font_size_override("font_size", 24)
+		mark.add_theme_color_override("font_color", Color("#fde047"))
+		mark.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09))
+		mark.add_theme_constant_override("outline_size", 8)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		mark.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		mark.offset_top = -10
+		mark.offset_right = 5
+		icon.add_child(mark)
+	mark.visible = shown
+
 func _update_slot_visual(slot: Dictionary, icon: TextureRect, cnt: Label) -> void:
 	var is_equipment := not slot.is_empty() and EquipmentInstance.is_equipment_entry(slot)
 	_set_rarity_art(icon, EquipmentInstance.normalize_rarity_id(str(slot.get("rarity", "common"))) if is_equipment else "")
+	_set_unappraised_mark(icon, is_equipment and Appraisal.needs_appraisal(slot))
 	if slot.is_empty():
 		icon.texture = null
 		cnt.text = ""
@@ -3041,7 +3066,7 @@ func _build_backpack(root: Control) -> void:
 	_equip_btn = _action_button(detail_col, "穿戴裝備", _on_equip_or_unequip_pressed)
 	_equip_btn.name = "BackpackEquipBtn"
 	_style_button(_equip_btn, Color("#1f2e4d"), Color("#2c4470"), Color("#facc15"))
-	_use_btn = _action_button(detail_col, "使用消耗品", func(): player_ref.use_slot_item(_selected_bag_slot))
+	_use_btn = _action_button(detail_col, "使用消耗品", _on_use_or_appraise_pressed)
 	_style_button(_use_btn, Color("#14532d"), Color("#166534"), Color("#4ade80"))
 	_move_btn = _action_button(detail_col, "移至快捷欄", func(): player_ref.quick_move_slot(_selected_bag_slot))
 	_style_button(_move_btn, Color("#0f2b46"), Color("#164066"), Color("#38bdf8"))
@@ -3049,7 +3074,7 @@ func _build_backpack(root: Control) -> void:
 	_style_button(_drop_btn, Color("#451a1a"), Color("#6b2121"), Color("#f87171"))
 
 	var hint := Label.new()
-	hint.text = "操作提示：左鍵選取或拖曳交換；右鍵點擊裝備可快速穿戴／卸下，點擊消耗品直接使用。"
+	hint.text = "操作提示：左鍵選取或拖曳交換；右鍵點擊裝備可快速穿戴／卸下，點擊消耗品直接使用。標有「？」的裝備尚未鑑定。"
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color("#94a3b8"))
 	body.add_child(hint)
@@ -3226,7 +3251,7 @@ func _build_shop_panel(root: Control) -> void:
 	buy_list.add_theme_constant_override("separation", 6)
 	buy_scroll.add_child(buy_list)
 
-	for offer: Dictionary in ItemDB.SHOP_STOCK:
+	for offer: Dictionary in ItemDB.get_shop_stock():
 		var item_id: String = str(offer["id"])
 		var amount: int = int(offer["amount"])
 		var price: int = int(offer["price"])
@@ -3343,6 +3368,7 @@ func _refresh_shop() -> void:
 		var loc := "快捷%d" % (i + 1) if i < player_ref.HOTBAR_SLOTS else "背包"
 		var dname := EquipmentInstance.format_display_name(slot) if is_eq else str(info.get("name", item_id))
 		lbl.text = "%s ×%d（%s・單價 %d G）" % [dname, count, loc, unit_price]
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # long names must not push the sell button out
 		lbl.add_theme_font_size_override("font_size", 14)
 		lbl.add_theme_color_override("font_color", rarity_col)
 		hb.add_child(lbl)
@@ -3398,6 +3424,29 @@ func _on_equip_or_unequip_pressed() -> void:
 			_selected_bag_slot = -1
 			_inspected_slot = -1
 			_refresh_all()
+
+## The green button: drinks a consumable, or appraises when the chosen item needs it.
+func _on_use_or_appraise_pressed() -> void:
+	if not is_instance_valid(player_ref):
+		return
+	var where := "equipped" if not _selected_equip_slot.is_empty() else "bag"
+	var key: Variant = _selected_equip_slot if where == "equipped" else _selected_bag_slot
+	var item: Dictionary = player_ref.get_forge_item(where, key)
+	if not Appraisal.needs_appraisal(item):
+		player_ref.use_slot_item(_selected_bag_slot)
+		return
+	player_ref.appraise_equipment(where, key, str(item.get("instance_id", "")))
+	_refresh_all()
+
+## Label and state of that button for the item in the details box.
+func _refresh_use_button(item: Dictionary, selected: bool) -> void:
+	if Appraisal.needs_appraisal(item):
+		var owned: int = player_ref.get_item_count(Appraisal.ITEM_ID)
+		_use_btn.text = "鑑定（放大鏡 1 / 持有 %d）" % owned if owned > 0 else "鑑定（缺少放大鏡）"
+		_use_btn.disabled = not selected or owned < 1
+		return
+	_use_btn.text = "使用消耗品"
+	_use_btn.disabled = not selected or not _is_consumable(item)
 
 func _on_slot_clicked(index: int) -> void:
 	_selected_equip_slot = ""
@@ -3462,7 +3511,7 @@ func _refresh_details() -> void:
 		var has_equipped := not equipped.is_empty()
 		_equip_btn.text = "卸下裝備"
 		_equip_btn.disabled = _selected_equip_slot.is_empty() or not has_equipped
-		_use_btn.disabled = true
+		_refresh_use_button(equipped, not _selected_equip_slot.is_empty())
 		_move_btn.disabled = true
 		_drop_btn.disabled = true
 		if has_equipped:
@@ -3480,7 +3529,7 @@ func _refresh_details() -> void:
 	var is_eq := can_act and EquipmentInstance.is_equipment_entry(slot)
 	_equip_btn.text = "穿戴裝備"
 	_equip_btn.disabled = not is_eq
-	_use_btn.disabled = not can_act or not _is_consumable(slot)
+	_refresh_use_button(slot, can_act)
 	_move_btn.disabled = not can_act
 	_drop_btn.disabled = not can_act
 	_move_btn.text = "移回背包" if idx >= 0 and idx < 8 else "移至快捷欄"

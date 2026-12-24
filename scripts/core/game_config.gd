@@ -263,6 +263,18 @@ func _validate_equipment(data: Dictionary) -> Array[String]:
 			weights.append((entry as Dictionary).get("drop_weight", null))
 		if not _SafeMath.validate_probability_weights(weights, 100.0, 0.01):
 			errors.append("equipment.rarities drop_weight values must be positive finite numbers summing to 100.0")
+		for entry in (rarities as Array):
+			if entry is Dictionary and (entry as Dictionary).has("unappraised_rate"):
+				var rate: Variant = (entry as Dictionary)["unappraised_rate"]
+				if not _SafeMath.is_finite_number(rate) or float(rate) < 0.0 or float(rate) > 1.0:
+					errors.append("equipment.rarities unappraised_rate must be in [0.0, 1.0]")
+	var appraisal: Variant = data.get("appraisal", {})
+	if not (appraisal is Dictionary):
+		errors.append("equipment.appraisal must be an object")
+	else:
+		var price: Variant = (appraisal as Dictionary).get("magnifier_shop_price", 50)
+		if not _is_whole_int(price) or int(price) < 1:
+			errors.append("equipment.appraisal.magnifier_shop_price must be a positive integer")
 	var affixes: Variant = data.get("potential_affixes", null)
 	if not (affixes is Array) or (affixes as Array).size() < 18:
 		errors.append("equipment.potential_affixes must be an array of at least 18 entries")
@@ -415,6 +427,9 @@ func _validate_loot(data: Dictionary) -> Array[String]:
 		var max_q: Variant = st.get("max_qty", null)
 		if not _is_whole_int(min_q) or not _is_whole_int(max_q) or int(min_q) < 1 or int(min_q) > int(max_q):
 			errors.append("loot.enhancement_stone_drop requires 1 <= min_qty <= max_qty")
+	var magnifier: Variant = data.get("magnifier_drop_chance", 0.03)
+	if not _SafeMath.is_finite_number(magnifier) or float(magnifier) < 0.0 or float(magnifier) > 1.0:
+		errors.append("loot.magnifier_drop_chance must be in [0.0, 1.0]")
 	var auto_def: Variant = data.get("auto_battle_defaults", null)
 	if not (auto_def is Dictionary):
 		errors.append("loot.auto_battle_defaults must be an object")

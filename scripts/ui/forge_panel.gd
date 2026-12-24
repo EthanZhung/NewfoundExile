@@ -171,7 +171,7 @@ func set_tab(idx: int) -> void:
 	_enhance_box.visible = _tab == TAB_ENHANCE
 	_placeholder.visible = _tab != TAB_ENHANCE
 	if _tab == TAB_REFORGE:
-		_placeholder.text = "潛能重鑄尚未開放\n（待鑑定與潛能系統 AFX-001／AFX-002 完成）"
+		_placeholder.text = "潛能重鑄尚未開放\n（鑑定裝備請到背包，選取裝備後按「鑑定」）"
 	elif _tab == TAB_DISMANTLE:
 		_placeholder.text = "裝備分解尚未開放\n（分解會產出強化石與重鑄石，待後續任務實作）"
 

@@ -419,13 +419,14 @@ func _get_equipment_drop_chance() -> float:
 	return clampf(float(chances.get(rarity, 0.18)), 0.0, 1.0)
 
 func _drop_loot() -> void:
-	world_ref.spawn_loot("gold_coin", _roll_gold("monster_gold_per_level"), global_position)
+	world_ref.spawn_loot("gold_coin", DropBonus.gold(_roll_gold("monster_gold_per_level"), _player_ref), global_position)
 	var drops: Dictionary = EnemyDataScript.runtime().get("monster_drops", {})
 	for item_id: String in drops:
-		if randf() < float(drops[item_id]):
+		if randf() < DropBonus.chance(float(drops[item_id]), _player_ref):
 			world_ref.spawn_loot(item_id, 1, global_position + _spread(14.0))
-	Enhancement.drop_stones_at(world_ref, global_position) # ENH-001
-	if randf() < _get_equipment_drop_chance():
+	Enhancement.drop_stones_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # ENH-001
+	Appraisal.drop_magnifier_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # AFX-002
+	if randf() < DropBonus.chance(_get_equipment_drop_chance(), _player_ref):
 		_drop_equipment()
 
 func _drop_equipment() -> void:
