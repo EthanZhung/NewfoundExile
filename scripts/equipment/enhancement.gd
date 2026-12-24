@@ -32,20 +32,20 @@ static func drop_config(override_loot_cfg: Dictionary = {}) -> Dictionary:
 	return {"chance": chance, "min_qty": lo, "max_qty": hi}
 
 ## How many stones one eligible kill drops: 0 (no drop) or min_qty..max_qty, each equally likely.
-static func roll_stone_drop(rng: RandomNumberGenerator = null, override_loot_cfg: Dictionary = {}) -> int:
+static func roll_stone_drop(rng: RandomNumberGenerator = null, override_loot_cfg: Dictionary = {}, chance_mult: float = 1.0) -> int:
 	var cfg := drop_config(override_loot_cfg)
 	var roll := rng.randf() if rng != null else randf()
-	if roll >= float(cfg["chance"]):
+	if roll >= float(cfg["chance"]) * chance_mult:
 		return 0
 	var lo := int(cfg["min_qty"])
 	var hi := int(cfg["max_qty"])
 	return rng.randi_range(lo, hi) if rng != null else randi_range(lo, hi)
 
 ## Spawns the stones for one kill at `pos` (no-op when the roll misses). Returns the quantity.
-static func drop_stones_at(world: Node, pos: Vector2) -> int:
+static func drop_stones_at(world: Node, pos: Vector2, chance_mult: float = 1.0) -> int:
 	if world == null or not is_instance_valid(world) or not world.has_method("spawn_loot"):
 		return 0
-	var qty := roll_stone_drop()
+	var qty := roll_stone_drop(null, {}, chance_mult)
 	if qty > 0:
 		world.call("spawn_loot", ITEM_ID, qty, pos + Vector2(randf_range(-16.0, 16.0), randf_range(-12.0, 12.0)))
 	return qty
