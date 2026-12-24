@@ -4,6 +4,7 @@ extends PanelContainer
 const _EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const _JobSystem = preload("res://scripts/core/job_system.gd")
 const _ItemDB = preload("res://scripts/item_db.gd")
+const _Appraisal = preload("res://scripts/equipment/appraisal.gd")
 
 const STAT_LABELS: Dictionary = {
 	"attack": "攻擊力",
@@ -164,14 +165,15 @@ func show_entry(entry: Dictionary, player_job_id: String = "novice", player_job_
 		var affix_cap := maxi(0, int(entry.get("affix_slots", int(rarity_meta.get("affix_count", 1)))))
 		var raw_affixes: Variant = entry.get("affixes", [])
 		var affixes: Array = raw_affixes as Array if raw_affixes is Array else []
-		var affix_lines: PackedStringArray = ["潛能槽位：%d / %d" % [affixes.size(), affix_cap]]
+		var affix_lines: PackedStringArray = []
 		if not bool(entry.get("appraised", true)):
+			affix_lines.append("潛能：？ × %d" % affix_cap)
 			affix_lines.append("（未鑑定，穿戴時潛能尚未生效）")
 		else:
+			affix_lines.append("潛能槽位：%d / %d" % [affixes.size(), affix_cap])
 			for aff in affixes:
 				if aff is Dictionary:
-					var ad := aff as Dictionary
-					var aname := str(ad.get("label", ad.get("id", "")))
+					var aname := _Appraisal.affix_text(aff as Dictionary)
 					if not aname.is_empty():
 						affix_lines.append("• " + aname)
 		_affix_lbl.text = "\n".join(affix_lines)

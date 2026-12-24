@@ -6,6 +6,8 @@ const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
 const BaseShield = preload("res://scripts/combat/base_shield.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
+const Appraisal = preload("res://scripts/equipment/appraisal.gd")
+const DropBonus = preload("res://scripts/equipment/drop_bonus.gd")
 
 const TIERS := {
 	"green": {"level": 2, "hp": 38, "damage": 10, "speed": 66.0, "exp": 55, "gold": [4, 8],
@@ -299,12 +301,13 @@ func _die(killer: Node) -> void:
 	var tier: Dictionary = TIERS[kind]
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		world_ref.spawn_loot("slime_gel", randi_range(1, 2), global_position)
-		world_ref.spawn_loot("gold_coin", randi_range(tier.gold[0], tier.gold[1]), global_position)
+		world_ref.spawn_loot("gold_coin", DropBonus.gold(randi_range(tier.gold[0], tier.gold[1]), _player_ref), global_position)
 		for item_id: String in tier.drops:
-			if randf() < float(tier.drops[item_id]) or tier.drops[item_id] == 1.0:
+			if randf() < DropBonus.chance(float(tier.drops[item_id]), _player_ref) or tier.drops[item_id] == 1.0:
 				world_ref.spawn_loot(item_id, 1, global_position)
-		Enhancement.drop_stones_at(world_ref, global_position) # ENH-001
-		if randf() < _get_equipment_drop_chance():
+		Enhancement.drop_stones_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # ENH-001
+		Appraisal.drop_magnifier_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # AFX-002
+		if randf() < DropBonus.chance(_get_equipment_drop_chance(), _player_ref):
 			var drop_lv := maxi(1, int(_player_ref.get("level"))) if (is_instance_valid(_player_ref) and "level" in _player_ref) else int(tier.level)
 			var rolled_eq := EquipmentGenerator.generate_random_equipment(drop_lv)
 			if not rolled_eq.is_empty():

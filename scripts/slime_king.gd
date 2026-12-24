@@ -9,6 +9,8 @@ const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
 const KNOCK_DECEL := 650.0
 const BaseShield = preload("res://scripts/combat/base_shield.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
+const Appraisal = preload("res://scripts/equipment/appraisal.gd")
+const DropBonus = preload("res://scripts/equipment/drop_bonus.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
 signal boss_defeated(boss_name: String)
@@ -405,12 +407,13 @@ func _die(killer: Node) -> void:
 	var cfg: Dictionary = BOSS_CONFIGS[boss_id]
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		var gold_range: Array = cfg["gold"]
-		world_ref.spawn_loot("gold_coin", randi_range(int(gold_range[0]), int(gold_range[1])), global_position)
+		world_ref.spawn_loot("gold_coin", DropBonus.gold(randi_range(int(gold_range[0]), int(gold_range[1])), _player_ref), global_position)
 		var drops: Dictionary = cfg["drops"]
 		for item_id: String in drops.keys():
 			var spread := Vector2(randf_range(-26.0, 26.0), randf_range(-20.0, 20.0))
 			world_ref.spawn_loot(item_id, int(drops[item_id]), global_position + spread)
-		Enhancement.drop_stones_at(world_ref, global_position) # ENH-001
+		Enhancement.drop_stones_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # ENH-001
+		Appraisal.drop_magnifier_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # AFX-002
 		var drop_lv := maxi(1, int(_player_ref.get("level"))) if (is_instance_valid(_player_ref) and "level" in _player_ref) else boss_level
 		var boss_eq := EquipmentGenerator.generate_random_equipment(drop_lv)
 		if not boss_eq.is_empty():

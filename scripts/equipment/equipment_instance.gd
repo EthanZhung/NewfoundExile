@@ -581,7 +581,8 @@ static func format_display_name(inst: Dictionary, override_eq_cfg: Dictionary = 
 	var lv := maxi(0, int(inst.get("level", 0 if tid in _ItemDB.STARTER_WEAPON_IDS else 1)))
 	var enh := maxi(0, int(inst.get("enhance_level", 0)))
 	var enh_suffix := " +%d" % enh if enh > 0 else ""
-	return "%s Lv.%d %s%s" % [badge, lv, base_name, enh_suffix]
+	var hidden_suffix := "" if bool(inst.get("appraised", true)) else "（未鑑定）"
+	return "%s Lv.%d %s%s%s" % [badge, lv, base_name, enh_suffix, hidden_suffix]
 
 static func format_ground_label(inst: Dictionary, override_eq_cfg: Dictionary = {}) -> String:
 	return format_display_name(inst, override_eq_cfg)

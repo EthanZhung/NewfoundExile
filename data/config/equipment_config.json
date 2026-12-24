@@ -185,7 +185,7 @@
   },
   "appraisal": {
     "magnifier_shop_price": 50,
-    "magnifier_drop_rate": 0.03
+    "percent_step": 0.001
   },
   "reforge": {
     "allow_duplicate_affixes": true,
