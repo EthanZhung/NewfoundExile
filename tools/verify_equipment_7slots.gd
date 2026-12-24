@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PerfBudget = preload("res://tools/perf_budget.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
@@ -499,14 +500,15 @@ func _test_perf_10k_generations() -> void:
 	for _w in range(50):
 		EquipmentGenerator.generate_random_equipment(30, "", "", rng)
 	var ids: Dictionary = {}
-	var t0 := Time.get_ticks_usec()
-	for i in range(10000):
-		var inst := EquipmentGenerator.generate_random_equipment(1 + (i % 150), "", "", rng)
-		ids[inst["instance_id"]] = true
-	var elapsed_ms := float(Time.get_ticks_usec() - t0) / 1000.0
-	print("VERIFY_EQUIPMENT_PERF gen_10k_equips_ms=%.2f unique_ids=%d" % [elapsed_ms, ids.size()])
+	var count: Array[int] = [0]
+	var elapsed_ms := PerfBudget.measure(20, func():
+		for _i in range(500):
+			var inst := EquipmentGenerator.generate_random_equipment(1 + (count[0] % 150), "", "", rng)
+			count[0] += 1
+			ids[inst["instance_id"]] = true) * 20.0
+	print("VERIFY_EQUIPMENT_PERF gen_10k_reference_ms=%.2f unique_ids=%d" % [elapsed_ms, ids.size()])
 	_check(ids.size() == 10000, "10,000 generated equipment instances have 10,000 unique IDs")
-	_check(elapsed_ms <= 120.0, "10,000 equipment generations complete within 120 ms (measured=%.2f ms)" % elapsed_ms)
+	_check(PerfBudget.within(elapsed_ms, 120.0), "10,000 equipment generations: " + PerfBudget.describe(elapsed_ms, 120.0))
 
 func _find_slot_by_inst(player: Node, instance_id: String) -> int:
 	for i in range(1, int(player.TOTAL_SLOTS)):

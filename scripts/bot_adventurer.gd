@@ -60,6 +60,8 @@ var _revive_time := 0.0
 var _flash_time := 0.0
 ## SK-DRU-03 Holy Guard: seconds of skill invincibility granted by the player's druid.
 var skill_invincible_timer := 0.0
+## Short invulnerability after a hit the base shield blocked, like the player's (DEC-371).
+var _invuln_timer := 0.0
 ## SHIELD-001 base shield, same rules as the player's; a new map spawns new adventurers (full).
 var base_shield = BaseShieldScript.new()
 var _flash_color := Color.WHITE
@@ -222,6 +224,7 @@ func _physics_process(delta: float) -> void:
 		_blow.tick(delta)
 	_next_attack = maxf(0.0, _next_attack - delta)
 	skill_invincible_timer = maxf(0.0, skill_invincible_timer - delta)
+	_invuln_timer = maxf(0.0, _invuln_timer - delta)
 	base_shield.tick(delta)
 	_attack_animation = maxf(0.0, _attack_animation - delta)
 	_path_refresh = maxf(0.0, _path_refresh - delta)
@@ -541,14 +544,17 @@ func _update_animation(move_direction: Vector2) -> void:
 		_set_facing(move_direction)
 	_sprite.play(("walk_" if moving else "idle_") + _facing)
 
-## `is_dot`: a damage-over-time tick; takes HP past the base shield (`shield.dot_takes_layer`).
+## `is_dot`: a damage-over-time tick; takes HP past the base shield (`shield.dot_takes_layer`) and past
+## the short invulnerability a blocked hit starts.
 func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null, is_dot: bool = false) -> void:
 	if amount <= 0 or is_downed():
 		return
-	if skill_invincible_timer > 0.0:
+	var plain_dot: bool = is_dot and not base_shield.dot_takes_layer()
+	if skill_invincible_timer > 0.0 or (_invuln_timer > 0.0 and not plain_dot):
 		return
 	_reset_combat_idle()
-	if (not is_dot or base_shield.dot_takes_layer()) and bool(base_shield.absorb_on(self, _world)["absorbed"]):
+	if not plain_dot and bool(base_shield.absorb_on(self, _world)["absorbed"]):
+		_invuln_timer = base_shield.absorbed_invuln_sec()
 		if base_shield.keeps_knockback():
 			_knockback = knockback
 		if base_shield.shows_hurt_flash():
@@ -620,6 +626,7 @@ func _respawn() -> void:
 	reset_physics_interpolation()
 	_progress_position = global_position
 	hp = max_hp
+	_invuln_timer = 0.0
 	base_shield.set_hidden(false)
 	_state = State.FOLLOW if in_party else State.PATROL
 	_patrol_goal = global_position

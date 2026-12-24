@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PerfBudget = preload("res://tools/perf_budget.gd")
 const _SafeMath = preload("res://scripts/core/safe_math.gd")
 
 var _checks := 0
@@ -183,13 +184,11 @@ func _test_game_config() -> void:
 	if all_json_exist:
 		var restored: bool = game_config.reload_all()
 		_check(restored and not game_config.has_errors(), "GameConfig restores cleanly from res://data/config")
-		var start_usec := Time.get_ticks_usec()
-		for _i in range(100):
-			game_config.reload_all()
-		var elapsed_usec := Time.get_ticks_usec() - start_usec
-		var avg_load_ms := float(elapsed_usec) / 1000.0 / 100.0
-		print("VERIFY_CORE_CONFIG_PERF avg_load_ms=%.4f runs=100" % avg_load_ms)
-		_check(avg_load_ms <= 5.0, "Average config reload time %.4f ms <= 5.0 ms" % avg_load_ms)
+		var load_ms := PerfBudget.measure(30, func():
+			for _i in range(3):
+				game_config.reload_all()) / 3.0
+		print("VERIFY_CORE_CONFIG_PERF reference_load_ms=%.4f runs=30x3" % load_ms)
+		_check(PerfBudget.within(load_ms, 5.0), "Config reload time: " + PerfBudget.describe(load_ms, 5.0))
 
 func _test_fault_tolerance(game_config: Node) -> void:
 	var temp_dir := "user://verify_corrupt_cfg_%d" % Time.get_ticks_usec()

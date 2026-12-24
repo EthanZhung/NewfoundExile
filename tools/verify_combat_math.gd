@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PerfBudget = preload("res://tools/perf_budget.gd")
 const _StatCalculator = preload("res://scripts/combat/stat_calculator.gd")
 const _CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 
@@ -427,17 +428,13 @@ func _test_perf_10k_hits(combat_cfg: Dictionary) -> void:
 
 	var params = _CombatResolver.compile_params(combat_cfg)
 	var _warmup: Dictionary = _CombatResolver.resolve_hit(attacker, defender, elem_spec, rolls, params)
-	var samples: Array[float] = []
-	var checksum: int = 0
-	for _run_idx in range(5):
-		var start_usec: int = Time.get_ticks_usec()
-		for _i in range(5000):
+	var checksum: Array[int] = [0]
+	# 1,000 hits take about as long as the reference work, so both are measured under the same load.
+	var ms: float = PerfBudget.measure(50, func():
+		for _i in range(500):
 			var r1: Dictionary = _CombatResolver.resolve_hit(attacker, defender, phys_spec, rolls, params)
 			var r2: Dictionary = _CombatResolver.resolve_hit(attacker, defender, elem_spec, rolls, params)
-			checksum += int(r1["total_damage"]) + int(r2["total_damage"])
-		samples.append(float(Time.get_ticks_usec() - start_usec) / 1000.0)
-	samples.sort()
-	var median_ms: float = samples[2]
-	print("VERIFY_COMBAT_MATH_PERF resolve_10k_p50_ms=%.4f min=%.4f max=%.4f runs=5 hits=10000" % [median_ms, samples[0], samples[4]])
-	_check(checksum > 0, "Perf probe produced positive deterministic damage checksum")
-	_check(median_ms <= 50.0, "10,000 resolve_hit calls p50 %.4f ms <= 50.0 ms" % median_ms)
+			checksum[0] += int(r1["total_damage"]) + int(r2["total_damage"])) * 10.0
+	print("VERIFY_COMBAT_MATH_PERF resolve_10k_reference_ms=%.4f runs=50x1000" % ms)
+	_check(checksum[0] > 0, "Perf probe produced positive deterministic damage checksum")
+	_check(PerfBudget.within(ms, 50.0), "10,000 resolve_hit calls: " + PerfBudget.describe(ms, 50.0))

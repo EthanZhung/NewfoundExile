@@ -34,7 +34,7 @@ GRIP_COLS = 13
 def font(size):
     for name in ("msjh.ttc", "msjhbd.ttc", "mingliu.ttc", "arial.ttf"):
         try:
-            return ImageFont.truetype(f"C:/Windows/Fonts/{name}", size)
+            return ImageFont.truetype(name, size)  # Pillow searches the system font folders
         except OSError:
             continue
     return ImageFont.load_default()
