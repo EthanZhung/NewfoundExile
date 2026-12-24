@@ -364,3 +364,12 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 | A-SHIELD-03 | `shield_refill.png` | 8 格 160×160 | (80,80)／(0,-25) | 補滿動畫，跟隨角色，播放時先隱藏層數圈 |
 
 檔名、格數、尺寸、錨點、偏移與秒數在 `combat_config.json` 的 `shield.vfx`，換圖只要覆蓋同名檔案並重新匯入。缺圖時 `base_shield_vfx.gd` 會畫可辨識的暫代圈。
+
+## A-HDCHAR-01｜2026-12-24｜男劍士高清動作（HD-CHAR-01、DEC-382）
+
+沒有新畫圖，全部由素材庫 `角色/職業角色/劍士` 的 640×576 原圖（三連斬為 384×384）重新縮放。持劍待機、走路、跳躍、揮劍、死亡、三連斬、橫掃、旋風斬、震地共 684 張。
+
+1. `python tools/import_hd_character.py <專案外的資料夾>`：每張原圖先縮成 110×99，必須和遊戲現有圖逐像素相同才會輸出 220×198，配錯原圖會直接停止。
+2. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾>`：打包成 `assets/characters/v2_hd/warrior/<動作組>/sprite_frames.res`，動畫名稱與時間沿用原本的動作組。
+
+更換 `v2/warrior/male_sword*` 的圖之後，兩步都要重跑。

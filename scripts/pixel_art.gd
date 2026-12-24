@@ -10,6 +10,11 @@ var _swing_poses: Dictionary = {}
 var _swing_poses_loaded: bool = false
 var _weapon_grips: Dictionary = {}
 var _weapon_grips_loaded: bool = false
+var hd_characters: Variant = null # bool once data/config/hd_characters.json is read
+
+const CHARACTERS_DIR := "res://assets/characters/v2/"
+const HD_CHARACTERS_DIR := "res://assets/characters/v2_hd/"
+const HD_CHARACTERS_CONFIG := "res://data/config/hd_characters.json"
 
 const DIRS8: Array[String] = ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
 const DIRS4: Array[String] = ["s", "e", "n", "w"]
@@ -719,25 +724,52 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 ## skill_fmt (one skill's own body animation) are added when that art exists.
 func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmts: Variant = "") -> SpriteFrames:
 	var norm_gender := "female" if gender == "female" else "male"
-	var path := path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt
+	var path := _sharpest_frames_path(path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt)
 	var skill_paths := PackedStringArray()
 	for fmt: Variant in (skill_fmts if skill_fmts is Array else [skill_fmts]):
-		skill_paths.append(str(fmt) % norm_gender if str(fmt).contains("%s") else str(fmt))
+		skill_paths.append(_sharpest_frames_path(str(fmt) % norm_gender if str(fmt).contains("%s") else str(fmt)))
 	var key := "armed|%s|%s" % [path, ",".join(skill_paths)]
 	if _char_frames_cache.has(key):
 		return _char_frames_cache[key]
 	if not ResourceLoader.exists(path):
 		return null
-	var loaded := load(path)
-	if not (loaded is SpriteFrames):
+	var loaded := _load_frames(path)
+	if loaded == null:
 		return null
 	for skill_path: String in skill_paths:
 		if skill_path != "" and ResourceLoader.exists(skill_path):
-			var extra := load(skill_path) as SpriteFrames
+			var extra := _load_frames(skill_path)
 			if extra != null:
-				_add_sprite_clips(loaded as SpriteFrames, extra)
+				_add_sprite_clips(loaded, extra)
 	_char_frames_cache[key] = loaded
 	return loaded
+
+## HD-CHAR-01 (DEC-382): the 2x pictures of a frame set (tools/pack_hd_character.gd) when they exist
+## and data/config/hd_characters.json has them on, else the normal path.
+func _sharpest_frames_path(path: String) -> String:
+	if hd_characters == null:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(HD_CHARACTERS_CONFIG))
+		hd_characters = parsed is Dictionary and bool((parsed as Dictionary).get("enabled", false))
+	if not hd_characters or not path.begins_with(CHARACTERS_DIR):
+		return path
+	var hd_path := HD_CHARACTERS_DIR + path.trim_prefix(CHARACTERS_DIR).get_basename() + ".res"
+	return hd_path if ResourceLoader.exists(hd_path) else path
+
+## A 2x picture reports half its pixel size, so it covers the same place in the world as the normal
+## one. The file cannot store that; the mark stops a set that is asked for again from halving twice.
+func _load_frames(path: String) -> SpriteFrames:
+	var frames := load(path) as SpriteFrames
+	if frames == null or not path.begins_with(HD_CHARACTERS_DIR) or frames.has_meta("world_size"):
+		return frames
+	frames.set_meta("world_size", true)
+	var done := {}
+	for anim: StringName in frames.get_animation_names():
+		for i in range(frames.get_frame_count(anim)):
+			var tex := frames.get_frame_texture(anim, i) as ImageTexture
+			if tex != null and not done.has(tex):
+				done[tex] = true
+				tex.set_size_override(Vector2i(tex.get_size() / 2.0))
+	return frames
 
 ## Adds every animation of `extra` that `out` does not have yet (in memory only).
 func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames) -> void:

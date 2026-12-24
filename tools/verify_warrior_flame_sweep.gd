@@ -155,6 +155,8 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 
 	# Male/Female 4-direction x 6 frames (110x99, 90/80/90/60/60/40 ms, no diagonal sweep clips)
 	var art_mgr: Node = root.get_node("PixelArt")
+	# This checks the files of the normal set; verify_hd_character compares the 2x set with it (DEC-382).
+	art_mgr.set("hd_characters", false)
 	var cfg: Dictionary = (load("res://scripts/equipment/weapon_hold_styles.gd") as GDScript).armed_set_for("warrior", "weapon_warrior_greatsword")
 	for g: String in ["male", "female"]:
 		var sf: SpriteFrames = art_mgr.get_armed_sprite_frames(cfg["frames"], g, cfg["skill_frames"])
@@ -174,6 +176,7 @@ func _test_group1_assets_mapping_and_vfx_transform() -> void:
 			if sf.has_animation("sweep_" + diag):
 				bad.append("stale_diag_" + diag)
 		_check(bad.is_empty(), "%s: 4 cardinal sweep dirs x 33 continuous frames, 110x99, 800 ms total, no diagonal clips (bad=%s)" % [g, str(bad)])
+	art_mgr.set("hd_characters", true)
 
 	# 8-dir center mapping table & zero-vector fallback
 	var expected_map := {"e": "e", "ne": "e", "se": "e", "w": "w", "nw": "w", "sw": "w", "n": "n", "s": "s"}

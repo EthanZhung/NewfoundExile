@@ -47,6 +47,9 @@ static func _image_for(tex: Texture2D) -> Image:
 	var rid := tex.get_rid().get_id()
 	if _images.has(rid):
 		return _images[rid]
+	# A 2x picture (DEC-382) is measured on the normal one: anchors and radii are in its pixels.
+	if tex.has_meta("normal_picture"):
+		tex = load(str(tex.get_meta("normal_picture")))
 	var img: Image = tex.get_image()
 	if img != null:
 		if img.is_compressed():
