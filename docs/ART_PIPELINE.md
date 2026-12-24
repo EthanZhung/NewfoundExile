@@ -378,3 +378,19 @@ DRU-VIS-01 · [視覺規格 §4.3](GAME_SPEC_FINAL.md#43-德魯伊四招動作�
 DRU-VIS-02 · [W 召喚野狼](GAME_SPEC_FINAL.md#w-召喚野狼) · 規格示意已交付，遊戲用圖待驗收
 
 延續 A-257 的灰狼外觀，保留銀白頸毛、肩部綠紋與蓬尾。已提供右向六格奔跑、六格撲咬、踏葉、咬合弧光與命中火花示意。正式圖需確認方向、腳掌接地、咬合位置與動作切換。受擊、死亡及其他方向尚未製作。
+
+### A-259｜德魯伊透明特效對照
+
+DRU-VIS-03 · [W 與四招視覺規格](GAME_SPEC_FINAL.md#43-德魯伊四招動作與戰鬥特效) · 文件示意已更新，尚未接入遊戲。
+
+下表取代 A-257、A-258 的舊特效搭配。來源為素材庫 `素材盤點/2026-12-24_德魯伊特效補幀`，各組使用 `透明序列` 的編號 PNG。除高清光柱 30 格外，其餘各 24 格。圖層依合成時點重排，單次命中效果不循環。
+
+| 情境 | 資料夾與序列 | 疊放方式 |
+| --- | --- | --- |
+| Q 治療術 | 治療術／natureRegrowth、greenHealBurst | 自然再生在身後，瞬間回復覆於胸口與腳底。 |
+| W 召喚 | 召喚野狼／Pixel Art Summon Circle、leafDashBurst | 陣心對齊狼腳，飛葉在後側。 |
+| 野狼移動 | 野狼移動／pixelArtFootstepDust、windTrail | 足下塵土與尾後風痕跟隨位移。 |
+| 野狼命中 | 野狼攻擊／pixelArtBiteAttack、攻擊命中／yellowHitSpark | 銀白獠牙與金色星芒在同一接觸點合攏。 |
+| 野狼撲空與落地 | 攻擊落空／missWhiff、撲咬落空／lightLandingDust | 弧光只用於撲空。兩種落地都使用揚塵。 |
+| E 神聖守護 | 神聖守護／holyPillar、invincibleBuff | 光柱只在起手播放一次，無敵期間以流光跟隨。 |
+| R 神聖之光 | 神聖之光／pixelHolySmite、holy-pillar-sheet | 地面符文與高清光柱同心，保留人物原圖獸首。 |
