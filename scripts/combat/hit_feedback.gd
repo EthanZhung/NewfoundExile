@@ -91,7 +91,9 @@ static func sprite_box(sprite: Sprite2D, scale: float, offset: Vector2) -> Rect2
 		var img := tex.get_image()
 		if img.is_compressed():
 			img.decompress()
-		_boxes[key] = Rect2(img.get_region(Rect2i(Vector2i.ZERO, Vector2i(cell))).get_used_rect())
+		var density := img.get_width() / float(tex.get_width()) # 2 for the sharper pictures (DEC-386)
+		var drawn := Rect2(img.get_region(Rect2i(Vector2i.ZERO, Vector2i(cell * density))).get_used_rect())
+		_boxes[key] = Rect2(drawn.position / density, drawn.size / density)
 	var used: Rect2 = _boxes[key]
 	var origin := sprite.offset - (cell * 0.5 if sprite.centered else Vector2.ZERO)
 	return Rect2((used.position + origin) * scale + offset, used.size * scale)

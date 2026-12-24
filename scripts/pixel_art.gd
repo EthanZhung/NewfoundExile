@@ -10,11 +10,13 @@ var _swing_poses: Dictionary = {}
 var _swing_poses_loaded: bool = false
 var _weapon_grips: Dictionary = {}
 var _weapon_grips_loaded: bool = false
-var hd_characters: Variant = null # bool once data/config/hd_characters.json is read
+var _hd_set_keys: Array[String] = []
+var hd_art: Dictionary = {} # data/config/hd_art.json once it is read
 
 const CHARACTERS_DIR := "res://assets/characters/v2/"
 const HD_CHARACTERS_DIR := "res://assets/characters/v2_hd/"
-const HD_CHARACTERS_CONFIG := "res://data/config/hd_characters.json"
+const HD_SETS_KEPT := 8
+const HD_ART_CONFIG := "res://data/config/hd_art.json"
 
 const DIRS8: Array[String] = ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
 const DIRS4: Array[String] = ["s", "e", "n", "w"]
@@ -624,14 +626,14 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 	var meta: Dictionary = CHARACTER_JOBS[jid]
 	var norm_gender := "female" if gender == "female" else "male"
 	if meta.has("sprite_frames_path"):
-		var sf_cache_key := "%s_%s" % [jid, norm_gender]
+		var sf_cache_key := _sharpest_frames_path(str(meta["sprite_frames_path"]) % norm_gender)
 		if _char_frames_cache.has(sf_cache_key):
 			return _char_frames_cache[sf_cache_key]
-		var sf_path: String = str(meta["sprite_frames_path"]) % norm_gender
-		if ResourceLoader.exists(sf_path):
-			var loaded_sf := load(sf_path)
-			if loaded_sf is SpriteFrames:
+		if ResourceLoader.exists(sf_cache_key):
+			var loaded_sf := _load_frames(sf_cache_key)
+			if loaded_sf != null:
 				_char_frames_cache[sf_cache_key] = loaded_sf
+				_forget_old_hd_sets(sf_cache_key)
 				return loaded_sf
 	var use_unarmed_set := unarmed and (str(meta.get("unarmed_dir", "")) != str(meta.get("dir", "")))
 	var cache_key := "%s_unarmed" % jid if use_unarmed_set else jid
@@ -742,21 +744,36 @@ func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fm
 			if extra != null:
 				_add_sprite_clips(loaded, extra)
 	_char_frames_cache[key] = loaded
+	_forget_old_hd_sets(key)
 	return loaded
 
-## HD-CHAR-01 (DEC-382): the 2x pictures of a frame set (tools/pack_hd_character.gd) when they exist
-## and data/config/hd_characters.json has them on, else the normal path.
+## The 2x sets are large: only the HD_SETS_KEPT newest stay loaded. An older one is freed once nobody
+## shows it any more, and loaded again when it is needed.
+func _forget_old_hd_sets(key: String) -> void:
+	if not key.contains(HD_CHARACTERS_DIR):
+		return
+	_hd_set_keys.append(key)
+	while _hd_set_keys.size() > HD_SETS_KEPT:
+		_char_frames_cache.erase(_hd_set_keys.pop_front())
+
+## Switch for one kind of sharper pictures ("characters", "monsters", "maps") in data/config/hd_art.json.
+func hd_enabled(kind: String) -> bool:
+	if hd_art.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(HD_ART_CONFIG))
+		hd_art = parsed if parsed is Dictionary else {"characters": false}
+	return bool(hd_art.get(kind, false))
+
+## HD-CHAR-01 (DEC-386): the 2x pictures of a frame set (tools/pack_hd_character.gd) when they exist
+## and are switched on, else the normal path.
 func _sharpest_frames_path(path: String) -> String:
-	if hd_characters == null:
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(HD_CHARACTERS_CONFIG))
-		hd_characters = parsed is Dictionary and bool((parsed as Dictionary).get("enabled", false))
-	if not hd_characters or not path.begins_with(CHARACTERS_DIR):
+	if not hd_enabled("characters") or not path.begins_with(CHARACTERS_DIR):
 		return path
 	var hd_path := HD_CHARACTERS_DIR + path.trim_prefix(CHARACTERS_DIR).get_basename() + ".res"
 	return hd_path if ResourceLoader.exists(hd_path) else path
 
 ## A 2x picture reports half its pixel size, so it covers the same place in the world as the normal
 ## one. The file cannot store that; the mark stops a set that is asked for again from halving twice.
+## Each picture is cut to the figure and an AtlasTexture around it gives back the empty margin.
 func _load_frames(path: String) -> SpriteFrames:
 	var frames := load(path) as SpriteFrames
 	if frames == null or not path.begins_with(HD_CHARACTERS_DIR) or frames.has_meta("world_size"):
@@ -765,7 +782,8 @@ func _load_frames(path: String) -> SpriteFrames:
 	var done := {}
 	for anim: StringName in frames.get_animation_names():
 		for i in range(frames.get_frame_count(anim)):
-			var tex := frames.get_frame_texture(anim, i) as ImageTexture
+			var framed := frames.get_frame_texture(anim, i) as AtlasTexture
+			var tex: ImageTexture = framed.atlas if framed != null else null
 			if tex != null and not done.has(tex):
 				done[tex] = true
 				tex.set_size_override(Vector2i(tex.get_size() / 2.0))

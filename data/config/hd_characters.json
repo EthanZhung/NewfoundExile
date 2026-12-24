@@ -1,4 +1,0 @@
-{
-  "_doc": "HD-CHAR-01 (DEC-382): draw a character with the 2x pictures in assets/characters/v2_hd/ where they exist. false = the normal pictures everywhere. The picture size in the world is the same either way.",
-  "enabled": true
-}

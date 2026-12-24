@@ -635,8 +635,8 @@ func _plain_sword_frames(g: String) -> SpriteFrames:
 func _test_sweep_frames() -> void:
 	var art: Node = root.get_node("PixelArt")
 	var cfg := _sweep_config()
-	# This checks the files of the normal set; verify_hd_character compares the 2x set with it (DEC-382).
-	art.set("hd_characters", false)
+	# This checks the files of the normal set; verify_hd_character compares the 2x set with it (DEC-386).
+	art.hd_art = {"characters": false}
 	for g: String in ["male", "female"]:
 		var sf: SpriteFrames = art.get_armed_sprite_frames(cfg["frames"], g, cfg["skill_frames"])
 		var plain := _plain_sword_frames(g)
@@ -669,7 +669,7 @@ func _test_sweep_frames() -> void:
 				if absi(_boot_row(sf.get_frame_texture("sweep_" + d, i)) - rest) > 2:
 					off.append("%s_%d" % [d, i])
 		_check(off.is_empty(), "%s: boots stand on the same line as the normal swing across all 33 frames (off: %s)" % [g, str(off)])
-	art.set("hd_characters", true)
+	art.hd_art = {} # as configured
 
 ## Lowest row with several boot-brown pixels.
 func _boot_row(tex: Texture2D) -> int:

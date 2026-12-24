@@ -1495,17 +1495,27 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 未實作：潛能重鑄、裝備分解。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
 - 編號：PR #66 已用到 LOG-087、DEC-378，本次從 LOG-088、DEC-379 開始。
 
-### LOG-091｜2026-12-24｜PIXEL-SHARP-02｜介面文字與角色像素（DEC-381）
+### LOG-097｜2026-12-24｜PIXEL-SHARP-02｜介面文字與角色像素（DEC-381）
 
 - 介面文字在視窗模式不再缺筆畫；角色、怪物、NPC、手持武器的像素寬度均勻。鏡頭倍率、顯示大小、存檔不變。
 - 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：整套 57 支，56 支通過。唯一失敗的 `verify_warrior_flame_sweep` 是 master 上既有的失敗（橫掃特效跟隨與定位 3 項），負責人已說後續會改。
 - 截圖比對 1280×720、1541×866、1920×1080：「士」「赤」等字筆畫完整。
 - 未驗證：Windows 實機畫面、人工試玩。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
 
-### LOG-092｜2026-12-24｜HD-CHAR-01｜男劍士高清試看（DEC-382、A-HDCHAR-01）
+### LOG-098｜2026-12-24｜HD-CHAR-01｜男劍士高清試看（DEC-386、A-HDCHAR-01）
 
 - 持劍男劍士 684 張動作改用 220×198。匯入時每張原圖縮回 110×99 後都和現有圖逐像素相同，證明沒有配錯。
 - 五個動作組載入時間：原圖 136 ms，高清 108 ms（容器無頭模式，不含顯示卡上傳）。
 - 遊戲內以相同操作錄下待機、走路、橫掃、旋風斬、震地、三連斬，原圖與高清站位一致。
 - 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：併入 master（含 PR #67）後跑整套 59 支，57 支通過。`verify_motion_grip` 失敗是本次造成的：高清圖讓副手盾牌的握點算錯。改成在原圖上量握點後通過，另重跑 10 支相關測試也都通過，整套未再重跑。`verify_warrior_flame_sweep` 是 master 既有的失敗。新增 `verify_hd_character`，檢查動畫名稱、時間、尺寸、站位、開關與沒有高清圖時的退回。`verify_armed_sets`、`verify_warrior_strikes`、`verify_warrior_flame_sweep` 核對原圖檔案路徑的段落改為先關閉高清。
 - 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。
+
+### LOG-099｜2026-12-25｜HD-CHAR-01、HD-MON-01、HD-MAP-01｜角色、怪物高清圖與赤岩峽谷 I 試看（DEC-386、DEC-387）
+
+- 六職業與初心者（德魯伊除外）共 46 組動作改用 220×198。除初心者死亡動作依檔名配對外，每張原圖縮小後都和現有圖逐像素相同。
+- 16 種野外怪物與 BOSS 改用 2 倍圖：6 種全部取自原圖，3 種部分動作取自原圖，7 種由 AI 放大現有圖。
+- 赤岩峽谷 I 地面與前景改用 3328×1856。載入由 139 ms 變成 216 ms（容器實測）。
+- 取代 LOG-098 的檔案格式：圖片裁到人物範圍，顯示記憶體約省三分之二。
+- `hit_feedback.gd` 的怪物範圍計算改為支援 2 倍圖。`verify_hd_character` 擴充到全部動作組、怪物與地圖。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：全套 59 項，58 項通過。`verify_warrior_flame_sweep` 有 3 個失敗，和未修改的 master 相同。`verify_ninja_double_strike` 與 `verify_lancer_skills_polish` 起初失敗，因為它們檢查原尺寸素材檔，改成檢查時關閉高清圖後通過
+- 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。

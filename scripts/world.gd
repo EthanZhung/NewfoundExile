@@ -594,6 +594,9 @@ func _build_painted_scene(layout: Dictionary, ground_tex: Texture2D, tall_tex: T
 func _build_wild_scene() -> void:
 	var layout := Registry.get_map_layout(current_scene)
 	var picture := "res://assets/maps/wild/%s_%%s.webp" % current_scene
+	var hd_picture := "res://assets/maps/wild_hd/%s_%%s.webp" % current_scene
+	if PixelArt.hd_enabled("maps") and ResourceLoader.exists(hd_picture % "ground") and ResourceLoader.exists(hd_picture % "tall"):
+		picture = hd_picture # HD-MAP-01 (DEC-387)
 	_build_painted_scene(layout, load(picture % "ground"), load(picture % "tall"))
 	var meta := Registry.wild(current_scene)
 	var landmarks: Dictionary = layout.get("landmarks", {})
@@ -649,19 +652,30 @@ func _add_painting(parent: Node2D, node_name: String, tex: Texture2D) -> Sprite2
 	spr.texture = tex
 	spr.centered = false
 	spr.position = get_ground_rect().position
+	spr.scale = Vector2.ONE / _painting_density(tex)
+	if spr.scale.x < 1.0:
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # smooth art, not whole pixels
 	parent.add_child(spr)
 	return spr
+
+## Picture pixels per world pixel: 1, or 2 for an HD map (DEC-387).
+func _painting_density(tex: Texture2D) -> float:
+	return tex.get_width() / get_ground_rect().size.x
 
 ## Pieces of the painting that cover a player who stands behind them.
 func _add_tall_parts(layout: Dictionary, tall_tex: Texture2D) -> void:
 	var ground := get_ground_rect()
+	var density := _painting_density(tall_tex)
 	for entry: Dictionary in layout.get("overlays", []):
 		var r: Array = entry["rect"]
 		var region := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
 		var part := Sprite2D.new()
 		part.texture = tall_tex
 		part.region_enabled = true
-		part.region_rect = region
+		part.region_rect = Rect2(region.position * density, region.size * density)
+		part.scale = Vector2.ONE / density
+		if density > 1.0:
+			part.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		part.centered = false
 		part.position = ground.position + region.position
 		part.z_index = 5 # with the container's z this covers the player and the held weapon

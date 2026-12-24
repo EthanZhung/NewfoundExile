@@ -365,11 +365,21 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 
 檔名、格數、尺寸、錨點、偏移與秒數在 `combat_config.json` 的 `shield.vfx`，換圖只要覆蓋同名檔案並重新匯入。缺圖時 `base_shield_vfx.gd` 會畫可辨識的暫代圈。
 
-## A-HDCHAR-01｜2026-12-24｜男劍士高清動作（HD-CHAR-01、DEC-382）
+## A-HDCHAR-01｜2026-12-25｜角色高清動作（HD-CHAR-01、DEC-386）
 
-沒有新畫圖，全部由素材庫 `角色/職業角色/劍士` 的 640×576 原圖（三連斬為 384×384）重新縮放。持劍待機、走路、跳躍、揮劍、死亡、三連斬、橫掃、旋風斬、震地共 684 張。
+沒有新畫圖，全部由素材庫 `角色/職業角色` 的 640×576 原圖（男劍士三連斬為 384×384）重新縮放。
 
-1. `python tools/import_hd_character.py <專案外的資料夾>`：每張原圖先縮成 110×99，必須和遊戲現有圖逐像素相同才會輸出 220×198，配錯原圖會直接停止。
-2. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾>`：打包成 `assets/characters/v2_hd/warrior/<動作組>/sprite_frames.res`，動畫名稱與時間沿用原本的動作組。
+1. `python tools/import_hd_character.py <專案外的資料夾>`：每張原圖先縮成 110×99，和遊戲現有圖逐像素相同才會採用，並輸出 220×198。初心者死亡動作的邊緣存檔略有不同，改依檔名配對。
+2. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾>`：打包成 `assets/characters/v2_hd/<職業>/<動作組>/sprite_frames.res`，動畫名稱與時間沿用原本的動作組。
 
-更換 `v2/warrior/male_sword*` 的圖之後，兩步都要重跑。
+更換 `v2/` 的角色圖之後，兩步都要重跑，否則畫面會停在舊的高清圖。
+缺件：各職業空手的走路、跳躍、攻擊沒有同一版原圖，維持 110×99。
+
+## A-HDMON-01｜2026-12-25｜怪物高清圖（HD-MON-01、DEC-386）
+
+`python tools/import_hd_monsters.py <專案外的資料夾> <模型資料夾>`，再執行 `tools/pack_hd_monsters.gd`。每一格先找素材庫原圖，縮小後和現有圖相同才採用，否則用 AI 放大現有圖。
+缺件：`素材盤點/七隻怪物動作_2026-12-19` 的去背動作圖已不在素材庫，七隻怪物（微笑面具野猴、兇狠面具持刀猴、魔法書、小精靈、機器人、蒙面黑衣人、小骷髏）全部是 AI 放大。補回後重跑即可換成原圖。
+
+## A-HDMAP-01｜2026-12-25｜高清地圖（HD-MAP-01、DEC-387）
+
+`python tools/upscale_map.py <模型資料夾> wild_red_rock_1`，輸出到 `assets/maps/wild_hd/`。前景由放大後的地面裁出，兩張完全對齊。模型取得方式寫在程式開頭。
