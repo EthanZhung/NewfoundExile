@@ -1,7 +1,7 @@
 """Import the male druid's four casts, the wolf and their effects (DRU-SK-01, spec §4.3, A-262).
 
 Sources:
-    art library  角色/職業角色/德魯伊/技能動作/<招名>(<鍵>)/<東|南|北>/<招名><方向> (N).png   480x480
+    art library  角色/職業角色/德魯伊/技能動作/男/<招名>(<鍵>)/<東|南|北>/<招名><方向> (N).png   480x480
                  素材盤點/2026-12-24_德魯伊特效補幀/<分類>/<組>/透明序列/NN.png
     repository   docs/druid-visual/W-wolf-{move,attack}.gif   the wolf exists only as these spec previews, so it
                  is cut out of their flat dark background here (replace when transparent masters are delivered)
@@ -31,7 +31,7 @@ from art_paths import art_dir  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-CAST_SRC = "角色/職業角色/德魯伊/技能動作"
+CAST_SRC = "角色/職業角色/德魯伊/技能動作/男"
 FX_SRC = "素材盤點/2026-12-24_德魯伊特效補幀"
 GAME_BODY = REPO / "assets/characters/v2/druid/male"
 
