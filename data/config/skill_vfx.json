@@ -115,7 +115,7 @@
     },
     "SK-DRU-04": {
       "once": {"clip": "pillar", "start": 5, "anchor": [80, 130], "scale": 0.75, "z": 2},
-      "loop": {"clip": "guard", "anchor": [80, 135], "scale": 0.68, "offset": [0, 3], "layer": "front", "alpha": 0.75}
+      "loop": {"clip": "guard", "anchor": [80, 135], "scale": 1.15, "squash": 1.58, "offset": [0, 3], "layer": "front", "alpha": 0.75}
     },
     "SK-DRU-05": {
       "once": {"clip": "rune", "start": 1, "anchor": [80, 122], "ref": 62, "hits": [6]},

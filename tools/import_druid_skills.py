@@ -45,7 +45,7 @@ CASTS = {
 DIRS = (("e", "東"), ("w", None), ("n", "北"), ("s", "南"))
 CELL_W, CELL_H = 140, 139  # centre = centre of the 110x99 body canvas, so the sprite offset still fits
 FOOT_BELOW_CENTRE = 88 - 99 / 2
-EDGE_FADE = 28  # source px: the beast of R is cut by the canvas edge, fade it instead of a hard line
+EDGE_FADE = 90  # source px: the beast of R is cut by the canvas edge, see fade_edges()
 
 # skill -> {clip: (folder, output scale)}
 EFFECTS = {
@@ -74,12 +74,25 @@ def body_metrics(im: Image.Image) -> tuple[int, int, float]:
     return top, bottom, float(xs.mean())
 
 
-def fade_edges(im: Image.Image) -> Image.Image:
+def fade_edges(im: Image.Image, side: bool) -> Image.Image:
+    """The beast dissolves into flecks towards the cut instead of ending in a line; staff and body stay whole."""
     a = np.asarray(im).astype(float).copy()
     h, w = a.shape[:2]
     y, x = np.mgrid[0:h, 0:w]
     edge = np.minimum(np.minimum(x, w - 1 - x), y)  # the ground side never touches the canvas
-    a[..., 3] *= np.clip(edge / EDGE_FADE, 0, 1)
+    if side:  # seen from the side its neck also ends in a flat line, at row 194 behind the shoulder
+        edge = np.where((x < 165) & (y < 200), np.minimum(edge, np.maximum(0, 194 - y) * 1.6), edge)
+    rng = np.random.default_rng(5)  # same flecks in every frame, so nothing flickers
+    noise = sum(
+        np.asarray(Image.fromarray(rng.random((h // n + 2, w // n + 2)).astype("float32")).resize((w, h), Image.Resampling.BICUBIC)) * k
+        for n, k in ((48, 0.6), (18, 0.4))
+    )
+    keep = np.clip((edge / EDGE_FADE - noise * 0.75) / 0.25, 0, 1)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    glow = (g > r + 12) | (g > 150)
+    wood = ~glow & (edge > 1)
+    keep = np.where(wood, np.maximum(keep, np.clip(edge / 6, 0, 1)), keep)
+    a[..., 3] *= keep
     return Image.fromarray(a.astype("uint8"), "RGBA")
 
 
@@ -120,7 +133,7 @@ def import_body() -> None:
             oy = round(CELL_H / 2 + FOOT_BELOW_CENTRE - (bottom + 1) * scale)
             for col, im in enumerate(frames):
                 if clip == "light":
-                    im = fade_edges(im)
+                    im = fade_edges(im, cn == "東")
                 small = resize_clean(im, round(im.width * scale), round(im.height * scale))
                 cell = Image.new("RGBA", (CELL_W, CELL_H))
                 cell.paste(small, (ox, oy))
