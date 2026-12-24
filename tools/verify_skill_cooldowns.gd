@@ -39,8 +39,8 @@ const TABLE := {
 	"SK-MEC-04": [15.0, "on_cast", 30.0],
 	"SK-DRU-01": [0.0, "on_cast", 0.0],
 	"SK-DRU-02": [1.5, "on_cast", 3.0],
-	"SK-DRU-03": [10.0, "on_cast", 20.0],
-	"SK-DRU-04": [10.0, "on_all_summons_dead", 20.0],
+	"SK-DRU-03": [10.0, "on_all_summons_dead", 20.0], # 召喚野狼 (DEC-379), in the slot of 神聖守護
+	"SK-DRU-04": [10.0, "on_cast", 20.0], # 神聖守護, moved from W to E (DEC-374)
 	"SK-DRU-05": [2.5, "on_cast", 5.0],
 	"SK-MAG-01": [0.0, "on_cast", 0.0],
 	"SK-MAG-02": [1.75, "on_cast", 3.5],
@@ -426,9 +426,9 @@ func _test_slot_state_and_hud() -> void:
 
 ## The summon-gone message shows seconds like the HUD (10, 1.25) and the cooldown starts at 10 s, once.
 func _test_summon_messages() -> void:
-	for pair: Array in [["druid", "SK-DRU-04", "天使長"], ["mechanist", "SK-MEC-03", "小型機器人"]]:
+	for pair: Array in [["druid", "SK-DRU-03", "召喚野狼", "w"], ["mechanist", "SK-MEC-03", "小型機器人", "e"]]:
 		await _setup_job(str(pair[0]))
-		_check(_cast("e", _dir * 60.0), "%s %s summons" % [pair[0], pair[2]])
+		_check(_cast(str(pair[3]), _dir * 60.0), "%s %s summons" % [pair[0], pair[2]])
 		var sid := str(pair[1])
 		for s: Node in player.skill_executor.get_summons(sid):
 			if s.has_method("die"):
@@ -472,7 +472,7 @@ func _live_one(sid: String) -> String:
 				return sid + " cooled down while channeling"
 			player.call("try_use_skill_slot", "r")
 			await _frames(2)
-		"SK-MEC-03", "SK-DRU-04":
+		"SK-MEC-03", "SK-DRU-03":
 			if _cd(sid) != 0.0:
 				return sid + " cooled down with summons alive"
 			for s: Node in player.skill_executor.get_summons(sid):

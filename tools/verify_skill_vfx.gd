@@ -43,6 +43,7 @@ func _test_data() -> void:
 		SkillVfx.POLISH_CLIPS_PATHS[0]: 14,
 		SkillVfx.POLISH_CLIPS_PATHS[1]: 28,
 		SkillVfx.POLISH_CLIPS_PATHS[2]: 12,
+		SkillVfx.POLISH_CLIPS_PATHS[3]: 28,
 	}
 	var polish_of: Dictionary = {} # "sid/clip" -> path
 	var polish_pixels: Dictionary = {}
@@ -131,7 +132,7 @@ func _test_playback() -> void:
 	var target := Node2D.new()
 	host.add_child(target)
 	var once := SkillVfx.play(host, "SK-WAR-02", "once", Vector2.ZERO, {"size": 108.0})
-	var timed := SkillVfx.play(host, "SK-DRU-03", "loop", Vector2.ZERO, {"follow": target, "duration": 1.2})
+	var timed := SkillVfx.play(host, "SK-DRU-04", "loop", Vector2.ZERO, {"follow": target, "duration": 1.2})
 	var endless := SkillVfx.play(host, "SK-NIN-02", "loop", Vector2.ZERO, {"follow": target, "loop": true})
 	target.position = Vector2(120, 40)
 	await _wait(0.4)

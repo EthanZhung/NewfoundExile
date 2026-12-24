@@ -2301,8 +2301,8 @@ func _physics_process(delta: float) -> void:
 	_hand_bob_time += delta * (13.0 if is_sprinting else (9.5 if is_moving else 4.0))
 
 	if _swing_timer > 0.0:
-		if move_dir.length() > 0.1 and skill_executor != null and skill_executor.is_strike_recovering():
-			_end_skill_swing() # walk instead of sliding while getting up
+		if move_dir.length() > 0.1 and skill_executor != null and (skill_executor.is_strike_recovering() or skill_executor.is_cast_clip_walkable()):
+			_end_skill_swing() # walk instead of sliding while getting up or lowering the staff
 			_swing_timer = 0.0
 		_swing_timer = maxf(0.0, _swing_timer - delta)
 		if _swing_blow != null and _swing_blow.reached(_swing_duration):

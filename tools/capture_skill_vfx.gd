@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Needs a real renderer (not --headless):
 ##   godot --path . --script res://tools/capture_skill_vfx.gd -- --out=C:/tmp/skill_vfx [--job=mage] [--aim=left]
-##   [--times=0.06,0.12,...] [--slow=0.1] (slow motion, for moments closer together than a screenshot takes)
+##   [--gender=male] [--times=0.06,0.12,...] [--slow=0.1] (slow motion, for moments closer together than a screenshot takes)
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const Saves = preload("res://scripts/save_manager.gd")
@@ -33,6 +33,7 @@ var _out := ""
 var _jobs: Array[String] = JOBS
 var _aim := Vector2.RIGHT
 var _slow := 1.0
+var _gender := ""
 var world: Node2D
 var player: CharacterBody2D
 var _dummy_script: GDScript
@@ -45,6 +46,8 @@ func _initialize() -> void:
 			_jobs = [arg.substr(6)]
 		elif arg.begins_with("--aim="):
 			_aim = {"left": Vector2.LEFT, "up": Vector2.UP, "down": Vector2.DOWN, "upright": Vector2(1, -1).normalized(), "downleft": Vector2(-1, 1).normalized()}.get(arg.substr(6), Vector2.RIGHT)
+		elif arg.begins_with("--gender="):
+			_gender = arg.substr(9)
 		elif arg.begins_with("--times="):
 			_times.clear()
 			for t in arg.substr(8).split_floats(","):
@@ -96,7 +99,10 @@ func _capture_job(job: String) -> void:
 	var sheet := Image.create(CELL.x * _times.size(), CELL.y * slots.size(), false, Image.FORMAT_RGBA8)
 	for row in range(slots.size()):
 		_clear()
-		player.call("set_character", job)
+		if _gender == "":
+			player.call("set_character", job)
+		else:
+			player.call("set_character", job, _gender)
 		player.level = 100
 		player.job_tier = 4
 		player.unlocked_skill_ids = JobSystem.expected_unlocked_skills(job, 4)

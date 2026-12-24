@@ -11,11 +11,13 @@ extends Node2D
 
 const CLIPS_PATH := "res://data/config/skill_vfx_clips.json"
 const LAYERED_CLIPS_PATH := "res://data/config/skill_vfx_layered_clips.json"
-## Polished per-direction art (tools/import_skill_polish_vfx.py, tools/import_warrior_actions_v2.py).
+## Polished per-direction art (tools/import_skill_polish_vfx.py, tools/import_warrior_actions_v2.py,
+## tools/import_druid_skills.py).
 const POLISH_CLIPS_PATHS: Array[String] = [
 	"res://data/config/skill_vfx_ninja_clips.json",
 	"res://data/config/skill_vfx_lancer_clips.json",
 	"res://data/config/skill_vfx_warrior_clips.json",
+	"res://data/config/skill_vfx_druid_clips.json",
 ]
 const LAYOUT_PATH := "res://data/config/skill_vfx.json"
 const SHEET_DIR := "res://assets/vfx/skills/"

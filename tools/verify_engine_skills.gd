@@ -548,7 +548,7 @@ func _test_mechanist() -> void:
 
 func _test_druid() -> void:
 	await _setup_job("druid")
-	_check(_cast("w", Vector2.ZERO), "SK-DRU-03 神聖守護 casts")
+	_check(_cast("e", Vector2.ZERO), "SK-DRU-04 神聖守護 casts")
 	_check(is_equal_approx(float(player.skill_invincible_timer), 3.0), "神聖守護 grants 3 s invincibility")
 	var hp_before: int = player.hp
 	player.base_shield.drain() # SHIELD-001: the invincibility must block, not the shield
@@ -557,21 +557,21 @@ func _test_druid() -> void:
 	_check(player.hp == hp_before and bool(res.get("invincible_blocked", false)), "invincible player takes no damage")
 	await _wait(3.2)
 	_check(float(player.skill_invincible_timer) == 0.0, "invincibility expires")
-	_check(is_equal_approx(_cd_total("SK-DRU-03"), 10.0), "神聖守護 cooldown 10 s")
+	_check(is_equal_approx(_cd_total("SK-DRU-04"), 10.0), "神聖守護 cooldown 10 s")
 
 	await _setup_job("druid")
 	var stats: Dictionary = player.call("get_combat_stats")
 	var mhp: int = player.max_hp
-	_check(_cast("e", _dir * 60.0), "SK-DRU-04 天使長 casts")
-	var angels: Array[Node] = player.skill_executor.get_summons("SK-DRU-04")
-	_check(angels.size() == 1, "one archangel is summoned")
-	if angels.size() == 1:
-		var s0: Dictionary = angels[0].call("get_combat_stats")
-		_check(int(s0["attack"]) == int(floor(float(stats["attack"]) * 0.8)) and int(angels[0].get("max_hp")) == int(floor(float(mhp) * 1.2)), "archangel snapshots 80% attack / 120% HP")
-		_check(not _cast("e", _dir * 60.0), "cannot resummon while the archangel is alive")
-		angels[0].call("take_damage", 999999, Vector2.ZERO, null)
+	_check(_cast("w", _dir * 60.0), "SK-DRU-03 召喚野狼 casts")
+	var wolves: Array[Node] = player.skill_executor.get_summons("SK-DRU-03")
+	_check(wolves.size() == 1, "one wolf is summoned")
+	if wolves.size() == 1:
+		var s0: Dictionary = wolves[0].call("get_combat_stats")
+		_check(int(s0["attack"]) == int(floor(float(stats["attack"]) * 0.8)) and int(wolves[0].get("max_hp")) == int(floor(float(mhp) * 1.0)), "wolf snapshots 80% attack / 100% HP")
+		_check(not _cast("w", _dir * 60.0), "cannot resummon while the wolf is alive")
+		wolves[0].call("take_damage", 999999, Vector2.ZERO, null)
 		await _frames(2)
-		_check(is_equal_approx(_cd_total("SK-DRU-04"), 10.0), "archangel death starts the 10 s cooldown")
+		_check(is_equal_approx(_cd_total("SK-DRU-03"), 10.0), "wolf death starts the 10 s cooldown")
 
 	await _setup_job("druid")
 	var center := _dummy(_dir * 150.0)

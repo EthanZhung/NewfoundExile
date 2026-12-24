@@ -100,18 +100,26 @@
       "impact": {"clip": "once", "start": 7, "anchor": [128, 90], "scale": 0.8, "directional": true, "layer": "front"}
     },
     "SK-DRU-02": {
-      "once": {"anchor": [96, 118], "scale": 0.8, "layer": "front"}
+      "once": {"clip": "burst", "start": 5, "speed": 1.2, "anchor": [80, 130], "scale": 0.62, "layer": "front"},
+      "back": {"clip": "regrowth", "speed": 1.7, "anchor": [80, 132], "scale": 0.62, "z": 2}
     },
     "SK-DRU-03": {
-      "once": {"anchor": [96, 96], "scale": 0.9, "offset": [0, -20], "layer": "front"}, 
-      "loop": {"delay": 0.75, "anchor": [96, 97], "scale": 0.9, "offset": [0, -20], "layer": "front", "alpha": 0.85}
+      "once": {"clip": "circle", "start": 2, "speed": 1.2, "anchor": [80, 115], "scale": 0.75},
+      "leaf": {"delay": 0.45, "anchor": [80, 110], "scale": 0.6, "z": 2, "directional": true},
+      "dust": {"anchor": [80, 94], "scale": 0.5, "z": 3},
+      "trail": {"anchor": [80, 82], "scale": 0.4, "z": 3},
+      "bite": {"start": 1, "speed": 1.5, "anchor": [80, 82], "scale": 0.45, "layer": "front", "hits": [10]},
+      "spark": {"start": 1, "anchor": [80, 80], "scale": 0.35, "layer": "front"},
+      "whiff": {"start": 1, "anchor": [80, 80], "scale": 0.4, "layer": "front", "directional": true},
+      "landing": {"start": 1, "anchor": [80, 96], "scale": 0.45, "z": 3}
     },
     "SK-DRU-04": {
-      "once": {"anchor": [96, 118], "scale": 1.1}, 
-      "loop": {"delay": 1.0, "anchor": [96, 117], "scale": 0.8, "alpha": 0.5}
+      "once": {"clip": "pillar", "start": 5, "anchor": [80, 130], "scale": 0.75, "z": 2},
+      "loop": {"clip": "guard", "anchor": [80, 135], "scale": 0.68, "offset": [0, 3], "layer": "front", "alpha": 0.75}
     },
     "SK-DRU-05": {
-      "once": {"anchor": [96, 112], "ref": 70, "hits": [7]}
+      "once": {"clip": "rune", "start": 1, "anchor": [80, 122], "ref": 62, "hits": [6]},
+      "beam": {"start": 1, "anchor": [131, 262], "scale": 1.2, "layer": "front", "hits": [6]}
     },
     "SK-MAG-01": {
       "missile": {"directional": true, "layer": "front", "art_angle": -7}, 

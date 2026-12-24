@@ -51,8 +51,22 @@
       "leash_px": 480.0,
       "bot_shots_per_attack": 2,
       "bot_shot_damage_mult": 0.9,
-      "archangel_attack_mult": 1.0,
-      "archangel_attack_range_px": 200.0
+      "wolf": {
+        "_doc": "DRU-SK-01, provisional numbers (DEC-379): the wolf runs up, crouches, leaps and bites once per attack_interval_sec. Times are seconds from the crouch; the bite counts when the target is within bite_reach_px of the wolf at bite_sec.",
+        "emerge_delay_sec": 0.3,
+        "emerge_sec": 0.7,
+        "move_speed_px_s": 235.0,
+        "attack_interval_sec": 1.2,
+        "bite_mult": 1.0,
+        "attack_range_px": 78.0,
+        "bite_reach_px": 52.0,
+        "contact_px": 34.0,
+        "leap_from_sec": 0.14,
+        "bite_sec": 0.32,
+        "land_sec": 0.44,
+        "attack_end_sec": 0.66,
+        "frame_sec": [0.0, 0.14, 0.22, 0.32, 0.44, 0.56]
+      }
     },
     "status": {
       "boss_freeze_mult": 0.5,
@@ -79,8 +93,8 @@
       "SK-MEC-02": "#f97316",
       "SK-MEC-03": "#94a3b8",
       "SK-MEC-04": "#ef4444",
-      "SK-DRU-03": "#fde68a",
-      "SK-DRU-04": "#fef3c7",
+      "SK-DRU-03": "#5eead4",
+      "SK-DRU-04": "#fde68a",
       "SK-DRU-05": "#fef9c3",
       "SK-MAG-03": "#4ade80",
       "SK-MAG-04": "#e879f9",
@@ -823,7 +837,11 @@
         "heal_atk_ratio": 1.0,
         "includes_self": true,
         "includes_party": true,
-        "cap_at_max_hp": true
+        "cap_at_max_hp": true,
+        "body_clip": "heal",
+        "body_clip_sec": 0.7,
+        "body_clip_free_sec": 0.25,
+        "body_clip_frames": [[0.0, 1], [0.05, 2], [0.1, 3], [0.17, 4], [0.25, 5], [0.33, 6], [0.42, 7], [0.5, 8], [0.6, 9]]
       }
     },
     "SK-DRU-03": {
@@ -831,6 +849,41 @@
       "job_id": "druid",
       "slot": "W",
       "unlock_tier": 2,
+      "name": "召喚野狼",
+      "damage_mult": 0.0,
+      "hits": 0,
+      "range_px": 120.0,
+      "radius_px": 0.0,
+      "cooldown_sec": 10.0,
+      "cooldown_trigger": "on_all_summons_dead",
+      "guaranteed_crit": false,
+      "chain_max_bounces": 0,
+      "chain_radius_px": 0.0,
+      "duration_sec": 0.0,
+      "tick_interval_sec": 0.0,
+      "dot_mult_per_tick": 0.0,
+      "summon_count": 1,
+      "summon_hp_ratio": 1.0,
+      "summon_atk_ratio": 0.8,
+      "charge_sec": 0.0,
+      "max_channel_sec": 0.0,
+      "fixed_spec": false,
+      "mechanics": {
+        "type": "summon",
+        "snapshot_stats_on_cast": true,
+        "block_recast_while_alive": true,
+        "summon_offset_px": 56.0,
+        "body_clip": "wolf",
+        "body_clip_sec": 0.8,
+        "body_clip_free_sec": 0.3,
+        "body_clip_frames": [[0.0, 1], [0.06, 2], [0.13, 3], [0.2, 4], [0.28, 5], [0.36, 6], [0.46, 7], [0.58, 8], [0.7, 9]]
+      }
+    },
+    "SK-DRU-04": {
+      "id": "SK-DRU-04",
+      "job_id": "druid",
+      "slot": "E",
+      "unlock_tier": 3,
       "name": "神聖守護",
       "damage_mult": 0.0,
       "hits": 0,
@@ -854,37 +907,11 @@
         "type": "party_invincible",
         "invincible_sec": 3.0,
         "includes_self": true,
-        "includes_party": true
-      }
-    },
-    "SK-DRU-04": {
-      "id": "SK-DRU-04",
-      "job_id": "druid",
-      "slot": "E",
-      "unlock_tier": 3,
-      "name": "天使長",
-      "damage_mult": 0.0,
-      "hits": 0,
-      "range_px": 120.0,
-      "radius_px": 0.0,
-      "cooldown_sec": 10.0,
-      "cooldown_trigger": "on_all_summons_dead",
-      "guaranteed_crit": false,
-      "chain_max_bounces": 0,
-      "chain_radius_px": 0.0,
-      "duration_sec": 0.0,
-      "tick_interval_sec": 0.0,
-      "dot_mult_per_tick": 0.0,
-      "summon_count": 1,
-      "summon_hp_ratio": 1.2,
-      "summon_atk_ratio": 0.8,
-      "charge_sec": 0.0,
-      "max_channel_sec": 0.0,
-      "fixed_spec": true,
-      "mechanics": {
-        "type": "summon",
-        "snapshot_stats_on_cast": true,
-        "block_recast_while_alive": true
+        "includes_party": true,
+        "body_clip": "guard",
+        "body_clip_sec": 0.7,
+        "body_clip_free_sec": 0.25,
+        "body_clip_frames": [[0.0, 2], [0.06, 3], [0.12, 4], [0.2, 5], [0.3, 6], [0.4, 7], [0.5, 8], [0.6, 9]]
       }
     },
     "SK-DRU-05": {
@@ -912,7 +939,11 @@
       "max_channel_sec": 0.0,
       "fixed_spec": true,
       "mechanics": {
-        "shape": "aoe_blast"
+        "shape": "aoe_blast",
+        "body_clip": "light",
+        "body_clip_sec": 0.9,
+        "body_clip_free_sec": 0.3,
+        "body_clip_frames": [[0.0, 1], [0.05, 2], [0.1, 3], [0.17, 4], [0.3, 5], [0.45, 6], [0.6, 7], [0.72, 8], [0.82, 9]]
       }
     },
     "SK-MAG-01": {

@@ -413,3 +413,16 @@ DRU-VIS-04 · REVIEW。接續 A-257，女角四招展示已補齊。以男角原
 DRU-VIS-05 · REVIEW。取代 A-260 的拼接展示。八向基礎動作沿用 `assets/characters/v2/druid/female` 的 192 張全身圖。施法以原有女角和男角四招關鍵動作為參考，生成兩組各 15 張的完整人物，分別呈現主要姿勢及過渡姿勢。西向鏡像東向。Q、W 依杖尖及掌心配置綠光，E、R 沿用原有法陣與獸首光效，合成共用 A-259。
 
 新序列在素材庫 `素材盤點/2026-12-24_女德魯伊全身版`。基礎圖 110 × 99，施法圖 480 × 480。1,336 格施法序列包含停格及光效變化。檢查低頭、抬臂時的肩頸連接，另核對鏡像持杖、普攻收勢與 R 獸首上緣。舊盤點保留，請勿以舊版入庫。
+
+### A-262｜男德魯伊四招與野狼遊戲用圖
+
+DRU-SK-01 · REVIEW。由 `tools/import_druid_skills.py [body] [wolf] [fx]` 產生，素材庫位置經 `tools/art_paths.py` 取得。
+
+| 素材 | 遊戲路徑 | 來源與說明 |
+| --- | --- | --- |
+| 男角四招 | `assets/characters/v2/druid/male_skills/` | 角色素材的 Q、W、E、R 原圖，每方向 10 格。西向由東向鏡像。 |
+| 野狼 | `assets/characters/summons/druid_wolf/` | 由 `docs/druid-visual/W-wolf-move.gif`、`W-wolf-attack.gif` 去背。只有側面，左向鏡像。 |
+| 14 組特效 | `assets/vfx/skills/sk_dru_02..05_*.png` | A-259 的補幀序列。切格資料在 `data/config/skill_vfx_druid_clips.json`。 |
+| W 圖示 | `assets/icons/skills/sk_dru_wolf.png` | 取自撲咬圖的狼頭，暫代。E 沿用原神聖守護圖示。 |
+
+待補：野狼透明原圖與南北向、受擊及死亡動作，R 展臂時超出原圖邊界的獸角（現以淡出處理），女角四招（A-261）。神聖之光法陣原圖 160 px，放大到 165 px 半徑後像素較粗，如需更細可另製大圖。
