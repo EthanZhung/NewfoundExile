@@ -1,7 +1,7 @@
 extends SceneTree
 
-## DRU-SK-01: the male druid's four casts and the wolf in a real scene. Body clips per direction, the
-## female fallback, walking out of a cast, and the wolf's chase / single bite / whiff.
+## DRU-SK-01: the druid's four casts and the wolf in a real scene. Body clips per direction, the
+## same for the female, both motion sets, walking out of a cast, and the wolf's chase / single bite / whiff.
 
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillData = preload("res://scripts/skills/skill_data.gd")
@@ -81,6 +81,7 @@ func _run() -> void:
 	await _test_casts()
 	await _test_female()
 	await _test_walking()
+	await _test_motions()
 	await _test_guard_and_light()
 	await _test_wolf_hit()
 	await _test_wolf_whiff()
@@ -168,7 +169,7 @@ func _test_female() -> void:
 		await _setup("female")
 		var ok := _cast(slot)
 		await _frames(3)
-		_check(ok and not _anim().begins_with(CLIPS[slot]), "female %s still casts, with her attack swing (%s)" % [slot, _anim()])
+		_check(ok and _anim().begins_with(CLIPS[slot] + "_"), "female %s shows her own cast (%s)" % [slot, _anim()])
 
 func _test_walking() -> void:
 	await _setup("male")
@@ -181,6 +182,50 @@ func _test_walking() -> void:
 	await _wait(0.3)
 	_check(not _anim().begins_with("heal_"), "walking on ends the picture early (%s)" % _anim())
 	Input.action_release("move_right")
+
+## DRU-WALK-01: both use the long deliveries; walks keep one pace and the stride phase in all directions.
+func _test_motions() -> void:
+	for g: String in ["male", "female"]:
+		await _setup(g)
+		var sf: SpriteFrames = (player.get("_sprite") as AnimatedSprite2D).sprite_frames
+		var short := 0
+		var off_pace := 0
+		for d: String in ["e", "se", "s", "sw", "w", "nw", "n", "ne"]:
+			short += int(sf.get_frame_count("walk_" + d) < 20 or sf.get_frame_count("attack_" + d) < 11)
+			off_pace += int(absf(_clip_sec(sf, "walk_" + d) - 0.6) > 0.02 or absf(_clip_sec(sf, "attack_" + d) - 0.44) > 0.01)
+			off_pace += int(sf.get_animation_loop("attack_" + d) or not sf.get_animation_loop("walk_" + d))
+		_check(short == 0, "every %s walk has 20+ frames and every attack 11+" % g)
+		_check(off_pace == 0, "every %s walk takes 0.6 s per stride, every attack 0.44 s" % g)
+		Input.action_press("move_right")
+		var seen := {}
+		for i in range(60):
+			await physics_frame
+			seen[(player.get("_sprite") as AnimatedSprite2D).frame] = true
+		Input.action_release("move_right")
+		_check(_anim() == "walk_e" and seen.size() >= 18, "one second of %s walking shows a whole stride (%d frames)" % [g, seen.size()])
+		await _setup(g)
+		player.call("_do_primary_action", player.global_position + Vector2(100, 0))
+		seen = {}
+		for i in range(20):
+			await physics_frame
+			if _anim() == "attack_e":
+				seen[(player.get("_sprite") as AnimatedSprite2D).frame] = true
+		_check(seen.size() >= 8 and seen.has(4), "the %s basic attack plays up to its flash and on (%d frames)" % [g, seen.size()])
+	await _setup("female")
+	var spr: AnimatedSprite2D = player.get("_sprite")
+	_check(spr.sprite_frames.get_frame_count("die_s") == 6 and not spr.sprite_frames.get_animation_loop("die_s"), "her death has 6 frames and stays down")
+	await _setup("male")
+	spr = player.get("_sprite")
+	spr.play("walk_s")
+	spr.set_frame_and_progress(17, 0.0) # half of 34
+	player.call("_play_anim", "walk_e", 1.0)
+	_check(spr.animation == &"walk_e" and spr.frame == 11, "turning keeps the same share of the stride (%d of 22)" % spr.frame)
+
+func _clip_sec(sf: SpriteFrames, anim: String) -> float:
+	var total := 0.0
+	for i in range(sf.get_frame_count(anim)):
+		total += sf.get_frame_duration(anim, i)
+	return total / sf.get_animation_speed(anim)
 
 func _test_guard_and_light() -> void:
 	await _setup("male")

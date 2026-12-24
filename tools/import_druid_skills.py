@@ -1,12 +1,15 @@
-"""Import the male druid's four casts, the wolf and their effects (DRU-SK-01, spec §4.3, A-262).
+"""Import the druid's motions, four casts, the wolf and their effects (DRU-SK-01 A-262, DRU-WALK-01 A-264).
 
 Sources:
-    art library  角色/職業角色/德魯伊/技能動作/男/<招名>(<鍵>)/<東|南|北>/<招名><方向> (N).png   480x480
+    art library  角色/職業角色/德魯伊/動作/<男|女>/<走路|攻擊|死亡|立繪>
+                 角色/職業角色/德魯伊/技能動作/<男|女>/<招名>(<鍵>)/<東|南|北>/<招名><方向> (N).png   480x480
                  素材盤點/2026-12-24_德魯伊特效補幀/<分類>/<組>/透明序列/NN.png
     repository   docs/druid-visual/W-wolf-{move,attack}.gif   the wolf exists only as these spec previews, so it
                  is cut out of their flat dark background here (replace when transparent masters are delivered)
 Output:
-    assets/characters/v2/druid/male_skills/<clip>.png + sprite_frames.tres   rows e/w/n/s, clips heal wolf guard light
+    assets/characters/v2/druid/<gender>_skills/<clip>.png + sprite_frames.tres   rows e/w/n/s: heal wolf guard light
+    assets/characters/v2/druid/<gender>_motions/<clip>.png + sprite_frames.tres  walk, attack (+ die, idle female)
+    assets/characters/v2/portraits/druid/female.png                              her new portrait
     assets/characters/summons/druid_wolf/wolf.png + sprite_frames.tres       idle, run, attack; art faces right
     assets/vfx/skills/sk_dru_0N_<clip>.png + data/config/skill_vfx_druid_clips.json
     assets/icons/skills/sk_dru_wolf.png
@@ -14,7 +17,7 @@ Output:
 West is the mirror of east, as in the delivery. Every frame of one direction is scaled and placed by its first
 frame, so the feet stay on the spot where the walk and idle art has them.
 
-Usage: python tools/import_druid_skills.py [body] [wolf] [fx]      (needs numpy, scipy for the wolf)
+Usage: python tools/import_druid_skills.py [body] [motions] [portrait] [wolf] [fx]      (needs numpy, scipy for the wolf)
 """
 
 from __future__ import annotations
@@ -31,9 +34,9 @@ from art_paths import art_dir  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-CAST_SRC = "角色/職業角色/德魯伊/技能動作/男"
+CAST_SRC = "角色/職業角色/德魯伊/技能動作"
 FX_SRC = "素材盤點/2026-12-24_德魯伊特效補幀"
-GAME_BODY = REPO / "assets/characters/v2/druid/male"
+GAME_BODY = REPO / "assets/characters/v2/druid"
 
 # clip -> (source name, key, source frame numbers)
 CASTS = {
@@ -46,6 +49,32 @@ DIRS = (("e", "東"), ("w", None), ("n", "北"), ("s", "南"))
 CELL_W, CELL_H = 140, 139  # centre = centre of the 110x99 body canvas, so the sprite offset still fits
 FOOT_BELOW_CENTRE = 88 - 99 / 2
 EDGE_FADE = 90  # source px: the beast of R is cut by the canvas edge, see fade_edges()
+
+# Motions (DRU-WALK-01) that replace the 6-frame ones. Source frame numbers per direction.
+# walk: ONE full stride from a heel strike on; the male delivery holds two strides (east, north) or repeats
+# frames (south), hers is one stride of 43 near-equal frames, of which every other one is plenty at 0.6 s.
+MOTION_SRC = "角色/職業角色/德魯伊/動作"
+GENDERS = {"male": "男", "female": "女"}
+SIDES = {"e": ("東", "E_東"), "n": ("北", "N_北"), "s": ("南", "S_南")}
+ALSO = {"e": ("ne", "se"), "w": ("nw", "sw")}  # no diagonal art delivered: the side view, as the casts do
+WALK_SEC = 0.6  # same pace as the 6-frame walks of the other jobs
+WALKS = {
+    "male": {
+        "e": [*range(23, 43), 21, 22],
+        "n": [*range(12, 23), *range(2, 12)],
+        "s": [n for n in range(1, 44) if n not in (4, 9, 13, 18, 23, 28, 33, 37, 42)],
+    },
+    "female": {"e": [*range(1, 42, 2)], "n": [*range(2, 43, 2)], "s": [*range(1, 42, 2)]},
+}
+# attack: {frame: hundredths of a second}. The bolt leaves at once and the pose is shown for 0.44 s at most,
+# so the wind-up is short, the flash comes early and the recovery ends with the pose. Frame 3 is the stretched
+# staff, the contact frame of combat_config.json. The first frames of the delivery only stand still.
+ATTACKS = {
+    "male": {5: 3, 7: 3, 9: 3, 11: 3, 13: 4, 15: 4, 17: 4, 19: 4, 21: 5, 23: 5, 25: 6},
+    "female": {4: 3, 7: 3, 10: 3, 12: 3, 13: 3, 14: 4, 15: 4, 16: 4, 17: 4, 19: 4, 22: 4, 24: 5},
+}
+HER_SIDE_WALK_TONE = -18  # that one set is delivered paler (blacks at 50) than her other two (blacks at 32)
+DEATH = {1: 11, 2: 12, 3: 12, 4: 11, 5: 10, 6: 85}  # his death art is the one the game already has
 
 # skill -> {clip: (folder, output scale)}
 EFFECTS = {
@@ -97,7 +126,8 @@ def fade_edges(im: Image.Image, side: bool) -> Image.Image:
 
 
 def tres(sheet: str, anims: list[tuple[str, bool, list[tuple[int, int, int, int]], float]]) -> str:
-    """SpriteFrames over one or more sheets; anims = (name, loop, regions, fps). sheet may hold {clip}."""
+    """SpriteFrames over one or more sheets; anims = (name, loop, regions, fps). sheet may hold {clip}.
+    A region may carry a fifth number: its duration in frames of `fps`."""
     sheets: list[str] = []
     subs: list[str] = []
     blocks: list[str] = []
@@ -110,22 +140,22 @@ def tres(sheet: str, anims: list[tuple[str, bool, list[tuple[int, int, int, int]
         for r in regions:
             n += 1
             subs.append(f'[sub_resource type="AtlasTexture" id="a{n}"]\natlas = ExtResource("{sheets.index(path) + 1}")\nregion = Rect2({r[0]}, {r[1]}, {r[2]}, {r[3]})\n')
-            frames.append('{\n"duration": 1.0,\n"texture": SubResource("a%d")\n}' % n)
+            frames.append('{\n"duration": %.1f,\n"texture": SubResource("a%d")\n}' % (r[4] if len(r) > 4 else 1.0, n))
         blocks.append('{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": %.1f\n}' % (", ".join(frames), str(loop).lower(), name, fps))
     ext = "\n".join(f'[ext_resource type="Texture2D" path="{p}" id="{i + 1}"]' for i, p in enumerate(sheets))
     return f'[gd_resource type="SpriteFrames" load_steps={n + len(sheets) + 1} format=3]\n\n{ext}\n\n' + "\n".join(subs) + f'\n[resource]\nanimations = [{", ".join(blocks)}]\n'
 
 
-def import_body() -> None:
-    out_dir = REPO / "assets/characters/v2/druid/male_skills"
+def import_body(gender: str) -> None:
+    out_dir = GAME_BODY / f"{gender}_skills"
     out_dir.mkdir(parents=True, exist_ok=True)
-    src = art_dir(CAST_SRC)
+    src = art_dir(CAST_SRC) / GENDERS[gender]
     anims = []
     for clip, (name, key, picks) in CASTS.items():
         sheet = Image.new("RGBA", (CELL_W * len(picks), CELL_H * len(DIRS)))
         for row, (d, cn) in enumerate(DIRS):
             cn = cn or "東"
-            game_top, game_bottom, game_x = body_metrics(Image.open(GAME_BODY / f"jump_{'e' if d == 'w' else d}_0.png"))
+            game_top, game_bottom, game_x = body_metrics(Image.open(GAME_BODY / gender / f"jump_{'e' if d == 'w' else d}_0.png"))
             frames = [Image.open(src / f"{name}({key})" / cn / f"{name}{cn} ({n}).png").convert("RGBA") for n in picks]
             top, bottom, foot_x = body_metrics(frames[0])
             scale = (game_bottom - game_top) / (bottom - top)
@@ -140,10 +170,112 @@ def import_body() -> None:
                 if d == "w":
                     cell = cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                 sheet.paste(cell, (col * CELL_W, row * CELL_H))
-            print(f"{clip}_{d}: scale {scale:.3f} at ({ox}, {oy})")
+            print(f"{gender} {clip}_{d}: scale {scale:.3f} at ({ox}, {oy})")
             anims.append((f"{clip}_{d}", False, [(c * CELL_W, row * CELL_H, CELL_W, CELL_H) for c in range(len(picks))], 12.0))
         sheet.save(out_dir / f"{clip}.png", optimize=True)
-    (out_dir / "sprite_frames.tres").write_text(tres("res://assets/characters/v2/druid/male_skills/{clip}.png", anims), encoding="utf-8", newline="\n")
+    (out_dir / "sprite_frames.tres").write_text(tres(f"res://assets/characters/v2/druid/{gender}_skills/{{clip}}.png", anims), encoding="utf-8", newline="\n")
+
+
+def hair_x(im: Image.Image) -> float:
+    a = np.asarray(im).astype(int)
+    hair = (a[..., 3] > 150) & (a[..., 0] > 95) & (a[..., 0] - a[..., 1] > 50) & (a[..., 2] < 90)
+    hair[im.getbbox()[1] + 60 :] = False
+    return float(np.where(hair)[1].mean())
+
+
+def write_anchors(gender: str, counts: dict[str, int]) -> None:
+    """Spreads the fist path of the 6-frame clips over the longer ones, for items carried in the hand."""
+    folder = REPO / "assets/characters"
+    base = json.loads((folder / "hand_anchors.json").read_text(encoding="utf-8"))["jobs"]["druid"][gender]
+    path = folder / "hand_anchor_overrides.json"
+    over = json.loads(path.read_text(encoding="utf-8"))
+    mine = over["jobs"].setdefault("druid", {}).setdefault(gender, {})
+    side = {n: d for d, names in ALSO.items() for n in names}
+    for name, count in counts.items():
+        clip, d = name.split("_")
+        if clip not in ("walk", "attack"):
+            continue
+        pts = np.array(base[f"{clip}_{side.get(d, d)}"])
+        if clip == "walk":
+            at = np.arange(count) * len(pts) / count  # a loop
+        else:
+            at = np.linspace(0, len(pts) - 1, count)
+        lo = at.astype(int)
+        mix = (at - lo)[:, None]
+        mine[name] = (pts[lo] * (1 - mix) + pts[(lo + 1) % len(pts)] * mix).round(1).tolist()
+    path.write_text(json.dumps(over, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+
+
+def motion_frames(gender: str, clip: str, d: str) -> tuple[list[Image.Image], list[float], Image.Image]:
+    """(frames, durations, standing frame that gives the scale; the first frame when the clip has its own)."""
+    cn, folder = SIDES[d]
+    src = art_dir(MOTION_SRC) / GENDERS[gender]
+    if clip == "walk":
+        pattern, picks = f"走路/{folder}/走路{cn} ({{}}).png", {n: 1.0 for n in WALKS[gender][d]}
+    elif clip == "die":
+        pattern, picks = f"死亡/{folder}/{{:02d}}.png", DEATH
+    else:
+        pattern = f"攻擊/{cn}/" + (f"德魯伊攻擊{cn} ({{}}).png" if gender == "male" else "{:02d}.png")
+        picks = ATTACKS[gender] if clip == "attack" else {1: 25}
+    frames = [Image.open(src / pattern.format(n)).convert("RGBA") for n in picks]
+    if (gender, clip, d) == ("female", "walk", "e"):
+        for i, im in enumerate(frames):
+            r, g, b, a = im.split()
+            frames[i] = Image.merge("RGBA", [c.point(lambda v: max(0, v + HER_SIDE_WALK_TONE)) for c in (r, g, b)] + [a])
+    stand = Image.open(src / pattern.format(1)).convert("RGBA") if clip != "walk" else frames[0]
+    return frames, list(picks.values()), stand
+
+
+def import_motions(gender: str) -> None:
+    out_dir = GAME_BODY / f"{gender}_motions"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cols, order = 11, ("e", "w", "n", "s")
+    anims = []
+    for clip in ("walk", "attack") + (("die", "idle") if gender == "female" else ()):
+        cells: dict[str, list[Image.Image]] = {}
+        times: dict[str, list[float]] = {}
+        for d in ("e", "n", "s"):
+            frames, times[d], stand = motion_frames(gender, clip, d)
+            walk = clip == "walk"
+            game = Image.open(GAME_BODY / gender / f"{'walk' if walk else 'jump'}_{d}_0.png").convert("RGBA")
+            game_top, game_bottom, game_x = body_metrics(game)
+            spans = [body_metrics(f) for f in (frames if walk else [stand])]
+            scale = (game_bottom - game_top) / float(np.median([b - t for t, b, _x in spans]))
+            ground = max(b for _t, b, _x in spans)
+            cells[d] = []
+            for im in frames:
+                # The game moves a walker, so his head stays on one spot sideways; otherwise the feet do.
+                x = round(CELL_W / 2 + (hair_x(game) - 55) - hair_x(im) * scale) if walk else round(CELL_W / 2 + (game_x - 55) - spans[0][2] * scale)
+                cell = Image.new("RGBA", (CELL_W, CELL_H))
+                small = resize_clean(im, round(im.width * scale), round(im.height * scale))
+                cell.paste(small, (x, round(CELL_H / 2 + FOOT_BELOW_CENTRE - (ground + 1) * scale)))
+                cells[d].append(cell)
+            print(f"{gender} {clip}_{d}: {len(frames)} frames, scale {scale:.3f}")
+        cells["w"] = [c.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for c in cells["e"]]
+        times["w"] = times["e"]
+        rows = {d: -(-len(cells[d]) // cols) for d in order}
+        width = min(cols, max(len(c) for c in cells.values()))
+        sheet = Image.new("RGBA", (CELL_W * width, CELL_H * sum(rows.values())))
+        top = 0
+        for d in order:
+            regions = []
+            for i, cell in enumerate(cells[d]):
+                at = (i % cols * CELL_W, (top + i // cols) * CELL_H)
+                sheet.paste(cell, at)
+                regions.append((*at, CELL_W, CELL_H, times[d][i]))
+            top += rows[d]
+            fps = len(regions) / WALK_SEC if clip == "walk" else 100.0
+            for name in (d, *ALSO.get(d, ())):
+                anims.append((f"{clip}_{name}", clip in ("walk", "idle"), regions, fps))
+        sheet.save(out_dir / f"{clip}.png", optimize=True)
+    write_anchors(gender, {name: len(regions) for name, _loop, regions, _fps in anims})
+    path = f"res://assets/characters/v2/druid/{gender}_motions/{{clip}}.png"
+    (out_dir / "sprite_frames.tres").write_text(tres(path, anims), encoding="utf-8", newline="\n")
+
+
+def import_portrait() -> None:
+    src = art_dir(MOTION_SRC) / "女/立繪/德魯伊_女.png"
+    (REPO / "assets/characters/v2/portraits/druid/female.png").write_bytes(src.read_bytes())
 
 
 def cut_wolf(gif: Path) -> list[Image.Image]:
@@ -231,6 +363,10 @@ def import_fx() -> None:
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or ["body", "wolf", "fx"]
+    wanted = sys.argv[1:] or ["body", "motions", "portrait", "wolf", "fx"]
     for part in wanted:
-        {"body": import_body, "wolf": import_wolf, "fx": import_fx}[part]()
+        if part in ("body", "motions"):
+            for g in GENDERS:
+                {"body": import_body, "motions": import_motions}[part](g)
+        else:
+            {"portrait": import_portrait, "wolf": import_wolf, "fx": import_fx}[part]()

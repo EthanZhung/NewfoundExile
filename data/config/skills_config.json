@@ -52,7 +52,7 @@
       "bot_shots_per_attack": 2,
       "bot_shot_damage_mult": 0.9,
       "wolf": {
-        "_doc": "DRU-SK-01, provisional numbers (DEC-379): the wolf runs up, crouches, leaps and bites once per attack_interval_sec. Times are seconds from the crouch; the bite counts when the target is within bite_reach_px of the wolf at bite_sec.",
+        "_doc": "DRU-SK-01, provisional numbers (DEC-381): the wolf runs up, crouches, leaps and bites once per attack_interval_sec. Times are seconds from the crouch; the bite counts when the target is within bite_reach_px of the wolf at bite_sec.",
         "emerge_delay_sec": 0.3,
         "emerge_sec": 0.7,
         "move_speed_px_s": 235.0,

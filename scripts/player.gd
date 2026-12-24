@@ -721,11 +721,15 @@ func _play_anim(anim_name: String, speed_scale: float = 1.0, force_restart: bool
 			and String(_sprite.animation).begins_with("walk_") and anim_name.begins_with("walk_")
 		var prev_frame: int = _sprite.frame
 		var prev_progress: float = _sprite.frame_progress
+		var prev_count: int = _sprite.sprite_frames.get_frame_count(_sprite.animation) if keep_phase else 0
 		_sprite.play(anim_name)
 		if keep_phase:
 			var fc := _sprite.sprite_frames.get_frame_count(anim_name)
-			if fc > 0:
-				_sprite.set_frame_and_progress(prev_frame % fc, prev_progress)
+			if fc > 0 and fc == prev_count:
+				_sprite.set_frame_and_progress(prev_frame, prev_progress)
+			elif fc > 0 and prev_count > 0: # strides of different length: same share of the stride
+				var at := (float(prev_frame) + prev_progress) / float(prev_count) * float(fc)
+				_sprite.set_frame_and_progress(int(at) % fc, fposmod(at, 1.0))
 
 const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 

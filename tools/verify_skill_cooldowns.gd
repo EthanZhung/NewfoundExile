@@ -39,7 +39,7 @@ const TABLE := {
 	"SK-MEC-04": [15.0, "on_cast", 30.0],
 	"SK-DRU-01": [0.0, "on_cast", 0.0],
 	"SK-DRU-02": [1.5, "on_cast", 3.0],
-	"SK-DRU-03": [10.0, "on_all_summons_dead", 20.0], # 召喚野狼 (DEC-379), in the slot of 神聖守護
+	"SK-DRU-03": [10.0, "on_all_summons_dead", 20.0], # 召喚野狼 (DEC-381), in the slot of 神聖守護
 	"SK-DRU-04": [10.0, "on_cast", 20.0], # 神聖守護, moved from W to E (DEC-374)
 	"SK-DRU-05": [2.5, "on_cast", 5.0],
 	"SK-MAG-01": [0.0, "on_cast", 0.0],
