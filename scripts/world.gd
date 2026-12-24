@@ -1,5 +1,6 @@
 extends Node2D
 
+const SmoothPixels = preload("res://scripts/core/smooth_pixels.gd")
 const LootDropScript = preload("res://scripts/loot_drop.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
@@ -696,6 +697,7 @@ func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, tag_name: Str
 	node.position = tile_to_world(cell)
 	props_container.add_child(node)
 	var spr := Sprite2D.new()
+	SmoothPixels.apply(spr)
 	spr.texture = PixelArt.get_tex(tex_key)
 	spr.position = Vector2(0, -32)
 	spr.scale = Vector2(NPC_HUMANOID_SCALE, NPC_HUMANOID_SCALE)
@@ -2294,6 +2296,7 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	var meta := Registry.village(current_scene)
 	var accent: Color = Color("#67e8f9") if travel else (Color("#8ab9fa") if guide else meta.accent)
 	var sprite := Sprite2D.new()
+	SmoothPixels.apply(sprite)
 	sprite.texture = PixelArt.get_tex("star_guide_npc" if travel else kind)
 	var npc_scale := NPC_DRUID_INSTRUCTOR_SCALE if kind == "instructor_druid" else NPC_HUMANOID_SCALE
 	sprite.scale = Vector2(npc_scale, npc_scale)

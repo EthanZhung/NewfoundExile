@@ -64,13 +64,15 @@ static func flash(body: CanvasItem) -> void:
 		made.shader = shader
 		made.set_shader_parameter("strength", strength)
 		_flash_materials[strength] = made
+	if not is_flashing(body):
+		body.set_meta("flash_over", body.material)
 	body.material = _flash_materials[strength]
 	if body.has_meta("flash_tween"):
 		(body.get_meta("flash_tween") as Tween).kill()
 	# Bound to the picture itself, so it also ends on a body that is left behind as a corpse.
 	var tween := body.create_tween()
 	tween.tween_interval(Tuning.num("flash_sec"))
-	tween.tween_callback(body.set.bind("material", null))
+	tween.tween_callback(body.set.bind("material", body.get_meta("flash_over")))
 	body.set_meta("flash_tween", tween)
 
 static func is_flashing(body: CanvasItem) -> bool:

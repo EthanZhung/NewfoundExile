@@ -1,5 +1,6 @@
 extends CharacterBody2D
 
+const SmoothPixels = preload("res://scripts/core/smooth_pixels.gd")
 const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const IdGen = preload("res://scripts/core/id_generator.gd")
@@ -281,6 +282,8 @@ func _ready() -> void:
 	_body_root = Node2D.new()
 	_body_root.name = "BodyRoot"
 	add_child(_body_root)
+	for picture: CanvasItem in [_sprite, _tool_sprite, _offhand_sprite, _fist_sprite]:
+		SmoothPixels.apply(picture)
 	for part: Node in [_sprite, _tool_pivot, _offhand_sprite]:
 		part.reparent(_body_root, false)
 

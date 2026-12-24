@@ -3,6 +3,7 @@ extends SceneTree
 ## in both), 2D pixel snap is on, the smoothed camera keeps the player on whole screen pixels while
 ## walking, and world text (names, damage numbers, tag plates) is drawn at the real camera zoom.
 
+const SmoothPixels = preload("res://scripts/core/smooth_pixels.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
 const HitNumbers = preload("res://scripts/combat/hit_numbers.gd")
@@ -232,6 +233,17 @@ func _run() -> void:
 		and bubble.get_theme_font_size("font_size") == roundi(18.0 * 0.6 * z2), "existing F bubble redrawn at zoom %.2f, same width on the map" % z2)
 	_check(_stylebox_sizes(shared) == shared_before,
 		"the shared theme stylebox keeps its borders and margins (%s, was %s)" % [str(_stylebox_sizes(shared)), str(shared_before)])
+
+	# 8. Pictures and UI text at sizes that are not whole pixels (DEC-381)
+	var smooth: ShaderMaterial = SmoothPixels.material()
+	var shooter := game.get_node("Player")
+	for part: String in ["_sprite", "_tool_sprite", "_offhand_sprite", "_fist_sprite"]:
+		var picture := shooter.get(part) as CanvasItem
+		_check(picture.material == smooth and picture.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR, "player %s has even pixel edges" % part)
+	if is_instance_valid(enemy) and enemy.is_inside_tree():
+		_check((enemy.get("_sprite") as CanvasItem).material == smooth, "monster has even pixel edges")
+	var hud_root := game.get_node("HUD").get_child(0) as Control
+	_check(hud_root.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR, "HUD text is smoothed, no lost strokes")
 
 	await _resize(Vector2i(1280, 720))
 	game.queue_free()
