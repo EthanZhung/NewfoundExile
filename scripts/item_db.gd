@@ -908,6 +908,15 @@ const ITEMS: Dictionary = {
 		"icon": "item_enhancement_stone",
 		"max_stack": 999,
 		"desc": "打倒怪物有機率掉落。按強化鍛造鍵（預設 O）可消耗強化石與金幣強化裝備，100% 成功、不會降級或損壞。"
+	},
+	# AFX-002: sold by every merchant and dropped by monsters (loot_config.json
+	# magnifier_drop_chance); one is spent per appraisal in the backpack.
+	"magnifier": {
+		"name": "放大鏡",
+		"category": "material",
+		"icon": "item_appraisal_magnifier",
+		"max_stack": 99,
+		"desc": "鑑定未鑑定裝備用。在背包選取標有「？」的裝備後按「鑑定」，每次消耗 1 個。"
 	}
 }
 
@@ -915,6 +924,7 @@ const SHOP_STOCK: Array = [
 	{"id": "berry", "amount": 1, "price": 15, "tag": "補給"},
 	{"id": "hp_potion", "amount": 1, "price": 35, "tag": "補給"},
 	{"id": "high_potion", "amount": 1, "price": 80, "tag": "補給"},
+	{"id": "magnifier", "amount": 1, "price": 50, "tag": "鑑定"}, # price: get_shop_stock()
 	{"id": "novice_club", "amount": 1, "price": 55, "tag": "武器"},
 	{"id": "novice_dagger", "amount": 1, "price": 75, "tag": "武器"},
 ]
@@ -926,6 +936,7 @@ const SELL_PRICES: Dictionary = {
 	"core_shard": 60,
 	"hp_potion": 15,
 	"high_potion": 35,
+	"magnifier": 20,
 	"novice_club": 22,
 	"novice_dagger": 32,
 	"copper_sword": 45,
@@ -954,6 +965,16 @@ const SELL_PRICES: Dictionary = {
 	"eq_earring": 35,
 	"eq_ring": 35,
 }
+
+## Merchant stock with the prices that are set in config filled in.
+func get_shop_stock() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for offer: Dictionary in SHOP_STOCK:
+		var row := offer.duplicate()
+		if str(row["id"]) == "magnifier":
+			row["price"] = load("res://scripts/equipment/appraisal.gd").shop_price()
+		out.append(row)
+	return out
 
 func get_sell_price(id: String) -> int:
 	var info := get_item(id)

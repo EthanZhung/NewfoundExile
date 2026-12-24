@@ -13,6 +13,7 @@ const JobSystemScript = preload("res://scripts/core/job_system.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
+const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const HandAnchors = preload("res://scripts/equipment/hand_anchors.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const FistOverlay = preload("res://scripts/equipment/fist_overlay.gd")
@@ -3381,6 +3382,40 @@ func enhance_equipment(where: String, key: Variant, expected_level: int) -> Dict
 		"item": updated.duplicate(true),
 		"spent_stones": need_stones, "spent_gold": need_gold,
 	}
+
+## AFX-002: spends one magnifier to reveal an item's potential, all or nothing. The potential was
+## fixed when the item dropped; nothing is rolled here. `where` / `key` as in get_forge_item().
+## `instance_id` is the item the caller saw, so a late click cannot appraise whatever was moved
+## into that slot; an item that is already appraised is refused and costs nothing.
+func appraise_equipment(where: String, key: Variant, instance_id: String) -> Dictionary:
+	var item := get_forge_item(where, key)
+	if item.is_empty():
+		return {"ok": false, "reason": "not_equipment", "message": "請選擇一件裝備"}
+	if str(item.get("instance_id", "")) != instance_id:
+		return {"ok": false, "reason": "stale", "message": "裝備狀態已變更，請重新確認"}
+	if not Appraisal.needs_appraisal(item):
+		return {"ok": false, "reason": "already_appraised", "message": "這件裝備已經鑑定過"}
+	if get_item_count(Appraisal.ITEM_ID) < 1:
+		var msg := "放大鏡不足，可向補給商人購買"
+		status_message.emit(msg)
+		return {"ok": false, "reason": "no_magnifier", "message": msg}
+	var updated := item.duplicate(true)
+	updated["appraised"] = true
+	# Commit: nothing below can fail.
+	_take_items_silent(Appraisal.ITEM_ID, 1)
+	if where == "equipped":
+		equipment_slots[str(key)] = updated
+	else:
+		slots[int(key)] = updated
+	var old_max_hp := max_hp
+	_inventory_updated()
+	if max_hp != old_max_hp:
+		hp_changed.emit(hp, max_hp)
+	if where == "equipped":
+		equipment_changed.emit(equipment_slots.duplicate(true))
+	var msg_ok := "鑑定完成！%s" % EquipmentInstance.format_display_name(updated)
+	status_message.emit(msg_ok)
+	return {"ok": true, "reason": "", "message": msg_ok, "item": updated.duplicate(true)}
 
 ## Removes `amount` of an item from the bag (never slot 0) without emitting signals; callers
 ## check the count first and emit once after the whole change.
