@@ -789,3 +789,17 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 未驗證：Windows、人工試玩、平衡。潛能數值依規格，全身高品質裝備會讓角色明顯變強。目前沒有怪物使用元素攻擊，四種抗性暫時沒有實戰作用。
 - 未實作：潛能重鑄、裝備分解。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
 - 編號：PR #66 已用到 LOG-087、DEC-378，本次從 LOG-088、DEC-379 開始。
+
+### LOG-094｜2026-12-24｜AFX-004、DIS-001｜潛能重鑄與裝備分解（DEC-384）
+
+- **潛能重鑄**：`O` 鍛造介面第二個分頁。勾選要保留的潛能，其餘花潛能重鑄石重抽，費用依鎖定條數 1/2/6/18/54/162 顆，至少留一條不鎖。固定值依角色目前等級放大。連點或重送不會多扣。
+- **裝備分解**：第三個分頁。可逐件或依品質勾選背包裝備，按兩次確認後得到強化石與潛能重鑄石，依品質各 1～64 顆。穿戴中與鎖定的裝備不會分解，背包放不下時整批不動。
+- **裝備鎖定**：存檔原本就有鎖定欄位但沒有地方可以設定，這次在分解分頁加上按鈕。鎖定的裝備不能分解或出售，提示框會標示「已鎖定」。
+- **新道具**：潛能重鑄石，圖示為暫代圖（A-265）。
+- **驗收補記**：負責人試玩 AFX-001～003 後表示「測試完畢，潛能可以合併」，任務表改為 DONE。
+- 主要檔案：新增 `scripts/equipment/reforge.gd`、`scripts/ui/forge_reforge_tab.gd`、`forge_dismantle_tab.gd`、`tools/verify_reforge_dismantle.gd`；修改 `player.gd`、`forge_panel.gd`、`item_db.gd`、`pixel_art.gd`、`equipment_tooltip.gd`。`tools/play_forge.cmd` 加上重鑄石、帶潛能的裝備與可分解的裝備，方便試玩。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：`verify_reforge_dismantle` 47 項通過。整套 59 支分 3 組同時執行，58 支通過。`verify_warrior_flame_sweep` 有 3 項失敗，與先前在未修改的 master 上看到的 3 項失敗數相同，負責人表示後續會再修改，本次未處理。未用 `run_all_checks.ps1`（容器沒有 PowerShell）。
+- 截圖檢查兩個分頁。原本沒勾選的方框在深色面板上幾乎看不見，已改為有邊框的樣式。圖檔留在雲端容器，可用 `tools/capture_forge_panel.gd` 重拍。
+- 存檔：格式版本未改，沿用既有的 `affixes`、`locked` 欄位。
+- 未驗證：Windows、人工試玩、平衡。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
+- 編號：PR #68、#69 已用到 LOG-093、DEC-383、A-264，本次從 LOG-094、DEC-384、A-265 開始。

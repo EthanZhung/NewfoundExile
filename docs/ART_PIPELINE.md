@@ -364,3 +364,9 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 | A-SHIELD-03 | `shield_refill.png` | 8 格 160×160 | (80,80)／(0,-25) | 補滿動畫，跟隨角色，播放時先隱藏層數圈 |
 
 檔名、格數、尺寸、錨點、偏移與秒數在 `combat_config.json` 的 `shield.vfx`，換圖只要覆蓋同名檔案並重新匯入。缺圖時 `base_shield_vfx.gd` 會畫可辨識的暫代圈。
+
+## A-265｜2026-12-24｜潛能重鑄石圖示（AFX-004、DIS-001）
+
+| ID | 素材 | 規格 | 狀態 |
+|---|---|---|---|
+| A-265 | 潛能重鑄石 | 道具圖示，規格比照強化石，紫色系，與強化石一眼可分；貼圖鍵 `item_reforge_stone`，檔名 `assets/icons/v2/reforge_stone.png` | 待製作。目前由 `PixelArt` 畫紫色暫代石頭 |

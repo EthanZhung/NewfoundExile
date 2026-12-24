@@ -909,6 +909,14 @@ const ITEMS: Dictionary = {
 		"max_stack": 999,
 		"desc": "打倒怪物有機率掉落。按強化鍛造鍵（預設 O）可消耗強化石與金幣強化裝備，100% 成功、不會降級或損壞。"
 	},
+	# DIS-001: from dismantling gear; AFX-004 spends it to reroll potential in the forge window.
+	"reforge_stone": {
+		"name": "潛能重鑄石",
+		"category": "material",
+		"icon": "item_reforge_stone",
+		"max_stack": 999,
+		"desc": "分解裝備取得。按強化鍛造鍵（預設 O）開啟「潛能重鑄」，可換掉未鎖定的潛能。"
+	},
 	# AFX-002: sold by every merchant and dropped by monsters (loot_config.json
 	# magnifier_drop_chance); one is spent per appraisal in the backpack.
 	"magnifier": {

@@ -1408,6 +1408,11 @@ func _build_tex(key: String) -> Texture2D:
 			_rect(img, 6, 2, 4, 12, Color("#00cec9"))
 			_rect(img, 5, 4, 6, 8, Color("#38d9a9"))
 			_rect(img, 7, 5, 2, 6, Color("#e0ffff"))
+		"item_reforge_stone": # placeholder until A-265 is drawn
+			_rect(img, 5, 3, 6, 10, Color("#7c3aed"))
+			_rect(img, 3, 5, 10, 6, Color("#8b5cf6"))
+			_rect(img, 6, 5, 3, 4, Color("#ddd6fe"))
+			_add_outline(img, Color("#2e1065"))
 		_:
 			_rect(img, 2, 2, 12, 12, Color("#ff00ff"))
 

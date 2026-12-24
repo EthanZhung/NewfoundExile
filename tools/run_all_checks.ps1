@@ -83,6 +83,7 @@ $unitScripts = @(
     'tools/verify_wild_maps.gd',
     'tools/verify_enhancement.gd',
     'tools/verify_appraisal.gd',
+    'tools/verify_reforge_dismantle.gd',
     'tools/verify_forge_mid_cast.gd',
     'tools/verify_camera_portal_scale.gd',
     'tools/verify_pixel_sharp.gd',
