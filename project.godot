@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+UiFont="*res://scripts/core/ui_font.gd"
 GameConfig="*res://scripts/core/game_config.gd"
 PixelArt="*res://scripts/pixel_art.gd"
 ItemDB="*res://scripts/item_db.gd"

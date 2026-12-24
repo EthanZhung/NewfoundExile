@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PerfBudget = preload("res://tools/perf_budget.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 const Registry = preload("res://scripts/world_registry.gd")
@@ -132,13 +133,13 @@ func _test_create_three_slots_and_enter_world(login: Control) -> void:
 		and bool(st1["create_enabled"]) and bool(st1["create_is_green"]),
 		"1/3 state enables all 3 buttons in green style")
 
-	var t0 := Time.get_ticks_usec()
-	var game1 := login.call("instantiate_world_for_slot", 0, root) as Node2D
-	var login_to_world_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	var created: Array = [null]
+	var login_to_world_ms := PerfBudget.measure(1, func(): created[0] = login.call("instantiate_world_for_slot", 0, root))
+	var game1 := created[0] as Node2D
 	_track_node(game1)
-	print("VERIFY_LOGIN_FLOW_PERF login_to_world_ms=%.2f" % login_to_world_ms)
-	_check(game1 != null and login_to_world_ms <= 600.0,
-		"instantiate_world_for_slot completes within 600 ms (measured=%.2f ms)" % login_to_world_ms)
+	print("VERIFY_LOGIN_FLOW_PERF login_to_world_reference_ms=%.2f" % login_to_world_ms)
+	_check(game1 != null and PerfBudget.within(login_to_world_ms, 600.0),
+		"instantiate_world_for_slot: " + PerfBudget.describe(login_to_world_ms, 600.0))
 
 	var world1: Node2D = game1.get_node("World")
 	var player1: CharacterBody2D = game1.get_node("Player")

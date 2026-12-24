@@ -424,7 +424,9 @@ func _check_shockwave_push() -> void:
 	for i in 60:
 		await physics_frame
 		most[0] = maxf(most[0], chaser.global_position.distance_to(starts[0]))
-		most[1] = maxf(most[1], slime.global_position.distance_to(starts[1]))
+		# After the push a slime without a target wanders off in a random direction; leave that out.
+		if slime._carried_by_shockwave():
+			most[1] = maxf(most[1], slime.global_position.distance_to(starts[1]))
 	print("SHIELD_PUSH chasing monster=%.2f px slime=%.2f px" % most)
 	_check(absf(most[0] - 160.0) <= 6.0, "A chasing monster is pushed 160 px (%.1f)" % most[0])
 	_check(absf(most[1] - 160.0) <= 6.0, "A chasing slime is pushed 160 px (%.1f)" % most[1])
@@ -536,6 +538,11 @@ func _check_refill_on_load() -> void:
 	player.apply_account_character(saved)
 	_check(_shield().layers == 5 and _shield().regen_left == 0.0, "Loading a character gives a full shield")
 
+## One hit after the short invulnerability of the hit before has ended.
+func _hit_bot(bot: Node, amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
+	bot._invuln_timer = 0.0
+	bot.take_damage(amount, knockback, null)
+
 func _check_bot() -> void:
 	await _open_scene(Registry.SCENE_DUNGEON)
 	var bots: Array = game.active_bots
@@ -545,6 +552,7 @@ func _check_bot() -> void:
 	var bot: CharacterBody2D = bots[0]
 	bot.set_physics_process(false)
 	bot.skill_invincible_timer = 0.0
+	bot._invuln_timer = 0.0
 	var bs: RefCounted = bot.base_shield
 	_check(bs.layers == 5 and is_instance_valid(bs.overlay()) and bs.overlay().get_parent() == bot, "Adventurer has a full shield and indicator")
 	_clear_monsters()
@@ -552,41 +560,50 @@ func _check_bot() -> void:
 	await physics_frame
 	var hp0: int = bot.hp
 	for i in 4:
-		bot.take_damage(500, Vector2(200, 0), null)
+		_hit_bot(bot, 500, Vector2(200, 0))
 	_check(bot.hp == hp0 and bs.layers == 1, "Adventurer: 4 hits take 4 layers and no HP")
+	_check(is_equal_approx(bot._invuln_timer, 0.72), "Adventurer: a blocked hit starts 0.72 s invulnerability")
+	bot.take_damage(500, Vector2.ZERO, null)
+	_check(bot.hp == hp0 and bs.layers == 1, "Adventurer: a hit during that time takes no layer and no HP")
 	bot.take_damage(7, Vector2.ZERO, null, true)
 	_check(bs.layers == 1 and bot.hp == hp0 - 7, "Adventurer: damage-over-time takes HP and no layer")
+	bot._invuln_timer = 0.0
 	bot.grant_skill_invincible(1.0)
 	bot.take_damage(500, Vector2.ZERO, null)
 	_check(bs.layers == 1, "Adventurer: invincibility blocks without taking a layer")
 	bot.skill_invincible_timer = 0.0
 	var mhp: int = monster.hp
-	bot.take_damage(500, Vector2.ZERO, null)
+	_hit_bot(bot, 500)
 	_check(bs.layers == 0 and bot.hp == hp0 - 7, "Adventurer: 5th hit breaks the shield with no HP loss")
 	_check(monster._knock_vel.x > 0.0 and monster.hp == mhp, "Adventurer's break pushes nearby monsters without damage")
 	var expected: float = BaseShield.push_speed(160.0, monster.KNOCK_DECEL)
 	_check(absf(monster._knock_vel.length() - expected) < 0.01, "Adventurer's push uses the same 160 px knockback")
 	bot.take_damage(10, Vector2.ZERO, null)
+	_check(bot.hp == hp0 - 7, "Adventurer: the breaking hit also gives the invulnerability")
+	_hit_bot(bot, 10)
 	_check(bot.hp == hp0 - 17, "Adventurer: with the shield broken a hit takes HP")
 	bs.tick(10.0)
 	_check(bs.layers == 5, "Adventurer: refilled 10 s after breaking")
 	bot._knockback = Vector2.ZERO
 	bot._flash_time = 0.0
-	bot.take_damage(10, Vector2(200, 0), null)
+	_hit_bot(bot, 10, Vector2(200, 0))
 	_check(bot._knockback == Vector2.ZERO and bot._flash_time <= 0.0, "Adventurer default: blocked hit, no knockback, no red flash")
 	var original: Dictionary = bs._cfg
 	var flipped := original.duplicate(true)
 	flipped["absorbed_hit_knockback"] = true
 	flipped["absorbed_hit_hurt_flash"] = true
 	bs._cfg = flipped
-	bot.take_damage(10, Vector2(200, 0), null)
+	_hit_bot(bot, 10, Vector2(200, 0))
 	_check(bot._knockback == Vector2(200, 0) and bot._flash_time > 0.0 and bot.hp == hp0 - 17,
 		"Adventurer switches: blocked hit knocks back and flashes red, still no HP")
+	flipped["absorbed_hit_grants_invuln"] = false
+	_hit_bot(bot, 10)
+	_check(bot._invuln_timer == 0.0, "Adventurer switch: no invulnerability after a blocked hit")
 	bs._cfg = original
 	bs.refill(false)
 	for i in 5:
-		bot.take_damage(10, Vector2.ZERO, null)
-	bot.take_damage(999999, Vector2.ZERO, null)
+		_hit_bot(bot, 10)
+	_hit_bot(bot, 999999)
 	_check(bot.is_downed() and bs.layers == 5, "Adventurer: going down refills the shield")
 	_check(not bs.overlay().is_drawn(), "Adventurer: indicator hidden while downed")
 	_clear_monsters()

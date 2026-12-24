@@ -302,7 +302,7 @@
 | 問題 | 目前做法 | 設定值 |
 |---|---|---|
 | Q1 持續傷害 | 扣血，不扣層。不受受擊無敵影響，也不觸發受擊無敵與擊退 | `dot_takes_layer: false` |
-| Q2 擋下一擊後 | 玩家受擊無敵 0.72 秒，不擊退、不閃紅。AI 冒險者原本就沒有受擊無敵，維持不加 | `absorbed_hit_grants_invuln`、`absorbed_hit_invuln_sec`、`absorbed_hit_knockback`、`absorbed_hit_hurt_flash` |
+| Q2 擋下一擊後 | 玩家受擊無敵 0.72 秒，不擊退、不閃紅。AI 冒險者相同（2026-12-24 負責人決定，原本不加） | `absorbed_hit_grants_invuln`、`absorbed_hit_invuln_sec`、`absorbed_hit_knockback`、`absorbed_hit_hurt_flash` |
 | Q3 精英怪與 BOSS | 精英怪會被推開。BOSS 只被打斷招式，不被推開 | `shockwave_push_elite: true`、`shockwave_push_boss: false` |
 | Q4 分支起點 | 從 `c8bfabb`（`DEC-370`）開出 | — |
 
@@ -311,3 +311,16 @@
 - 目前沒有怪物會對玩家或冒險者造成持續傷害，Q1 是替以後的怪物預留（`take_damage` 的 `is_dot`）。
 - 被衝擊波推開的怪物在滑行期間不走路，否則會邊退邊追，實際推不到 160 px。推開途中碰到牆或天空島邊緣就停下。
 - 在長椅上被護盾擋下一擊也會起身，和原本受傷起身一致。
+
+### DEC-372｜2026-12-24｜PROPOSED｜開場登記系統中文字型（PERF-TEXT-01）
+
+- 專案沒有內附中文字型，Godot 每排一段中文就去作業系統找一次字型，一個標籤約 1.3～2 ms，英文約 0.1 ms。
+- 新增 autoload `UiFont`：開場問引擎實際選了哪個字型，把同一個字型登記為預設字型的備用字型。字型名稱、粗細對不上就不登記，維持原行為。不新增素材，也不更換字型。
+- 影響：箭頭、★■▶◇◆ 等符號可能改用中文字型裡的同一符號，寬度差幾個像素。
+- 沒採用：進場後才建立各視窗（重構範圍大）、HUD 最後才掛上畫面（版面會變）。
+
+### DEC-373｜2026-12-24｜PROPOSED｜計時測試換算成基準電腦的時間（TEST-PERF-01）
+
+- `tools/perf_budget.gd` 在每次計時前後，都在同一台電腦跑一段固定工作，把結果換算成基準電腦的毫秒數，取中位數。原本的門檻（5、50、120、600 ms）不變，另留 15% 容許量。
+- 基準電腦的固定工作設為 5.0 ms，由 `verify_combat_math` 在該電腦 48 ms 的紀錄推算，沒有直接量過。
+- 戰鬥計算正常時 40 次全過，故意變慢 25% 時 15 次全部失敗。

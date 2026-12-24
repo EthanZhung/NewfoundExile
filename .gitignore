@@ -12,3 +12,6 @@ Thumbs.db
 
 # Screenshots and recordings live outside the repository (DEC-362)
 tools/evidence/
+
+# Python cache
+__pycache__/
