@@ -725,11 +725,15 @@ func _play_anim(anim_name: String, speed_scale: float = 1.0, force_restart: bool
 			and String(_sprite.animation).begins_with("walk_") and anim_name.begins_with("walk_")
 		var prev_frame: int = _sprite.frame
 		var prev_progress: float = _sprite.frame_progress
+		var prev_count: int = _sprite.sprite_frames.get_frame_count(_sprite.animation) if keep_phase else 0
 		_sprite.play(anim_name)
 		if keep_phase:
 			var fc := _sprite.sprite_frames.get_frame_count(anim_name)
-			if fc > 0:
-				_sprite.set_frame_and_progress(prev_frame % fc, prev_progress)
+			if fc > 0 and fc == prev_count:
+				_sprite.set_frame_and_progress(prev_frame, prev_progress)
+			elif fc > 0 and prev_count > 0: # strides of different length: same share of the stride
+				var at := (float(prev_frame) + prev_progress) / float(prev_count) * float(fc)
+				_sprite.set_frame_and_progress(int(at) % fc, fposmod(at, 1.0))
 
 const DIRS8: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 
@@ -1045,6 +1049,7 @@ func get_engine_slot_state(slot_id: String) -> Dictionary:
 	out["state"] = skill_caster.get_state(sid)
 	out["cd_remaining"] = skill_caster.get_cooldown_remaining(sid)
 	out["cd_total"] = skill_caster.get_cooldown_total(sid)
+	out["max_summons"] = int(SkillDataScript.get_mech_float(skill, "max_alive", 0.0))
 	out["live_summons"] = skill_executor.count_live_summons(sid) if skill_executor != null else 0
 	if skill_executor != null and sid == skill_executor.shadow_skill_id and skill_executor.shadow_left > 0.0:
 		out["buff_remaining"] = skill_executor.shadow_left
@@ -2305,8 +2310,8 @@ func _physics_process(delta: float) -> void:
 	_hand_bob_time += delta * (13.0 if is_sprinting else (9.5 if is_moving else 4.0))
 
 	if _swing_timer > 0.0:
-		if move_dir.length() > 0.1 and skill_executor != null and skill_executor.is_strike_recovering():
-			_end_skill_swing() # walk instead of sliding while getting up
+		if move_dir.length() > 0.1 and skill_executor != null and (skill_executor.is_strike_recovering() or skill_executor.is_cast_clip_walkable()):
+			_end_skill_swing() # walk instead of sliding while getting up or lowering the staff
 			_swing_timer = 0.0
 		_swing_timer = maxf(0.0, _swing_timer - delta)
 		if _swing_blow != null and _swing_blow.reached(_swing_duration):

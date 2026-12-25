@@ -24,6 +24,7 @@ const DIRS4: Array[String] = ["s", "e", "n", "w"]
 const SUMMON_ASSET_DIRS: Dictionary = {
 	"mechanist_bot": "res://assets/characters/summons/mechanist_bot",
 	"druid_archangel": "res://assets/characters/summons/druid_archangel",
+	"druid_wolf": "res://assets/characters/summons/druid_wolf",
 }
 
 const V2_PORTRAIT_DIR_MAP: Dictionary = {
@@ -199,6 +200,8 @@ const CHARACTER_JOBS: Dictionary = {
 		"dir": "res://assets/characters/v2/druid/male",
 		"unarmed_dir": "res://assets/characters/v2/druid/male",
 		"sprite_frames_path": "res://assets/characters/v2/druid/%s/sprite_frames.tres",
+		"skill_frames_path": "res://assets/characters/v2/druid/%s_skills/sprite_frames.tres", # DRU-SK-01
+		"motion_frames_path": "res://assets/characters/v2/druid/%s_motions/sprite_frames.tres", # DRU-WALK-01: these clips replace the 6-frame ones
 		"has_gender": true,
 		"supports_gender": true,
 		"default_gender": "female",
@@ -519,8 +522,8 @@ const PROP_ASSET_MAP: Dictionary = {
 	"skill_sk_mec_04": "res://assets/icons/skills/sk_mec_04.png",
 	"skill_sk_dru_01": "res://assets/icons/skills/sk_dru_01.png",
 	"skill_sk_dru_02": "res://assets/icons/skills/sk_dru_02.png",
-	"skill_sk_dru_03": "res://assets/icons/skills/sk_dru_03.png",
-	"skill_sk_dru_04": "res://assets/icons/skills/sk_dru_04.png",
+	"skill_sk_dru_03": "res://assets/icons/skills/sk_dru_wolf.png",
+	"skill_sk_dru_04": "res://assets/icons/skills/sk_dru_03.png",
 	"skill_sk_dru_05": "res://assets/icons/skills/sk_dru_05.png",
 	"skill_sk_mag_01": "res://assets/icons/skills/sk_mag_01.png",
 	"skill_sk_mag_02": "res://assets/icons/skills/sk_mag_02.png",
@@ -555,6 +558,10 @@ func get_summon_sprite_frames(summon_id: String) -> SpriteFrames:
 	var base_dir: String = str(SUMMON_ASSET_DIRS.get(summon_id, ""))
 	if base_dir == "":
 		return null
+	var own_frames := base_dir + "/sprite_frames.tres" # animated summons (druid_wolf) bring their own set
+	if ResourceLoader.exists(own_frames):
+		_summon_frames_cache[summon_id] = load(own_frames) as SpriteFrames
+		return _summon_frames_cache[summon_id]
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
@@ -632,6 +639,12 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 		if ResourceLoader.exists(sf_cache_key):
 			var loaded_sf := _load_frames(sf_cache_key)
 			if loaded_sf != null:
+				var skill_path := _sharpest_frames_path(str(meta.get("skill_frames_path", "")).replace("%s", norm_gender))
+				if skill_path != "" and ResourceLoader.exists(skill_path):
+					_add_sprite_clips(loaded_sf, _load_frames(skill_path))
+				var motion_path := _sharpest_frames_path(str(meta.get("motion_frames_path", "")).replace("%s", norm_gender))
+				if motion_path != "" and ResourceLoader.exists(motion_path):
+					_add_sprite_clips(loaded_sf, _load_frames(motion_path), true)
 				_char_frames_cache[sf_cache_key] = loaded_sf
 				_forget_old_hd_sets(sf_cache_key)
 				return loaded_sf
@@ -789,11 +802,13 @@ func _load_frames(path: String) -> SpriteFrames:
 				tex.set_size_override(Vector2i(tex.get_size() / 2.0))
 	return frames
 
-## Adds every animation of `extra` that `out` does not have yet (in memory only).
-func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames) -> void:
+## Adds every animation of `extra` that `out` does not have yet, or all of them with `replace` (in memory only).
+func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames, replace: bool = false) -> void:
 	for anim: StringName in extra.get_animation_names():
 		if out.has_animation(anim):
-			continue
+			if not replace:
+				continue
+			out.remove_animation(anim)
 		out.add_animation(anim)
 		out.set_animation_loop(anim, extra.get_animation_loop(anim))
 		out.set_animation_speed(anim, extra.get_animation_speed(anim))
