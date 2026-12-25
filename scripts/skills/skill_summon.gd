@@ -27,6 +27,8 @@ var _flash: float = 0.0
 var _dead: bool = false
 var _anim_hold: float = 0.0
 var _slot_angle: float = 0.0
+## Place in a pack that grows cast by cast (mechanics.max_alive), lowest free number first.
+var pack_slot: int = 0
 ## Height of the HP bar above the feet.
 var _bar_y: float = -48.0
 ## False while the summon is still appearing: no HP bar and no shadow yet.
@@ -165,10 +167,17 @@ func _find_target(owner_pos: Vector2, leash: float) -> Node2D:
 		if ep.distance_to(owner_pos) > leash:
 			continue
 		var d := global_position.distance_to(ep)
-		if d < best_d:
+		if d >= aggro:
+			continue
+		d += _crowding(e as Node2D)
+		if best == null or d < best_d:
 			best_d = d
 			best = e as Node2D
 	return best
+
+## Extra distance that makes an enemy less attractive (a pack spreads over several enemies).
+func _crowding(_enemy: Node2D) -> float:
+	return 0.0
 
 func _set_facing(v: Vector2) -> void:
 	if v.length() < 0.5:

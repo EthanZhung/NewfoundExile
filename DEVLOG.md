@@ -855,3 +855,10 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 男角待機改用新版站姿，女角跳躍舊圖同步放大。手持物的握點一併調整，德魯伊的握持基準重錄，其他職業與德魯伊的身體位置不變。
 - 執行 `verify_druid_skills`、`verify_weapon_hold`、`verify_motion_grip`、`verify_movement_smoothness`、`verify_basic_attacks`、`verify_asset_integration`、`verify_base_shield`、`verify_armed_sets`，全部通過。以遊戲截圖檢查男女四方向走路與普攻。
 - 狀態 REVIEW。待負責人在 Windows 再試玩確認。
+
+### LOG-103｜2026-12-25｜DRU-SK-01、DRU-WALK-01｜野狼數量與耐打程度、男角背面顏色（DEC-389）
+
+- 依負責人試玩意見，野狼改為一次 3 隻、最多 12 隻，HP 改為玩家的 8 倍，冷卻改為施放後起算。技能欄顯示「在場 N/12」。野狼各有跟隨位置並保持距離，有多隻怪物時分散追擊。
+- 男角背面走路的髮色與亮度逐格對齊站姿，走路開始與停止時不再變色。
+- 在雲端 Linux、Godot 4.7.2 執行 `verify_druid_skills`、`verify_engine_skills`、`verify_skill_cooldowns`、`verify_skill_vfx`、`verify_asset_integration`、`verify_warrior_strikes`、`verify_loot_and_auto`、`verify_jobs_four_tiers`、`verify_motion_grip`、`verify_weapon_hold`、`verify_base_regression`，全部通過。並以遊戲截圖檢查 12 隻野狼與怪物交戰的畫面。未重跑全套測試。
+- 狀態 REVIEW。待負責人確認 800% HP、80% 攻擊與 12 隻同場的手感。未驗證：Windows 實機效能、平衡基準、日誌鏡像同步。

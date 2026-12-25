@@ -78,6 +78,7 @@ ATTACKS = {
     "female": {4: 3, 7: 3, 10: 3, 12: 3, 13: 3, 14: 4, 15: 4, 16: 4, 17: 4, 19: 4, 22: 4, 24: 5},
 }
 HER_SIDE_WALK_TONE = -18  # that one set is delivered paler (blacks at 50) than her other two (blacks at 32)
+MATCH_BACK_WALK = ("male", "walk", "n")  # delivered browner and darker, and darkening over the stride: see match_tone()
 DEATH = {1: 11, 2: 12, 3: 12, 4: 11, 5: 10, 6: 85}  # his death art is the one the game already has
 
 # skill -> {clip: (folder, output scale)}
@@ -242,6 +243,29 @@ def write_anchors(figure: str, counts: dict[str, int]) -> None:
     path.write_text(json.dumps(over, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
 
+def match_tone(im: Image.Image, ref: Image.Image) -> Image.Image:
+    """Gives hair and clothes the colours of the standing pose, frame by frame, so nothing shifts when he starts to walk."""
+
+    def parts(pic: Image.Image) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        a = np.asarray(pic).astype(float)
+        h = stand_height(pic)
+        solid = a[..., 3] > 150
+        sole = np.where(solid.any(1))[0][-1]
+        y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]]
+        near = np.abs(x - hair_x(pic)) < h * 0.17
+        hair = near & (y < sole - h * 0.79)
+        torso = solid & near & (y > sole - h * 0.72) & (y < sole - h * 0.3)
+        return a, hair, torso
+
+    a, hair, torso = parts(im)
+    b, ref_hair, ref_torso = parts(ref)
+    out = a.copy()
+    for where, mine, theirs in ((~hair, torso, ref_torso), (hair, hair & (a[..., 3] > 150), ref_hair & (b[..., 3] > 150))):
+        p, q = a[mine][:, :3], b[theirs][:, :3]
+        out[where, :3] = (a[where, :3] - p.mean(0)) * (q.std(0) / p.std(0)) + q.mean(0)
+    return Image.fromarray(out.clip(0, 255).astype("uint8"), "RGBA")
+
+
 def motion_frames(figure: str, clip: str, d: str) -> tuple[list[Image.Image], list[float], Image.Image]:
     """(frames, durations, standing frame that gives the scale; the first frame when the clip has its own)."""
     cn, folder = SIDES[d]
@@ -258,6 +282,9 @@ def motion_frames(figure: str, clip: str, d: str) -> tuple[list[Image.Image], li
         for i, im in enumerate(frames):
             r, g, b, a = im.split()
             frames[i] = Image.merge("RGBA", [c.point(lambda v: max(0, v + HER_SIDE_WALK_TONE)) for c in (r, g, b)] + [a])
+    if (figure, clip, d) == MATCH_BACK_WALK:
+        ref = Image.open(src / f"攻擊/{cn}/德魯伊攻擊{cn} (1).png").convert("RGBA")
+        frames = [match_tone(im, ref) for im in frames]
     stand = Image.open(src / pattern.format(1)).convert("RGBA") if clip != "walk" else frames[0]
     return frames, list(picks.values()), stand
 

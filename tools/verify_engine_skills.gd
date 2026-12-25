@@ -564,14 +564,11 @@ func _test_druid() -> void:
 	var mhp: int = player.max_hp
 	_check(_cast("w", _dir * 60.0), "SK-DRU-03 召喚野狼 casts")
 	var wolves: Array[Node] = player.skill_executor.get_summons("SK-DRU-03")
-	_check(wolves.size() == 1, "one wolf is summoned")
-	if wolves.size() == 1:
+	_check(wolves.size() == 3, "three wolves are summoned")
+	if wolves.size() == 3:
 		var s0: Dictionary = wolves[0].call("get_combat_stats")
-		_check(int(s0["attack"]) == int(floor(float(stats["attack"]) * 0.8)) and int(wolves[0].get("max_hp")) == int(floor(float(mhp) * 1.0)), "wolf snapshots 80% attack / 100% HP")
-		_check(not _cast("w", _dir * 60.0), "cannot resummon while the wolf is alive")
-		wolves[0].call("take_damage", 999999, Vector2.ZERO, null)
-		await _frames(2)
-		_check(is_equal_approx(_cd_total("SK-DRU-03"), 10.0), "wolf death starts the 10 s cooldown")
+		_check(int(s0["attack"]) == int(floor(float(stats["attack"]) * 0.8)) and int(wolves[0].get("max_hp")) == int(floor(float(mhp) * 8.0)), "wolf snapshots 80% attack / 800% HP")
+		_check(is_equal_approx(_cd_total("SK-DRU-03"), 10.0) and not _cast("w", _dir * 60.0), "the 10 s cooldown starts on cast")
 
 	await _setup_job("druid")
 	var center := _dummy(_dir * 150.0)

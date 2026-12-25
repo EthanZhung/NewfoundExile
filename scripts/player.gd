@@ -1046,6 +1046,7 @@ func get_engine_slot_state(slot_id: String) -> Dictionary:
 	out["state"] = skill_caster.get_state(sid)
 	out["cd_remaining"] = skill_caster.get_cooldown_remaining(sid)
 	out["cd_total"] = skill_caster.get_cooldown_total(sid)
+	out["max_summons"] = int(SkillDataScript.get_mech_float(skill, "max_alive", 0.0))
 	out["live_summons"] = skill_executor.count_live_summons(sid) if skill_executor != null else 0
 	if skill_executor != null and sid == skill_executor.shadow_skill_id and skill_executor.shadow_left > 0.0:
 		out["buff_remaining"] = skill_executor.shadow_left
