@@ -1,0 +1,252 @@
+{
+ "schema_version": 1,
+ "generated_by": "tools/import_druid_skills.py",
+ "clips": {
+  "SK-DRU-02": {
+   "regrowth": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     118,
+     147
+    ],
+    "origin": [
+     23,
+     8
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 70
+   },
+   "burst": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     142,
+     144
+    ],
+    "origin": [
+     9,
+     9
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 40
+   }
+  },
+  "SK-DRU-03": {
+   "circle": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     140,
+     145
+    ],
+    "origin": [
+     10,
+     7
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 60
+   },
+   "leaf": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     147,
+     124
+    ],
+    "origin": [
+     8,
+     22
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 40
+   },
+   "dust": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     127,
+     49
+    ],
+    "origin": [
+     24,
+     51
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 40
+   },
+   "trail": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     140,
+     91
+    ],
+    "origin": [
+     14,
+     36
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 50
+   },
+   "bite": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     128,
+     128
+    ],
+    "origin": [
+     22,
+     13
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 40
+   },
+   "spark": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     148,
+     150
+    ],
+    "origin": [
+     7,
+     4
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 30
+   },
+   "whiff": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     146,
+     63
+    ],
+    "origin": [
+     9,
+     47
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 30
+   },
+   "landing": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     143,
+     66
+    ],
+    "origin": [
+     8,
+     45
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 40
+   }
+  },
+  "SK-DRU-04": {
+   "pillar": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     113,
+     145
+    ],
+    "origin": [
+     23,
+     12
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 50
+   },
+   "guard": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     99,
+     148
+    ],
+    "origin": [
+     30,
+     8
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 70
+   }
+  },
+  "SK-DRU-05": {
+   "rune": {
+    "frames": 24,
+    "cols": 6,
+    "cell": [
+     138,
+     127
+    ],
+    "origin": [
+     14,
+     17
+    ],
+    "center": [
+     80.0,
+     80.0
+    ],
+    "frame_ms": 50
+   },
+   "beam": {
+    "frames": 30,
+    "cols": 6,
+    "cell": [
+     185,
+     265
+    ],
+    "origin": [
+     38,
+     37
+    ],
+    "center": [
+     130.0,
+     186.5
+    ],
+    "frame_ms": 50
+   }
+  }
+ }
+}

@@ -45,7 +45,7 @@ const TARGETS: Array[Dictionary] = [
 ]
 ## 60 s coverage runs: the boss HP is refilled every frame so the fight never ends.
 const UPTIME_RUNS: Array[Dictionary] = [
-	{"job": "druid", "scene": "wild_emerald_boss", "summon_skill": "SK-DRU-04", "invincible": true},
+	{"job": "druid", "scene": "wild_emerald_boss", "summon_skill": "SK-DRU-03", "invincible": true},
 	{"job": "mechanist", "scene": "wild_emerald_boss", "summon_skill": "SK-MEC-03", "invincible": false},
 ]
 ## 30 s single-skill runs (no auto-battle, no basic attack): the skill is recast at the bear the
