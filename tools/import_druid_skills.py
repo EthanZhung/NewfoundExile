@@ -80,6 +80,9 @@ ATTACKS = {
 }
 HER_SIDE_WALK_TONE = -18  # that one set is delivered paler (blacks at 50) than her other two (blacks at 32)
 MATCH_BACK_WALK = ("male", "walk", "n")  # delivered browner and darker, and darkening over the stride: see match_tone()
+# She stands still in the walk's art, both feet down, so stopping does not change her style (DEC-390). He keeps
+# frame 1 of his attack, which matches his walk.
+STAND_IN_WALK = {"female": {"e": 11, "n": 18, "s": 5}}
 DEATH = {1: 11, 2: 12, 3: 12, 4: 11, 5: 10, 6: 85}  # his death art is the one the game already has
 
 # skill -> {clip: (folder, output scale)}
@@ -243,6 +246,10 @@ def write_anchors(figure: str, counts: dict[str, int]) -> None:
         lo = at.astype(int)
         mix = (at - lo)[:, None]
         mine[name] = (pts[lo] * (1 - mix) + pts[(lo + 1) % len(pts)] * mix).round(1).tolist()
+    for name in [n for n in counts if n.startswith("idle_") and figure in STAND_IN_WALK]:
+        d = side.get(name[5:], name[5:])
+        art = "e" if d == "w" else d
+        mine[name] = [mine[f"walk_{d}"][WALKS[figure][art].index(STAND_IN_WALK[figure][art])]]
     path.write_text(json.dumps(over, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -322,6 +329,9 @@ def import_motions(figure: str) -> None:
         cells: dict[str, list[Image.Image]] = {}
         times: dict[str, list[float]] = {}
         for d in ("e", "n", "s"):
+            if clip == "idle" and figure in STAND_IN_WALK:
+                cells[d], times[d] = [walk_cells[d][WALKS[figure][d].index(STAND_IN_WALK[figure][d])]], [25]
+                continue
             frames, times[d], stand = motion_frames(figure, clip, d)
             walk = clip == "walk"
             game = Image.open(GAME_BODY / figure / f"{'walk' if walk else 'jump'}_{d}_0.png").convert("RGBA")
@@ -340,6 +350,8 @@ def import_motions(figure: str) -> None:
                 check_cell(cell, small, f"{figure} {clip}_{d}")
                 cells[d].append(cell)
             print(f"{figure} {clip}_{d}: {len(frames)} frames, scale {scale:.3f}")
+        if clip == "walk":
+            walk_cells = dict(cells)
         cells["w"] = [c.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for c in cells["e"]]
         times["w"] = times["e"]
         rows = {d: -(-len(cells[d]) // cols) for d in order}
