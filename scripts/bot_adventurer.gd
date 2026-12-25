@@ -162,7 +162,7 @@ func _apply_character_frames() -> void:
 	var default_wpn := str(ItemDB.CLASS_SPECS.get(job_id, {}).get("default_weapon", ""))
 	var armed: Dictionary = WeaponHoldStyles.armed_set_for(job_id, str(ItemDB.get_item(default_wpn).get("icon", "")))
 	if not armed.is_empty():
-		frames = PixelArt.get_armed_sprite_frames(str(armed.get("frames", "")), gender)
+		frames = PixelArt.get_armed_sprite_frames(str(armed.get("frames", "")), gender, "", str(armed.get("motion_frames", "")))
 	if frames == null:
 		frames = PixelArt.get_character_sprite_frames(job_id, gender, false)
 	_sprite.sprite_frames = frames

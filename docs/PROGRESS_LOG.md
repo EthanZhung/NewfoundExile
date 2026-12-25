@@ -1578,3 +1578,11 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 
 - 依負責人試玩意見，野狼 HP 由玩家的 8 倍改為 5 倍，數量、攻擊與冷卻不變。
 - 執行 `verify_engine_skills`、`verify_druid_skills`，全部通過。16 隻怪物圍攻 60 秒的模擬中，場上維持 2 至 3 隻。狀態 REVIEW，待負責人確認。
+
+
+### LOG-108｜2026-12-25｜WAR-WALK-01｜男劍士走路與待機改用新版皇室劍士（DEC-392、A-265）
+
+- 素材前處理：由 `角色/職業角色/劍士/走路` 的南／東／北三支 24 fps 原地步行影片各自切出一個完整兩步循環並均勻取 24 格，去白底且清除半透明雜點；北向披風校色為白底金紋以對齊 2K 參考圖（保留紅裡襯下擺、金紋與紅劍）；西向由東向水平鏡像產出；另產出四向待機與預覽 GIF 存於 `角色/職業角色/劍士/走路/處理完成_2026-12-25/`（原檔全數保留）。
+- 遊戲整合：新增 `tools/import_warrior_royal_walk.py`，以 140×139 格、統一身高 72 px、腳底 y=108 與頭部水平中心對齊打包至 `assets/characters/v2/warrior/male_sword_motions/`（`walk.png`、`idle.png`、`sprite_frames.tres`，每步態 0.60 秒、斜向沿用側向）。`weapon_hold_styles.json` 加入 `motion_frames`，`scripts/pixel_art.gd` 於 `SpriteFrames` 複本套用覆蓋並保留 `#motion` 路徑標記，`scripts/player.gd` 與 `scripts/bot_adventurer.gd` 接入；女劍士及劍士既有攻擊／技能動作暫不更動。
+- 測試與證據（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：重錄 `tools/baselines/motion1_grip.json`（僅更新 `warrior_male_held_*` 55 筆，其餘 5 職業與女劍士 0 變更）；11 支檢查腳本全數 PASS（`verify_armed_sets` 354、`verify_weapon_hold` 148、`verify_motion_grip` 2496、`verify_movement_smoothness` 19、`verify_asset_integration` 337、`verify_warrior_actions_v2` 26、`verify_warrior_strikes` 181、`verify_warrior_whirlwind` 207、`verify_art_paths` 125、`verify_bots` 83、`verify_pixel_sharp` 42，全部 0 失敗）。Vulkan Forward+ 實機四向截圖存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_105421/`，目視確認通過。
+- 存檔相容：存檔格式未變更。未驗證：完整全套 59 支測試、效能基準與人工實機手感試玩。狀態 REVIEW。

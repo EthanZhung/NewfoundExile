@@ -357,7 +357,7 @@ func _apply_character_frames(force_reload: bool = false) -> void:
 	var meta: Dictionary = PixelArt.get_character_meta(job_id)
 	var new_frames: SpriteFrames = null
 	if not want_armed.is_empty():
-		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender, want_armed.get("skill_frames", ""))
+		new_frames = PixelArt.get_armed_sprite_frames(str(want_armed.get("frames", "")), gender, want_armed.get("skill_frames", ""), str(want_armed.get("motion_frames", "")))
 	if new_frames == null:
 		want_armed = {}
 		new_frames = PixelArt.get_character_sprite_frames(job_id, gender, want_unarmed)
