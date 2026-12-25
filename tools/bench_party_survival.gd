@@ -53,6 +53,7 @@ const VARIANTS := {
 	"invuln_0": {"absorbed_hit_grants_invuln": false},
 	"invuln_0.36": {"absorbed_hit_invuln_sec": 0.36},
 	"layers_3": {"max_layers": 3},
+	"layers_5": {"max_layers": 5}, # the config until DEC-388; "current" in the LOG-100 tables
 	"regen_20": {"regen_after_break_sec": 20.0},
 	"layers_3_regen_20": {"max_layers": 3, "regen_after_break_sec": 20.0},
 }

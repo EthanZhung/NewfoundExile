@@ -23,7 +23,7 @@ const VfxScript = preload("res://scripts/combat/base_shield_vfx.gd")
 
 const DEFAULTS := {
 	"enabled": true,
-	"max_layers": 5,
+	"max_layers": 3,
 	"regen_after_break_sec": 10.0,
 	"absorbed_hit_grants_invuln": true,
 	"absorbed_hit_invuln_sec": 0.72,
@@ -45,8 +45,8 @@ const DEFAULTS := {
 
 signal changed(layers: int, max_layers: int, regen_left: float)
 
-var layers := 5
-var max_layers := 5
+var layers := 3
+var max_layers := 3
 ## Seconds until the broken shield is full again; 0 while it still has layers.
 var regen_left := 0.0
 ## Seconds until the next layer comes back while damaged but not broken (`partial_regen`).
@@ -71,7 +71,7 @@ static func config() -> Dictionary:
 
 func _init(cfg: Dictionary = {}) -> void:
 	_cfg = cfg if not cfg.is_empty() else config()
-	max_layers = maxi(1, int(_cfg.get("max_layers", 5)))
+	max_layers = maxi(1, int(_cfg.get("max_layers", 3)))
 	layers = max_layers
 
 func cfg() -> Dictionary:

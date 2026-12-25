@@ -362,5 +362,9 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 | A-SHIELD-01 | `shield_layers.png` | 5 格 96×96 | (48,48)／(0,-25) | 常駐層數圈，第 N 格 = N 層，0 層隱藏 |
 | A-SHIELD-02 | `shield_break.png` | 8 格 256×256 | (128,128)／(0,0) | 破盾衝擊波，對應半徑 120 px，留在破盾位置 |
 | A-SHIELD-03 | `shield_refill.png` | 8 格 160×160 | (80,80)／(0,-25) | 補滿動畫，跟隨角色，播放時先隱藏層數圈 |
+| A-SHIELD-04 | `shield_layers_3.png` | 3 格 96×96 | 同 01 | 2026-12-25 起使用（DEC-388）。3 顆晶石，第 N 格 = N 層 |
+| A-SHIELD-05 | `shield_refill_3.png` | 8 格 160×160 | 同 03 | 2026-12-25 起使用（DEC-388）。補滿動畫的 3 顆晶石版 |
+
+A-SHIELD-04、05 由 `tools/make_shield_layers_3.py` 從 01、03 去掉左右兩顆晶石產生，沒有新畫圖。01、03 是 5 層版本，保留但目前未使用。
 
 檔名、格數、尺寸、錨點、偏移與秒數在 `combat_config.json` 的 `shield.vfx`，換圖只要覆蓋同名檔案並重新匯入。缺圖時 `base_shield_vfx.gd` 會畫可辨識的暫代圈。
