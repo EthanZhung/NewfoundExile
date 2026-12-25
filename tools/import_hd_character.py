@@ -4,12 +4,15 @@ Every master of a job is scaled to the 110x99 of the game, as it is and mirrored
 frames in assets/characters/v2/. Only a master that gives a frame pixel for pixel is used for it, so a
 wrong pairing is impossible and no folder names are needed here. That master is then written at
 220x198 to <out>/<job>/<set>/<frame>.png. tools/pack_hd_character.gd turns that folder into
-assets/characters/v2_hd/. Frames without a master are listed; their set keeps the normal pictures.
+assets/characters/v2_hd/. Frames without a master are listed; their set keeps the normal pictures,
+or with --models they are redrawn at 2x by AI from the normal frame (see tools/upscale_map.py).
 
 The bare-handed walk / jump / attack of most jobs were made from art that is no longer in the library.
+The druid's motions and casts are sheets: tools/import_druid_skills.py makes them again at twice the size.
 
 Usage:
     python tools/import_hd_character.py <out folder outside the project> [--src <職業角色 folder>] [--only <job> ...]
+                                        [--models <model folder>] [--druid male|female]
     godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<out folder>
 """
 
@@ -30,7 +33,7 @@ from art_paths import art_dir  # noqa: E402
 from import_v2_jobs import OUT_H, OUT_W, resize_clean  # noqa: E402
 
 GAME = Path(__file__).resolve().parent.parent / "assets" / "characters" / "v2"
-JOBS = {"warrior": "劍士", "ninja": "忍者", "lancer": "槍騎兵", "mechanist": "機械師", "mage": "魔法師", "novice": "初心者"}
+JOBS = {"warrior": "劍士", "ninja": "忍者", "lancer": "槍騎兵", "mechanist": "機械師", "mage": "魔法師", "novice": "初心者", "druid": "德魯伊"}
 MASTER = (640, 576)
 SCALE = 2
 COMBO = "動作/劍士動作修正版_v2/男/swordsman-godot-project/assets/attack_%s.png"
@@ -91,16 +94,45 @@ def import_by_name(job: str, src: Path, out: Path) -> None:
             save(resize_clean(im, OUT_W * SCALE, OUT_H * SCALE), out / job / gender / frame.name)
 
 
+def redraw_missing(missing: list[Path], out: Path, models: Path) -> None:
+    from import_hd_monsters import redraw
+    from upscale_map import load_model
+
+    net, done = load_model(models), {}
+    for p in missing:
+        im = Image.open(p).convert("RGBA")
+        key = digest(im)
+        if key not in done:  # most west frames are the mirror of an east one
+            done[key] = Image.fromarray(redraw(net, np.array(im)))
+            done[digest(ImageOps.mirror(im))] = ImageOps.mirror(done[key])
+        save(done[key], out / p.relative_to(GAME))
+
+
+def import_druid_sheets(out: Path, figures: list[str]) -> None:
+    """Her jump comes from the single frames, so those have to be complete first."""
+    import import_druid_skills as druid
+
+    druid.OUT_BODY, druid.ZOOM = out / "druid", SCALE
+    for figure in figures:
+        druid.import_body(figure)
+        druid.import_motions(figure)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
     ap.add_argument("--src", type=Path, default=None)
     ap.add_argument("--only", nargs="*", default=list(JOBS))
+    ap.add_argument("--models", type=Path, default=None)
+    ap.add_argument("--druid", nargs="*", default=["male", "female"])
     args = ap.parse_args()
     root = args.src or art_dir("角色/職業角色")
     for job in args.only:
         src = root / JOBS[job]
-        game = sorted((GAME / job).rglob("*.png"))
+        # Sheets with several frames are not looked up here.
+        game = sorted(p for p in (GAME / job).rglob("*.png") if not p.parent.name.endswith(("_motions", "_skills")) or job != "druid")
+        if job == "druid":
+            game = [p for p in game if p.parent.name in args.druid]
         frames: dict[str, list[str]] = {}
         for p in game:
             frames.setdefault(digest(Image.open(p)), []).append(p.relative_to(GAME).as_posix())
@@ -115,6 +147,10 @@ def main() -> None:
         print(f"{job}: {len(game) - len(missing)} of {len(game)} frames")
         for folder in sorted({p.parent.name for p in missing}):
             print(f"    {folder}: {sum(p.parent.name == folder for p in missing)} without a master")
+        if missing and args.models:
+            redraw_missing(missing, args.out, args.models)
+        if job == "druid":
+            import_druid_sheets(args.out, args.druid)
 
 
 if __name__ == "__main__":

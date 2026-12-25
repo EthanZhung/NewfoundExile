@@ -451,7 +451,8 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 2. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾>`：打包成 `assets/characters/v2_hd/<職業>/<動作組>/sprite_frames.res`，動畫名稱與時間沿用原本的動作組。
 
 更換 `v2/` 的角色圖之後，兩步都要重跑，否則畫面會停在舊的高清圖。
-缺件：各職業空手的走路、跳躍、攻擊沒有同一版原圖，維持 110×99。
+德魯伊的動作與施法是合併圖，由 `tools/import_druid_skills.py` 以同樣的取格與位置輸出 2 倍大。只做男角時加 `--druid male`。
+缺件：各職業空手的走路、跳躍、攻擊，以及男德魯伊的單張舊動作，沒有同一版原圖。加上 `--models <模型資料夾>` 會用 AI 放大現有圖。
 
 ## A-HDMON-01｜2026-12-25｜怪物高清圖（HD-MON-01、DEC-386）
 

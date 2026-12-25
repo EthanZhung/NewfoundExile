@@ -1603,3 +1603,11 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - `hit_feedback.gd` 的怪物範圍計算改為支援 2 倍圖。`verify_hd_character` 擴充到全部動作組、怪物與地圖。
 - 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：全套 59 項，58 項通過。`verify_warrior_flame_sweep` 有 3 個失敗，和未修改的 master 相同。`verify_ninja_double_strike` 與 `verify_lancer_skills_polish` 起初失敗，因為它們檢查原尺寸素材檔，改成檢查時關閉高清圖後通過
 - 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
+
+### LOG-108｜2026-12-25｜HD-CHAR-01｜男德魯伊與各職業空手動作的高清圖（DEC-386）
+
+- 併入 master（含 PR #68）。`import_druid_skills.py` 可輸出 2 倍圖，1 倍輸出與原本逐像素相同（女角南向四招另有定稿，除外）。
+- 新增 13 組：男德魯伊的身體、動作與四招，以及劍士、忍者、槍騎兵、機械師、初心者男女的空手動作。沒有原圖的動作由 AI 放大。共 59 組。
+- 修正 `fist_overlay.gd`：同一張合併圖的各格共用一個圖片編號，德魯伊副手物品因此量到別格的手。現在每格分開量，德魯伊副手位置最多移動約 3 像素，`motion1_grip.json` 只有德魯伊副手的 137 筆更新。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：全套 60 項，58 項通過。`verify_warrior_flame_sweep` 與 master 一樣失敗；`verify_motion_grip` 因上述問題失敗，修正後連同 4 項相關測試重跑通過。
+- 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。

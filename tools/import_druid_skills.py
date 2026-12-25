@@ -37,6 +37,9 @@ REPO = Path(__file__).resolve().parent.parent
 CAST_SRC = "角色/職業角色/德魯伊/技能動作"
 FX_SRC = "素材盤點/2026-12-24_德魯伊特效補幀"
 GAME_BODY = REPO / "assets/characters/v2/druid"
+# tools/import_hd_character.py makes the same sheets at twice the size in another folder with these two (DEC-386).
+OUT_BODY = GAME_BODY
+ZOOM = 1
 
 # clip -> (source name, key, source frame numbers)
 CASTS = {
@@ -130,6 +133,17 @@ def stand_height(im: Image.Image) -> int:
     return int(rows[-1]) - top + 1
 
 
+def scaled(im: Image.Image, scale: float) -> Image.Image:
+    return resize_clean(im, round(im.width * scale) * ZOOM, round(im.height * scale) * ZOOM)
+
+
+def in_cell(small: Image.Image, x: int, y: int, name: str) -> Image.Image:
+    cell = Image.new("RGBA", (CELL_W * ZOOM, CELL_H * ZOOM))
+    cell.paste(small, (x * ZOOM, y * ZOOM))
+    check_cell(cell, small, name)
+    return cell
+
+
 def check_cell(cell: Image.Image, frame: Image.Image, name: str) -> None:
     """Says so when the cell cuts off part of a scaled frame."""
     lost = int((np.asarray(frame)[..., 3] > 60).sum() - (np.asarray(cell)[..., 3] > 60).sum())
@@ -181,12 +195,12 @@ def tres(sheet: str, anims: list[tuple[str, bool, list[tuple[int, int, int, int]
 
 
 def import_body(figure: str) -> None:
-    out_dir = GAME_BODY / f"{figure}_skills"
+    out_dir = OUT_BODY / f"{figure}_skills"
     out_dir.mkdir(parents=True, exist_ok=True)
     src = art_dir(CAST_SRC) / FIGURES[figure]
     anims = []
     for clip, (name, key, picks) in CASTS.items():
-        sheet = Image.new("RGBA", (CELL_W * len(picks), CELL_H * len(DIRS)))
+        sheet = Image.new("RGBA", (CELL_W * len(picks) * ZOOM, CELL_H * len(DIRS) * ZOOM))
         for row, (d, cn) in enumerate(DIRS):
             cn = cn or "東"
             _top, _bottom, game_x = body_metrics(Image.open(GAME_BODY / figure / f"jump_{'e' if d == 'w' else d}_0.png"))
@@ -200,16 +214,15 @@ def import_body(figure: str) -> None:
             for col, im in enumerate(frames):
                 if clip == "light" and not approved:
                     im = fade_edges(im, cn == "東")
-                small = resize_clean(im, round(im.width * scale), round(im.height * scale))
-                cell = Image.new("RGBA", (CELL_W, CELL_H))
-                cell.paste(small, (ox, oy))
-                check_cell(cell, small, f"{figure} {clip}_{d} {picks[col]}")
+                cell = in_cell(scaled(im, scale), ox, oy, f"{figure} {clip}_{d} {picks[col]}")
                 if d == "w":
                     cell = cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-                sheet.paste(cell, (col * CELL_W, row * CELL_H))
+                sheet.paste(cell, (col * CELL_W * ZOOM, row * CELL_H * ZOOM))
             print(f"{figure} {clip}_{d}: scale {scale:.3f} at ({ox}, {oy})")
             anims.append((f"{clip}_{d}", False, [(c * CELL_W, row * CELL_H, CELL_W, CELL_H) for c in range(len(picks))], 12.0))
         sheet.save(out_dir / f"{clip}.png", optimize=True)
+    if ZOOM > 1:
+        return
     (out_dir / "sprite_frames.tres").write_text(tres(f"res://assets/characters/v2/druid/{figure}_skills/{{clip}}.png", anims), encoding="utf-8", newline="\n")
 
 
@@ -296,17 +309,15 @@ def grow_jump(figure: str, out_dir: Path) -> list:
     """No new jump art: the old frames in the new size, so she does not shrink in the air."""
     grow = BODY_HEIGHT[figure] / OLD_HEIGHT[figure]
     order = ("s", "se", "e", "ne", "n", "nw", "w", "sw")
-    sheet = Image.new("RGBA", (CELL_W * 6, CELL_H * len(order)))
+    sheet = Image.new("RGBA", (CELL_W * 6 * ZOOM, CELL_H * len(order) * ZOOM))
     anims = []
     for row, d in enumerate(order):
         regions = []
         for i, ticks in enumerate((8, 12, 9, 12, 9, 15)):
-            old = Image.open(GAME_BODY / figure / f"jump_{d}_{i}.png").convert("RGBA")
-            small = resize_clean(old, round(old.width * grow), round(old.height * grow))
-            cell = Image.new("RGBA", (CELL_W, CELL_H))
-            cell.paste(small, (round(CELL_W / 2 - 55 * grow), round(CELL_H / 2 + FOOT_BELOW_CENTRE - 88 * grow)))
-            check_cell(cell, small, f"{figure} jump_{d}")
-            sheet.paste(cell, (i * CELL_W, row * CELL_H))
+            old = Image.open(OUT_BODY / figure / f"jump_{d}_{i}.png").convert("RGBA")
+            small = resize_clean(old, round(old.width / ZOOM * grow) * ZOOM, round(old.height / ZOOM * grow) * ZOOM)
+            x, y = round(CELL_W / 2 - 55 * grow), round(CELL_H / 2 + FOOT_BELOW_CENTRE - 88 * grow)
+            sheet.paste(in_cell(small, x, y, f"{figure} jump_{d}"), (i * CELL_W * ZOOM, row * CELL_H * ZOOM))
             regions.append((i * CELL_W, row * CELL_H, CELL_W, CELL_H, ticks))
         anims.append((f"jump_{d}", False, regions, 100.0))
     sheet.save(out_dir / "jump.png", optimize=True)
@@ -314,7 +325,7 @@ def grow_jump(figure: str, out_dir: Path) -> list:
 
 
 def import_motions(figure: str) -> None:
-    out_dir = GAME_BODY / f"{figure}_motions"
+    out_dir = OUT_BODY / f"{figure}_motions"
     out_dir.mkdir(parents=True, exist_ok=True)
     cols, order = 11, ("e", "w", "n", "s")
     anims = []
@@ -334,23 +345,20 @@ def import_motions(figure: str) -> None:
             for im in frames:
                 # The game moves a walker, so his head stays on one spot sideways; otherwise the feet do.
                 x = round(CELL_W / 2 + (hair_x(game) - 55) - hair_x(im) * scale) if walk else round(CELL_W / 2 + (game_x - 55) - spans[0][2] * scale)
-                cell = Image.new("RGBA", (CELL_W, CELL_H))
-                small = resize_clean(im, round(im.width * scale), round(im.height * scale))
-                cell.paste(small, (x, round(CELL_H / 2 + FOOT_BELOW_CENTRE - (ground + 1) * scale)))
-                check_cell(cell, small, f"{figure} {clip}_{d}")
-                cells[d].append(cell)
+                y = round(CELL_H / 2 + FOOT_BELOW_CENTRE - (ground + 1) * scale)
+                cells[d].append(in_cell(scaled(im, scale), x, y, f"{figure} {clip}_{d}"))
             print(f"{figure} {clip}_{d}: {len(frames)} frames, scale {scale:.3f}")
         cells["w"] = [c.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for c in cells["e"]]
         times["w"] = times["e"]
         rows = {d: -(-len(cells[d]) // cols) for d in order}
         width = min(cols, max(len(c) for c in cells.values()))
-        sheet = Image.new("RGBA", (CELL_W * width, CELL_H * sum(rows.values())))
+        sheet = Image.new("RGBA", (CELL_W * width * ZOOM, CELL_H * sum(rows.values()) * ZOOM))
         top = 0
         for d in order:
             regions = []
             for i, cell in enumerate(cells[d]):
                 at = (i % cols * CELL_W, (top + i // cols) * CELL_H)
-                sheet.paste(cell, at)
+                sheet.paste(cell, (at[0] * ZOOM, at[1] * ZOOM))
                 regions.append((*at, CELL_W, CELL_H, times[d][i]))
             top += rows[d]
             fps = len(regions) / WALK_SEC if clip == "walk" else 100.0
@@ -359,6 +367,8 @@ def import_motions(figure: str) -> None:
         sheet.save(out_dir / f"{clip}.png", optimize=True)
     if figure == "female":
         anims += grow_jump(figure, out_dir)
+    if ZOOM > 1:
+        return
     write_anchors(figure, {name: len(regions) for name, _loop, regions, _fps in anims})
     path = f"res://assets/characters/v2/druid/{figure}_motions/{{clip}}.png"
     (out_dir / "sprite_frames.tres").write_text(tres(path, anims), encoding="utf-8", newline="\n")

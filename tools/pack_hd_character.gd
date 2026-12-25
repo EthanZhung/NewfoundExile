@@ -35,20 +35,30 @@ func _pack(src: String, rel_set: String) -> bool:
 	var out := SpriteFrames.new()
 	out.remove_animation("default")
 	var made := {}
+	var pictures := {}
 	for anim: StringName in normal.get_animation_names():
 		out.add_animation(anim)
 		out.set_animation_loop(anim, normal.get_animation_loop(anim))
 		out.set_animation_speed(anim, normal.get_animation_speed(anim))
 		for i in range(normal.get_frame_count(anim)):
 			var tex := normal.get_frame_texture(anim, i)
-			var rel := tex.resource_path.trim_prefix(NORMAL)
+			var on_sheet := tex as AtlasTexture # the druid's motions and casts are sheets
+			var sheet := on_sheet.atlas.resource_path if on_sheet != null else tex.resource_path
+			var region := on_sheet.region if on_sheet != null else Rect2()
+			var rel := sheet.trim_prefix(NORMAL)
+			var file := src.path_join(rel)
+			if on_sheet != null:
+				rel += str(region)
 			if not made.has(rel):
-				var file := src.path_join(rel)
-				var img: Image = Image.load_from_file(file) if FileAccess.file_exists(file) else null
+				if not pictures.has(file):
+					pictures[file] = Image.load_from_file(file) if FileAccess.file_exists(file) else null
+				var img: Image = pictures[file]
+				if on_sheet != null and img != null:
+					img = img.get_region(Rect2i(region.position * 2.0, region.size * 2.0))
 				if img == null or Vector2(img.get_size()) != tex.get_size() * 2.0:
 					print("SKIPPED %s: no 2x picture for %s" % [rel_set, rel])
 					return false
-				made[rel] = _cut(img, tex)
+				made[rel] = _cut(img, tex.get_size(), sheet, region)
 			out.add_frame(anim, made[rel], normal.get_frame_duration(anim, i))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + rel_set))
 	var path := "%s%s/sprite_frames.res" % [OUT, rel_set]
@@ -59,13 +69,15 @@ func _pack(src: String, rel_set: String) -> bool:
 	return true
 
 ## The figure with one empty normal pixel around it, on whole normal pixels.
-func _cut(img: Image, normal: Texture2D) -> AtlasTexture:
+func _cut(img: Image, size: Vector2, normal: String, normal_region: Rect2) -> AtlasTexture:
 	var used := Rect2(img.get_used_rect())
 	var from := ((used.position / 2.0).floor() - Vector2.ONE).max(Vector2.ZERO)
-	var to := ((used.end / 2.0).ceil() + Vector2.ONE).min(normal.get_size())
+	var to := ((used.end / 2.0).ceil() + Vector2.ONE).min(size)
 	var framed := AtlasTexture.new()
 	framed.atlas = ImageTexture.create_from_image(img.get_region(Rect2i(from * 2.0, (to - from) * 2.0)))
 	framed.region = Rect2(Vector2.ZERO, to - from)
-	framed.margin = Rect2(from, normal.get_size() - (to - from))
-	framed.set_meta("normal_picture", normal.resource_path) # fist_overlay.gd measures on it
+	framed.margin = Rect2(from, size - (to - from))
+	framed.set_meta("normal_picture", normal) # fist_overlay.gd measures on it
+	if normal_region.has_area():
+		framed.set_meta("normal_region", normal_region)
 	return framed
