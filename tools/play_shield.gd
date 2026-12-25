@@ -34,6 +34,8 @@ func _give_skills() -> void:
 		_player.equipment_slots[str(item["slot"])] = item
 	_player.call("recalculate_stats")
 	_player.hp = _player.max_hp
+	_player.hp_changed.emit(_player.hp, _player.max_hp)
+	_player.equipment_changed.emit(_player.equipment_slots)
 
 func _spawn_ring() -> void:
 	var spawner: GDScript = load("res://scripts/enemies/wild_spawner.gd")
