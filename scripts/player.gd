@@ -1,5 +1,6 @@
 extends CharacterBody2D
 
+const HdArt = preload("res://scripts/core/hd_art.gd")
 const SmoothPixels = preload("res://scripts/core/smooth_pixels.gd")
 const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
@@ -795,7 +796,7 @@ func sit_on_garden_bench(seat_center: Vector2) -> bool:
 	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
 		return false
 	var job := JobSystemScript.normalize_job_id(job_id)
-	var pose := load("res://assets/sky_city/royal/seated/%s_%s_sit.png" % [job, gender]) as Texture2D
+	var pose := HdArt.sharp("res://assets/sky_city/royal/seated/%s_%s_sit.png" % [job, gender], "characters")
 	if pose == null:
 		return false
 	clear_mouse_move_target()

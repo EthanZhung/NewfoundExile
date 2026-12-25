@@ -1,6 +1,7 @@
 extends Node
 
 var _cache: Dictionary = {}
+var _sharp_cache: Dictionary = {} # 2x pictures by key, null where there is none
 var _light_tex: Texture2D = null
 var _shadow_tex: Texture2D = null
 var _char_frames_cache: Dictionary = {}
@@ -13,6 +14,7 @@ var _weapon_grips_loaded: bool = false
 var _hd_set_keys: Array[String] = []
 var hd_art: Dictionary = {} # data/config/hd_art.json once it is read
 
+const HdArt = preload("res://scripts/core/hd_art.gd")
 const CHARACTERS_DIR := "res://assets/characters/v2/"
 const HD_CHARACTERS_DIR := "res://assets/characters/v2_hd/"
 const HD_SETS_KEPT := 8
@@ -539,6 +541,13 @@ const PROP_ASSET_MAP: Dictionary = {
 }
 
 func get_tex(key: String) -> Texture2D:
+	var slime := key.begins_with("slime_") # drawn by code below, or its 2x picture
+	if hd_enabled("monsters" if slime else "maps"):
+		if not _sharp_cache.has(key):
+			var path := "res://assets/generated/%s.png" % key if slime else str(PROP_ASSET_MAP.get(key, TILE_ASSET_MAP.get(key, "")))
+			_sharp_cache[key] = HdArt.find(path, "monsters" if slime else "maps") if path != "" else null
+		if _sharp_cache[key] != null:
+			return _sharp_cache[key]
 	if _cache.has(key):
 		return _cache[key]
 	var tex := _build_tex(key)
@@ -560,7 +569,7 @@ func get_summon_sprite_frames(summon_id: String) -> SpriteFrames:
 		return null
 	var own_frames := base_dir + "/sprite_frames.tres" # animated summons (druid_wolf) bring their own set
 	if ResourceLoader.exists(own_frames):
-		_summon_frames_cache[summon_id] = load(own_frames) as SpriteFrames
+		_summon_frames_cache[summon_id] = _sharp_sheet_frames(load(own_frames) as SpriteFrames, "characters")
 		return _summon_frames_cache[summon_id]
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
@@ -572,10 +581,25 @@ func get_summon_sprite_frames(summon_id: String) -> SpriteFrames:
 			sf.add_animation(anim)
 			sf.set_animation_speed(anim, 6.0 if action == "attack" else 4.0)
 			sf.set_animation_loop(anim, action == "idle")
-			var tex := _load_sprite_tex("%s/%s_%s.png" % [base_dir, action, dir])
+			var tex := HdArt.sharp("%s/%s_%s.png" % [base_dir, action, dir], "characters")
 			sf.add_frame(anim, tex if tex != null else fallback_tex)
 	_summon_frames_cache[summon_id] = sf
 	return sf
+
+## The same clips cut from the 2x sheets, where those exist.
+func _sharp_sheet_frames(frames: SpriteFrames, kind: String) -> SpriteFrames:
+	if not hd_enabled(kind):
+		return frames
+	var out := frames.duplicate() as SpriteFrames
+	for anim: StringName in out.get_animation_names():
+		for i in range(out.get_frame_count(anim)):
+			var cut := out.get_frame_texture(anim, i) as AtlasTexture
+			var sheet: Texture2D = HdArt.find(cut.atlas.resource_path, kind) if cut != null else null
+			if sheet != null:
+				var sharp := cut.duplicate() as AtlasTexture
+				sharp.atlas = sheet
+				out.set_frame(anim, i, sharp, out.get_frame_duration(anim, i))
+	return out
 
 func get_character_jobs() -> Array[String]:
 	return CHARACTER_JOB_ORDER.duplicate()
@@ -928,7 +952,7 @@ func get_torch_frames() -> SpriteFrames:
 	]
 	var loaded_any := false
 	for p: String in paths:
-		var tex := _load_sprite_tex(p)
+		var tex := HdArt.sharp(p, "maps")
 		if tex != null:
 			sf.add_frame("burn", tex)
 			loaded_any = true

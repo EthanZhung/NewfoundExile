@@ -1,7 +1,7 @@
 """Make the 2x picture of a wild map with an AI upscaler (HD-MAP-01, DEC-387).
 
 The art library has no larger original of the maps, so realesrgan-x4plus-anime redraws the ground at
-4x and the result is halved. The foreground is cut from that new ground with the enlarged outline of
+4x and the result is halved, and faint ground patterns it wiped out are added back. The foreground is cut from that new ground with the enlarged outline of
 the normal foreground: both pictures stay identical where they overlap, as in the delivery.
 
     assets/maps/wild/<scene>_ground.webp, _tall.webp  ->  assets/maps/wild_hd/<same names>
@@ -24,6 +24,7 @@ from PIL import Image
 MAPS = Path(__file__).resolve().parent.parent / "assets" / "maps"
 MODEL = "realesrgan-x4plus-anime"
 TILE, PAD = 208, 16
+TEXTURE = 0.8
 
 
 def load_model(folder: Path):
@@ -59,6 +60,18 @@ def upscale4(net, rgb: np.ndarray) -> np.ndarray:
     return out
 
 
+def resize(a: np.ndarray, size: tuple[int, int], how) -> np.ndarray:
+    return np.dstack([np.asarray(Image.fromarray(a[..., i]).resize(size, how)) for i in range(a.shape[2])])
+
+
+def keep_texture(normal: np.ndarray, big: np.ndarray, share: float) -> np.ndarray:
+    """The upscaler wipes faint patterns (cobbles, brushed metal) off large areas: add back what the
+    2x picture lost against the normal one."""
+    h, w = normal.shape[:2]
+    lost = normal.astype(np.float32) - resize(big.astype(np.float32), (w, h), Image.Resampling.BOX)
+    return np.clip(big + share * resize(lost, (w * 2, h * 2), Image.Resampling.BICUBIC), 0, 255).astype(np.uint8)
+
+
 def main() -> None:
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
@@ -69,6 +82,7 @@ def main() -> None:
         ground = Image.open(MAPS / "wild" / f"{scene}_ground.webp").convert("RGB")
         size = (ground.width * 2, ground.height * 2)
         big = Image.fromarray(upscale4(net, np.asarray(ground))).resize(size, Image.Resampling.LANCZOS)
+        big = Image.fromarray(keep_texture(np.asarray(ground), np.asarray(big), TEXTURE))
         outline = Image.open(MAPS / "wild" / f"{scene}_tall.webp").convert("RGBA").getchannel("A").resize(size, Image.Resampling.BICUBIC)
         tall = np.dstack([np.asarray(big), np.asarray(outline)])
         tall[tall[..., 3] == 0] = 0

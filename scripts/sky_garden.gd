@@ -1,5 +1,6 @@
 extends Node2D
 
+const HdArt = preload("res://scripts/core/hd_art.gd")
 const Layout = preload("res://scripts/sky_layout.gd")
 const Shade = preload("res://scripts/sky_garden_shade.gd")
 const GARDENS := preload("res://assets/sky_city/dual/gardens.png")
@@ -94,12 +95,13 @@ func blocks_walk(point: Vector2, radius: float) -> bool:
 
 
 func setup(second: bool) -> void:
+	HdArt.smooth(self, "maps")
 	_build_stonework()
 	var season := "dusk" if second else "dawn"
 	var wing := "violet" if second else "blue"
 	for i in range(4):
-		_stream_frames.append(load(ROOT + "fx/stream%d.png" % i))
-		_wing_frames.append(load(ROOT + "fx/%s%d.png" % [wing, i]))
+		_stream_frames.append(HdArt.sharp(ROOT + "fx/stream%d.png" % i, "maps"))
+		_wing_frames.append(HdArt.sharp(ROOT + "fx/%s%d.png" % [wing, i], "maps"))
 	_shade = Shade.new()
 	add_child(_shade)
 	_shade.setup(second)
@@ -196,8 +198,8 @@ func _build_south(season: String) -> void:
 
 
 func _build_services(season: String) -> void:
-	var blooms: Texture2D = load(ROOT + "south/" + season + "_urn.png")
-	var vine: Texture2D = load(ROOT + "flora/" + season + "_vine.png")
+	var blooms: Texture2D = HdArt.sharp(ROOT + "south/" + season + "_urn.png", "maps")
+	var vine: Texture2D = HdArt.sharp(ROOT + "flora/" + season + "_vine.png", "maps")
 	for side in [-1, 1]:
 		for at: Vector2 in EDGE_BLOOMS:
 			_cut(blooms, BLOOM_REGION, at * Vector2(side, 1)).flip_h = side < 0
@@ -211,7 +213,7 @@ func _build_services(season: String) -> void:
 	for prop: String in SERVICE_PROPS:
 		var piece := _piece("props/" + prop, SERVICE_PROPS[prop])
 		_shade.cast(piece, piece.texture.get_height() * 0.5 - 3, piece.texture.get_width() * 0.4)
-	_shade.cast(_piece_from_texture(preload("res://assets/props/crate_single.png"), CRATE), 13, 12)
+	_shade.cast(_piece_from_texture(HdArt.sharp("res://assets/props/crate_single.png", "maps"), CRATE), 13, 12)
 	for side in [-1, 1]:
 		_shade.contact(Vector2(256 * side, 6), 15)
 
@@ -222,7 +224,7 @@ func _stand(urn: Texture2D, lamp: Vector2) -> void:
 
 
 func _piece(path: String, at: Vector2) -> Sprite2D:
-	return _piece_from_texture(load(ROOT + path + ".png"), at)
+	return _piece_from_texture(HdArt.sharp(ROOT + path + ".png", "maps"), at)
 
 
 func _piece_from_texture(texture: Texture2D, at: Vector2) -> Sprite2D:
@@ -242,7 +244,7 @@ func _cut(texture: Texture2D, region: Rect2, at: Vector2) -> Sprite2D:
 
 func _plant(bed: Node2D, path: String, at: Vector2) -> Sprite2D:
 	var flowers := Sprite2D.new()
-	flowers.texture = load(ROOT + path + ".png")
+	flowers.texture = HdArt.sharp(ROOT + path + ".png", "maps")
 	var pivot := flowers.texture.get_height() * 0.4
 	flowers.position = at + Vector2(0, pivot)
 	flowers.offset.y = -pivot
