@@ -73,10 +73,12 @@
     }
   },
   "basic_attack": {
-    "_doc": "Basic melee attacks of every job and AI adventurer. hit_sec = seconds from the start of the swing to the contact frame, where damage, number, flash, spark and slash arc all happen. It never exceeds max_interval_part of the attack interval. contact_frame = 0-based frame of the attack animation that touches the enemy. warrior_combo_finish_cd_sec = recovery pause after the 3rd slash of warrior's 3-hit combo before the next combo can start.",
+    "_doc": "Basic melee attacks of every job and AI adventurer. hit_sec = seconds from the start of the swing to the contact frame, where damage, number, flash, spark and slash arc all happen. It never exceeds max_interval_part of the attack interval. contact_frame = 0-based frame of the attack animation that touches the enemy. warrior_combo_finish_cd_sec = recovery beat after the 3rd slash of warrior's 3-hit combo. warrior_combo3_hit_sec = slower wind-up to impact on the heavy 3rd finisher. warrior_combo_damage_mults = per-stage damage multipliers [stage1, stage2, stage3].",
     "contact_frame": 3,
     "max_interval_part": 0.5,
-    "warrior_combo_finish_cd_sec": 0.88,
+    "warrior_combo_finish_cd_sec": 1.05,
+    "warrior_combo3_hit_sec": 0.24,
+    "warrior_combo_damage_mults": [1.0, 1.0, 1.6],
     "hit_sec": {
       "default": 0.1,
       "novice": 0.1,

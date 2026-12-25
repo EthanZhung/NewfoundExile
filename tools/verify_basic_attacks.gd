@@ -255,8 +255,9 @@ func _test_rate(job: String) -> void:
 		before = now
 	var expected := 0
 	if job == "warrior":
-		# 3-hit combo: swings 1 & 2 use normal interval, swing 3 pauses for warrior_combo_finish_cd_sec.
-		var hit_ticks := _ticks(MELEE[job][1])
+		# 3-hit combo: swings 1 & 2 use normal interval, swing 3 has heavier hit_sec and recovery beat.
+		var hit_ticks_12 := _ticks(MELEE[job][1])
+		var hit_ticks_3 := _ticks(DelayedHit.warrior_combo3_hit_sec(MELEE[job][1]))
 		var normal_cd := float(MELEE[job][0])
 		var finish_cd := maxf(normal_cd, DelayedHit.warrior_combo_finish_cd_sec())
 		var sim_cd := 0.0
@@ -265,7 +266,8 @@ func _test_rate(job: String) -> void:
 			if sim_cd > 0.0:
 				sim_cd -= DT
 			if sim_cd <= 0.0:
-				if s + hit_ticks <= steps:
+				var ht := hit_ticks_3 if combo_idx == 2 else hit_ticks_12
+				if s + ht <= steps:
 					expected += 1
 				sim_cd = finish_cd if combo_idx == 2 else normal_cd
 				combo_idx = (combo_idx + 1) % 3

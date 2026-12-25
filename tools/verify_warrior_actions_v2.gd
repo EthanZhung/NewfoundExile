@@ -19,14 +19,16 @@ const DUMMY_SRC := """extends CharacterBody2D
 var hp: int = 1000000
 var max_hp: int = 1000000
 var hits: int = 0
+var damages: Array[int] = []
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 0
 	collision_mask = 0
 func get_combat_stats(_lv: int = -1) -> Dictionary:
 	return {"level": 1, "defense": 0, "evasion": 0, "crit_resist": 0.0, "hp": hp}
-func take_damage(_amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node = null) -> void:
+func take_damage(amount: int, _kb: Vector2, _crit: bool = false, _attacker: Node = null) -> void:
 	hits += 1
+	damages.append(amount)
 """
 
 var game: Node2D
@@ -157,14 +159,15 @@ func _test_basic_combo() -> void:
 				else:
 					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
-				await _tick(9)
+				var contact_ticks := 15 if idx == 2 else 9
+				await _tick(contact_ticks)
 				ok = ok and _sprite().frame == expected_hits[idx]
 				if g == "female":
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + expected_hits[idx]
 				ok = ok and int(target.get("hits")) == stage + 1
-			await _tick(55)
+			await _tick(65)
 			ok = ok and _arts().is_empty()
-			_check(ok, "%s %s: 3-stage pink combo cycles 1->2->3->1 with one slash and cleans up" % [g, d])
+			_check(ok, "%s %s: 3-stage combo cycles 1->2->3->1 with heavy 3rd hit and cleans up" % [g, d])
 
 	for g: String in ["male", "female"]:
 		await _setup(g)
@@ -185,17 +188,35 @@ func _test_basic_combo() -> void:
 	await _setup("male")
 	var d_pause := _dummy(Vector2.RIGHT * 40.0)
 	player.call("command_attack_target", d_pause)
-	# 3-hit combo lands at ~0.15s, ~0.58s, ~1.02s, then pauses briefly (~0.88s) before next combo
-	await _tick(70)
+	# 3-hit combo lands at ~0.15s, ~0.58s, ~1.10s (heavier 0.24s wind-up on 3rd), then pauses (~1.05s)
+	await _tick(76)
 	var hits_after_combo := int(d_pause.get("hits"))
 	var cd_after_combo := float(player.get("_action_cd"))
 	await _tick(24) # +0.40s: still in recovery beat, no 4th hit yet
 	var hits_mid_pause := int(d_pause.get("hits"))
-	await _tick(40) # after recovery beat ends, 4th hit (new stage 1) lands smoothly
+	await _tick(32) # after recovery beat ends, 4th hit (new stage 1) lands smoothly
 	var hits_after_pause := int(d_pause.get("hits"))
 	player.call("clear_mouse_move_target")
-	_check(hits_after_combo == 3 and cd_after_combo > 0.45 and hits_mid_pause == 3 and hits_after_pause == 4,
-		"warrior 3-hit combo has crisp recovery beat after 3rd slash before resuming (hits=%d/%d/%d, cd=%.2f)" % [hits_after_combo, hits_mid_pause, hits_after_pause, cd_after_combo])
+	_check(hits_after_combo == 3 and cd_after_combo > 0.55 and hits_mid_pause == 3 and hits_after_pause == 4,
+		"warrior 3-hit combo has heavy finisher pacing & recovery beat (hits=%d/%d/%d, cd=%.2f)" % [hits_after_combo, hits_mid_pause, hits_after_pause, cd_after_combo])
+
+	# Verify 3rd stage deals ~1.6x base damage (compare non-crit ratio with 0% crit rate)
+	await _setup("male")
+	player.computed_stats["crit_rate"] = 0.0
+	var d_dmg := _dummy(Vector2.RIGHT * 40.0)
+	for s in range(3):
+		player.set("_action_cd", 0.0)
+		player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
+		await _tick(16 if s == 2 else 10)
+	var dmgs: Array = d_dmg.get("damages")
+	var ratio := float(dmgs[2]) / maxf(1.0, float(dmgs[0])) if dmgs.size() >= 3 else 0.0
+	_check(dmgs.size() == 3 and ratio >= 1.45 and ratio <= 1.75,
+		"warrior 3rd finisher deals ~1.6x damage (d1=%s, d2=%s, d3=%s, ratio=%.2f)" % [
+			str(dmgs[0]) if dmgs.size() > 0 else "?",
+			str(dmgs[1]) if dmgs.size() > 1 else "?",
+			str(dmgs[2]) if dmgs.size() > 2 else "?",
+			ratio,
+		])
 
 	player.call("trigger_jump")
 	await process_frame

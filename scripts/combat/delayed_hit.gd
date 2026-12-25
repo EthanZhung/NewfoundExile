@@ -37,7 +37,16 @@ static func basic_contact_frame() -> int:
 	return int(_basic_config().get("contact_frame", DEFAULT_CONTACT_FRAME))
 
 static func warrior_combo_finish_cd_sec() -> float:
-	return maxf(0.0, float(_basic_config().get("warrior_combo_finish_cd_sec", 0.88)))
+	return maxf(0.0, float(_basic_config().get("warrior_combo_finish_cd_sec", 1.05)))
+
+static func warrior_combo3_hit_sec(fallback_sec: float = 0.24) -> float:
+	return maxf(0.05, float(_basic_config().get("warrior_combo3_hit_sec", fallback_sec)))
+
+static func warrior_combo_damage_mult(stage_idx: int) -> float:
+	var mults: Variant = _basic_config().get("warrior_combo_damage_mults", [1.0, 1.0, 1.6])
+	if mults is Array and stage_idx >= 0 and stage_idx < (mults as Array).size():
+		return maxf(0.1, float((mults as Array)[stage_idx]))
+	return 1.6 if stage_idx == 2 else 1.0
 
 func is_pending() -> bool:
 	return _land.is_valid()

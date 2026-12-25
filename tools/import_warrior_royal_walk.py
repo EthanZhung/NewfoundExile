@@ -166,8 +166,9 @@ def import_combo(anims: list[tuple[str, str, bool, list[tuple[int, int, int, int
                 all_cells.append(cell)
                 x = (idx % COMBO_COLS) * COMBO_W
                 y = (idx // COMBO_COLS) * COMBO_H
-                # Hold the final follow-through pose of combo3 cleanly through the recovery beat (~0.36 s)
-                dur = 16.0 if (stage == "combo3" and i == len(pngs) - 1) else 4.0
+                # Heavy 3rd-stage pacing: deliberate wind-up, heavy impact hitstop on frame 2, smooth arc, clean hold
+                combo3_durs = (5.0, 5.0, 7.0, 6.0, 5.0, 5.0, 12.0)
+                dur = combo3_durs[i] if (stage == "combo3" and i < len(combo3_durs)) else 4.0
                 regions.append((x, y, COMBO_W, COMBO_H, dur))
             stage_ranges[(stage, d)] = regions
             print(f"{stage}_{d}: {len(pngs)} frames, scale={scale:.4f}")

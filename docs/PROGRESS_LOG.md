@@ -1614,3 +1614,9 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 
 - `scripts/player.gd` 將男劍士第 3 段連斬 `swing_dur` 對齊 `_action_cd`（`0.88 s`），搭配 `tools/import_warrior_royal_walk.py` 的 `combo3` 尾格權重 `16.0`，使砍完第 3 下後穩穩停在第三段收勢姿勢約 0.36 秒再滑順接下一輪第 1 刀，不再於頓點中閃回待機；若於命中後收勢期間移動則立刻打斷切回走路。同步修補 `combo3/05.png` 披風旁白洞並重包 `combo.png`。
 - 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209）全數 PASS；存檔格式未變。狀態 REVIEW。
+
+
+### LOG-113｜2026-12-25｜WAR-ATK-01｜劍士第三段重斬放慢蓄力與 1.6 倍重擊傷害（DEC-397）
+
+- `data/config/combat_config.json` 新增 `warrior_combo3_hit_sec: 0.24`、`warrior_combo_damage_mults: [1.0, 1.0, 1.6]`，並將 `warrior_combo_finish_cd_sec` 調為 `1.05` 秒；`scripts/combat/delayed_hit.gd` 與 `scripts/player.gd` 套用第 3 刀慢蓄力、1.6 倍傷害、1.25 倍擊退與命中敵人微幅鏡頭震動；`tools/import_warrior_royal_walk.py` 調整 `combo3` 影格權重為 `[5, 5, 7, 6, 5, 5, 12]`。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_basic_attacks`（209/209）、`verify_warrior_actions_v2`（28/28，含非暴擊傷害倍率驗證 `36 -> 36 -> 57`）全數 PASS；存檔格式未變。狀態 REVIEW。

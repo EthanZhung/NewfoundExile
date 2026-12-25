@@ -909,3 +909,13 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 依負責人試玩意見，修正第 3 段動畫（0.56 秒）結束後到 0.88 秒頓點間會短暫閃回待機的問題：於 `scripts/player.gd` 將男劍士第 3 段動畫長度直接對齊 `_action_cd`（`0.88 s`），並在 `tools/import_warrior_royal_walk.py` 將 `combo3` 最後一格（收劍殘心姿勢）duration 權重設為 `16.0`（前 6 格維持高速 360° 烈焰迴旋，尾格自然定格約 0.36 秒至下一輪第 1 刀無縫銜接，0 幀閃回待機）。
 - 同步於 `scripts/player.gd` 允許普攻連斬命中後的收勢定格期間一移動即打斷切回走路（零滑步），並清理 `combo3/05.png` 披風旁殘留白洞重包 `combo.png`。
 - 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209）全數 PASS，零引擎錯誤。狀態 REVIEW。
+
+
+### LOG-113｜2026-12-25｜WAR-ATK-01｜劍士第三段重斬放慢蓄力與 1.6 倍重擊傷害（DEC-397）
+
+- 依負責人試玩回饋調整第三段連斬的份量感與傷害：
+  - 於 `data/config/combat_config.json` 新增 `warrior_combo3_hit_sec: 0.24`（原本 `0.15 s`，放慢第三段旋身起手蓄力，消除接第三下突然太快的突兀感）、`warrior_combo_damage_mults: [1.0, 1.0, 1.6]`（第 3 刀造成 1.6 倍重斬傷害），並將 `warrior_combo_finish_cd_sec` 調為 `1.05` 秒。
+  - `tools/import_warrior_royal_walk.py` 將 `combo3` 7 格時間權重調為 `[5, 5, 7, 6, 5, 5, 12]`，強化命中爆發格重擊頓感與雙環烈焰展開厚度，收尾穩穩定格約 0.28 秒再順接下一輪第 1 刀。
+  - `scripts/player.gd` 套用第 3 刀 `1.6×` 傷害倍率、`1.25×` 擊退，並於命中敵人瞬間觸發微幅鏡頭震動（`shake_camera(3.2, 0.14, 24.0)`）。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_basic_attacks`（209/209）、`verify_warrior_actions_v2`（28/28，實測非暴擊傷害 `36 → 36 → 57`，倍率 `1.58×`）全數 PASS。
+- 後續：已提供南向（`S_南`）與北向（`N_北`）三段紅金烈焰斬影片生成 Prompt 供負責人產出四方向正式揮劍素材。狀態 REVIEW。

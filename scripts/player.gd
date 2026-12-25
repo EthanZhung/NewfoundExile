@@ -2500,16 +2500,21 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var has_combo_vfx := use_combo and not baked_slash and SkillVfxScript.has_entry("SK-WAR-BASIC", combo_entry, combo_clip)
 	if baked_slash or has_combo_vfx:
 		arc = {}
+	var combo_step := _basic_combo_step if use_combo else 0
+	var combo_dmg_mult := DelayedHit.warrior_combo_damage_mult(combo_step) if use_combo else 1.0
+	var finished_combo := use_combo and combo_step == BASIC_COMBO_SPECS.size() - 1
+	if finished_combo:
+		hit_sec = DelayedHit.warrior_combo3_hit_sec(hit_sec)
+		kb_force *= 1.25
 	var land := func() -> void:
 		if not arc.is_empty():
 			_spawn_swing_arc(str(arc["item"]), float(arc["scale"]), arc["tint"], aim_dir)
-		with_shadow_echo("basic", _land_melee_attack.bind(aim_dir, reach, dot_thresh, kb_force, attack))
+		with_shadow_echo("basic", _land_melee_attack.bind(aim_dir, reach, dot_thresh, kb_force, attack, combo_dmg_mult))
 	var blow: DelayedHit = skill_executor.begin_basic_hit(hit_sec, land)
 	if use_combo:
-		var c_spec: Dictionary = BASIC_COMBO_SPECS[_basic_combo_step]
-		var contact := int(MALE_COMBO_CONTACT[_basic_combo_step]) if baked_slash else int(c_spec["hit_frame"])
-		var finished_combo := _basic_combo_step == BASIC_COMBO_SPECS.size() - 1
-		_basic_combo_step = (_basic_combo_step + 1) % BASIC_COMBO_SPECS.size()
+		var c_spec: Dictionary = BASIC_COMBO_SPECS[combo_step]
+		var contact := int(MALE_COMBO_CONTACT[combo_step]) if baked_slash else int(c_spec["hit_frame"])
+		_basic_combo_step = (combo_step + 1) % BASIC_COMBO_SPECS.size()
 		_basic_combo_reset_timer = MALE_COMBO_WINDOW_SEC if gender == "male" else BASIC_COMBO_WINDOW_SEC
 		if finished_combo:
 			_action_cd = maxf(_action_cd, DelayedHit.warrior_combo_finish_cd_sec())
@@ -2525,13 +2530,17 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	_swing_arc_spawned = true # drawn by `land`, not by the weapon pose
 	_update_held_tool_pose(false)
 
-func _land_melee_attack(aim_dir: Vector2, reach: float, dot_thresh: float, kb_force: float, attack: Dictionary) -> void:
+func _land_melee_attack(aim_dir: Vector2, reach: float, dot_thresh: float, kb_force: float, attack: Dictionary, dmg_mult: float = 1.0) -> void:
+	var hit_any := false
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 			continue
 		var to_e: Vector2 = enemy.global_position - global_position
 		if to_e.length() <= reach and (to_e.length() < 24.0 or to_e.normalized().dot(aim_dir) > dot_thresh):
-			apply_attack_result(enemy, resolve_attack_against(enemy, 1.0, attack), aim_dir * kb_force)
+			apply_attack_result(enemy, resolve_attack_against(enemy, dmg_mult, attack), aim_dir * kb_force)
+			hit_any = true
+	if hit_any and dmg_mult > 1.15:
+		shake_camera(3.2, 0.14, 24.0)
 
 ## Slash arc of the weapon in use ({} = none).
 func _melee_arc(item_id: String, info: Dictionary, using_default_wpn: bool) -> Dictionary:
