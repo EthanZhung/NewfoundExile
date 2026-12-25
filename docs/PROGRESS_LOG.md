@@ -1578,3 +1578,22 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 
 - 依負責人試玩意見，野狼 HP 由玩家的 8 倍改為 5 倍，數量、攻擊與冷卻不變。
 - 執行 `verify_engine_skills`、`verify_druid_skills`，全部通過。16 隻怪物圍攻 60 秒的模擬中，場上維持 2 至 3 隻。狀態 REVIEW，待負責人確認。
+
+### LOG-106｜2026-12-25｜DRU-WALK-01｜女德魯伊站姿與走路風格一致（DEC-390）
+
+- 女角四個方向的待機圖改取自走路圖，大小與位置和走路相同。待機握點同步更新，德魯伊女角的握持基準重錄，其他職業與身體位置不變。男角、普攻、四招與數值不變。走路與站姿原圖去背殘留的白色（手杖頂端、髮際、手臂與腿間）一併清除。
+- 執行 `verify_druid_skills`、`verify_movement_smoothness`、`verify_motion_grip`、`verify_weapon_hold`、`verify_asset_integration`、`verify_basic_attacks`、`verify_armed_sets`，全部通過，並以遊戲截圖檢查東、南、北三個方向，西為東的鏡像。未重跑全套測試。
+- 狀態 REVIEW，待負責人在 Windows 確認。
+
+### LOG-107｜2026-12-25｜DRU-WALK-01｜女德魯伊四招與普攻對齊走路造型（DEC-391）
+
+- 匯入工具新增修形步驟：女角四招與普攻的頭部縮小、身形收窄、腿部拉長，衣服改為走路圖的橄欖綠，站立高度與腳底位置不變。正面的手杖改到與走路相同的一側。原圖、男角、格數、時間與數值不變。
+- 德魯伊女角的握持基準重錄，其他職業與身體位置不變。
+- 執行 `verify_druid_skills`、`verify_movement_smoothness`、`verify_motion_grip`、`verify_weapon_hold`、`verify_asset_integration`、`verify_basic_attacks`、`verify_armed_sets`、`verify_skill_vfx`，全部通過，並檢查匯出圖集，以遊戲截圖檢查南、北方向的四招。未重跑全套測試。
+- 狀態 REVIEW，待負責人在 Windows 確認。
+
+### LOG-113｜2026-12-25｜DRU-WALK-01｜女德魯伊跳躍與倒地對齊走路造型（DEC-391）
+
+- 負責人決定沿用原本的造型，不換新造型圖，在意的是各動作不夠統一。因此跳躍與倒地也套用同一套修形與顏色，正面的手杖改到與走路相同的一側。倒地時由站到趴逐格減少修形。原圖、男角、格數、時間與數值不變。
+- 執行 `verify_druid_skills`、`verify_movement_smoothness`、`verify_motion_grip`、`verify_weapon_hold`、`verify_asset_integration`、`verify_basic_attacks`、`verify_armed_sets`，全部通過，並檢查匯出圖集。未做跳躍與倒地的遊戲截圖，未重跑全套測試。
+- 狀態 REVIEW，待負責人在 Windows 確認。
