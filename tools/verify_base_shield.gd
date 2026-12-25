@@ -2,7 +2,7 @@ extends SceneTree
 
 ## SHIELD-001 / DEC-371: base shield of the player and the AI adventurers.
 ## Counting (one layer per real hit, whatever the damage), MISS / invincibility / short post-hit
-## invulnerability / damage-over-time take no layer, the 5th hit breaks it with a shockwave
+## invulnerability / damage-over-time take no layer, the 3rd hit breaks it with a shockwave
 ## (120 px radius, monsters pushed 160 px, no damage; elites too; bosses only interrupted; in the sky
 ## cities only on the same island),
 ## refill 10 s after breaking, on death, on map change and on load (never saved), HUD display,
@@ -15,6 +15,8 @@ const ShieldVfx = preload("res://scripts/combat/base_shield_vfx.gd")
 const WILD_SCENE := "wild_red_rock_1"
 var WildSpawner: GDScript
 
+## Layers in combat_config.json (DEC-388; 5 before that).
+const FULL := 3
 const HIT := {"hit_roll": 0.0, "crit_roll": 1.0}
 const MISS := {"hit_roll": 0.999999, "crit_roll": 1.0}
 
@@ -135,7 +137,7 @@ func _monster(offset: Vector2) -> CharacterBody2D:
 
 func _check_config() -> void:
 	var sh: Dictionary = _cfg().get_section("combat").get("shield", {})
-	_check(int(sh.get("max_layers", 0)) == 5, "combat_config.json shield.max_layers = 5")
+	_check(int(sh.get("max_layers", 0)) == FULL, "combat_config.json shield.max_layers = 3")
 	_check(is_equal_approx(float(sh.get("shockwave_radius_px", 0)), 120.0), "shield.shockwave_radius_px = 120")
 	_check(is_equal_approx(float(sh.get("shockwave_push_px", 0)), 160.0), "shield.shockwave_push_px = 160")
 	_check(is_equal_approx(float(sh.get("regen_after_break_sec", 0)), 10.0), "shield.regen_after_break_sec = 10")
@@ -143,20 +145,21 @@ func _check_config() -> void:
 	_check(_cfg()._validate_shield({"max_layers": 0}).size() > 0, "max_layers 0 is rejected")
 	_check(_cfg()._validate_shield({"shockwave_push_px": -1}).size() > 0, "negative push is rejected")
 	_check(_cfg()._validate_shield(null).is_empty(), "a missing shield block is allowed (defaults)")
-	var custom: RefCounted = BaseShield.new({"max_layers": 3, "regen_after_break_sec": 2.0})
-	_check(custom.max_layers == 3 and custom.layers == 3, "Layer count comes from config")
+	var custom: RefCounted = BaseShield.new({"max_layers": 7, "regen_after_break_sec": 2.0})
+	_check(custom.max_layers == 7 and custom.layers == 7, "Layer count comes from config")
 
 func _check_counting_unit() -> void:
 	var s: RefCounted = BaseShield.new()
-	for i in 4:
+	for i in FULL - 1:
 		var r: Dictionary = s.absorb_hit()
-		_check(bool(r.absorbed) and not bool(r.broke) and s.layers == 4 - i, "Hit %d takes one layer (%d left)" % [i + 1, 4 - i])
-	var fifth: Dictionary = s.absorb_hit()
-	_check(bool(fifth.absorbed) and bool(fifth.broke) and s.layers == 0, "5th hit is absorbed and breaks the shield")
+		_check(bool(r.absorbed) and not bool(r.broke) and s.layers == FULL - 1 - i, "Hit %d takes one layer (%d left)" % [i + 1, FULL - 1 - i])
+	var last: Dictionary = s.absorb_hit()
+	_check(bool(last.absorbed) and bool(last.broke) and s.layers == 0, "3rd hit is absorbed and breaks the shield")
 	_check(is_equal_approx(s.regen_left, 10.0), "Refill clock starts at 10 s")
-	_check(not bool(s.absorb_hit().absorbed), "6th hit is not absorbed while broken")
+	_check(not bool(s.absorb_hit().absorbed), "4th hit is not absorbed while broken")
 
 func _check_player_filters() -> void:
+	_shield().max_layers = 5 # mechanics need more hits than the 3 layers of the config
 	_reset_player()
 	var hp0: int = player.hp
 	var big: Dictionary = _hit_player()
@@ -201,6 +204,7 @@ func _check_player_filters() -> void:
 	var hp1: int = player.hp
 	_hit_player()
 	_check(player.hp < hp1, "With the shield broken a hit takes HP again")
+	_shield().max_layers = FULL
 	_reset_player()
 
 ## DEC-371: defaults, partial regen with config-driven timing, and
@@ -220,6 +224,7 @@ func _check_switches() -> void:
 	for key: String in ["dot_takes_layer", "shockwave_push_elite", "shockwave_push_boss"]:
 		_check(_cfg()._validate_shield({key: 1}).size() > 0, "Non-boolean %s is rejected" % key)
 	# Defaults on the player.
+	_shield().max_layers = 5 # mechanics need more hits than the 3 layers of the config
 	_reset_player()
 	player._knock_vel = Vector2.ZERO
 	player._hurt_flash_timer = 0.0
@@ -296,6 +301,7 @@ func _check_switches() -> void:
 	_shield()._cfg = original
 	player._knock_vel = Vector2.ZERO
 	player._hurt_flash_timer = 0.0
+	_shield().max_layers = FULL
 	_reset_player()
 
 func _check_vfx_layers() -> void:
@@ -304,17 +310,15 @@ func _check_vfx_layers() -> void:
 	_check(is_instance_valid(o) and o.get_parent() == player, "Layer indicator is a child of the player")
 	if not is_instance_valid(o):
 		return
-	_check(not o.is_placeholder(), "shield_layers.png is loaded (not the placeholder)")
-	_check(o.frames == 5 and o.frame_size == Vector2(96, 96) and o.anchor == Vector2(48, 48) and o.position == Vector2(0, -25),
-		"Layer indicator: 5 × 96×96, anchor (48,48), offset (0,-25)")
+	_check(not o.is_placeholder(), "shield_layers_3.png is loaded (not the placeholder)")
+	_check(o.frames == FULL and o.frame_size == Vector2(96, 96) and o.anchor == Vector2(48, 48) and o.position == Vector2(0, -25),
+		"Layer indicator: 3 × 96×96, anchor (48,48), offset (0,-25)")
 	if o.texture != null:
-		_check(o.texture.get_width() == 480 and o.texture.get_height() == 96, "shield_layers.png is 480×96")
+		_check(o.texture.get_width() == 288 and o.texture.get_height() == 96, "shield_layers_3.png is 288×96")
 	_check(o.z_index == 5 and o.scale == Vector2.ONE, "Layer indicator draws at 1x, z 5")
-	_check(o.current_frame() == 4 and o.is_drawn(), "5 layers shows frame 4")
+	_check(o.current_frame() == 2 and o.is_drawn(), "3 layers shows frame 2")
 	_hit_player()
-	_hit_player()
-	_check(o.current_frame() == 2, "3 layers shows frame 2")
-	_hit_player()
+	_check(o.current_frame() == 1, "2 layers shows frame 1")
 	_hit_player()
 	_check(o.current_frame() == 0, "1 layer shows frame 0")
 	_hit_player()
@@ -338,10 +342,10 @@ func _check_vfx_layers() -> void:
 	if rf.size() >= 1:
 		var r: Node2D = rf[rf.size() - 1]
 		_check(not r.is_placeholder() and r.frames == 8 and r.frame_size == Vector2(160, 160) and r.anchor == Vector2(80, 80) and r.position == Vector2(0, -25),
-			"Refill effect: shield_refill.png, 8 × 160×160, anchor (80,80), offset (0,-25)")
-	_check(o.layer_count == 5 and not o.is_drawn(), "Layer ring is hidden while the refill effect plays (no double ring)")
+			"Refill effect: shield_refill_3.png, 8 × 160×160, anchor (80,80), offset (0,-25)")
+	_check(o.layer_count == FULL and not o.is_drawn(), "Layer ring is hidden while the refill effect plays (no double ring)")
 	o._process(1.0)
-	_check(o.is_drawn() and o.current_frame() == 4, "Layer ring returns at 5 layers after the refill effect")
+	_check(o.is_drawn() and o.current_frame() == 2, "Layer ring returns at 3 layers after the refill effect")
 	_reset_player()
 
 func _check_hud() -> void:
@@ -352,22 +356,22 @@ func _check_hud() -> void:
 	await process_frame
 	await process_frame
 	var panel_width: float = hud._goal_lbl.size.x
-	_check(hud._shield_pips.size() == 5 and hud.get_shield_text() == "護盾 5/5", "HUD shows 5 shield pips and 護盾 5/5")
+	_check(hud._shield_pips.size() == FULL and hud.get_shield_text() == "護盾 3/3", "HUD shows 3 shield pips and 護盾 3/3")
 	_hit_player()
-	_check(hud.get_shield_text().begins_with("護盾 4/5") and hud._shield_pips[4].color != hud._shield_pips[0].color, "HUD follows a lost layer")
+	_check(hud.get_shield_text().begins_with("護盾 2/3") and hud._shield_pips[2].color != hud._shield_pips[0].color, "HUD follows a lost layer")
 	var delay := float(_shield().partial_delay())
 	hud._process(0.0)
-	_check(hud.get_shield_text() == "護盾 4/5 · 回層 %.1f 秒" % delay, "HUD shows the time to the next layer (%s)" % hud.get_shield_text())
+	_check(hud.get_shield_text() == "護盾 2/3 · 回層 %.1f 秒" % delay, "HUD shows the time to the next layer (%s)" % hud.get_shield_text())
 	await process_frame
 	await process_frame
 	_check(hud._goal_lbl.size.x == panel_width, "The countdown text does not widen the HUD panel (%.0f -> %.0f px)" % [panel_width, hud._goal_lbl.size.x])
 	_shield().partial_left = delay
 	_shield().tick(1.0)
 	hud._process(0.0)
-	_check(hud.get_shield_text() == "護盾 4/5 · 回層 %.1f 秒" % (delay - 1.0), "HUD layer countdown runs down (%s)" % hud.get_shield_text())
+	_check(hud.get_shield_text() == "護盾 2/3 · 回層 %.1f 秒" % (delay - 1.0), "HUD layer countdown runs down (%s)" % hud.get_shield_text())
 	_shield().tick(delay)
 	hud._process(0.0)
-	_check(hud.get_shield_text().begins_with("護盾 5/5"), "HUD shows the layer that came back (%s)" % hud.get_shield_text())
+	_check(hud.get_shield_text().begins_with("護盾 3/3"), "HUD shows the layer that came back (%s)" % hud.get_shield_text())
 	_reset_player()
 	_break_player_shield()
 	hud._process(0.0)
@@ -376,7 +380,7 @@ func _check_hud() -> void:
 	hud._process(0.0)
 	_check(hud.get_shield_text().begins_with("護盾補回 7.0"), "HUD countdown runs down (%s)" % hud.get_shield_text())
 	_reset_player()
-	_check(hud.get_shield_text() == "護盾 5/5", "HUD back to full after refill")
+	_check(hud.get_shield_text() == "護盾 3/3", "HUD back to full after refill")
 
 func _check_shockwave_push() -> void:
 	_clear_monsters()
@@ -491,20 +495,20 @@ func _check_refill_timer() -> void:
 	_shield().tick(9.9)
 	_check(_shield().layers == 0, "Still broken after 9.9 s")
 	_shield().tick(0.11)
-	_check(_shield().layers == 5 and _shield().regen_left == 0.0, "Full again 10 s after breaking")
+	_check(_shield().layers == FULL and _shield().regen_left == 0.0, "Full again 10 s after breaking")
 	# Real physics ticks drive the same clock.
 	_break_player_shield()
 	_shield().regen_left = 0.05
 	for i in 6:
 		await physics_frame
-	_check(_shield().layers == 5, "Player physics ticks refill the shield")
+	_check(_shield().layers == FULL, "Player physics ticks refill the shield")
 	# Real physics ticks also drive the layer-by-layer regen.
 	_reset_player()
 	_hit_player()
 	_shield().partial_left = 0.05
 	for i in 6:
 		await physics_frame
-	_check(_shield().layers == 5, "Player physics ticks give a layer back while not broken")
+	_check(_shield().layers == FULL, "Player physics ticks give a layer back while not broken")
 	_reset_player()
 
 func _check_refill_on_death() -> void:
@@ -513,17 +517,17 @@ func _check_refill_on_death() -> void:
 	player._invuln_timer = 0.0
 	player.take_damage(99999999, Vector2.ZERO, null)
 	_check(player.is_dead(), "Player died")
-	_check(_shield().layers == 5, "Death refills the shield")
+	_check(_shield().layers == FULL, "Death refills the shield")
 	_check(not _shield().overlay().is_drawn(), "Indicator hidden while dead")
 	player._respawn_at_core()
-	_check(_shield().layers == 5 and _shield().overlay().is_drawn(), "Respawn with a full, visible shield")
+	_check(_shield().layers == FULL and _shield().overlay().is_drawn(), "Respawn with a full, visible shield")
 	_reset_player()
 
 func _check_refill_on_scene_change() -> void:
 	_reset_player()
 	_break_player_shield()
 	game.switch_scene(Registry.SCENE_HUB)
-	_check(world.current_scene == Registry.SCENE_HUB and _shield().layers == 5, "Changing maps refills the shield")
+	_check(world.current_scene == Registry.SCENE_HUB and _shield().layers == FULL, "Changing maps refills the shield")
 	game.switch_scene(WILD_SCENE)
 	game._respawn_timer.stop()
 	_clear_monsters()
@@ -536,7 +540,7 @@ func _check_refill_on_load() -> void:
 	var text := JSON.stringify(saved)
 	_check(not text.contains("shield") and not text.contains("護盾"), "Shield state is not written to the save")
 	player.apply_account_character(saved)
-	_check(_shield().layers == 5 and _shield().regen_left == 0.0, "Loading a character gives a full shield")
+	_check(_shield().layers == FULL and _shield().regen_left == 0.0, "Loading a character gives a full shield")
 
 ## One hit after the short invulnerability of the hit before has ended.
 func _hit_bot(bot: Node, amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
@@ -554,14 +558,14 @@ func _check_bot() -> void:
 	bot.skill_invincible_timer = 0.0
 	bot._invuln_timer = 0.0
 	var bs: RefCounted = bot.base_shield
-	_check(bs.layers == 5 and is_instance_valid(bs.overlay()) and bs.overlay().get_parent() == bot, "Adventurer has a full shield and indicator")
+	_check(bs.layers == FULL and is_instance_valid(bs.overlay()) and bs.overlay().get_parent() == bot, "Adventurer has a full shield and indicator")
 	_clear_monsters()
 	var monster: CharacterBody2D = _monster(bot.global_position - player.global_position + Vector2(50, 0))
 	await physics_frame
 	var hp0: int = bot.hp
-	for i in 4:
+	for i in FULL - 1:
 		_hit_bot(bot, 500, Vector2(200, 0))
-	_check(bot.hp == hp0 and bs.layers == 1, "Adventurer: 4 hits take 4 layers and no HP")
+	_check(bot.hp == hp0 and bs.layers == 1, "Adventurer: 2 hits take 2 layers and no HP")
 	_check(is_equal_approx(bot._invuln_timer, 0.72), "Adventurer: a blocked hit starts 0.72 s invulnerability")
 	bot.take_damage(500, Vector2.ZERO, null)
 	_check(bot.hp == hp0 and bs.layers == 1, "Adventurer: a hit during that time takes no layer and no HP")
@@ -574,7 +578,7 @@ func _check_bot() -> void:
 	bot.skill_invincible_timer = 0.0
 	var mhp: int = monster.hp
 	_hit_bot(bot, 500)
-	_check(bs.layers == 0 and bot.hp == hp0 - 7, "Adventurer: 5th hit breaks the shield with no HP loss")
+	_check(bs.layers == 0 and bot.hp == hp0 - 7, "Adventurer: 3rd hit breaks the shield with no HP loss")
 	_check(monster._knock_vel.x > 0.0 and monster.hp == mhp, "Adventurer's break pushes nearby monsters without damage")
 	var expected: float = BaseShield.push_speed(160.0, monster.KNOCK_DECEL)
 	_check(absf(monster._knock_vel.length() - expected) < 0.01, "Adventurer's push uses the same 160 px knockback")
@@ -583,7 +587,7 @@ func _check_bot() -> void:
 	_hit_bot(bot, 10)
 	_check(bot.hp == hp0 - 17, "Adventurer: with the shield broken a hit takes HP")
 	bs.tick(10.0)
-	_check(bs.layers == 5, "Adventurer: refilled 10 s after breaking")
+	_check(bs.layers == FULL, "Adventurer: refilled 10 s after breaking")
 	bot._knockback = Vector2.ZERO
 	bot._flash_time = 0.0
 	_hit_bot(bot, 10, Vector2(200, 0))
@@ -601,10 +605,10 @@ func _check_bot() -> void:
 	_check(bot._invuln_timer == 0.0, "Adventurer switch: no invulnerability after a blocked hit")
 	bs._cfg = original
 	bs.refill(false)
-	for i in 5:
+	for i in FULL:
 		_hit_bot(bot, 10)
 	_hit_bot(bot, 999999)
-	_check(bot.is_downed() and bs.layers == 5, "Adventurer: going down refills the shield")
+	_check(bot.is_downed() and bs.layers == FULL, "Adventurer: going down refills the shield")
 	_check(not bs.overlay().is_drawn(), "Adventurer: indicator hidden while downed")
 	_clear_monsters()
 
@@ -628,7 +632,7 @@ func _check_sky_islands() -> void:
 	var hp0: int = player.hp
 	var e0: Vector2 = elite.global_position
 	_break_sky_shield(elite)
-	_check(_shield().layers == 0 and player.hp == hp0, "Sky island: five hits from the elite break the shield")
+	_check(_shield().layers == 0 and player.hp == hp0, "Sky island: three hits from the elite break the shield")
 	_check(elite._knock_vel.x < 0.0 and elite.hp == elite.max_hp, "Elite on the same island is pushed without damage")
 	for i in 60:
 		await physics_frame
@@ -646,7 +650,7 @@ func _check_sky_islands() -> void:
 	_reset_player()
 	player._invuln_timer = 0.0
 	player.take_damage(50, Vector2.ZERO, elite)
-	_check(_shield().layers == 5, "A hit from another island takes no layer")
+	_check(_shield().layers == FULL, "A hit from another island takes no layer")
 	_break_sky_shield(source)
 	_check(_shield().layers == 0 and elite._knock_vel == Vector2.ZERO, "Monster on another island is not pushed")
 	world.sky_regions[cell] = region
