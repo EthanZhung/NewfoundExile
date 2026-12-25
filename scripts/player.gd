@@ -2307,8 +2307,9 @@ func _physics_process(delta: float) -> void:
 	_hand_bob_time += delta * (13.0 if is_sprinting else (9.5 if is_moving else 4.0))
 
 	if _swing_timer > 0.0:
-		if move_dir.length() > 0.1 and skill_executor != null and (skill_executor.is_strike_recovering() or skill_executor.is_cast_clip_walkable()):
-			_end_skill_swing() # walk instead of sliding while getting up or lowering the staff
+		var in_combo_recovery := _swing_blow != null and not _swing_blow.is_pending() and _skill_swing_clip.begins_with("combo")
+		if move_dir.length() > 0.1 and (in_combo_recovery or (skill_executor != null and (skill_executor.is_strike_recovering() or skill_executor.is_cast_clip_walkable()))):
+			_end_skill_swing() # walk instead of sliding while finishing a combo or skill
 			_swing_timer = 0.0
 		_swing_timer = maxf(0.0, _swing_timer - delta)
 		if _swing_blow != null and _swing_blow.reached(_swing_duration):
@@ -2510,9 +2511,9 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 		var finished_combo := _basic_combo_step == BASIC_COMBO_SPECS.size() - 1
 		_basic_combo_step = (_basic_combo_step + 1) % BASIC_COMBO_SPECS.size()
 		_basic_combo_reset_timer = MALE_COMBO_WINDOW_SEC if gender == "male" else BASIC_COMBO_WINDOW_SEC
-		var swing_dur := 0.56 if (baked_slash and str(c_spec["clip"]) == "combo3") else float(c_spec["dur"])
 		if finished_combo:
 			_action_cd = maxf(_action_cd, DelayedHit.warrior_combo_finish_cd_sec())
+		var swing_dur := _action_cd if (baked_slash and finished_combo) else float(c_spec["dur"])
 		_begin_timed_swing(aim_dir, hit_sec, swing_dur, DelayedHit.basic_contact_frame(), str(c_spec["clip"]), contact, blow, [], true)
 		if has_combo_vfx:
 			_basic_combo_vfx = skill_executor.play_body_art("SK-WAR-BASIC", combo_entry, combo_clip, global_position + _sprite.position, {"follow": self, "offset": _sprite.position})

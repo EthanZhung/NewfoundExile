@@ -406,3 +406,5 @@ Q 手動射程與 Q/E/W 走路鎖時序改回與 base 相同，W 命中後前衝
 - 2026-12-25 追加（LOG-110、DEC-394）：第 3 段連斬後新增 `combat_config.json` 可調停頓冷卻 `warrior_combo_finish_cd_sec: 1.6`，形成明確三段中斷感；`verify_core_config`、`verify_warrior_actions_v2`、`verify_basic_attacks` 全過，待負責人實機確認。
 
 - 2026-12-25 追加（LOG-111、DEC-395）：三段連斬頓點由 `1.60 s` 調為 `0.88 s`（收招後頓約 0.32 秒），並將男劍士四方向待機升級為 12 格戰鬥待命微蹲呼吸＋持劍微晃＋披風微風動畫（東／西向無縫銜接普攻起手）；7 支驗證測試全數 PASS，待負責人實機確認。
+
+- 2026-12-25 追加（LOG-112、DEC-396）：男劍士第 3 段動畫時長對齊 0.88 秒頓點、尾格定格約 0.36 秒不閃回待機，且命中後收勢期間移動可即時打斷轉入走路；`verify_warrior_actions_v2`（27/27）與 `verify_basic_attacks`（209/209）全過，待負責人實機確認。

@@ -2642,7 +2642,7 @@ animations = [{
 "duration": 4.0,
 "texture": SubResource("a315")
 }, {
-"duration": 4.0,
+"duration": 16.0,
 "texture": SubResource("a316")
 }],
 "loop": false,
@@ -2741,7 +2741,7 @@ animations = [{
 "duration": 4.0,
 "texture": SubResource("a343")
 }, {
-"duration": 4.0,
+"duration": 16.0,
 "texture": SubResource("a344")
 }],
 "loop": false,
@@ -2840,7 +2840,7 @@ animations = [{
 "duration": 4.0,
 "texture": SubResource("a371")
 }, {
-"duration": 4.0,
+"duration": 16.0,
 "texture": SubResource("a372")
 }],
 "loop": false,
@@ -2939,7 +2939,7 @@ animations = [{
 "duration": 4.0,
 "texture": SubResource("a399")
 }, {
-"duration": 4.0,
+"duration": 16.0,
 "texture": SubResource("a400")
 }],
 "loop": false,
