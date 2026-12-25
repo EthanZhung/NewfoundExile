@@ -3,7 +3,7 @@ extends Node2D
 ## SHIELD-001 effects, following the art order (A-SHIELD-01..03, docs/ART_PIPELINE.md). Each is a
 ## single-row transparent PNG sprite strip; file, frame count, frame size, anchor and offset are in
 ## combat_config.json `shield.vfx`, so finished art replaces the file without code changes:
-##   layers  shield_layers.png  5 × 96×96,   anchor (48,48),   offset (0,-25)  frame N-1 = N layers
+##   layers  shield_layers_3.png  3 × 96×96,   anchor (48,48),   offset (0,-25)  frame N-1 = N layers
 ##   break   shield_break.png   8 × 256×256, anchor (128,128), offset (0,0)    drawn for radius 120
 ##   refill  shield_refill.png  8 × 160×160, anchor (80,80),   offset (0,-25)
 ## Drawn at 1x, independent of the character picture's 0.84 scale and flip, at z 5 (character 4,
@@ -34,7 +34,7 @@ var duration := 0.5
 ## Extra scale; the break ring is drawn at shockwave radius / design radius.
 var scale_mul := 1.0
 var layer_count := 0
-var max_layers := 5
+var max_layers := 3
 var flash_sec := 0.18
 var _flash_left := 0.0
 var _age := 0.0
