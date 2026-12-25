@@ -87,7 +87,9 @@ STAND_IN_WALK = {"female": {"e": 11, "n": 18, "s": 5}}
 # hand. No cast art in the walk's style exists, so slender() reshapes and recolours these frames (DEC-391).
 HEAD_PART = 0.25  # share of her standing height that is head, in the cast art
 HEAD_SCALE = 0.74  # head height; the body takes up the difference, so she stays as tall as before
+JUMP_HEAD = (0.33, 0.66)  # the same two for the old jump art, whose head is larger still
 SIDE_SCALE = 0.80  # width of everything
+UPRIGHT = (1.0, 1.0, 0.8, 0.5, 0.25, 0.0)  # her six death frames, see slender()
 DEATH = {1: 11, 2: 12, 3: 12, 4: 11, 5: 10, 6: 85}  # his death art is the one the game already has
 
 # skill -> {clip: (folder, output scale)}
@@ -211,9 +213,10 @@ def cloth_and_warm(im: Image.Image) -> tuple[np.ndarray, np.ndarray]:
     return cloth, warm
 
 
-def slender(frames: list[Image.Image], stand: Image.Image, height: int, ground: int, axis: float, ref: Image.Image) -> list[Image.Image]:
-    """Gives her attack and cast frames the build and colours of her walk. ref = her standing cell in the walk's art.
-    Feet and standing height stay where they are, so scale and placement of the caller still hold."""
+def slender(frames: list[Image.Image], stand: Image.Image, height: int, ground: int, axis: float, ref: Image.Image, upright: tuple[float, ...] = (), head: tuple[float, float] = (HEAD_PART, HEAD_SCALE)) -> list[Image.Image]:
+    """Gives her attack, cast, jump and death frames the build and colours of her walk. ref = her standing cell in the
+    walk's art. Feet and standing height stay where they are, so scale and placement of the caller still hold.
+    upright = how much of the reshaping each frame gets, 1 standing to 0 lying; lying down, length is width."""
     from scipy import ndimage
 
     def means(pic: Image.Image, top: float, sole: float, tall: float) -> list[np.ndarray]:
@@ -228,13 +231,16 @@ def slender(frames: list[Image.Image], stand: Image.Image, height: int, ground: 
     mine = means(stand, head_top(stand), ground, height)
     gains = [t / m for t, m in zip(theirs, mine)]
     gains[1] = np.minimum(gains[1], 1.0)  # brightening would bleach her hands
-    body_scale = (1 - HEAD_PART * HEAD_SCALE) / (1 - HEAD_PART)
+    head_part, head_scale = head
+    body_scale = (1 - head_part * head_scale) / (1 - head_part)
     out = []
-    for im in frames:
+    for i, im in enumerate(frames):
+        stands = upright[i] if upright else 1.0
+        side_scale = 1 - (1 - SIDE_SCALE) * stands
         a = np.asarray(im).astype(float).copy()
         h, w = a.shape[:2]
         top = head_top(im)
-        chin = top + height * HEAD_PART
+        chin = top + height * head_part
         cloth, warm = cloth_and_warm(im)
         cloth[:top] = 0  # antlers of the beast
         cloth[int(ground - height * 0.2) :] = 0  # circles on the ground
@@ -243,9 +249,10 @@ def slender(frames: list[Image.Image], stand: Image.Image, height: int, ground: 
         a[..., :3] *= 1 + cloth * (gains[0] - 1) + warm * (gains[1] - 1)
         a[..., :3] = a[..., :3].clip(0, 255) * a[..., 3:] / 255
         new_chin = ground - (ground - chin) * body_scale
-        new_top = new_chin - (chin - top) * HEAD_SCALE
+        new_top = new_chin - (chin - top) * head_scale
+        new_chin, new_top = chin + (new_chin - chin) * stands, top + (new_top - top) * stands
         rows = np.interp(np.arange(h), [new_top - h, new_top, new_chin, ground, ground + h], [top - h, top, chin, ground, ground + h])
-        cols = axis + (np.arange(w) - axis) / SIDE_SCALE
+        cols = axis + (np.arange(w) - axis) / side_scale
         at = np.meshgrid(rows, cols, indexing="ij")
         b = np.stack([ndimage.map_coordinates(a[..., k], at, order=1) for k in range(4)], -1)
         b[..., :3] *= 255 / np.maximum(b[..., 3:], 1e-6)
@@ -407,7 +414,7 @@ def motion_frames(figure: str, clip: str, d: str) -> tuple[list[Image.Image], li
         ref = Image.open(src / f"攻擊/{cn}/德魯伊攻擊{cn} (1).png").convert("RGBA")
         frames = [match_tone(im, ref) for im in frames]
     stand = Image.open(src / pattern.format(1)).convert("RGBA") if clip != "walk" else frames[0]
-    if (figure, clip, d) == ("female", "attack", "s"):  # the staff in the hand that holds it while she walks
+    if (figure, d) == ("female", "s") and clip in ("attack", "die"):  # the staff in the hand that holds it while she walks
         frames, stand = [[im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for im in pics] for pics in (frames, [stand])]
         stand = stand[0]
     return frames, list(picks.values()), stand
@@ -421,9 +428,13 @@ def grow_jump(figure: str, out_dir: Path) -> list:
     anims = []
     for row, d in enumerate(order):
         regions = []
+        olds = [Image.open(GAME_BODY / figure / f"jump_{d}_{i}.png").convert("RGBA") for i in range(6)]
+        big = [im.resize((im.width * 4, im.height * 4), Image.Resampling.BICUBIC) for im in olds]
+        if d == "s":  # the staff in the hand that holds it while she walks
+            big = [im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for im in big]
+        olds = slender(big, big[0], stand_height(big[0]), 88 * 4 - 1, 55 * 4, standing_cell("s" if d == "s" else "n" if "n" in d else "e"), (), JUMP_HEAD)
         for i, ticks in enumerate((8, 12, 9, 12, 9, 15)):
-            old = Image.open(GAME_BODY / figure / f"jump_{d}_{i}.png").convert("RGBA")
-            small = resize_clean(old, round(old.width * grow), round(old.height * grow))
+            small = resize_clean(olds[i], round(olds[i].width / 4 * grow), round(olds[i].height / 4 * grow))
             cell = Image.new("RGBA", (CELL_W, CELL_H))
             cell.paste(small, (round(CELL_W / 2 - 55 * grow), round(CELL_H / 2 + FOOT_BELOW_CENTRE - 88 * grow)))
             check_cell(cell, small, f"{figure} jump_{d}")
@@ -455,9 +466,9 @@ def import_motions(figure: str) -> None:
             scale = BODY_HEIGHT[figure] / float(np.median([stand_height(f) for f in measured]))
             ground = max(b for _t, b, _x in spans)
             cells[d] = []
-            if (figure, clip) == ("female", "attack"):
+            if figure == "female" and clip in ("attack", "die"):
                 ref = walk_cells[d][WALKS[figure][d].index(STAND_IN_WALK[figure][d])]
-                frames = slender(frames, stand, stand_height(stand), ground, spans[0][2], ref)
+                frames = slender(frames, stand, stand_height(stand), ground, spans[0][2], ref, UPRIGHT if clip == "die" else ())
             for im in frames:
                 # The game moves a walker, so his head stays on one spot sideways; otherwise the feet do.
                 x = round(CELL_W / 2 + (hair_x(game) - 55) - hair_x(im) * scale) if walk else round(CELL_W / 2 + (game_x - 55) - spans[0][2] * scale)
