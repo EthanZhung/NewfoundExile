@@ -397,3 +397,8 @@ Q 手動射程與 Q/E/W 走路鎖時序改回與 base 相同，W 命中後前衝
 ### WAR-WALK-01｜2026-12-25｜REVIEW｜男劍士走路與待機改用新版皇室劍士
 
 由素材庫新版皇室劍士走路影片與 2K 靜態圖產出四向 24 格透明走路與待機（北向披風校色為白底金紋、西向鏡像東向），打包至 `assets/characters/v2/warrior/male_sword_motions/` 並透過 `weapon_hold_styles.json` 的 `motion_frames` 接入。女劍士及劍士普攻／技能動作暫維持現況，待後續另行調整。見 LOG-108、DEC-392、A-265。待負責人在 Windows 實機確認走路手感與外觀。
+
+
+### WAR-ATK-01｜2026-12-25｜REVIEW｜男劍士普攻三段連斬改用皇室劍士紅金烈焰斬
+
+參考 `Gemini_Generated_Gif_74ad83b0d7bb61f9.gif` 完成去背、火焰半透明反混合與三段切分（11／10／7 格，命中格 `[5, 2, 2]`），打包至 `assets/characters/v2/warrior/male_sword_motions/combo.png` 接入男劍士普攻。西向鏡像東向，南／北向依負責人指示暫時沿用東向（待日後補齊南／北揮劍圖再換上）。見 LOG-109、DEC-393、A-266。待負責人實機確認連斬節奏與特效。

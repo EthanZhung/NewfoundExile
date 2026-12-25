@@ -1586,3 +1586,11 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 遊戲整合：新增 `tools/import_warrior_royal_walk.py`，以 140×139 格、統一身高 72 px、腳底 y=108 與頭部水平中心對齊打包至 `assets/characters/v2/warrior/male_sword_motions/`（`walk.png`、`idle.png`、`sprite_frames.tres`，每步態 0.60 秒、斜向沿用側向）。`weapon_hold_styles.json` 加入 `motion_frames`，`scripts/pixel_art.gd` 於 `SpriteFrames` 複本套用覆蓋並保留 `#motion` 路徑標記，`scripts/player.gd` 與 `scripts/bot_adventurer.gd` 接入；女劍士及劍士既有攻擊／技能動作暫不更動。
 - 測試與證據（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：重錄 `tools/baselines/motion1_grip.json`（僅更新 `warrior_male_held_*` 55 筆，其餘 5 職業與女劍士 0 變更）；11 支檢查腳本全數 PASS（`verify_armed_sets` 354、`verify_weapon_hold` 148、`verify_motion_grip` 2496、`verify_movement_smoothness` 19、`verify_asset_integration` 337、`verify_warrior_actions_v2` 26、`verify_warrior_strikes` 181、`verify_warrior_whirlwind` 207、`verify_art_paths` 125、`verify_bots` 83、`verify_pixel_sharp` 42，全部 0 失敗）。Vulkan Forward+ 實機四向截圖存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_105421/`，目視確認通過。
 - 存檔相容：存檔格式未變更。未驗證：完整全套 59 支測試、效能基準與人工實機手感試玩。狀態 REVIEW。
+
+
+### LOG-109｜2026-12-25｜WAR-ATK-01｜男劍士普攻三段連斬改用新版皇室劍士紅金烈焰斬（DEC-393、A-266）
+
+- 來源為 `角色/職業角色/劍士/Gemini_Generated_Gif_74ad83b0d7bb61f9.gif`（30 格，640×360），去背與三段切分結果存於 `角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/`（`combo1` 11 格、`combo2` 10 格、`combo3` 7 格，西向鏡像東向，另附預覽 GIF）。
+- 以 `tools/import_warrior_royal_walk.py` 打包至 `assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、統一身高 72 px、腳底 y=108、保留金紅火焰半透明柔光、零裁邊）並寫入 `sprite_frames.tres` 覆蓋 `combo1..3_{e,w,n,s}`（南／北向依負責人選擇暫用東向）。`scripts/player.gd` 將男劍士第 3 段收招時長微調為 `0.56 s`（女劍士不變）；`tools/verify_warrior_actions_v2.gd` 同步更新預期格數 `[11, 10, 7]`。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：7 支檢查腳本全數 PASS（`verify_warrior_actions_v2` 26、`verify_basic_attacks` 209、`verify_armed_sets` 354、`verify_weapon_hold` 148、`verify_motion_grip` 2496、`verify_asset_integration` 337、`verify_art_paths` 125，全部 0 失敗）。
+- 實機截圖與試玩：Vulkan Forward+ 拍攝 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_112837/實機三段連斬總覽.png` 目視通過，並已開啟 `play_warrior.gd` 試玩視窗供負責人確認手感。存檔格式未變。狀態 REVIEW。

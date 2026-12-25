@@ -46,6 +46,13 @@ func _run() -> void:
 		spr.pause()
 		spr.set_frame_and_progress(5, 0.0)
 		await _grab("walk_" + d + "_f05")
+	for pair: Array in [["combo1_e", 5], ["combo2_e", 2], ["combo3_e", 2], ["combo1_w", 5], ["combo3_w", 2], ["combo1_s", 5]]:
+		var anim_name: String = pair[0]
+		var f_idx: int = int(pair[1])
+		spr.play(anim_name)
+		spr.pause()
+		spr.set_frame_and_progress(f_idx, 0.0)
+		await _grab(anim_name)
 	print("CAPTURE_WARRIOR_ROYAL_WALK out=%s" % _out)
 	_game.free()
 	Saves.delete_save()

@@ -455,3 +455,13 @@ WAR-WALK-01 · REVIEW（LOG-108、DEC-392）。
     python tools/import_warrior_royal_walk.py
 
 - 待補／後續：女劍士新版走路與待機、劍士新版攻擊與技能動作（負責人指示後續另行調整）。
+
+
+### A-266｜男劍士皇室劍士紅金三段連斬
+
+WAR-ATK-01 · REVIEW（LOG-109、DEC-393）。
+
+- 原檔：`角色/職業角色/劍士/Gemini_Generated_Gif_74ad83b0d7bb61f9.gif`（30 格，640×360，保留未動）。
+- 前處理透明序列與預覽 GIF：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{E_東,W_西}/{combo1,combo2,combo3}/`（11／10／7 格，640×420 透明 PNG，西向鏡像東向）。
+- 遊戲圖集：`assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、1680×1112、56 格，身高 72 px、腳底 y=108，重製指令同 `python tools/import_warrior_royal_walk.py`）。
+- 待補：男劍士新版南向與北向專屬揮劍圖（目前暫用東向）、女劍士新版普攻與劍士 Q/W/E/R 新版技能動作。

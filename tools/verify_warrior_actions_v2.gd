@@ -153,7 +153,7 @@ func _test_basic_combo() -> void:
 				ok = ok and _sprite().animation == "%s_%s" % [expected_clips[idx], d]
 				if g == "male":
 					ok = ok and arts.is_empty()
-					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == [12, 10, 29][idx]
+					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == [11, 10, 7][idx]
 				else:
 					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame

@@ -402,3 +402,8 @@
 ## DEC-392｜2026-12-25｜WAR-WALK-01 男劍士走路與待機改用皇室劍士新版
 - 負責人提供新版皇室劍士四向美術與南／東／北步行影片，要求：① 修正北向影片外披風顏色（紅改白金對齊 2K 原圖）；② 西向走路與待機直接由東向水平鏡像產生；③ 其餘比照德魯伊新版走路規格前處理並接入遊戲；④ 攻擊與技能動作後續另行調整。
 - 實作採 `weapon_hold_styles.json` 的 `motion_frames` 覆蓋機制（`assets/characters/v2/warrior/%s_sword_motions/sprite_frames.tres`），於 `PixelArt.get_armed_sprite_frames` 的 `SpriteFrames` 複本上替換 `walk_*` 與 `idle_*`（保留原 `male_sword` 6 格基底與 `resource_path`），140×139 格、統一身高 72 px、腳底 y=108、步態 0.6 秒（24 格 / 40 fps）。斜向沿用側向，女劍士與劍士既有攻擊／技能均不受影響。
+
+
+## DEC-393｜2026-12-25｜WAR-ATK-01 男劍士普攻改用皇室劍士紅金三段連斬（南／北暫用東向）
+- 負責人指定參考 `角色/職業角色/劍士/Gemini_Generated_Gif_74ad83b0d7bb61f9.gif` 調整揮劍動作，並核准在南／北向揮劍素材交付前，南／北向暫時沿用新版東向紅金三段斬（西向由東向水平鏡像），維持皇室劍士造型一致。
+- 透過 `assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、統一身高 72 px、腳底 y=108）於 `motion_frames` 覆蓋 `combo1..3_{e,w,n,s}`（11／10／7 格，命中格 `[5, 2, 2]`），男劍士第 3 段時長改為 `0.56 s`，保留舊版 `male_sword_combo` 原檔、女劍士與 Q/W/E/R 技能不變。
