@@ -276,6 +276,26 @@ def match_tone(im: Image.Image, ref: Image.Image) -> Image.Image:
     return Image.fromarray(out.clip(0, 255).astype("uint8"), "RGBA")
 
 
+def clear_white(im: Image.Image) -> Image.Image:
+    """Her walk was cut out of a white sheet: removes the white left between limbs, in her hair and in the staff's crook.
+    The clothes are cream, so away from the staff only neutral white counts."""
+    from scipy import ndimage
+
+    a = np.asarray(im).copy()
+    rgb = a[..., :3].astype(int)
+    low, spread = rgb.min(2), rgb.max(2) - rgb.min(2)
+    hair = np.where((a[..., 3] > 150) & (rgb[..., 0] > 95) & (rgb[..., 0] - rgb[..., 1] > 50) & (rgb[..., 2] < 90))
+    top = im.getbbox()[1]
+    head = hair[0] < top + 45
+    x = np.arange(a.shape[1])
+    crook = np.abs(x - np.median(hair[1][head]))[None, :] > 22
+    crook = crook & (np.arange(a.shape[0]) < top + 45)[:, None]
+    white = ((low > 200) & (spread < 30)) | (crook & (low > 170) & (spread < 70))
+    rim = ndimage.binary_dilation(white) & (low > 150) & (spread < 45)
+    a[..., 3][white | rim] = 0
+    return Image.fromarray(a, "RGBA")
+
+
 def motion_frames(figure: str, clip: str, d: str) -> tuple[list[Image.Image], list[float], Image.Image]:
     """(frames, durations, standing frame that gives the scale; the first frame when the clip has its own)."""
     cn, folder = SIDES[d]
@@ -288,6 +308,8 @@ def motion_frames(figure: str, clip: str, d: str) -> tuple[list[Image.Image], li
         pattern = f"攻擊/{cn}/" + (f"德魯伊攻擊{cn} ({{}}).png" if figure == "male" else "{:02d}.png")
         picks = ATTACKS[figure] if clip == "attack" else {1: 25}
     frames = [Image.open(src / pattern.format(n)).convert("RGBA") for n in picks]
+    if (figure, clip) == ("female", "walk"):
+        frames = [clear_white(im) for im in frames]
     if (figure, clip, d) == ("female", "walk", "e"):
         for i, im in enumerate(frames):
             r, g, b, a = im.split()
