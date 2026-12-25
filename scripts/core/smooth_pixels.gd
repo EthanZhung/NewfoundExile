@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Even pixel edges for pictures drawn at a size that is not a whole number of screen pixels
-## (DEC-381). Characters and monsters are drawn at 0.84, so one art pixel covers 1.68 screen px in a
+## (DEC-385). Characters and monsters are drawn at 0.84, so one art pixel covers 1.68 screen px in a
 ## window and 2.52 in 1080p full screen. Nearest sampling makes some columns 1 px wide and others 2:
 ## faces and outlines look uneven and shimmer while walking. This shader keeps every art pixel flat
 ## and only blends the one screen pixel that lies on the seam between two of them.

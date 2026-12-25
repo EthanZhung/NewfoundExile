@@ -1495,7 +1495,7 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 未實作：潛能重鑄、裝備分解。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
 - 編號：PR #66 已用到 LOG-087、DEC-378，本次從 LOG-088、DEC-379 開始。
 
-### LOG-097｜2026-12-24｜PIXEL-SHARP-02｜介面文字與角色像素（DEC-381）
+### LOG-097｜2026-12-24｜PIXEL-SHARP-02｜介面文字與角色像素（DEC-385）
 
 - 介面文字在視窗模式不再缺筆畫；角色、怪物、NPC、手持武器的像素寬度均勻。鏡頭倍率、顯示大小、存檔不變。
 - 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：整套 57 支，56 支通過。唯一失敗的 `verify_warrior_flame_sweep` 是 master 上既有的失敗（橫掃特效跟隨與定位 3 項），負責人已說後續會改。

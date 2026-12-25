@@ -944,7 +944,7 @@ func _apply_ancient_colors() -> void:
 func _build_ui() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# The project default (nearest) drops strokes from text when the window is not 1920x1080 (DEC-381).
+	# The project default (nearest) drops strokes from text when the window is not 1920x1080 (DEC-385).
 	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)

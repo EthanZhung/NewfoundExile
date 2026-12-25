@@ -234,7 +234,7 @@ func _run() -> void:
 	_check(_stylebox_sizes(shared) == shared_before,
 		"the shared theme stylebox keeps its borders and margins (%s, was %s)" % [str(_stylebox_sizes(shared)), str(shared_before)])
 
-	# 8. Pictures and UI text at sizes that are not whole pixels (DEC-381)
+	# 8. Pictures and UI text at sizes that are not whole pixels (DEC-385)
 	var smooth: ShaderMaterial = SmoothPixels.material()
 	var shooter := game.get_node("Player")
 	for part: String in ["_sprite", "_tool_sprite", "_offhand_sprite", "_fist_sprite"]:
