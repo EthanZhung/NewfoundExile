@@ -83,6 +83,11 @@ MATCH_BACK_WALK = ("male", "walk", "n")  # delivered browner and darker, and dar
 # She stands still in the walk's art, both feet down, so stopping does not change her style (DEC-390). He keeps
 # frame 1 of his attack, which matches his walk.
 STAND_IN_WALK = {"female": {"e": 11, "n": 18, "s": 5}}
+# Her attack and casts are drawn stockier and yellower than her walk, and facing south hold the staff in the other
+# hand. No cast art in the walk's style exists, so slender() reshapes and recolours these frames (DEC-391).
+HEAD_PART = 0.25  # share of her standing height that is head, in the cast art
+HEAD_SCALE = 0.74  # head height; the body takes up the difference, so she stays as tall as before
+SIDE_SCALE = 0.80  # width of everything
 DEATH = {1: 11, 2: 12, 3: 12, 4: 11, 5: 10, 6: 85}  # his death art is the one the game already has
 
 # skill -> {clip: (folder, output scale)}
@@ -183,6 +188,84 @@ def tres(sheet: str, anims: list[tuple[str, bool, list[tuple[int, int, int, int]
     return f'[gd_resource type="SpriteFrames" load_steps={n + len(sheets) + 1} format=3]\n\n{ext}\n\n' + "\n".join(subs) + f'\n[resource]\nanimations = [{", ".join(blocks)}]\n'
 
 
+def head_top(im: Image.Image) -> int:
+    """Topmost row of her hair, also while she bends down or something glows above her."""
+    from scipy import ndimage
+
+    a = np.asarray(im).astype(int)
+    solid = a[..., 3] > 150
+    rows = np.where(solid.any(1))[0]
+    hair = solid & (a[..., 0] > 75) & (a[..., 0] - a[..., 1] > 30) & (a[..., 2] < 90)
+    hair[rows[0] + int((rows[-1] - rows[0]) * 0.6) :] = False
+    labels, count = ndimage.label(ndimage.binary_opening(hair, iterations=2), np.ones((3, 3)))
+    head = labels == 1 + int(np.argmax(ndimage.sum(hair, labels, range(1, count + 1))))
+    return int(np.where(head)[0].min())
+
+
+def cloth_and_warm(im: Image.Image) -> tuple[np.ndarray, np.ndarray]:
+    """Soft masks (0 to 1) of the olive cloth and of the hair, leather, wood and skin."""
+    hsv = np.asarray(im.convert("RGB").convert("HSV")).astype(float)
+    hue, sat, val = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
+    cloth = np.clip((hue - 33) / 6, 0, 1) * np.clip((88 - hue) / 8, 0, 1) * np.clip((sat - 0.28) / 0.12, 0, 1) * np.clip((0.98 - val) / 0.1, 0, 1)
+    warm = np.clip((39 - hue) / 6, 0, 1) * (sat > 0.2)
+    return cloth, warm
+
+
+def slender(frames: list[Image.Image], stand: Image.Image, height: int, ground: int, axis: float, ref: Image.Image) -> list[Image.Image]:
+    """Gives her attack and cast frames the build and colours of her walk. ref = her standing cell in the walk's art.
+    Feet and standing height stay where they are, so scale and placement of the caller still hold."""
+    from scipy import ndimage
+
+    def means(pic: Image.Image, top: float, sole: float, tall: float) -> list[np.ndarray]:
+        a = np.asarray(pic).astype(float)
+        on = a[..., 3] > 200
+        on[: int(top)] = False
+        on[int(sole - tall * 0.2) :] = False
+        return [a[on & (m > 0.9)][:, :3].mean(0) for m in cloth_and_warm(pic)]
+
+    ref_ground = int(np.where((np.asarray(ref)[..., 3] > 150).any(1))[0][-1])
+    theirs = means(ref, head_top_small(ref), ref_ground, BODY_HEIGHT["female"])
+    mine = means(stand, head_top(stand), ground, height)
+    gains = [t / m for t, m in zip(theirs, mine)]
+    gains[1] = np.minimum(gains[1], 1.0)  # brightening would bleach her hands
+    body_scale = (1 - HEAD_PART * HEAD_SCALE) / (1 - HEAD_PART)
+    out = []
+    for im in frames:
+        a = np.asarray(im).astype(float).copy()
+        h, w = a.shape[:2]
+        top = head_top(im)
+        chin = top + height * HEAD_PART
+        cloth, warm = cloth_and_warm(im)
+        cloth[:top] = 0  # antlers of the beast
+        cloth[int(ground - height * 0.2) :] = 0  # circles on the ground
+        cloth = cloth[..., None]
+        warm = warm[..., None] * (1 - cloth)
+        a[..., :3] *= 1 + cloth * (gains[0] - 1) + warm * (gains[1] - 1)
+        a[..., :3] = a[..., :3].clip(0, 255) * a[..., 3:] / 255
+        new_chin = ground - (ground - chin) * body_scale
+        new_top = new_chin - (chin - top) * HEAD_SCALE
+        rows = np.interp(np.arange(h), [new_top - h, new_top, new_chin, ground, ground + h], [top - h, top, chin, ground, ground + h])
+        cols = axis + (np.arange(w) - axis) / SIDE_SCALE
+        at = np.meshgrid(rows, cols, indexing="ij")
+        b = np.stack([ndimage.map_coordinates(a[..., k], at, order=1) for k in range(4)], -1)
+        b[..., :3] *= 255 / np.maximum(b[..., 3:], 1e-6)
+        out.append(Image.fromarray(b.clip(0, 255).astype("uint8"), "RGBA"))
+    return out
+
+
+def standing_cell(d: str) -> Image.Image:
+    """Her idle cell, facing east for both sides. Import her motions before her casts when the walk changes."""
+    row = {"e": 0, "w": 0, "n": 2, "s": 3}[d]
+    sheet = Image.open(GAME_BODY / "female_motions/idle.png").convert("RGBA")
+    return sheet.crop((0, row * CELL_H, CELL_W, (row + 1) * CELL_H))
+
+
+def head_top_small(cell: Image.Image) -> int:
+    """head_top() for a cell in game size."""
+    sole = int(np.where((np.asarray(cell)[..., 3] > 150).any(1))[0][-1])
+    return sole + 1 - stand_height(cell)
+
+
 def import_body(figure: str) -> None:
     out_dir = GAME_BODY / f"{figure}_skills"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -194,15 +277,21 @@ def import_body(figure: str) -> None:
             cn = cn or "東"
             _top, _bottom, game_x = body_metrics(Image.open(GAME_BODY / figure / f"jump_{'e' if d == 'w' else d}_0.png"))
             frames = [Image.open(src / f"{name}({key})" / cn / f"{name}{cn} ({n}).png").convert("RGBA") for n in picks]
+            her = figure == "female"
+            if her and d == "s":  # the staff in the hand that holds it while she walks
+                frames = [im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for im in frames]
             _top, bottom, foot_x = body_metrics(frames[0])
             approved = (figure, cn) == APPROVED
             # The approved set starts E and R bent or with a bowed head and ends every cast upright.
-            scale = BODY_HEIGHT[figure] / stand_height(frames[-1 if approved else 0])
+            stand = frames[-1 if approved else 0]
+            scale = BODY_HEIGHT[figure] / stand_height(stand)
             ox = round(CELL_W / 2 + (game_x - 55) - foot_x * scale)
             oy = round(CELL_H / 2 + FOOT_BELOW_CENTRE - (bottom + 1) * scale)
+            if clip == "light" and not approved:
+                frames = [fade_edges(im, cn == "東") for im in frames]
+            if her:
+                frames = slender(frames, stand, stand_height(stand), bottom, foot_x, standing_cell(d))
             for col, im in enumerate(frames):
-                if clip == "light" and not approved:
-                    im = fade_edges(im, cn == "東")
                 small = resize_clean(im, round(im.width * scale), round(im.height * scale))
                 cell = Image.new("RGBA", (CELL_W, CELL_H))
                 cell.paste(small, (ox, oy))
@@ -318,6 +407,9 @@ def motion_frames(figure: str, clip: str, d: str) -> tuple[list[Image.Image], li
         ref = Image.open(src / f"攻擊/{cn}/德魯伊攻擊{cn} (1).png").convert("RGBA")
         frames = [match_tone(im, ref) for im in frames]
     stand = Image.open(src / pattern.format(1)).convert("RGBA") if clip != "walk" else frames[0]
+    if (figure, clip, d) == ("female", "attack", "s"):  # the staff in the hand that holds it while she walks
+        frames, stand = [[im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for im in pics] for pics in (frames, [stand])]
+        stand = stand[0]
     return frames, list(picks.values()), stand
 
 
@@ -363,6 +455,9 @@ def import_motions(figure: str) -> None:
             scale = BODY_HEIGHT[figure] / float(np.median([stand_height(f) for f in measured]))
             ground = max(b for _t, b, _x in spans)
             cells[d] = []
+            if (figure, clip) == ("female", "attack"):
+                ref = walk_cells[d][WALKS[figure][d].index(STAND_IN_WALK[figure][d])]
+                frames = slender(frames, stand, stand_height(stand), ground, spans[0][2], ref)
             for im in frames:
                 # The game moves a walker, so his head stays on one spot sideways; otherwise the feet do.
                 x = round(CELL_W / 2 + (hair_x(game) - 55) - hair_x(im) * scale) if walk else round(CELL_W / 2 + (game_x - 55) - spans[0][2] * scale)
