@@ -1560,3 +1560,9 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 男角待機改用新版站姿，女角跳躍舊圖同步放大。手持物的握點一併調整，德魯伊的握持基準重錄，其他職業與德魯伊的身體位置不變。
 - 執行 `verify_druid_skills`、`verify_weapon_hold`、`verify_motion_grip`、`verify_movement_smoothness`、`verify_basic_attacks`、`verify_asset_integration`、`verify_base_shield`、`verify_armed_sets`，全部通過。以遊戲截圖檢查男女四方向走路與普攻。
 - 狀態 REVIEW。待負責人在 Windows 再試玩確認。
+
+### LOG-101｜2026-12-25｜DRU-VIS-07｜女德魯伊南向四招定稿
+
+- 負責人確認 W、R 及 Q、E 南向動作。更新 §4.3 的造型對照、四向圖、戰場動畫與六格分鏡共 13 項，同步兩份外部 Word 和素材庫。
+- 執行上層 evidence/druid-south-approved/publish.py live，核對 334 張南向圖和 4 個戰場 GIF 與核准檔逐位元組一致。驗證預覽格數、播放時間、45 個媒體引用及兩份 Word 的內嵌圖檔。原件保存在同目錄 backup。
+- DONE 僅指素材與文件。未改遊戲圖集、程式或存檔，未執行 Godot 回歸。
