@@ -123,7 +123,8 @@ def reduce(a: np.ndarray) -> np.ndarray:
 def effect_sheets() -> list[Path]:
     """Skill effects and the shield. Sheets that the game draws at half size or less already have pixels to spare."""
     skills = json.loads((ASSETS.parent / "data/config/skill_vfx.json").read_text(encoding="utf-8"))["skills"]
-    out = [p for p in sorted(ASSETS.glob("vfx/shield/*.png"))]
+    five_gems = ("shield_layers", "shield_refill")  # the shield has three layers now (DEC-388)
+    out = [p for p in sorted(ASSETS.glob("vfx/shield/*.png")) if p.stem not in five_gems]
     for p in sorted(ASSETS.glob("vfx/skills/*.png")):
         _, job, number, clip = p.stem.split("_", 3)
         entries = skills.get(f"SK-{job}-{number}".upper(), {})
