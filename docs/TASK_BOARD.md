@@ -402,3 +402,5 @@ Q 手動射程與 Q/E/W 走路鎖時序改回與 base 相同，W 命中後前衝
 ### WAR-ATK-01｜2026-12-25｜REVIEW｜男劍士普攻三段連斬改用皇室劍士紅金烈焰斬
 
 參考 `Gemini_Generated_Gif_74ad83b0d7bb61f9.gif` 完成去背、火焰半透明反混合與三段切分（11／10／7 格，命中格 `[5, 2, 2]`），打包至 `assets/characters/v2/warrior/male_sword_motions/combo.png` 接入男劍士普攻。西向鏡像東向，南／北向依負責人指示暫時沿用東向（待日後補齊南／北揮劍圖再換上）。見 LOG-109、DEC-393、A-266。待負責人實機確認連斬節奏與特效。
+
+- 2026-12-25 追加（LOG-110、DEC-394）：第 3 段連斬後新增 `combat_config.json` 可調停頓冷卻 `warrior_combo_finish_cd_sec: 1.6`，形成明確三段中斷感；`verify_core_config`、`verify_warrior_actions_v2`、`verify_basic_attacks` 全過，待負責人實機確認。

@@ -407,3 +407,8 @@
 ## DEC-393｜2026-12-25｜WAR-ATK-01 男劍士普攻改用皇室劍士紅金三段連斬（南／北暫用東向）
 - 負責人指定參考 `角色/職業角色/劍士/Gemini_Generated_Gif_74ad83b0d7bb61f9.gif` 調整揮劍動作，並核准在南／北向揮劍素材交付前，南／北向暫時沿用新版東向紅金三段斬（西向由東向水平鏡像），維持皇室劍士造型一致。
 - 透過 `assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、統一身高 72 px、腳底 y=108）於 `motion_frames` 覆蓋 `combo1..3_{e,w,n,s}`（11／10／7 格，命中格 `[5, 2, 2]`），男劍士第 3 段時長改為 `0.56 s`，保留舊版 `male_sword_combo` 原檔、女劍士與 Q/W/E/R 技能不變。
+
+
+## DEC-394｜2026-12-25｜WAR-ATK-01 劍士三段連斬收招中斷停頓（1.6 秒）
+- 負責人實機試玩後指定：劍士三段連斬（第 1 → 第 2 → 第 3 段）結束後須停留約 1～2 秒才能再開始下一輪攻擊，營造明確的中斷節奏感。
+- 於 `data/config/combat_config.json` 的 `basic_attack.warrior_combo_finish_cd_sec` 集中設定（預設 `1.6` 秒，方便後續微調）；第 1、2 段維持原攻速間隔（`0.42 s`），第 3 段命中時間維持 `0.15 s`，出手後 `_action_cd` 設為 `maxf(_action_cd, 1.6)`，停頓期間不鎖移動、跳躍與技能。

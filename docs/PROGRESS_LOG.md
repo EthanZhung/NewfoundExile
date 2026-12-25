@@ -1594,3 +1594,10 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 以 `tools/import_warrior_royal_walk.py` 打包至 `assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、統一身高 72 px、腳底 y=108、保留金紅火焰半透明柔光、零裁邊）並寫入 `sprite_frames.tres` 覆蓋 `combo1..3_{e,w,n,s}`（南／北向依負責人選擇暫用東向）。`scripts/player.gd` 將男劍士第 3 段收招時長微調為 `0.56 s`（女劍士不變）；`tools/verify_warrior_actions_v2.gd` 同步更新預期格數 `[11, 10, 7]`。
 - 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：7 支檢查腳本全數 PASS（`verify_warrior_actions_v2` 26、`verify_basic_attacks` 209、`verify_armed_sets` 354、`verify_weapon_hold` 148、`verify_motion_grip` 2496、`verify_asset_integration` 337、`verify_art_paths` 125，全部 0 失敗）。
 - 實機截圖與試玩：Vulkan Forward+ 拍攝 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_112837/實機三段連斬總覽.png` 目視通過，並已開啟 `play_warrior.gd` 試玩視窗供負責人確認手感。存檔格式未變。狀態 REVIEW。
+
+
+### LOG-110｜2026-12-25｜WAR-ATK-01｜劍士三段連斬結束後加入 1.6 秒中斷停頓（DEC-394）
+
+- 於 `data/config/combat_config.json` 新增 `basic_attack.warrior_combo_finish_cd_sec: 1.6`（`DelayedHit.warrior_combo_finish_cd_sec()`），`scripts/player.gd` 於劍士第 3 段連斬出手後套用該冷卻，營造「1 → 2 → 3 → 停頓 1～2 秒 → 下一輪 1」的明確中斷節奏（停頓期間可自由走位、跳躍或放技能，不影響第 3 段命中時間 `0.15 s`）。
+- 同步修正 `scripts/pixel_art.gd` `motion_frames` 複本 `resource_path` 唯一性，消除引擎重複路徑錯誤。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209）全數 PASS；存檔格式未變。狀態 REVIEW。

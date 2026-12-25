@@ -36,6 +36,9 @@ static func basic_hit_sec(job_id: String, interval: float) -> float:
 static func basic_contact_frame() -> int:
 	return int(_basic_config().get("contact_frame", DEFAULT_CONTACT_FRAME))
 
+static func warrior_combo_finish_cd_sec() -> float:
+	return maxf(0.0, float(_basic_config().get("warrior_combo_finish_cd_sec", 1.6)))
+
 func is_pending() -> bool:
 	return _land.is_valid()
 

@@ -748,7 +748,7 @@ func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fm
 		return null
 	var out: SpriteFrames = (loaded as SpriteFrames).duplicate() if motion_path != "" and ResourceLoader.exists(motion_path) else (loaded as SpriteFrames)
 	if out != loaded:
-		out.resource_path = path + "#motion"
+		out.resource_path = "%s#motion_%d" % [path, _char_frames_cache.size()]
 	for skill_path: String in skill_paths:
 		if skill_path != "" and ResourceLoader.exists(skill_path):
 			var extra := load(skill_path) as SpriteFrames

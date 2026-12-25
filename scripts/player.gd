@@ -2507,9 +2507,12 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	if use_combo:
 		var c_spec: Dictionary = BASIC_COMBO_SPECS[_basic_combo_step]
 		var contact := int(MALE_COMBO_CONTACT[_basic_combo_step]) if baked_slash else int(c_spec["hit_frame"])
+		var finished_combo := _basic_combo_step == BASIC_COMBO_SPECS.size() - 1
 		_basic_combo_step = (_basic_combo_step + 1) % BASIC_COMBO_SPECS.size()
 		_basic_combo_reset_timer = MALE_COMBO_WINDOW_SEC if gender == "male" else BASIC_COMBO_WINDOW_SEC
 		var swing_dur := 0.56 if (baked_slash and str(c_spec["clip"]) == "combo3") else float(c_spec["dur"])
+		if finished_combo:
+			_action_cd = maxf(_action_cd, DelayedHit.warrior_combo_finish_cd_sec())
 		_begin_timed_swing(aim_dir, hit_sec, swing_dur, DelayedHit.basic_contact_frame(), str(c_spec["clip"]), contact, blow, [], true)
 		if has_combo_vfx:
 			_basic_combo_vfx = skill_executor.play_body_art("SK-WAR-BASIC", combo_entry, combo_clip, global_position + _sprite.position, {"follow": self, "offset": _sprite.position})

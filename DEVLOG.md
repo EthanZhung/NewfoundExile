@@ -888,3 +888,10 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 素材前處理（素材庫 `角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/`，原檔 `Gemini_Generated_Gif_74ad83b0d7bb61f9.gif` 保留未動）：拆解 30 格東向揮劍 GIF，以灰白底外圍 flood-fill＋暖色火焰半透明光暈反混合＋孤立抖動點清除完成去背（白披風零破洞、背景零微塵），依動作切分為三段連斬：`combo1`（11 格，index 5 橫劈爆發）、`combo2`（10 格，index 2 反手上挑星芒）、`combo3`（7 格，index 2 雙環 360° 迴旋斬），命中格 `[5, 2, 2]` 與既有 `MALE_COMBO_CONTACT` 完全一致；西向由東向水平鏡像產生；同步產出東／西向預覽 GIF 與分鏡圖。
 - 遊戲整合：擴充 `tools/import_warrior_royal_walk.py`，以 240×139 寬幅格（統一身高 72 px、腳底 y=108、零裁邊）將三段連斬打包至 `assets/characters/v2/warrior/male_sword_motions/combo.png`（1680×1112，56 格）並寫入 `sprite_frames.tres` 覆蓋 `combo1..3_{e,w,n,s}`（依負責人決定，南／北向暫時沿用東向維持皇室劍士造型一致，待補齊南／北素材後替換）。`scripts/player.gd` 將男劍士第 3 段時長調為 `0.56` 秒以匹配 7 格俐落收招（女劍士維持 `0.82` 秒）；更新 `tools/verify_warrior_actions_v2.gd` 預期格數為 `[11, 10, 7]`。
 - 測試與實機（Windows、Godot 4.7.2、`run_all_checks.ps1` 隔離存檔）：7 支測試全數 PASS（`verify_warrior_actions_v2` 26/26、`verify_basic_attacks` 209/209、`verify_armed_sets` 354/354、`verify_weapon_hold` 148/148、`verify_motion_grip` 2496/2496、`verify_asset_integration` 337/337、`verify_art_paths` 125/125）。Vulkan Forward+ 實機三段連斬截圖（`D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_112837/實機三段連斬總覽.png`）目視確認火焰透明發光、比例與接地均正常，並已啟動試玩視窗供負責人體驗。狀態 REVIEW。
+
+
+### LOG-110｜2026-12-25｜WAR-ATK-01｜劍士三段連斬結束後加入 1.6 秒中斷停頓（DEC-394）
+
+- 依負責人試玩回饋，於 `data/config/combat_config.json` 新增 `basic_attack.warrior_combo_finish_cd_sec: 1.6`，並透過 `scripts/combat/delayed_hit.gd` 與 `scripts/player.gd` 套用至劍士三段連斬：第 1、2 段維持原攻速節奏（0.42 秒），第 3 段揮出後進入 1.6 秒普攻冷卻，在收招回到待機後形成約 1 秒的明確中斷停頓感再開始下一輪第 1 段（停頓期間仍可自由移動、跳躍或施放技能）。
+- 順手修正 `scripts/pixel_art.gd` 複本 `SpriteFrames` 的虛擬 `resource_path` 加上快取序號，消除玩家與 AI 冒險者共用時 Godot 的重複路徑錯誤訊息。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27，含新增三段後中斷停頓驗證）、`verify_basic_attacks`（209/209）全數 PASS。狀態 REVIEW，待負責人實機確認三段節奏手感。
