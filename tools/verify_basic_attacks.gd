@@ -253,14 +253,31 @@ func _test_rate(job: String) -> void:
 		if now and not before:
 			contacts += 1
 		before = now
-	var period := 0
-	var cd := float(MELEE[job][0])
-	while cd > 0.0:
-		cd -= DT
-		period += 1
-	# The first swing starts on step 1 and lands `n` steps later.
-	var expected := int(float(steps - 1 - _ticks(MELEE[job][1])) / period) + 1
-	_check(d.get("hits") == expected, "%s: %d hits in 3 s, as many as before (%d)" % [job, d.get("hits"), expected])
+	var expected := 0
+	if job == "warrior":
+		# 3-hit combo: swings 1 & 2 use normal interval, swing 3 pauses for warrior_combo_finish_cd_sec.
+		var hit_ticks := _ticks(MELEE[job][1])
+		var normal_cd := float(MELEE[job][0])
+		var finish_cd := maxf(normal_cd, DelayedHit.warrior_combo_finish_cd_sec())
+		var sim_cd := 0.0
+		var combo_idx := 0
+		for s in range(1, steps + 1):
+			if sim_cd > 0.0:
+				sim_cd -= DT
+			if sim_cd <= 0.0:
+				if s + hit_ticks <= steps:
+					expected += 1
+				sim_cd = finish_cd if combo_idx == 2 else normal_cd
+				combo_idx = (combo_idx + 1) % 3
+	else:
+		var period := 0
+		var cd := float(MELEE[job][0])
+		while cd > 0.0:
+			cd -= DT
+			period += 1
+		# The first swing starts on step 1 and lands `n` steps later.
+		expected = int(float(steps - 1 - _ticks(MELEE[job][1])) / period) + 1
+	_check(d.get("hits") == expected, "%s: %d hits in 3 s, expected %d" % [job, d.get("hits"), expected])
 	_check(contacts == expected, "%s: every swing shows its contact pose (%d)" % [job, contacts])
 	player.call("clear_mouse_move_target")
 

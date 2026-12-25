@@ -730,13 +730,15 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 ## WP-004: armed animation set (weapon drawn into the body art). path_fmt takes
 ## the gender via %s. Returns null when the resource is missing. WP-008: the clips of
 ## skill_fmt (one skill's own body animation) are added when that art exists.
-func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmts: Variant = "") -> SpriteFrames:
+## WAR-WALK-01: motion_fmt replaces matching walk/idle clips on a duplicate without mutating the base resource.
+func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmts: Variant = "", motion_fmt: String = "") -> SpriteFrames:
 	var norm_gender := "female" if gender == "female" else "male"
 	var path := path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt
 	var skill_paths := PackedStringArray()
 	for fmt: Variant in (skill_fmts if skill_fmts is Array else [skill_fmts]):
 		skill_paths.append(str(fmt) % norm_gender if str(fmt).contains("%s") else str(fmt))
-	var key := "armed|%s|%s" % [path, ",".join(skill_paths)]
+	var motion_path := motion_fmt % norm_gender if motion_fmt.contains("%s") else motion_fmt
+	var key := "armed|%s|%s|%s" % [path, ",".join(skill_paths), motion_path]
 	if _char_frames_cache.has(key):
 		return _char_frames_cache[key]
 	if not ResourceLoader.exists(path):
@@ -744,13 +746,20 @@ func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fm
 	var loaded := load(path)
 	if not (loaded is SpriteFrames):
 		return null
+	var out: SpriteFrames = (loaded as SpriteFrames).duplicate() if motion_path != "" and ResourceLoader.exists(motion_path) else (loaded as SpriteFrames)
+	if out != loaded:
+		out.resource_path = "%s#motion_%d" % [path, _char_frames_cache.size()]
 	for skill_path: String in skill_paths:
 		if skill_path != "" and ResourceLoader.exists(skill_path):
 			var extra := load(skill_path) as SpriteFrames
 			if extra != null:
-				_add_sprite_clips(loaded as SpriteFrames, extra)
-	_char_frames_cache[key] = loaded
-	return loaded
+				_add_sprite_clips(out, extra)
+	if motion_path != "" and ResourceLoader.exists(motion_path):
+		var motion_sf := load(motion_path) as SpriteFrames
+		if motion_sf != null:
+			_add_sprite_clips(out, motion_sf, true)
+	_char_frames_cache[key] = out
+	return out
 
 ## Adds every animation of `extra` that `out` does not have yet, or all of them with `replace` (in memory only).
 func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames, replace: bool = false) -> void:

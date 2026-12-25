@@ -153,7 +153,7 @@ func _test_basic_combo() -> void:
 				ok = ok and _sprite().animation == "%s_%s" % [expected_clips[idx], d]
 				if g == "male":
 					ok = ok and arts.is_empty()
-					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == [12, 10, 29][idx]
+					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == [11, 10, 7][idx]
 				else:
 					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
@@ -181,6 +181,21 @@ func _test_basic_combo() -> void:
 	player.set("_action_cd", 0.0)
 	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
 	_check(_sprite().animation == &"combo1_e", "combo resets to stage 1 after >1.5 s idle")
+
+	await _setup("male")
+	var d_pause := _dummy(Vector2.RIGHT * 40.0)
+	player.call("command_attack_target", d_pause)
+	# 3-hit combo lands at ~0.15s, ~0.58s, ~1.02s, then pauses briefly (~0.88s) before next combo
+	await _tick(70)
+	var hits_after_combo := int(d_pause.get("hits"))
+	var cd_after_combo := float(player.get("_action_cd"))
+	await _tick(24) # +0.40s: still in recovery beat, no 4th hit yet
+	var hits_mid_pause := int(d_pause.get("hits"))
+	await _tick(40) # after recovery beat ends, 4th hit (new stage 1) lands smoothly
+	var hits_after_pause := int(d_pause.get("hits"))
+	player.call("clear_mouse_move_target")
+	_check(hits_after_combo == 3 and cd_after_combo > 0.45 and hits_mid_pause == 3 and hits_after_pause == 4,
+		"warrior 3-hit combo has crisp recovery beat after 3rd slash before resuming (hits=%d/%d/%d, cd=%.2f)" % [hits_after_combo, hits_mid_pause, hits_after_pause, cd_after_combo])
 
 	player.call("trigger_jump")
 	await process_frame
