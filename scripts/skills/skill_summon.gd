@@ -1,6 +1,6 @@
 extends Node2D
 
-## Player-side summon (SK-MEC-03 small robot, SK-DRU-04 archangel).
+## Player-side summon (SK-MEC-03 small robot; skill_summon_wolf.gd extends it for SK-DRU-03).
 ## Stats are snapshotted from the owner at cast time (attack / max HP scaled by the skill ratios,
 ## other combat stats copied). Enemies can target it (it has `hp`, `level`, `take_combat_hit`),
 ## and kills credit the owner (`get_summon_owner()` is used by enemy EXP bookkeeping).
@@ -27,6 +27,12 @@ var _flash: float = 0.0
 var _dead: bool = false
 var _anim_hold: float = 0.0
 var _slot_angle: float = 0.0
+## Place in a pack that grows cast by cast (mechanics.max_alive), lowest free number first.
+var pack_slot: int = 0
+## Height of the HP bar above the feet.
+var _bar_y: float = -48.0
+## False while the summon is still appearing: no HP bar and no shadow yet.
+var _arrived := true
 
 func setup(owner_node: Node2D, p_kind: String, p_skill_id: String, snapshot: Dictionary, p_level: int, pos: Vector2, slot_angle: float) -> void:
 	_owner_ref = weakref(owner_node)
@@ -51,10 +57,10 @@ func _ready() -> void:
 	var frames: SpriteFrames = PixelArt.get_summon_sprite_frames(summon_kind) if PixelArt.has_method("get_summon_sprite_frames") else null
 	if frames != null:
 		_sprite.sprite_frames = frames
-		_sprite.play("idle_s")
-	var is_angel := summon_kind == "druid_archangel"
-	_sprite.position = Vector2(0, -28) if is_angel else Vector2(0, -20)
-	_sprite.scale = Vector2(0.95, 0.95) if is_angel else Vector2(0.7, 0.7)
+		if frames.has_animation("idle_s"):
+			_sprite.play("idle_s")
+	_sprite.position = Vector2(0, -20)
+	_sprite.scale = Vector2(0.7, 0.7)
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_sprite)
 	_atk_timer = 0.35
@@ -118,8 +124,15 @@ func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	_atk_timer = maxf(0.0, _atk_timer - delta)
 	_anim_hold = maxf(0.0, _anim_hold - delta)
+	_behave(delta, owner_pos, leash)
+	if _sprite != null:
+		_sprite.modulate = Color(2.0, 0.8, 0.8) if _flash > 0.0 else Color.WHITE
+	queue_redraw()
+
+## Moves and attacks for one physics step.
+func _behave(delta: float, owner_pos: Vector2, leash: float) -> void:
 	var speed := SkillDataScript.rt_float("summon.move_speed_px_s", 165.0)
-	var atk_range := SkillDataScript.rt_float("summon.archangel_attack_range_px", 200.0) if summon_kind == "druid_archangel" else SkillDataScript.rt_float("summon.attack_range_px", 230.0)
+	var atk_range := SkillDataScript.rt_float("summon.attack_range_px", 230.0)
 	var target := _find_target(owner_pos, leash)
 	var move := Vector2.ZERO
 	if target != null:
@@ -142,9 +155,6 @@ func _physics_process(delta: float) -> void:
 		var anim := "idle_" + _facing
 		if _sprite.sprite_frames.has_animation(anim) and _sprite.animation != anim:
 			_sprite.play(anim)
-	if _sprite != null:
-		_sprite.modulate = Color(2.0, 0.8, 0.8) if _flash > 0.0 else Color.WHITE
-	queue_redraw()
 
 func _find_target(owner_pos: Vector2, leash: float) -> Node2D:
 	var aggro := SkillDataScript.rt_float("summon.aggro_range_px", 320.0)
@@ -157,10 +167,17 @@ func _find_target(owner_pos: Vector2, leash: float) -> Node2D:
 		if ep.distance_to(owner_pos) > leash:
 			continue
 		var d := global_position.distance_to(ep)
-		if d < best_d:
+		if d >= aggro:
+			continue
+		d += _crowding(e as Node2D)
+		if best == null or d < best_d:
 			best_d = d
 			best = e as Node2D
 	return best
+
+## Extra distance that makes an enemy less attractive (a pack spreads over several enemies).
+func _crowding(_enemy: Node2D) -> float:
+	return 0.0
 
 func _set_facing(v: Vector2) -> void:
 	if v.length() < 0.5:
@@ -171,13 +188,8 @@ func _set_facing(v: Vector2) -> void:
 		_facing = "s" if v.y > 0.0 else "n"
 
 func _attack(target: Node2D) -> void:
-	var shots := 1
-	var mult := SkillDataScript.rt_float("summon.archangel_attack_mult", 1.0)
-	var col := Color("#fef3c7")
-	if summon_kind == "mechanist_bot":
-		shots = maxi(1, int(SkillDataScript.rt_float("summon.bot_shots_per_attack", 2.0)))
-		mult = SkillDataScript.rt_float("summon.bot_shot_damage_mult", 0.9)
-		col = Color("#fbbf24")
+	var shots := maxi(1, int(SkillDataScript.rt_float("summon.bot_shots_per_attack", 2.0)))
+	var mult := SkillDataScript.rt_float("summon.bot_shot_damage_mult", 0.9)
 	if _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("attack_" + _facing):
 		_sprite.play("attack_" + _facing)
 		_anim_hold = 0.3
@@ -186,9 +198,8 @@ func _attack(target: Node2D) -> void:
 		var fx := Node2D.new()
 		fx.set_script(SkillEffectScript)
 		fx.mode = "projectile"
-		fx.color = col
-		if summon_kind == "mechanist_bot":
-			fx.vfx_id = "SK-MEC-01"
+		fx.color = Color("#fbbf24")
+		fx.vfx_id = "SK-MEC-01"
 		fx.speed = SkillDataScript.rt_float("projectile_speed_px_s", 560.0)
 		fx.target_ref = weakref(target)
 		fx.target_point = target.global_position
@@ -200,18 +211,26 @@ func _attack(target: Node2D) -> void:
 			_on_shot_arrive(target, target.global_position, mult)
 
 func _on_shot_arrive(target: Node2D, _pos: Vector2, mult: float) -> void:
+	_strike(target, mult)
+
+## One hit on `target` with this summon's own stats. True when it landed.
+func _strike(target: Node2D, mult: float) -> bool:
 	if _dead or not is_instance_valid(target) or target.is_queued_for_deletion() or int(target.get("hp")) <= 0:
-		return
+		return false
 	var defender: Dictionary = target.get_combat_stats(level) if target.has_method("get_combat_stats") else {"hp": int(target.get("hp"))}
 	var res := CombatResolver.resolve_hit(get_combat_stats(), defender, {"skill_mult": mult})
-	if bool(res.get("hit", false)) and not bool(res.get("invincible_blocked", false)) and is_instance_valid(target):
-		var kb := (target.global_position - global_position).normalized() * 120.0
-		target.take_damage(int(res.get("total_damage", 1)), kb, bool(res.get("is_crit", false)), self)
+	if not bool(res.get("hit", false)) or bool(res.get("invincible_blocked", false)):
+		return false
+	var kb := (target.global_position - global_position).normalized() * 120.0
+	target.take_damage(int(res.get("total_damage", 1)), kb, bool(res.get("is_crit", false)), self)
+	return true
 
 func _draw() -> void:
+	if not _arrived:
+		return
 	var w := 26.0
 	var ratio := clampf(float(hp) / float(maxi(1, max_hp)), 0.0, 1.0)
-	var top := -62.0 if summon_kind == "druid_archangel" else -48.0
+	var top := _bar_y
 	draw_rect(Rect2(-w * 0.5, top, w, 4.0), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(-w * 0.5, top, w * ratio, 4.0), Color("#34d399"))
 	draw_circle(Vector2(0, 2), 9.0, Color(0, 0, 0, 0.25))
