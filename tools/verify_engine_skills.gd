@@ -567,7 +567,7 @@ func _test_druid() -> void:
 	_check(wolves.size() == 3, "three wolves are summoned")
 	if wolves.size() == 3:
 		var s0: Dictionary = wolves[0].call("get_combat_stats")
-		_check(int(s0["attack"]) == int(floor(float(stats["attack"]) * 0.8)) and int(wolves[0].get("max_hp")) == int(floor(float(mhp) * 8.0)), "wolf snapshots 80% attack / 800% HP")
+		_check(int(s0["attack"]) == int(floor(float(stats["attack"]) * 0.8)) and int(wolves[0].get("max_hp")) == int(floor(float(mhp) * 5.0)), "wolf snapshots 80% attack / 500% HP")
 		_check(is_equal_approx(_cd_total("SK-DRU-03"), 10.0) and not _cast("w", _dir * 60.0), "the 10 s cooldown starts on cast")
 
 	await _setup_job("druid")

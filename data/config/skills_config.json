@@ -868,7 +868,7 @@
       "tick_interval_sec": 0.0,
       "dot_mult_per_tick": 0.0,
       "summon_count": 3,
-      "summon_hp_ratio": 8.0,
+      "summon_hp_ratio": 5.0,
       "summon_atk_ratio": 0.8,
       "charge_sec": 0.0,
       "max_channel_sec": 0.0,
