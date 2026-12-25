@@ -52,6 +52,7 @@ FOOT_BELOW_CENTRE = 88 - 99 / 2
 # her art is slimmer than his, so she gets one pixel more. One number per figure keeps every clip the same size.
 BODY_HEIGHT = {"male": 71, "female": 72}
 OLD_HEIGHT = {"male": 69, "female": 65}  # the 6-frame art, still used for jumps
+APPROVED = ("female", "南")  # DRU-VIS-07: redrawn south casts with a whole beast (LOG-101)
 EDGE_FADE = 90  # source px: the beast of R is cut by the canvas edge, see fade_edges()
 
 # Motions (DRU-WALK-01) that replace the 6-frame ones. Source frame numbers per direction.
@@ -191,11 +192,13 @@ def import_body(figure: str) -> None:
             _top, _bottom, game_x = body_metrics(Image.open(GAME_BODY / figure / f"jump_{'e' if d == 'w' else d}_0.png"))
             frames = [Image.open(src / f"{name}({key})" / cn / f"{name}{cn} ({n}).png").convert("RGBA") for n in picks]
             _top, bottom, foot_x = body_metrics(frames[0])
-            scale = BODY_HEIGHT[figure] / stand_height(frames[0])
+            approved = (figure, cn) == APPROVED
+            # The approved set starts E and R bent or with a bowed head and ends every cast upright.
+            scale = BODY_HEIGHT[figure] / stand_height(frames[-1 if approved else 0])
             ox = round(CELL_W / 2 + (game_x - 55) - foot_x * scale)
             oy = round(CELL_H / 2 + FOOT_BELOW_CENTRE - (bottom + 1) * scale)
             for col, im in enumerate(frames):
-                if clip == "light":
+                if clip == "light" and not approved:
                     im = fade_edges(im, cn == "東")
                 small = resize_clean(im, round(im.width * scale), round(im.height * scale))
                 cell = Image.new("RGBA", (CELL_W, CELL_H))

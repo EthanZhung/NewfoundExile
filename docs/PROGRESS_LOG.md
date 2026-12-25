@@ -1567,3 +1567,9 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 男角背面走路的髮色與亮度逐格對齊站姿，走路開始與停止時不再變色。
 - 在雲端 Linux、Godot 4.7.2 執行 `verify_druid_skills`、`verify_engine_skills`、`verify_skill_cooldowns`、`verify_skill_vfx`、`verify_asset_integration`、`verify_warrior_strikes`、`verify_loot_and_auto`、`verify_jobs_four_tiers`、`verify_motion_grip`、`verify_weapon_hold`、`verify_base_regression`，全部通過。並以遊戲截圖檢查 12 隻野狼與怪物交戰的畫面。未重跑全套測試。
 - 狀態 REVIEW。待負責人確認 800% HP、80% 攻擊與 12 隻同場的手感。未驗證：Windows 實機效能、平衡基準、日誌鏡像同步。
+
+### LOG-104｜2026-12-25｜DRU-WALK-01｜女德魯伊南向四招改用定稿圖
+
+- 負責人已確認女角南向 Q、W、E、R 定稿（LOG-101，在 PR #72）。遊戲的 `female_skills` 南向改用素材庫的定稿，每招 10 格，取格時間與數值不變。R 獸首完整，不再做邊緣消散。
+- 身高以每招收勢的站姿量測，維持 72 像素。其他方向與男角的圖不變。
+- 執行 `verify_druid_skills`、`verify_asset_integration`、`verify_skill_vfx`，全部通過，並檢查匯出圖集。狀態 REVIEW，待負責人在 Windows 確認。
