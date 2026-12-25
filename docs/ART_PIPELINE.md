@@ -462,3 +462,14 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 ## A-HDMAP-01｜2026-12-25｜高清地圖（HD-MAP-01、DEC-387）
 
 `python tools/upscale_map.py <模型資料夾> wild_red_rock_1`，輸出到 `assets/maps/wild_hd/`。前景由放大後的地面裁出，兩張完全對齊。模型取得方式寫在程式開頭。
+
+## A-HDART-01｜2026-12-25｜其餘高清圖（HD-ART-01、DEC-392）
+
+更換 `assets/` 內任何地磚、物件、NPC、召喚物、特效或村莊外圍的原圖後，要重做對應的高清圖，否則畫面停在舊圖。
+
+1. `python tools/upscale_art.py <專案外資料夾> <模型資料夾> small effects scenes`，可加 `--only <路徑片段>` 只做一部分。`scenes` 直接輸出到 `assets/maps/scenes_hd/`。
+2. `python tools/draw_slimes.py <同一資料夾>` 重畫史萊姆。
+3. `godot --headless --path . --script res://tools/pack_hd_art.gd -- --src=<同一資料夾>` 打包到 `assets/hd/`。
+4. 執行 `verify_hd_character`。圖片數量有變時，更新其中的 `SMALL_PICTURES`。
+
+野外地圖用 `tools/upscale_map.py`（A-HDMAP-01）。女德魯伊用 `tools/import_hd_character.py --only druid --druid female`，會套用 DEC-391 的修形。

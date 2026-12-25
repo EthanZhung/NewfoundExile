@@ -1630,3 +1630,13 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 負責人決定沿用原本的造型，不換新造型圖，在意的是各動作不夠統一。因此跳躍與倒地也套用同一套修形與顏色，正面的手杖改到與走路相同的一側。倒地時由站到趴逐格減少修形。原圖、男角、格數、時間與數值不變。
 - 執行 `verify_druid_skills`、`verify_movement_smoothness`、`verify_motion_grip`、`verify_weapon_hold`、`verify_asset_integration`、`verify_basic_attacks`、`verify_armed_sets`，全部通過，並檢查匯出圖集。未做跳躍與倒地的遊戲截圖，未重跑全套測試。
 - 狀態 REVIEW，待負責人在 Windows 確認。
+
+### LOG-114｜2026-12-25｜HD-ART-01、HD-CHAR-01｜其餘圖片與女德魯伊的高清圖（DEC-392、DEC-386）
+
+- 併入 master（含 PR #73）。女德魯伊三組動作依 DEC-391 的步驟輸出 2 倍圖；同一工具的 1 倍輸出與現有圖逐像素相同。
+- 其餘地圖 15 張、村莊與星環原點外圍、主城、433 張小圖（地磚、物件、NPC、召喚物、坐姿、史萊姆、特效）改用高清圖。赤岩峽谷 I 也補回地面細紋。
+- `verify_hd_character` 擴充到 62 組動作、24 個場景與 433 張小圖，比對大小、位置與開關。五支量測原尺寸素材的測試改為檢查時關閉高清圖：`verify_asset_integration`、`verify_camera_portal_scale`、`verify_onboarding_assets`、`verify_scene_art`、`verify_sky_garden`。
+- `verify_motion_grip` 基準重錄，只有德魯伊副手物品的 134 筆不同，身體與武器位置不變。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：全套 60 項，59 項通過；其中上述五支與 `verify_motion_grip` 首次失敗，修改後重跑通過。`verify_warrior_flame_sweep` 失敗，與修改前的 master 相同。
+- 以遊戲截圖比對 16 個場景、六職業技能、召喚物、五種特效與史萊姆。
+- 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。外部日誌鏡像待同步。

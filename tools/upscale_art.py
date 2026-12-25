@@ -1,11 +1,10 @@
-"""Make the 2x pictures of scenery, NPCs, summons and slimes with an AI upscaler (HD-ART-01, DEC-386).
+"""Make the 2x pictures of scenery, NPCs, summons and effects with an AI upscaler (HD-ART-01, DEC-386).
 
 The library has no larger original of these pictures. Input is the normal picture:
 
     small pictures   assets/<path>.png  ->  <out>/<path>.png, packed by tools/pack_hd_art.gd into assets/hd/<path>.res
     painted scenes   village surroundings and the main city  ->  assets/maps/scenes_hd/<name>.webp, used as they are
     effects          assets/vfx/**.png  ->  <out>/vfx/**.png, packed like the small ones
-    drawn by code    <out>/generated_1x/<key>.png from tools/pack_hd_art.gd -- --dump=<out>  ->  <out>/generated/<key>.png
 
 Model files: see tools/upscale_map.py.
 
@@ -31,10 +30,9 @@ SMALL = ["onboarding/*.png", "villages/tiles/*.png", "villages/props/*.png", "ti
          "npc_merchants/*.png", "star_ring_city/*_merchant.png", "star_ring_city/*_keeper.png", "sky_city/tiles/*.png",
          "sky_city/props/*.png", "sky_city/royal/**/*.png", "characters/summons/mechanist_bot/*.png",
          "characters/summons/druid_wolf/*.png"]
-WAITING = ("druid_female",)  # her new look is not final
 # folder, opaque picture, pictures that are cut from it
 SCENES = [("villages/backdrops", "*_back.webp", ("_trim", "_front")), ("star_ring_city", "ground.png", ("tall",))]
-ALPHA_MIN = 8
+LARGE = ("sk_mag_03", "sk_mag_05", "sk_mec_04")  # effects stretched to a hit area of more than twice their size
 
 
 def halve(a: np.ndarray, size: tuple[int, int]) -> np.ndarray:
@@ -95,6 +93,33 @@ def upscale_scene(net, a: np.ndarray) -> np.ndarray:
     return out
 
 
+def few_colours(a: np.ndarray) -> bool:
+    """Flat dot art, unlike the painted effect sheets with thousands of colours."""
+    return len(np.unique(a[a[..., 3] > 0][:, :3], axis=0)) < 100
+
+
+def upscale_flat(net, a: np.ndarray, large: bool) -> np.ndarray:
+    """Flat dot effects get an outline that is redrawn too. 4x for the ones that are drawn over twice their size."""
+    from scipy import ndimage
+
+    near = ndimage.distance_transform_edt(a[..., 3] == 0, return_distances=False, return_indices=True)
+    alpha = upscale4(net, np.dstack([a[..., 3]] * 3))[..., 0]
+    out = np.dstack([upscale4(net, a[..., :3][near[0], near[1]]), np.where(alpha > 6, alpha, 0)])
+    if not large:
+        out = reduce(out)
+    out[out[..., 3] == 0] = 0
+    return out
+
+
+def reduce(a: np.ndarray) -> np.ndarray:
+    """Half the size, without dark rims where the picture ends."""
+    f = a.astype(np.float32)
+    f[..., :3] *= f[..., 3:] / 255
+    f = resize(f, (a.shape[1] // 2, a.shape[0] // 2), Image.Resampling.BOX)
+    f[..., :3] *= 255 / np.maximum(f[..., 3:], 1)
+    return (f + 0.5).clip(0, 255).astype(np.uint8)
+
+
 def effect_sheets() -> list[Path]:
     """Skill effects and the shield. Sheets that the game draws at half size or less already have pixels to spare."""
     skills = json.loads((ASSETS.parent / "data/config/skill_vfx.json").read_text(encoding="utf-8"))["skills"]
@@ -120,9 +145,8 @@ def main() -> None:
     net = load_model(args.models)
     if "small" in args.kinds:
         jobs = [(p, args.out / p.relative_to(ASSETS)) for pattern in SMALL for p in sorted(ASSETS.glob(pattern))]
-        jobs += [(p, args.out / "generated" / p.name) for p in sorted((args.out / "generated_1x").glob("*.png"))]
         for src, dst in jobs:
-            if args.only not in src.as_posix() or any(name in src.name for name in WAITING):
+            if args.only not in src.as_posix():
                 continue
             a = np.array(Image.open(src).convert("RGBA"))
             if src.parent.name == "tiles" or src.stem.startswith(("origin_floor", "origin_wall", "origin_edge")):
@@ -138,7 +162,8 @@ def main() -> None:
             if args.only not in src.as_posix() or dst.exists():
                 continue
             dst.parent.mkdir(parents=True, exist_ok=True)
-            Image.fromarray(upscale_scene(net, np.array(Image.open(src).convert("RGBA")))).save(dst)
+            a = np.array(Image.open(src).convert("RGBA"))
+            Image.fromarray(upscale_flat(net, a, src.stem.startswith(LARGE)) if few_colours(a) else upscale_scene(net, a)).save(dst)
             print(dst.relative_to(args.out).as_posix(), flush=True)
     if "scenes" in args.kinds:
         SCENES_OUT.mkdir(parents=True, exist_ok=True)

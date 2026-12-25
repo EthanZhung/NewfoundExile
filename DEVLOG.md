@@ -905,3 +905,7 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 負責人決定沿用原本的造型，不換新造型圖，在意的是各動作不夠統一。因此跳躍與倒地也套用同一套修形與顏色，正面的手杖改到與走路相同的一側。倒地時由站到趴逐格減少修形。原圖、男角、格數、時間與數值不變。
 - 執行 `verify_druid_skills`、`verify_movement_smoothness`、`verify_motion_grip`、`verify_weapon_hold`、`verify_asset_integration`、`verify_basic_attacks`、`verify_armed_sets`，全部通過，並檢查匯出圖集。未做跳躍與倒地的遊戲截圖，未重跑全套測試。
 - 狀態 REVIEW，待負責人在 Windows 確認。
+
+## 2026-12-25｜HD-ART-01｜其餘圖片全部改用高清圖
+
+- 全部地圖、村莊、主城、地磚、物件、NPC、召喚物、史萊姆、技能特效與女德魯伊改用高清圖，可在 `data/config/hd_art.json` 分別關閉（DEC-392、A-HDART-01、LOG-114）。

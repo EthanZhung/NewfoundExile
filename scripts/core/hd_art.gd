@@ -1,7 +1,7 @@
 extends RefCounted
 ## HD-ART-01 (DEC-386): a 2x picture in place of a normal one. It reports the normal size, so every
 ## scale, region, offset and collision that was made for the normal picture stays valid.
-## Made by tools/upscale_art.py and tools/pack_hd_art.gd; switched in data/config/hd_art.json.
+## Made by tools/upscale_art.py, tools/draw_slimes.py (8x and 4x) and tools/pack_hd_art.gd; switched in data/config/hd_art.json.
 
 const NORMAL_DIR := "res://assets/"
 const HD_DIR := "res://assets/hd/"
@@ -19,7 +19,7 @@ static func find(path: String, kind: String) -> Texture2D:
 	var tex := load(hd_path) as ImageTexture
 	if tex != null and not tex.has_meta("world_size"): # once per load, the file cannot store it
 		tex.set_meta("world_size", true)
-		tex.set_size_override(Vector2i(tex.get_size() / 2.0))
+		tex.set_size_override(Vector2i(tex.get_size() / float(tex.get_meta("density", 2))))
 	return tex
 
 static func sharp(path: String, kind: String) -> Texture2D:
