@@ -188,7 +188,7 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     walk_cells: dict[str, list[Image.Image]] = {}
-    idle_cells: dict[str, Image.Image] = {}
+    idle_cells: dict[str, list[Image.Image]] = {}
 
     for d, folder_name in DIRS:
         d_dir = src_root / folder_name
@@ -207,14 +207,27 @@ def main() -> None:
         ]
         print(f"walk_{d}: {len(raw_frames)} frames, median_h={median_h}, scale={scale:.4f}, ground_y={ground_y}")
 
-        idle_path = src_root / "待機" / f"{folder_name}.png"
-        if not idle_path.is_file():
-            raise SystemExit(f"Missing idle art: {idle_path}")
-        idle_im = Image.open(idle_path).convert("RGBA")
-        it, ib, icx = solid_metrics(idle_im)
-        idle_scale = BODY_HEIGHT / float(ib - it)
-        idle_cells[d] = place_cell(idle_im, idle_scale, icx, ib, f"idle_{d}")
-        print(f"idle_{d}: h={ib - it}, scale={idle_scale:.4f}")
+        # Prefer multi-frame battle-ready breathing idle sequence (待機動畫/<dir>/01..12.png), fallback to single frame
+        idle_anim_dir = src_root / "待機動畫" / folder_name
+        idle_pngs = sorted(idle_anim_dir.glob("*.png")) if idle_anim_dir.is_dir() else []
+        if idle_pngs:
+            idle_raw = [Image.open(p).convert("RGBA") for p in idle_pngs]
+            it0, ib0, icx0 = solid_metrics(idle_raw[0])
+            idle_scale = BODY_HEIGHT / float(ib0 - it0)
+            idle_cells[d] = [
+                place_cell(im, idle_scale, icx0, ib0, f"idle_{d}_{i}")
+                for i, im in enumerate(idle_raw)
+            ]
+            print(f"idle_{d}: {len(idle_raw)} frames (battle-ready), h0={ib0 - it0}, scale={idle_scale:.4f}")
+        else:
+            idle_path = src_root / "待機" / f"{folder_name}.png"
+            if not idle_path.is_file():
+                raise SystemExit(f"Missing idle art: {idle_path}")
+            idle_im = Image.open(idle_path).convert("RGBA")
+            it, ib, icx = solid_metrics(idle_im)
+            idle_scale = BODY_HEIGHT / float(ib - it)
+            idle_cells[d] = [place_cell(idle_im, idle_scale, icx, ib, f"idle_{d}")]
+            print(f"idle_{d}: 1 frame, h={ib - it}, scale={idle_scale:.4f}")
 
     rows_per_dir = {d: -(-len(walk_cells[d]) // WALK_COLS) for d, _ in DIRS}
     sheet_w = CELL_W * min(WALK_COLS, max(len(walk_cells[d]) for d, _ in DIRS))
@@ -235,13 +248,18 @@ def main() -> None:
             anims.append(("walk.png", f"walk_{alias}", True, regions, fps))
     walk_sheet.save(OUT_DIR / "walk.png", optimize=True)
 
-    idle_sheet = Image.new("RGBA", (CELL_W, CELL_H * len(DIRS)), (0, 0, 0, 0))
+    idle_cols = max(len(v) for v in idle_cells.values())
+    idle_sheet = Image.new("RGBA", (CELL_W * idle_cols, CELL_H * len(DIRS)), (0, 0, 0, 0))
     for row, (d, _) in enumerate(DIRS):
         y = row * CELL_H
-        idle_sheet.paste(idle_cells[d], (0, y))
-        regions = [(0, y, CELL_W, CELL_H, 1.0)]
+        regions = []
+        for col, cell in enumerate(idle_cells[d]):
+            x = col * CELL_W
+            idle_sheet.paste(cell, (x, y))
+            regions.append((x, y, CELL_W, CELL_H, 1.0))
+        idle_fps = 10.0 if len(regions) > 1 else 4.0
         for alias in (d, *ALSO.get(d, ())):
-            anims.append(("idle.png", f"idle_{alias}", True, regions, 4.0))
+            anims.append(("idle.png", f"idle_{alias}", True, regions, idle_fps))
     idle_sheet.save(OUT_DIR / "idle.png", optimize=True)
 
     import_combo(anims)

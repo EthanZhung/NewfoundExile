@@ -895,3 +895,10 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 依負責人試玩回饋，於 `data/config/combat_config.json` 新增 `basic_attack.warrior_combo_finish_cd_sec: 1.6`，並透過 `scripts/combat/delayed_hit.gd` 與 `scripts/player.gd` 套用至劍士三段連斬：第 1、2 段維持原攻速節奏（0.42 秒），第 3 段揮出後進入 1.6 秒普攻冷卻，在收招回到待機後形成約 1 秒的明確中斷停頓感再開始下一輪第 1 段（停頓期間仍可自由移動、跳躍或施放技能）。
 - 順手修正 `scripts/pixel_art.gd` 複本 `SpriteFrames` 的虛擬 `resource_path` 加上快取序號，消除玩家與 AI 冒險者共用時 Godot 的重複路徑錯誤訊息。
 - 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27，含新增三段後中斷停頓驗證）、`verify_basic_attacks`（209/209）全數 PASS。狀態 REVIEW，待負責人實機確認三段節奏手感。
+
+
+### LOG-111｜2026-12-25｜WAR-WALK-01、WAR-ATK-01｜三段連斬頓點調為 0.88 秒與 12 格備戰呼吸待機（DEC-395）
+
+- **三段頓點手感微調**：依負責人回饋 `1.60 s` 停頓過久易有中斷感，將 `data/config/combat_config.json` 的 `basic_attack.warrior_combo_finish_cd_sec` 調整為 `0.88` 秒（第 3 段 0.56 秒收招後僅頓約 0.32 秒半拍再接下一輪第 1 斬，兼具三段節奏頓點與流暢連擊感）。
+- **四方向 12 格備戰呼吸待機動畫**：將男劍士待機由單張靜態圖升級為 4 方向 × 12 格循環（10 fps / 1.2 秒循環，素材庫輸出至 `角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/` 與 `預覽/四向備戰待機總覽.gif`）。東／西向改採與三段連斬起手一致的戰鬥微蹲待命姿以達成待機接普攻無縫銜接；四方向皆鎖定鞋底不滑動，加入膝蓋微蹲起伏、身體前傾蓄勢、持劍微晃＋紅光呼吸微閃及披風微風波浪；以 `tools/import_warrior_royal_walk.py` 打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556）。
+- **測試與回歸（Windows、Godot 4.7.2、`run_all_checks.ps1` 隔離存檔）**：重錄 `tools/baselines/motion1_grip.json`（僅微調 `warrior_male_held_*` 5 筆待機副手點，其餘 5 職業與女劍士 0 改動）。7 支檢查全數 PASS：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209，零引擎錯誤）、`verify_armed_sets`（354/354）、`verify_motion_grip`（2496/2496）、`verify_asset_integration`（337/337）、`verify_art_paths`（125/125）。狀態 REVIEW，待負責人實機確認。

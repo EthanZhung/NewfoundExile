@@ -465,3 +465,5 @@ WAR-ATK-01 · REVIEW（LOG-109、DEC-393）。
 - 前處理透明序列與預覽 GIF：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{E_東,W_西}/{combo1,combo2,combo3}/`（11／10／7 格，640×420 透明 PNG，西向鏡像東向）。
 - 遊戲圖集：`assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、1680×1112、56 格，身高 72 px、腳底 y=108，重製指令同 `python tools/import_warrior_royal_walk.py`）。
 - 待補：男劍士新版南向與北向專屬揮劍圖（目前暫用東向）、女劍士新版普攻與劍士 Q/W/E/R 新版技能動作。
+
+- 2026-12-25 備戰待機升級（LOG-111、DEC-395）：`角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/{S_南,E_東,W_西,N_北}/01..12.png` 與 `預覽/四向備戰待機總覽.gif` 已產出並打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556，4 方向 × 12 格，10 fps 備戰微蹲呼吸循環）。

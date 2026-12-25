@@ -185,17 +185,17 @@ func _test_basic_combo() -> void:
 	await _setup("male")
 	var d_pause := _dummy(Vector2.RIGHT * 40.0)
 	player.call("command_attack_target", d_pause)
-	# 3-hit combo lands at ~0.15s, ~0.58s, ~1.02s, then pauses for warrior_combo_finish_cd_sec (1.6s)
+	# 3-hit combo lands at ~0.15s, ~0.58s, ~1.02s, then pauses briefly (~0.88s) before next combo
 	await _tick(70)
 	var hits_after_combo := int(d_pause.get("hits"))
 	var cd_after_combo := float(player.get("_action_cd"))
-	await _tick(60) # +1.0s: still in recovery break, no 4th hit yet
+	await _tick(24) # +0.40s: still in recovery beat, no 4th hit yet
 	var hits_mid_pause := int(d_pause.get("hits"))
-	await _tick(50) # after recovery break ends, 4th hit (new stage 1) lands
+	await _tick(40) # after recovery beat ends, 4th hit (new stage 1) lands smoothly
 	var hits_after_pause := int(d_pause.get("hits"))
 	player.call("clear_mouse_move_target")
-	_check(hits_after_combo == 3 and cd_after_combo > 1.0 and hits_mid_pause == 3 and hits_after_pause == 4,
-		"warrior 3-hit combo pauses ~1.6s after 3rd slash before resuming (hits=%d/%d/%d, cd=%.2f)" % [hits_after_combo, hits_mid_pause, hits_after_pause, cd_after_combo])
+	_check(hits_after_combo == 3 and cd_after_combo > 0.45 and hits_mid_pause == 3 and hits_after_pause == 4,
+		"warrior 3-hit combo has crisp recovery beat after 3rd slash before resuming (hits=%d/%d/%d, cd=%.2f)" % [hits_after_combo, hits_mid_pause, hits_after_pause, cd_after_combo])
 
 	player.call("trigger_jump")
 	await process_frame

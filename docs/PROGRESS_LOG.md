@@ -1601,3 +1601,10 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 於 `data/config/combat_config.json` 新增 `basic_attack.warrior_combo_finish_cd_sec: 1.6`（`DelayedHit.warrior_combo_finish_cd_sec()`），`scripts/player.gd` 於劍士第 3 段連斬出手後套用該冷卻，營造「1 → 2 → 3 → 停頓 1～2 秒 → 下一輪 1」的明確中斷節奏（停頓期間可自由走位、跳躍或放技能，不影響第 3 段命中時間 `0.15 s`）。
 - 同步修正 `scripts/pixel_art.gd` `motion_frames` 複本 `resource_path` 唯一性，消除引擎重複路徑錯誤。
 - 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209）全數 PASS；存檔格式未變。狀態 REVIEW。
+
+
+### LOG-111｜2026-12-25｜WAR-WALK-01、WAR-ATK-01｜三段連斬頓點調為 0.88 秒與 12 格備戰呼吸待機（DEC-395）
+
+- 依負責人試玩回饋調整 `data/config/combat_config.json` 的 `basic_attack.warrior_combo_finish_cd_sec` 為 `0.88` 秒（收招後約 0.32 秒清爽頓點，避免中斷卡頓感）。
+- 男劍士待機升級為 4 方向 × 12 格戰鬥待命呼吸循環（10 fps / 1.2 秒，鎖定鞋底不滑動，含微蹲蓄勢、身體微傾、持劍微晃、紅劍呼吸微光與披風微風；東／西向採戰鬥微蹲起手姿無縫銜接普攻第 1 段），更新 `tools/import_warrior_royal_walk.py` 與 `assets/characters/v2/warrior/male_sword_motions/{idle.png,sprite_frames.tres}`。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：重錄 `motion1_grip.json`（僅 `warrior_male_held_*` 5 筆變更），7 支腳本全數 PASS（`verify_core_config` 67、`verify_warrior_actions_v2` 27、`verify_basic_attacks` 209、`verify_armed_sets` 354、`verify_motion_grip` 2496、`verify_asset_integration` 337、`verify_art_paths` 125，全部 0 失敗）。存檔格式未變。狀態 REVIEW。
