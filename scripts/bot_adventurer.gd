@@ -58,7 +58,7 @@ var _combat_idle := 0.0
 var _heal_clock := 0.0
 var _revive_time := 0.0
 var _flash_time := 0.0
-## SK-DRU-03 Holy Guard: seconds of skill invincibility granted by the player's druid.
+## SK-DRU-04 Holy Guard: seconds of skill invincibility granted by the player's druid.
 var skill_invincible_timer := 0.0
 ## Short invulnerability after a hit the base shield blocked, like the player's (DEC-371).
 var _invuln_timer := 0.0

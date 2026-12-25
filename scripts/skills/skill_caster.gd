@@ -59,6 +59,9 @@ func check_cast(skill: Dictionary, ctx: Dictionary) -> Dictionary:
 	var block_recast := bool(SkillDataScript.get_mech(skill, "block_recast_while_alive", false))
 	if block_recast and int(ctx.get("live_summons", 0)) > 0:
 		return _fail("summon_alive", "【%s】的召喚物仍在場上" % name)
+	var cap := int(SkillDataScript.get_mech_float(skill, "max_alive", 0.0))
+	if cap > 0 and int(ctx.get("live_summons", 0)) >= cap:
+		return _fail("summon_cap", "【%s】已達上限 %d 隻" % [name, cap])
 	if _pending.get(sid, "") == "summons":
 		# Summons are already gone but their cooldown has not been started yet (same frame).
 		return _fail("summon_alive", "【%s】的召喚物仍在場上" % name)

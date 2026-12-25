@@ -34,7 +34,8 @@ const SPIN_ART_START := 0
 const SPIN_ART_LOOP := 16
 const SPIN_ART_TAIL := 24
 const SPIN_TAIL_FRAME_SEC := 0.06
-const SUMMON_KINDS := {"SK-MEC-03": "mechanist_bot", "SK-DRU-04": "druid_archangel"}
+const SUMMON_KINDS := {"SK-MEC-03": "mechanist_bot", "SK-DRU-03": "druid_wolf"}
+const SUMMON_SCRIPTS := {"druid_wolf": preload("res://scripts/skills/skill_summon_wolf.gd")}
 
 var player: Node2D
 var caster: RefCounted
@@ -56,6 +57,9 @@ var _basic_hit: DelayedHit = null
 ## Clock of the lancer's own body clip (DEC-347). It runs past the hit, so it keeps its own clock
 ## instead of the combo, charge or channel that started it.
 var _body_clock: DelayedHit = null
+## `_body_clock` of the druid cast shown last, and when walking may end that clip.
+var _cast_clip_clock: DelayedHit = null
+var _cast_clip_free_sec := 0.0
 ## Length of the physics step being run.
 var _step_delta: float = 0.0
 ## Ninja skill between its cast and the end of its recovery, see _begin_combo().
@@ -511,6 +515,22 @@ func _play_body_clip(skill: Dictionary, dir: Vector2, from: float = 0.0, keys_ke
 	# The clock ends the clip. The player's own swing timer also counts this step down, so it gets
 	# that step back and never ends a clip started mid-step early.
 	player.set("_swing_timer", sec + _step_delta)
+
+## Body of a druid cast (DRU-SK-01): its own 4-direction clip when the body has that art, else the
+## attack swing. Only a picture: it never locks the player, see is_cast_clip_walkable().
+func _play_cast_clip(skill: Dictionary, dir: Vector2) -> void:
+	var clip := str(SkillDataScript.get_mech(skill, "body_clip", ""))
+	if not bool(player.call("has_skill_clip", clip, _clip_dir(dir))):
+		_pose(dir, 1.1)
+		return
+	_play_body_clip(skill, dir)
+	_cast_clip_clock = _body_clock
+	_cast_clip_free_sec = SkillDataScript.get_mech_float(skill, "body_clip_free_sec", 0.25)
+
+## True once the cast clip shown now has made its point, so that walking off may cut it short.
+func is_cast_clip_walkable() -> bool:
+	return _cast_clip_clock != null and _cast_clip_clock == _body_clock and _cast_clip_clock == player.get("_swing_blow") \
+		and _body_clock.reached(_cast_clip_free_sec)
 
 ## Ends the body clip of a charge or hold that stopped early, with its layers.
 func _stop_body_clip(layers: Array) -> void:
@@ -1887,15 +1907,36 @@ func _cast_summon(skill: Dictionary, col: Color) -> Dictionary:
 	var parent := _effect_parent()
 	if not is_instance_valid(parent):
 		return {"ok": false, "reason": "no_world", "message": "目前無法召喚"}
+	var facing: Vector2 = player.call("_facing_vector")
+	var ahead := SkillDataScript.get_mech_float(skill, "summon_offset_px", 0.0)
 	var refs: Array = []
+	var taken: Array[int] = []
+	var cap := int(SkillDataScript.get_mech_float(skill, "max_alive", 0.0))
+	if cap > 0: # the pack grows cast by cast: keep the living ones, fill up to the cap
+		for s: Node in get_summons(sid):
+			if not bool(s.call("is_dead")):
+				refs.append(weakref(s))
+				taken.append(int(s.get("pack_slot")))
+		count = mini(count, cap - refs.size())
+		if count <= 0:
+			return {"ok": false, "reason": "summon_cap", "message": "【%s】已達上限 %d 隻" % [str(skill.get("name", "")), cap]}
 	for i in range(count):
 		var ang := PI * 0.5 + (float(i) - float(count - 1) * 0.5) * 1.3 + PI
 		var pos := player.global_position + Vector2.RIGHT.rotated(ang) * 40.0
+		if ahead > 0.0: # beside the caster, the way it faces
+			ang = facing.angle() + (float(i) - float(count - 1) * 0.5) * 1.3
+			pos = player.global_position + Vector2.RIGHT.rotated(ang) * ahead
 		if not is_walkable_point(pos):
 			pos = player.global_position
 		var s := Node2D.new()
-		s.set_script(SkillSummonScript)
+		s.set_script(SUMMON_SCRIPTS.get(kind, SkillSummonScript))
 		s.call("setup", player, kind, sid, stats, int(player.get("level")), pos, ang)
+		if cap > 0:
+			var slot := 0
+			while taken.has(slot):
+				slot += 1
+			taken.append(slot)
+			s.set("pack_slot", slot)
 		parent.add_child(s)
 		s.tree_exited.connect(_on_summon_exited.bind(sid))
 		refs.append(weakref(s))
@@ -1903,8 +1944,8 @@ func _cast_summon(skill: Dictionary, col: Color) -> Dictionary:
 			flash_ring(pos, 26.0, col, 0.35)
 		play_art(sid, "loop", pos, {"follow": s, "loop": true})
 	_summons[sid] = refs
-	_pose(player.call("_facing_vector"), 1.1)
-	return {"ok": true, "summons": count, "message": _announce(skill, col, "召喚 %d 隻（攻擊 %d、HP %d）" % [count, int(stats["attack"]), int(stats["max_hp"])])}
+	_play_cast_clip(skill, facing)
+	return {"ok": true, "summons": count, "message": _announce(skill, col, "召喚 %d 隻（攻擊 %d、HP %d）" % [count, int(stats["attack"]), int(stats["max_hp"])] + (("，場上 %d／%d" % [refs.size(), cap]) if cap > 0 else ""))}
 
 func _on_summon_exited(skill_id: String) -> void:
 	if not is_instance_valid(player):
@@ -1965,6 +2006,7 @@ func _cast_party_heal(skill: Dictionary, col: Color) -> Dictionary:
 	var healed := 0
 	var art: Node2D = null
 	for ally: Node in get_party_allies(float(skill.get("radius_px", 220.0))):
+		play_art(str(skill["id"]), "back", (ally as Node2D).global_position, {"follow": ally})
 		art = play_art(str(skill["id"]), "once", (ally as Node2D).global_position, {"follow": ally})
 		if ally.has_method("receive_skill_heal"):
 			healed += int(ally.call("receive_skill_heal", amount))
@@ -1973,6 +2015,7 @@ func _cast_party_heal(skill: Dictionary, col: Color) -> Dictionary:
 			ally.set("hp", mini(int(ally.get("max_hp")), before + amount))
 			healed += int(ally.get("hp")) - before
 	flash_ring(player.global_position, float(skill.get("radius_px", 220.0)), col, 0.4, _strength(art))
+	_play_cast_clip(skill, player.call("_facing_vector"))
 	return {"ok": true, "healed": healed, "message": _announce(skill, col, "共回復 %d HP" % healed)}
 
 func _cast_party_invincible(skill: Dictionary, col: Color) -> Dictionary:
@@ -1988,6 +2031,7 @@ func _cast_party_invincible(skill: Dictionary, col: Color) -> Dictionary:
 	flash_ring(player.global_position, float(skill.get("radius_px", 220.0)), col, 0.45, _strength(art))
 	if player.has_method("_celebrate"):
 		player.call("_celebrate", col)
+	_play_cast_clip(skill, player.call("_facing_vector"))
 	return {"ok": true, "allies": count, "message": _announce(skill, col, "%d 名友軍無敵 %.0f 秒" % [count, dur])}
 
 func _cast_blast(skill: Dictionary, aim_world: Vector2, col: Color, meteor: bool) -> Dictionary:
@@ -2003,7 +2047,8 @@ func _cast_blast(skill: Dictionary, aim_world: Vector2, col: Color, meteor: bool
 		"on_wave": _area_wave.bind(radius, float(skill["damage_mult"]), col, SkillVfxScript.has_entry(str(skill["id"]), "once")),
 	})
 	_attach_area_art(skill, fx)
-	_pose(aim_direction(point), 1.1)
+	play_art(str(skill["id"]), "beam", point, {"hit_times": [delay]})
+	_play_cast_clip(skill, aim_direction(point))
 	return {"ok": true, "point": point, "effect": fx, "message": _announce(skill, col, "降下！")}
 
 # ---------------------------------------------------------------------------------------------
