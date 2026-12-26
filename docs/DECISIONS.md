@@ -479,3 +479,11 @@
 ## DEC-399｜2026-12-25｜WAR-ATK-01 第三段重斬放慢節奏與 1.6 倍重擊傷害
 - 負責人試玩指出接第 3 刀過快缺乏重斬份量，且希望第 3 下傷害特別痛，並要求後續補齊東西南北完整四方向揮劍素材。（避開 PR #75 已用之 `DEC-398`。）
 - 於 `data/config/combat_config.json` 集中設定：`warrior_combo3_hit_sec: 0.24`、`warrior_combo_finish_cd_sec: 1.05`、`warrior_combo_damage_mults: [1.0, 1.0, 1.6]`；第 3 刀並加 1.25 倍擊退與命中敵人微幅鏡頭震動（`shake_camera(3.2, 0.14, 24.0)`），`combo3` 7 格權重為 `[5, 5, 7, 6, 5, 5, 12]`。
+
+## DEC-400｜2026-12-26｜APPROVED｜皇室劍士合入主線 2× 原生高清、立繪匯入與連斬／AI 一致性修正（WAR-WALK-01、WAR-ATK-01）
+- 負責人核准計畫書（`warrior_update_plan.md`）執行 P0＋P1 整合：
+  - **2× 原生高清對齊 `HD-CHAR-01`**：`tools/import_warrior_royal_walk.py` 支援 `--hd-out`，直接由 720×720（走路／待機）與 640×420（三段連斬）母圖輸出 2× 原生圖集，並透過 `pack_hd_character.gd` 打包至 `assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`（200 張）；`PixelArt.get_armed_sprite_frames()` 的 `motion_frames` 同步接入 `_sharpest_frames_path()`、`_load_frames()`、`_forget_old_hd_sets()` 與單調遞增 `#motion_<seq>` 路徑標記。
+  - **新版男劍士皇室立繪**：由 `角色/職業角色/劍士/立繪.png` 清除邊緣極淡透明雜點（`alpha <= 8 → 0`），以 `1199×1312` 匯入覆蓋 `assets/characters/v2/portraits/warrior/male.png`（素材庫原檔保留不動），使登入選角、教官卡、HUD 與隊伍頭像一致對齊皇室劍士。
+  - **女劍士第 3 段收招對齊**：`scripts/player.gd` 將第 3 段 `swing_dur` 統一對齊 `_action_cd`（`1.05 s`），男女劍士共享 1.6× 重擊／1.25× 擊退／0.24 s 蓄力，女劍士收招期間不再閃回待機且移動可即時打斷。
+  - **AI 男劍士普攻統一**：`scripts/bot_adventurer.gd` 於男劍士近戰揮擊且 `combo1_<dir4>` 存在時改播皇室劍士揮劍（命中格 5），消除攻擊瞬間變回舊藍背心的穿幫。
+  - **編號順延避開撞號（`AGENTS.md` §7）**：合入最新 `origin/master`（`b599e92e`）並檢查開啟中 PR #70／#72／#75 後，本分支舊編號順延為 `DEC-393..397, 399`、`LOG-117..122`、`A-266..267`，本次整合編為 `DEC-400`、`LOG-123`、`A-268`。

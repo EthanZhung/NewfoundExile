@@ -499,3 +499,15 @@ WAR-ATK-01 · REVIEW（LOG-118、DEC-394）。
 - 遊戲圖集：`assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、1680×1112、56 格，身高 72 px、腳底 y=108，重製指令同 `python tools/import_warrior_royal_walk.py`）。
 - 待補：男劍士新版南向與北向專屬揮劍圖（目前暫用東向）、女劍士新版普攻與劍士 Q/W/E/R 新版技能動作。
 - 2026-12-25 備戰待機升級（LOG-120、DEC-396）：`角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/{S_南,E_東,W_西,N_北}/01..12.png` 與 `預覽/四向備戰待機總覽.gif` 已產出並打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556，4 方向 × 12 格，10 fps 備戰微蹲呼吸循環）。
+
+### A-268｜男劍士皇室劍士 2× 原生高清圖集與立繪
+
+WAR-WALK-01、WAR-ATK-01 · REVIEW（LOG-123、DEC-400）。
+
+- **2× 原生高清圖集**：`assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`（200 張裁切精靈，對齊 `HD-CHAR-01`）。直接由 720×720 走路／待機母圖與 640×420 連斬母圖輸出 2×（280×278、480×278，身高 144 px），重製指令：
+
+    python tools/import_warrior_royal_walk.py --hd-out <專案外暫存資料夾>
+    Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾> --only=warrior/male_sword_motions
+
+- **新版男劍士立繪**：來源 `角色/職業角色/劍士/立繪.png`（2048×2048，原檔保留不動），清除 `alpha <= 8` 邊緣微塵後以 `1199×1312`（實景 `906×1230`、`bbox=(146, 46, 1052, 1276)`）匯入覆蓋 `assets/characters/v2/portraits/warrior/male.png`。
+- **仍缺（P2）**：男劍士南／北向專屬三段揮劍（已備妥 `Flow參考圖_16比9純白/`）、皇室版跳躍／死亡／天空之城長椅坐姿／Q/W/E/R 技能本體、以及女劍士皇室版全套。

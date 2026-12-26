@@ -403,14 +403,27 @@ func _land_melee(aim: Vector2, spec: Dictionary, weapon: Dictionary) -> void:
 		if (offset.length_squared() < 24.0 * 24.0 or offset.normalized().dot(aim) > arc) and _has_clear_strike(enemy.global_position):
 			enemy.take_damage(damage, aim * float(spec.get("knockback", 220.0)), critical, self)
 
+func _dir4_from_facing() -> String:
+	if _facing == "n" or _facing == "s":
+		return _facing
+	if _facing.contains("w"):
+		return "w"
+	return "e"
+
 func _show_swing_frame() -> void:
 	var anim := "attack_" + _facing
+	var contact := DelayedHit.basic_contact_frame()
+	if job_id == "warrior" and gender == "male":
+		var royal := "combo1_" + _dir4_from_facing()
+		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(royal):
+			anim = royal
+			contact = 5
 	if _sprite.animation != anim or _sprite.is_playing():
 		_sprite.play(anim)
 		_sprite.pause()
 	var swing_sec := minf(0.44, float(_class_spec.get("atk_cd", 0.30)) + 0.12)
 	_sprite.set_frame_and_progress(DelayedHit.swing_frame(_blow.t, _blow.hit_sec, swing_sec, \
-		DelayedHit.basic_contact_frame(), _sprite.sprite_frames.get_frame_count(anim)), 0.0)
+		contact, _sprite.sprite_frames.get_frame_count(anim)), 0.0)
 
 func _cancel_blow() -> void:
 	if _blow != null:

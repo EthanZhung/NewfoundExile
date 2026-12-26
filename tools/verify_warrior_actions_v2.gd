@@ -222,6 +222,38 @@ func _test_basic_combo() -> void:
 	await process_frame
 	_check(_arts().is_empty(), "jumping mid-combo frees pink combo VFX cleanly")
 
+	# Female warrior 3rd finisher also aligns swing_dur with finish_cd (no idle flash between 0.82s and 1.05s)
+	await _setup("female")
+	var d_fem := _dummy(Vector2.RIGHT * 40.0)
+	for s in range(3):
+		player.set("_action_cd", 0.0)
+		player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
+		if s < 2:
+			await _tick(10)
+	await _tick(54) # 0.90 s into 1.05 s finisher: must still hold combo3_e without flashing idle
+	_check(_sprite().animation == &"combo3_e", "female warrior holds combo3 recovery at 0.90 s without idle flash (anim=%s)" % _sprite().animation)
+	await _tick(15)
+	_check(_arts().is_empty() and int(d_fem.get("hits")) == 3, "female warrior finishes combo3 cleanly after recovery beat")
+
+	# Male warrior AI adventurer uses Royal Swordsman combo1 instead of reverting to old attack_ clip
+	await _setup("male")
+	var bot: CharacterBody2D = (load("res://scripts/bot_adventurer.gd") as GDScript).new()
+	var roster: RefCounted = game.get("bot_roster")
+	var bot_id: String = (roster.get("active_by_scene") as Dictionary).values().filter(func(ids: Variant) -> bool: return not (ids as Array).is_empty())[0][0]
+	bot.call("setup", bot_id, roster, world, player, player.global_position)
+	(world.get("bot_container") as Node).add_child(bot)
+	bot.set_physics_process(false)
+	bot.set("job_id", "warrior")
+	bot.set("gender", "male")
+	bot.call("_update_stats")
+	bot.call("_apply_character_frames")
+	bot.global_position = player.global_position + Vector2(0, 30)
+	var d_bot := _dummy(Vector2(40, 30))
+	bot.call("_attack", d_bot)
+	var bot_spr: AnimatedSprite2D = bot.get("_sprite")
+	_check(String(bot_spr.animation) == "combo1_e", "male warrior AI bot uses Royal combo1_e on attack (got %s)" % bot_spr.animation)
+	bot.free()
+
 func _test_q_sweep_vfx() -> void:
 	for g: String in ["male", "female"]:
 		var bad: Array[String] = []

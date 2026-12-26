@@ -984,3 +984,10 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
   - `scripts/player.gd` 套用第 3 刀 `1.6×` 傷害倍率、`1.25×` 擊退，並於命中敵人瞬間觸發微幅鏡頭震動（`shake_camera(3.2, 0.14, 24.0)`）。
 - 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_basic_attacks`（209/209）、`verify_warrior_actions_v2`（28/28，實測非暴擊傷害 `36 → 36 → 57`，倍率 `1.58×`）全數 PASS。
 - 後續：已提供南向（`S_南`）與北向（`N_北`）三段紅金烈焰斬影片生成 Prompt 供負責人產出四方向正式揮劍素材。狀態 REVIEW。
+
+### LOG-123｜2026-12-26｜WAR-WALK-01、WAR-ATK-01｜合入主線 2× 原生高清、皇室立繪與女劍士／AI 修正（DEC-400、A-268）
+
+- **主線合併與編號順延**：合入 `origin/master`（`b599e92e`，含 3 層晶石護盾、`HD-CHAR-01`／`HD-ART-01`、`PIXEL-SHARP-02`），解完 11 檔衝突並將本分支舊編號順延至 `DEC-393..397, 399`、`LOG-117..122`、`A-266..267`（避開主線與 PR #70／#72／#75）。
+- **原生 2× 高清與皇室立繪**：`tools/import_warrior_royal_walk.py` 支援 `--hd-out` 由母圖產出 2× 圖集並打包至 `assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`（200 張）；`scripts/pixel_art.gd` 讓 `motion_frames` 走高清載入路徑；`tools/verify_hd_character.gd` 更新 `SETS=63` 並納檢 `motion_frames`；同步匯入去雜點之新版男劍士立繪至 `assets/characters/v2/portraits/warrior/male.png`。
+- **一致性修正**：`scripts/player.gd` 對齊女劍士第 3 段收招時長消除閃回待機；`scripts/bot_adventurer.gd` 讓男劍士 AI 同伴普攻改用 `combo1_<dir4>` 不再變回舊藍背心；納入 `tools/capture_warrior_royal_walk.gd.uid` 並重錄 `motion1_grip.json`（僅 `warrior_male_held` 55 筆變更）。
+- **測試與實機**：16 支測試全數 PASS（合計 6,037 項、0 失敗，含 `verify_hd_character` 1514/1514、`verify_warrior_actions_v2` 31/31、`verify_basic_attacks` 209/209、`verify_base_shield` 145/145），無頭 `--quit` Exit 0；Vulkan Forward+ 實機截圖存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261226_234205/` 目視確認通過。狀態 REVIEW。
