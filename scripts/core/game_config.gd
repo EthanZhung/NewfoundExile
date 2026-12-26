@@ -195,7 +195,7 @@ func _validate_shield(raw: Variant) -> Array[String]:
 		errors.append("combat.shield must be an object")
 		return errors
 	var sh := raw as Dictionary
-	var layers: Variant = sh.get("max_layers", 5)
+	var layers: Variant = sh.get("max_layers", 3)
 	if not _is_whole_int(layers) or int(layers) < 1 or int(layers) > 99:
 		errors.append("combat.shield.max_layers must be an integer in [1, 99]")
 	for key: String in ["regen_after_break_sec", "absorbed_hit_invuln_sec", "shockwave_radius_px", "shockwave_push_px", "partial_regen_delay_sec", "partial_regen_interval_sec"]:
@@ -461,7 +461,7 @@ func _default_domain(domain: String) -> Dictionary:
 				},
 				"shield": {
 					"enabled": true,
-					"max_layers": 5,
+					"max_layers": 3,
 					"regen_after_break_sec": 10.0,
 					"absorbed_hit_grants_invuln": true,
 					"absorbed_hit_invuln_sec": 0.72,

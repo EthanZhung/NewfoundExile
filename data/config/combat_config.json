@@ -114,7 +114,7 @@
   },
   "shield": {
     "enabled": true,
-    "max_layers": 5,
+    "max_layers": 3,
     "regen_after_break_sec": 10.0,
     "absorbed_hit_grants_invuln": true,
     "absorbed_hit_invuln_sec": 0.72,
@@ -135,8 +135,8 @@
       "color": "#7dd3fc",
       "block_flash_sec": 0.18,
       "layers": {
-        "texture": "res://assets/vfx/shield/shield_layers.png",
-        "frames": 5,
+        "texture": "res://assets/vfx/shield/shield_layers_3.png",
+        "frames": 3,
         "frame_size": [96, 96],
         "anchor": [48, 48],
         "offset": [0, -25],
@@ -152,7 +152,7 @@
         "sec": 0.45
       },
       "refill": {
-        "texture": "res://assets/vfx/shield/shield_refill.png",
+        "texture": "res://assets/vfx/shield/shield_refill_3.png",
         "frames": 8,
         "frame_size": [160, 160],
         "anchor": [80, 80],

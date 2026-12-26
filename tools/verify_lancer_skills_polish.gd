@@ -311,6 +311,8 @@ func _test_config() -> void:
 
 func _test_frames() -> void:
 	var art: Node = root.get_node("PixelArt")
+	# This checks the files of the normal set; verify_hd_character compares the 2x set with it (DEC-386).
+	art.hd_art = {"characters": false}
 	for icon: String in ["weapon_lancer_lance", "weapon_lancer_spear"]:
 		var cfg := WeaponHoldStyles.armed_set_for("lancer", icon)
 		_check(str(cfg.get("name", "")) == "spear" and (cfg.get("skill_frames", []) as Array).size() == 9, "%s uses the spear set with the four skill clips and five pose clips" % icon)
@@ -358,6 +360,7 @@ func _test_frames() -> void:
 				if sf.has_animation("%s_%s" % [clip, d8]):
 					bad_pose.append("%s_%s exists" % [clip, d8])
 		_check(bad_pose.is_empty(), "%s: DEC-361 poses %s e/w/n/s only, 110x99, standing feet on the walk line (bad: %s)" % [g, str(POSE_CLIPS), str(bad_pose)])
+	art.hd_art = {} # as configured
 
 func _test_vfx_clips() -> void:
 	for sid: String in SKILL_CLIP:

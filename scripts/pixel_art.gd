@@ -1,6 +1,7 @@
 extends Node
 
 var _cache: Dictionary = {}
+var _sharp_cache: Dictionary = {} # 2x pictures by key, null where there is none
 var _light_tex: Texture2D = null
 var _shadow_tex: Texture2D = null
 var _char_frames_cache: Dictionary = {}
@@ -10,6 +11,15 @@ var _swing_poses: Dictionary = {}
 var _swing_poses_loaded: bool = false
 var _weapon_grips: Dictionary = {}
 var _weapon_grips_loaded: bool = false
+var _hd_set_keys: Array[String] = []
+var _motion_dup_seq: int = 0
+var hd_art: Dictionary = {} # data/config/hd_art.json once it is read
+
+const HdArt = preload("res://scripts/core/hd_art.gd")
+const CHARACTERS_DIR := "res://assets/characters/v2/"
+const HD_CHARACTERS_DIR := "res://assets/characters/v2_hd/"
+const HD_SETS_KEPT := 8
+const HD_ART_CONFIG := "res://data/config/hd_art.json"
 
 const DIRS8: Array[String] = ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
 const DIRS4: Array[String] = ["s", "e", "n", "w"]
@@ -532,6 +542,13 @@ const PROP_ASSET_MAP: Dictionary = {
 }
 
 func get_tex(key: String) -> Texture2D:
+	var slime := key.begins_with("slime_") # drawn by code below, or its 2x picture
+	if hd_enabled("monsters" if slime else "maps"):
+		if not _sharp_cache.has(key):
+			var path := "res://assets/generated/%s.png" % key if slime else str(PROP_ASSET_MAP.get(key, TILE_ASSET_MAP.get(key, "")))
+			_sharp_cache[key] = HdArt.find(path, "monsters" if slime else "maps") if path != "" else null
+		if _sharp_cache[key] != null:
+			return _sharp_cache[key]
 	if _cache.has(key):
 		return _cache[key]
 	var tex := _build_tex(key)
@@ -553,7 +570,7 @@ func get_summon_sprite_frames(summon_id: String) -> SpriteFrames:
 		return null
 	var own_frames := base_dir + "/sprite_frames.tres" # animated summons (druid_wolf) bring their own set
 	if ResourceLoader.exists(own_frames):
-		_summon_frames_cache[summon_id] = load(own_frames) as SpriteFrames
+		_summon_frames_cache[summon_id] = _sharp_sheet_frames(load(own_frames) as SpriteFrames, "characters")
 		return _summon_frames_cache[summon_id]
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
@@ -565,10 +582,25 @@ func get_summon_sprite_frames(summon_id: String) -> SpriteFrames:
 			sf.add_animation(anim)
 			sf.set_animation_speed(anim, 6.0 if action == "attack" else 4.0)
 			sf.set_animation_loop(anim, action == "idle")
-			var tex := _load_sprite_tex("%s/%s_%s.png" % [base_dir, action, dir])
+			var tex := HdArt.sharp("%s/%s_%s.png" % [base_dir, action, dir], "characters")
 			sf.add_frame(anim, tex if tex != null else fallback_tex)
 	_summon_frames_cache[summon_id] = sf
 	return sf
+
+## The same clips cut from the 2x sheets, where those exist.
+func _sharp_sheet_frames(frames: SpriteFrames, kind: String) -> SpriteFrames:
+	if not hd_enabled(kind):
+		return frames
+	var out := frames.duplicate() as SpriteFrames
+	for anim: StringName in out.get_animation_names():
+		for i in range(out.get_frame_count(anim)):
+			var cut := out.get_frame_texture(anim, i) as AtlasTexture
+			var sheet: Texture2D = HdArt.find(cut.atlas.resource_path, kind) if cut != null else null
+			if sheet != null:
+				var sharp := cut.duplicate() as AtlasTexture
+				sharp.atlas = sheet
+				out.set_frame(anim, i, sharp, out.get_frame_duration(anim, i))
+	return out
 
 func get_character_jobs() -> Array[String]:
 	return CHARACTER_JOB_ORDER.duplicate()
@@ -626,20 +658,20 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 	var meta: Dictionary = CHARACTER_JOBS[jid]
 	var norm_gender := "female" if gender == "female" else "male"
 	if meta.has("sprite_frames_path"):
-		var sf_cache_key := "%s_%s" % [jid, norm_gender]
+		var sf_cache_key := _sharpest_frames_path(str(meta["sprite_frames_path"]) % norm_gender)
 		if _char_frames_cache.has(sf_cache_key):
 			return _char_frames_cache[sf_cache_key]
-		var sf_path: String = str(meta["sprite_frames_path"]) % norm_gender
-		if ResourceLoader.exists(sf_path):
-			var loaded_sf := load(sf_path)
-			if loaded_sf is SpriteFrames:
-				var skill_path := str(meta.get("skill_frames_path", "")).replace("%s", norm_gender)
+		if ResourceLoader.exists(sf_cache_key):
+			var loaded_sf := _load_frames(sf_cache_key)
+			if loaded_sf != null:
+				var skill_path := _sharpest_frames_path(str(meta.get("skill_frames_path", "")).replace("%s", norm_gender))
 				if skill_path != "" and ResourceLoader.exists(skill_path):
-					_add_sprite_clips(loaded_sf, load(skill_path) as SpriteFrames)
-				var motion_path := str(meta.get("motion_frames_path", "")).replace("%s", norm_gender)
+					_add_sprite_clips(loaded_sf, _load_frames(skill_path))
+				var motion_path := _sharpest_frames_path(str(meta.get("motion_frames_path", "")).replace("%s", norm_gender))
 				if motion_path != "" and ResourceLoader.exists(motion_path):
-					_add_sprite_clips(loaded_sf, load(motion_path) as SpriteFrames, true)
+					_add_sprite_clips(loaded_sf, _load_frames(motion_path), true)
 				_char_frames_cache[sf_cache_key] = loaded_sf
+				_forget_old_hd_sets(sf_cache_key)
 				return loaded_sf
 	var use_unarmed_set := unarmed and (str(meta.get("unarmed_dir", "")) != str(meta.get("dir", "")))
 	var cache_key := "%s_unarmed" % jid if use_unarmed_set else jid
@@ -733,33 +765,78 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 ## WAR-WALK-01: motion_fmt replaces matching walk/idle clips on a duplicate without mutating the base resource.
 func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmts: Variant = "", motion_fmt: String = "") -> SpriteFrames:
 	var norm_gender := "female" if gender == "female" else "male"
-	var path := path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt
+	var path := _sharpest_frames_path(path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt)
 	var skill_paths := PackedStringArray()
 	for fmt: Variant in (skill_fmts if skill_fmts is Array else [skill_fmts]):
-		skill_paths.append(str(fmt) % norm_gender if str(fmt).contains("%s") else str(fmt))
-	var motion_path := motion_fmt % norm_gender if motion_fmt.contains("%s") else motion_fmt
+		skill_paths.append(_sharpest_frames_path(str(fmt) % norm_gender if str(fmt).contains("%s") else str(fmt)))
+	var raw_motion_path := motion_fmt % norm_gender if motion_fmt.contains("%s") else motion_fmt
+	var motion_path := _sharpest_frames_path(raw_motion_path) if raw_motion_path != "" else ""
 	var key := "armed|%s|%s|%s" % [path, ",".join(skill_paths), motion_path]
 	if _char_frames_cache.has(key):
 		return _char_frames_cache[key]
 	if not ResourceLoader.exists(path):
 		return null
-	var loaded := load(path)
-	if not (loaded is SpriteFrames):
+	var loaded := _load_frames(path)
+	if loaded == null:
 		return null
-	var out: SpriteFrames = (loaded as SpriteFrames).duplicate() if motion_path != "" and ResourceLoader.exists(motion_path) else (loaded as SpriteFrames)
+	var out: SpriteFrames = (loaded.duplicate() as SpriteFrames) if motion_path != "" and ResourceLoader.exists(motion_path) else loaded
 	if out != loaded:
-		out.resource_path = "%s#motion_%d" % [path, _char_frames_cache.size()]
+		_motion_dup_seq += 1
+		out.resource_path = "%s#motion_%d" % [path, _motion_dup_seq]
 	for skill_path: String in skill_paths:
 		if skill_path != "" and ResourceLoader.exists(skill_path):
-			var extra := load(skill_path) as SpriteFrames
+			var extra := _load_frames(skill_path)
 			if extra != null:
 				_add_sprite_clips(out, extra)
 	if motion_path != "" and ResourceLoader.exists(motion_path):
-		var motion_sf := load(motion_path) as SpriteFrames
+		var motion_sf := _load_frames(motion_path)
 		if motion_sf != null:
 			_add_sprite_clips(out, motion_sf, true)
 	_char_frames_cache[key] = out
+	_forget_old_hd_sets(key)
 	return out
+
+## The 2x sets are large: only the HD_SETS_KEPT newest stay loaded. An older one is freed once nobody
+## shows it any more, and loaded again when it is needed.
+func _forget_old_hd_sets(key: String) -> void:
+	if not key.contains(HD_CHARACTERS_DIR):
+		return
+	_hd_set_keys.append(key)
+	while _hd_set_keys.size() > HD_SETS_KEPT:
+		_char_frames_cache.erase(_hd_set_keys.pop_front())
+
+## Switch for one kind of sharper pictures ("characters", "monsters", "maps") in data/config/hd_art.json.
+func hd_enabled(kind: String) -> bool:
+	if hd_art.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(HD_ART_CONFIG))
+		hd_art = parsed if parsed is Dictionary else {"characters": false}
+	return bool(hd_art.get(kind, false))
+
+## HD-CHAR-01 (DEC-386): the 2x pictures of a frame set (tools/pack_hd_character.gd) when they exist
+## and are switched on, else the normal path.
+func _sharpest_frames_path(path: String) -> String:
+	if not hd_enabled("characters") or not path.begins_with(CHARACTERS_DIR):
+		return path
+	var hd_path := HD_CHARACTERS_DIR + path.trim_prefix(CHARACTERS_DIR).get_basename() + ".res"
+	return hd_path if ResourceLoader.exists(hd_path) else path
+
+## A 2x picture reports half its pixel size, so it covers the same place in the world as the normal
+## one. The file cannot store that; the mark stops a set that is asked for again from halving twice.
+## Each picture is cut to the figure and an AtlasTexture around it gives back the empty margin.
+func _load_frames(path: String) -> SpriteFrames:
+	var frames := load(path) as SpriteFrames
+	if frames == null or not path.begins_with(HD_CHARACTERS_DIR) or frames.has_meta("world_size"):
+		return frames
+	frames.set_meta("world_size", true)
+	var done := {}
+	for anim: StringName in frames.get_animation_names():
+		for i in range(frames.get_frame_count(anim)):
+			var framed := frames.get_frame_texture(anim, i) as AtlasTexture
+			var tex: ImageTexture = framed.atlas if framed != null else null
+			if tex != null and not done.has(tex):
+				done[tex] = true
+				tex.set_size_override(Vector2i(tex.get_size() / 2.0))
+	return frames
 
 ## Adds every animation of `extra` that `out` does not have yet, or all of them with `replace` (in memory only).
 func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames, replace: bool = false) -> void:
@@ -887,7 +964,7 @@ func get_torch_frames() -> SpriteFrames:
 	]
 	var loaded_any := false
 	for p: String in paths:
-		var tex := _load_sprite_tex(p)
+		var tex := HdArt.sharp(p, "maps")
 		if tex != null:
 			sf.add_frame("burn", tex)
 			loaded_any = true

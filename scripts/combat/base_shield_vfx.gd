@@ -3,7 +3,7 @@ extends Node2D
 ## SHIELD-001 effects, following the art order (A-SHIELD-01..03, docs/ART_PIPELINE.md). Each is a
 ## single-row transparent PNG sprite strip; file, frame count, frame size, anchor and offset are in
 ## combat_config.json `shield.vfx`, so finished art replaces the file without code changes:
-##   layers  shield_layers.png  5 × 96×96,   anchor (48,48),   offset (0,-25)  frame N-1 = N layers
+##   layers  shield_layers_3.png  3 × 96×96,   anchor (48,48),   offset (0,-25)  frame N-1 = N layers
 ##   break   shield_break.png   8 × 256×256, anchor (128,128), offset (0,0)    drawn for radius 120
 ##   refill  shield_refill.png  8 × 160×160, anchor (80,80),   offset (0,-25)
 ## Drawn at 1x, independent of the character picture's 0.84 scale and flip, at z 5 (character 4,
@@ -14,6 +14,7 @@ extends Node2D
 ## Until the art exists a PLACEHOLDER is drawn in the same box: cyan ring segments, one per layer;
 ## an expanding cyan ring with shards; a closing ring. Visual only, never part of any rule.
 
+const HdArt = preload("res://scripts/core/hd_art.gd")
 const DEFAULT_CLIPS := {
 	"layers": {"texture": "res://assets/vfx/shield/shield_layers.png", "frames": 5, "frame_size": [96, 96],
 		"anchor": [48, 48], "offset": [0, -25], "alpha": 0.85},
@@ -34,7 +35,7 @@ var duration := 0.5
 ## Extra scale; the break ring is drawn at shockwave radius / design radius.
 var scale_mul := 1.0
 var layer_count := 0
-var max_layers := 5
+var max_layers := 3
 var flash_sec := 0.18
 var _flash_left := 0.0
 var _age := 0.0
@@ -57,12 +58,13 @@ static func _vec(v: Variant, fallback: Vector2) -> Vector2:
 static func load_texture(path: String) -> Texture2D:
 	if path == "" or not ResourceLoader.exists(path):
 		return null
-	return load(path) as Texture2D
+	return HdArt.sharp(path, "effects")
 
 static func _make(clip: String, cfg: Dictionary) -> Node2D:
 	var spec := clip_spec(cfg, clip)
 	var fx: Node2D = (load("res://scripts/combat/base_shield_vfx.gd") as GDScript).new()
 	fx.name = "BaseShield_" + clip
+	HdArt.smooth(fx, "effects")
 	fx.mode = clip
 	fx.frames = maxi(1, int(spec.get("frames", 1)))
 	fx.frame_size = _vec(spec.get("frame_size"), Vector2(96, 96))

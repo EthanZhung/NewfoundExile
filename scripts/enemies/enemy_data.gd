@@ -7,6 +7,7 @@ extends RefCounted
 
 const CLIPS_PATH := "res://data/config/enemy_clips.json"
 const SHEET_PATH := "res://assets/enemies/wild/%s.png"
+const HD_SHEET_PATH := "res://assets/enemies/wild_hd/%s.res" # 2x pictures (DEC-386)
 const DEFAULT_RARITY := "normal"
 
 static var _clips: Dictionary = {}
@@ -94,4 +95,11 @@ static func sprite_scale() -> float:
 	return _sprite_scale
 
 static func sheet(id: String) -> Texture2D:
+	var art: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("PixelArt")
+	if art != null and art.hd_enabled("monsters") and ResourceLoader.exists(HD_SHEET_PATH % id):
+		var hd := load(HD_SHEET_PATH % id) as ImageTexture
+		if not hd.has_meta("world_size"): # once per load: it stays shared while a monster shows it
+			hd.set_meta("world_size", true)
+			hd.set_size_override(Vector2i(hd.get_size() / 2.0))
+		return hd
 	return load(SHEET_PATH % id) as Texture2D

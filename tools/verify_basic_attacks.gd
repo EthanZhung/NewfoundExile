@@ -724,10 +724,11 @@ func _test_flash_and_spark() -> void:
 	await _setup("warrior")
 	var m := _monster(Vector2(45, 0))
 	var body: Sprite2D = m.get("_sprite")
+	var own: Material = body.material
 	m.call("take_damage", 10, Vector2.ZERO, false, player)
 	_check(HitFeedback.is_flashing(body), "a hit flashes the body")
 	await create_timer(Tuning.num("flash_sec") + 0.1).timeout
-	_check(body.material == null and body.modulate == Color.WHITE, "the body gets its own colours back")
+	_check(body.material == own and body.modulate == Color.WHITE, "the body gets its own colours back")
 	_check(Tuning.num("flash_sec") <= 0.1, "the flash is short (%.2f s)" % Tuning.num("flash_sec"))
 
 	for crit: bool in [false, true]:

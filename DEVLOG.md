@@ -874,44 +874,109 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 依負責人試玩意見，野狼 HP 由玩家的 8 倍改為 5 倍，數量、攻擊與冷卻不變。
 - 執行 `verify_engine_skills`、`verify_druid_skills`，全部通過。16 隻怪物圍攻 60 秒的模擬中，場上維持 2 至 3 隻。狀態 REVIEW，待負責人確認。
 
+## 2026-12-24｜PIXEL-SHARP-02、HD-CHAR-01｜畫質改善與男劍士高清試看
 
-### LOG-108｜2026-12-25｜WAR-WALK-01｜男劍士走路與待機改用新版皇室劍士（DEC-392、A-265）
+- 介面文字改平滑取樣，角色與怪物改用像素均勻的材質（DEC-385、LOG-097）。
+- 持劍男劍士 684 張動作改用 220×198，可由 `data/config/hd_art.json` 關閉（DEC-386、A-HDCHAR-01、LOG-098）。待負責人實機確認。
+
+## 2026-12-25｜HD-CHAR-01、HD-MON-01、HD-MAP-01｜角色、怪物高清圖與赤岩峽谷 I 試看
+
+- 職業持武器動作、技能動作與野外怪物改用 2 倍圖，赤岩峽谷 I 改用高清地圖。三者可在 `data/config/hd_art.json` 分別關閉（DEC-386、DEC-387、LOG-099）。德魯伊等 PR #68 合併後處理。
+
+## 2026-12-25｜HD-CHAR-01｜男德魯伊與各職業空手動作的高清圖
+
+- 男德魯伊與五個職業的空手動作改用 2 倍圖，修正德魯伊副手物品量錯手的位置（DEC-386、LOG-108）。女德魯伊等新造型定案。
+
+### LOG-106｜2026-12-25｜DRU-WALK-01｜女德魯伊站姿與走路風格一致（DEC-390）
+
+- 女角四個方向的待機圖改取自走路圖，大小與位置和走路相同。待機握點同步更新，德魯伊女角的握持基準重錄，其他職業與身體位置不變。男角、普攻、四招與數值不變。走路與站姿原圖去背殘留的白色（手杖頂端、髮際、手臂與腿間）一併清除。
+- 執行 `verify_druid_skills`、`verify_movement_smoothness`、`verify_motion_grip`、`verify_weapon_hold`、`verify_asset_integration`、`verify_basic_attacks`、`verify_armed_sets`，全部通過，並以遊戲截圖檢查東、南、北三個方向，西為東的鏡像。未重跑全套測試。
+- 狀態 REVIEW，待負責人在 Windows 確認。
+
+### LOG-107｜2026-12-25｜DRU-WALK-01｜女德魯伊四招與普攻對齊走路造型（DEC-391）
+
+- 匯入工具新增修形步驟：女角四招與普攻的頭部縮小、身形收窄、腿部拉長，衣服改為走路圖的橄欖綠，站立高度與腳底位置不變。正面的手杖改到與走路相同的一側。原圖、男角、格數、時間與數值不變。
+- 德魯伊女角的握持基準重錄，其他職業與身體位置不變。
+- 執行 `verify_druid_skills`、`verify_movement_smoothness`、`verify_motion_grip`、`verify_weapon_hold`、`verify_asset_integration`、`verify_basic_attacks`、`verify_armed_sets`、`verify_skill_vfx`，全部通過，並檢查匯出圖集，以遊戲截圖檢查南、北方向的四招。未重跑全套測試。
+- 狀態 REVIEW，待負責人在 Windows 確認。
+
+### LOG-113｜2026-12-25｜DRU-WALK-01｜女德魯伊跳躍與倒地對齊走路造型（DEC-391）
+
+- 負責人決定沿用原本的造型，不換新造型圖，在意的是各動作不夠統一。因此跳躍與倒地也套用同一套修形與顏色，正面的手杖改到與走路相同的一側。倒地時由站到趴逐格減少修形。原圖、男角、格數、時間與數值不變。
+- 執行 `verify_druid_skills`、`verify_movement_smoothness`、`verify_motion_grip`、`verify_weapon_hold`、`verify_asset_integration`、`verify_basic_attacks`、`verify_armed_sets`，全部通過，並檢查匯出圖集。未做跳躍與倒地的遊戲截圖，未重跑全套測試。
+- 狀態 REVIEW，待負責人在 Windows 確認。
+
+## 2026-12-25｜SHIELD-001｜護盾與受擊無敵的平衡模擬（LOG-100、DEC-388）
+
+- **做法**：新增 `tools/bench_party_survival.gd`（在真的地下城場景跑隊伍與單人自動戰鬥）與 `tools/bench_party_survival_report.py`（整理成表格）。同一批怪物、同一個種子，只換護盾設定。相同條件重跑，結果逐位元相同。共 3,504 場：Lv.10、30、60、100，劍士、魔法師、德魯伊，每組 4～6 個種子。
+- **受擊無敵影響很小**：無敵 0.72 秒、0.36 秒、關閉三種設定，Lv.60 單人（一般裝備無潛能，36 場）玩家倒下 1、2、2 場，差距在誤差範圍內。無護盾時是 11 場。難度主要由護盾層數決定，不是無敵時間。
+- **隊伍在 Lv.10～60 偏簡單**：這個範圍的隊伍戰，玩家在任何設定下都沒有倒下，連沒有護盾也一樣。Lv.10 隊伍打 BOSS 約 3 秒、Lv.30 約 5 秒，原因是怪物太弱，調護盾救不了。
+- **潛能讓差距更大**：全身優良裝備加潛能後，有護盾的單人戰在各等級都沒有倒下，Lv.60 最低血量平均仍有 96%～98%（沒潛能時 73%～88%）。Lv.30 單人 BOSS 由 27.5 秒縮短為 17.5 秒。
+- **Lv.100 仍有難度**：隊伍一場 BOSS 平均倒下 5～6 位冒險者（可重複倒下），無潛能時 24 場隊伍戰玩家倒下 1 場。Lv.100 單人只在試跑看過少量場次，全敗，未列入正式比較。
+
+| 設定（一般裝備、無潛能） | Lv.60 單人玩家倒下（36 場） | Lv.60 單人最低血量（4 隻一波／BOSS） | Lv.60 隊伍冒險者倒下（12 隻一波／BOSS，每場） |
+|---|---:|---:|---:|
+| 無護盾 | 11 | 54%／59% | 4.39／2.50 |
+| 5 層、無敵關閉 | 2 | 82%／73% | 0.33／0.44 |
+| 5 層、無敵 0.36 秒 | 2 | 84%／73% | 0.17／0.44 |
+| **目前：5 層、無敵 0.72 秒** | **1** | **88%／73%** | **0.00／0.28** |
+| 3 層、無敵 0.72 秒 | 5 | 75%／64% | 0.28／0.94 |
+| 5 層、破盾 20 秒後補滿 | 3 | 77%／65% | 0.28／0.50 |
+| 3 層、破盾 20 秒後補滿 | 6 | 68%／62% | 0.61／1.22 |
+
+- **模擬的假設**：自動戰鬥不會閃招，不喝藥水，全身 7 件同等級優良裝備、未強化，配點為攻擊 40%、生命 40%、防禦 20%。冒險者最高 Lv.30。真人會閃招與喝藥水，實際通常會更簡單。
+- **限制**：75 場超過 240 秒上限，幾乎都是隊伍打 12 隻一波，至少一部分是自動戰鬥的玩家卡在地形。扣掉有逾時的種子後重算，上述結論不變。各組只有 12～18 場，倒下場數差 1～4 場不能當成確定的差異，血量的趨勢較可靠。
+- **未驗證**：Windows、人工試玩、槍騎兵、忍者、機械師。沒有改遊戲程式與設定，所以沒有重跑既有測試。這支工具未加入 `run_all_checks.ps1`，因為預設範圍要跑數小時，用法寫在檔頭。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
+
+## 2026-12-25｜SHIELD-001｜護盾由 5 層改為 3 層（LOG-102、DEC-388）
+
+- **負責人決定**：玩家與 AI 冒險者的護盾由 5 層改為 3 層。破盾 10 秒補滿、回層時間、衝擊波與 0.72 秒受擊無敵都不變。
+- **護盾圖**：原圖畫 5 顆晶石，滿盾 3 層會像少了 2 層。由原圖去掉左右兩顆，產生 3 顆版本的層數圈與補滿動畫（`tools/make_shield_layers_3.py`），原圖保留。
+- **程式**：只改設定與內建預設值，介面的格數與「護盾 3/3」文字會自動跟著設定。
+- **預期影響**（LOG-100 模擬，一般裝備無潛能）：Lv.60 單人 36 場倒下由 1 場變 5 場，Lv.10～60 隊伍玩家仍不會倒下。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離、4 支同時執行）：整套 58 支，57 支通過。`verify_warrior_flame_sweep` 有 3 項失敗，是 master 上已知的失敗。`verify_base_shield` 145 項通過，已改為核對 3 層。
+- 截圖檢查滿盾、剩 2 層、破盾、補滿四個畫面，介面與特效正常。圖檔留在雲端容器，未存入證據資料夾。
+- `bench_party_survival.gd` 的 `current` 會讀目前設定，所以現在是 3 層。要重做 LOG-100 的舊設定請用 `layers_5`。
+- **合入 master `81d83349` 後**：master 已把護盾光環補成完整圓（LOG-090），3 顆晶石的圖改由新版原圖重新產生，截圖確認為完整圓。整套 59 支重跑，只有 `verify_warrior_flame_sweep` 失敗。LOG-100 的德魯伊數據是在野狼等新招式合併前跑的，未重跑。
+- **試玩腳本**：新增 `tools/play_shield.cmd`，直接以 Lv.60、全身優良裝備（與 LOG-100 相同）的劍士開局，F6 叫出 4 隻 Lv.60 怪物。原有試玩腳本的角色沒有裝備和配點，無法用來判斷難度。
+- 存檔格式未改。未驗證：Windows、人工試玩。未用 `run_all_checks.ps1`（容器沒有 PowerShell）。外部日誌鏡像需在負責人電腦同步。編號 LOG-101 已被另一個分支使用。
+
+## 2026-12-25｜HD-ART-01｜其餘圖片全部改用高清圖
+
+- 全部地圖、村莊、主城、地磚、物件、NPC、召喚物、史萊姆、技能特效與女德魯伊改用高清圖，可在 `data/config/hd_art.json` 分別關閉（DEC-392、A-HDART-01、LOG-114）。
+
+### LOG-117｜2026-12-25｜WAR-WALK-01｜男劍士走路與待機改用新版皇室劍士（DEC-393、A-266）
 
 - 素材前處理（素材庫 `角色/職業角色/劍士/走路/處理完成_2026-12-25/`，保留原檔未動）：從南／東／北三支 24 fps 步行影片各擷取一個完整兩步循環（各取 24 格），去除白底與邊緣殘留；北向影片原本的全紅外披風依 2K 原圖校色為白底金紋外披風（保留金邊、紅裡襯下擺與紅劍）；西向依指示由東向水平鏡像產生；同步產出四向待機圖與預覽 GIF。
 - 遊戲整合：新增 `tools/import_warrior_royal_walk.py` 將 4 方向 24 格走路與 4 方向待機打包為 `assets/characters/v2/warrior/male_sword_motions/{walk.png,idle.png,sprite_frames.tres}`（140×139 格、統一身高 72 px、腳底對齊 y=108、頭部中心水平對齊、完整步態 0.6 秒）。`weapon_hold_styles.json` 新增 `motion_frames`，`pixel_art.gd` 載入持武器集時於複本覆蓋走路／待機（保留原 `male_sword` 6 格基底與 `resource_path`），`player.gd` 與 `bot_adventurer.gd` 同步傳入；女劍士與劍士攻擊／技能動作維持不變（待後續調整）。
 - 測試（Windows 11、Godot 4.7.2、隔離存檔）：重錄 `tools/baselines/motion1_grip.json`（僅 `warrior_male_held_*` 55 筆副手微調，其餘 5 職業與女劍士 0 改動）。執行 `run_all_checks.ps1` 驗證 `verify_armed_sets`（354/354）、`verify_weapon_hold`（148/148）、`verify_motion_grip`（2496/2496）、`verify_movement_smoothness`（19/19）、`verify_asset_integration`（337/337）、`verify_warrior_actions_v2`（26/26）、`verify_warrior_strikes`（181/181）、`verify_warrior_whirlwind`（207/207）、`verify_art_paths`（125/125）、`verify_bots`（83/83）、`verify_pixel_sharp`（42/42），全數 PASS。
 - 實機截圖：以 Vulkan Forward+ 執行 `tools/capture_warrior_royal_walk.gd` 拍攝鐵誓營地四向待機／走路實機畫面（證據存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_105421/`），目視確認比例、接地、護盾置中、披風色調與去背均正常。狀態 REVIEW，待負責人實機確認後進行後續攻擊／技能調整。
 
-
-### LOG-109｜2026-12-25｜WAR-ATK-01｜男劍士普攻三段連斬改用新版皇室劍士紅金烈焰斬（DEC-393、A-266）
+### LOG-118｜2026-12-25｜WAR-ATK-01｜男劍士普攻三段連斬改用新版皇室劍士紅金烈焰斬（DEC-394、A-267）
 
 - 素材前處理（素材庫 `角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/`，原檔 `Gemini_Generated_Gif_74ad83b0d7bb61f9.gif` 保留未動）：拆解 30 格東向揮劍 GIF，以灰白底外圍 flood-fill＋暖色火焰半透明光暈反混合＋孤立抖動點清除完成去背（白披風零破洞、背景零微塵），依動作切分為三段連斬：`combo1`（11 格，index 5 橫劈爆發）、`combo2`（10 格，index 2 反手上挑星芒）、`combo3`（7 格，index 2 雙環 360° 迴旋斬），命中格 `[5, 2, 2]` 與既有 `MALE_COMBO_CONTACT` 完全一致；西向由東向水平鏡像產生；同步產出東／西向預覽 GIF 與分鏡圖。
 - 遊戲整合：擴充 `tools/import_warrior_royal_walk.py`，以 240×139 寬幅格（統一身高 72 px、腳底 y=108、零裁邊）將三段連斬打包至 `assets/characters/v2/warrior/male_sword_motions/combo.png`（1680×1112，56 格）並寫入 `sprite_frames.tres` 覆蓋 `combo1..3_{e,w,n,s}`（依負責人決定，南／北向暫時沿用東向維持皇室劍士造型一致，待補齊南／北素材後替換）。`scripts/player.gd` 將男劍士第 3 段時長調為 `0.56` 秒以匹配 7 格俐落收招（女劍士維持 `0.82` 秒）；更新 `tools/verify_warrior_actions_v2.gd` 預期格數為 `[11, 10, 7]`。
 - 測試與實機（Windows、Godot 4.7.2、`run_all_checks.ps1` 隔離存檔）：7 支測試全數 PASS（`verify_warrior_actions_v2` 26/26、`verify_basic_attacks` 209/209、`verify_armed_sets` 354/354、`verify_weapon_hold` 148/148、`verify_motion_grip` 2496/2496、`verify_asset_integration` 337/337、`verify_art_paths` 125/125）。Vulkan Forward+ 實機三段連斬截圖（`D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_112837/實機三段連斬總覽.png`）目視確認火焰透明發光、比例與接地均正常，並已啟動試玩視窗供負責人體驗。狀態 REVIEW。
 
-
-### LOG-110｜2026-12-25｜WAR-ATK-01｜劍士三段連斬結束後加入 1.6 秒中斷停頓（DEC-394）
+### LOG-119｜2026-12-25｜WAR-ATK-01｜劍士三段連斬結束後加入 1.6 秒中斷停頓（DEC-395）
 
 - 依負責人試玩回饋，於 `data/config/combat_config.json` 新增 `basic_attack.warrior_combo_finish_cd_sec: 1.6`，並透過 `scripts/combat/delayed_hit.gd` 與 `scripts/player.gd` 套用至劍士三段連斬：第 1、2 段維持原攻速節奏（0.42 秒），第 3 段揮出後進入 1.6 秒普攻冷卻，在收招回到待機後形成約 1 秒的明確中斷停頓感再開始下一輪第 1 段（停頓期間仍可自由移動、跳躍或施放技能）。
 - 順手修正 `scripts/pixel_art.gd` 複本 `SpriteFrames` 的虛擬 `resource_path` 加上快取序號，消除玩家與 AI 冒險者共用時 Godot 的重複路徑錯誤訊息。
 - 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27，含新增三段後中斷停頓驗證）、`verify_basic_attacks`（209/209）全數 PASS。狀態 REVIEW，待負責人實機確認三段節奏手感。
 
-
-### LOG-111｜2026-12-25｜WAR-WALK-01、WAR-ATK-01｜三段連斬頓點調為 0.88 秒與 12 格備戰呼吸待機（DEC-395）
+### LOG-120｜2026-12-25｜WAR-WALK-01、WAR-ATK-01｜三段連斬頓點調為 0.88 秒與 12 格備戰呼吸待機（DEC-396）
 
 - **三段頓點手感微調**：依負責人回饋 `1.60 s` 停頓過久易有中斷感，將 `data/config/combat_config.json` 的 `basic_attack.warrior_combo_finish_cd_sec` 調整為 `0.88` 秒（第 3 段 0.56 秒收招後僅頓約 0.32 秒半拍再接下一輪第 1 斬，兼具三段節奏頓點與流暢連擊感）。
 - **四方向 12 格備戰呼吸待機動畫**：將男劍士待機由單張靜態圖升級為 4 方向 × 12 格循環（10 fps / 1.2 秒循環，素材庫輸出至 `角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/` 與 `預覽/四向備戰待機總覽.gif`）。東／西向改採與三段連斬起手一致的戰鬥微蹲待命姿以達成待機接普攻無縫銜接；四方向皆鎖定鞋底不滑動，加入膝蓋微蹲起伏、身體前傾蓄勢、持劍微晃＋紅光呼吸微閃及披風微風波浪；以 `tools/import_warrior_royal_walk.py` 打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556）。
 - **測試與回歸（Windows、Godot 4.7.2、`run_all_checks.ps1` 隔離存檔）**：重錄 `tools/baselines/motion1_grip.json`（僅微調 `warrior_male_held_*` 5 筆待機副手點，其餘 5 職業與女劍士 0 改動）。7 支檢查全數 PASS：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209，零引擎錯誤）、`verify_armed_sets`（354/354）、`verify_motion_grip`（2496/2496）、`verify_asset_integration`（337/337）、`verify_art_paths`（125/125）。狀態 REVIEW，待負責人實機確認。
 
-
-### LOG-112｜2026-12-25｜WAR-ATK-01｜男劍士第三段收招殘心定格與移動打斷（DEC-396）
+### LOG-121｜2026-12-25｜WAR-ATK-01｜男劍士第三段收招殘心定格與移動打斷（DEC-397）
 
 - 依負責人試玩意見，修正第 3 段動畫（0.56 秒）結束後到 0.88 秒頓點間會短暫閃回待機的問題：於 `scripts/player.gd` 將男劍士第 3 段動畫長度直接對齊 `_action_cd`（`0.88 s`），並在 `tools/import_warrior_royal_walk.py` 將 `combo3` 最後一格（收劍殘心姿勢）duration 權重設為 `16.0`（前 6 格維持高速 360° 烈焰迴旋，尾格自然定格約 0.36 秒至下一輪第 1 刀無縫銜接，0 幀閃回待機）。
 - 同步於 `scripts/player.gd` 允許普攻連斬命中後的收勢定格期間一移動即打斷切回走路（零滑步），並清理 `combo3/05.png` 披風旁殘留白洞重包 `combo.png`。
 - 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209）全數 PASS，零引擎錯誤。狀態 REVIEW。
 
-
-### LOG-113｜2026-12-25｜WAR-ATK-01｜劍士第三段重斬放慢蓄力與 1.6 倍重擊傷害（DEC-397）
+### LOG-122｜2026-12-25｜WAR-ATK-01｜劍士第三段重斬放慢蓄力與 1.6 倍重擊傷害（DEC-399）
 
 - 依負責人試玩回饋調整第三段連斬的份量感與傷害：
   - 於 `data/config/combat_config.json` 新增 `warrior_combo3_hit_sec: 0.24`（原本 `0.15 s`，放慢第三段旋身起手蓄力，消除接第三下突然太快的突兀感）、`warrior_combo_damage_mults: [1.0, 1.0, 1.6]`（第 3 刀造成 1.6 倍重斬傷害），並將 `warrior_combo_finish_cd_sec` 調為 `1.05` 秒。

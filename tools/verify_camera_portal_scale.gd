@@ -166,6 +166,8 @@ func _verify_merchant(world: Node2D, cell: Vector2i, label: String) -> void:
 		"%s is the F target for a player standing beside it" % label)
 
 func _run() -> void:
+	# This check measures the normal pictures; verify_hd_character compares the 2x ones with them (DEC-392).
+	root.get_node("PixelArt").hd_art = {"characters": false, "monsters": false, "maps": false, "effects": false}
 	Saves.save_path = "user://verify_camera_portal_scale_%d.json" % Time.get_ticks_usec()
 	Saves.account_path = "user://verify_camera_portal_scale_acc_%d.json" % Time.get_ticks_usec()
 

@@ -362,6 +362,10 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 | A-SHIELD-01 | `shield_layers.png` | 5 格 96×96 | (48,48)／(0,-25) | 常駐層數圈，第 N 格 = N 層，0 層隱藏 |
 | A-SHIELD-02 | `shield_break.png` | 8 格 256×256 | (128,128)／(0,0) | 破盾衝擊波，對應半徑 120 px，留在破盾位置 |
 | A-SHIELD-03 | `shield_refill.png` | 8 格 160×160 | (80,80)／(0,-25) | 補滿動畫，跟隨角色，播放時先隱藏層數圈 |
+| A-SHIELD-04 | `shield_layers_3.png` | 3 格 96×96 | 同 01 | 2026-12-25 起使用（DEC-388）。3 顆晶石，第 N 格 = N 層 |
+| A-SHIELD-05 | `shield_refill_3.png` | 8 格 160×160 | 同 03 | 2026-12-25 起使用（DEC-388）。補滿動畫的 3 顆晶石版 |
+
+A-SHIELD-04、05 由 `tools/make_shield_layers_3.py` 從 01、03 去掉左右兩顆晶石產生，沒有新畫圖。01、03 是 5 層版本，保留但目前未使用。
 
 檔名、格數、尺寸、錨點、偏移與秒數在 `combat_config.json` 的 `shield.vfx`，換圖只要覆蓋同名檔案並重新匯入。缺圖時 `base_shield_vfx.gd` 會畫可辨識的暫代圈。
 
@@ -440,13 +444,43 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 | 跳躍、斜向 | 男女都沒有新圖。跳躍沿用舊圖，斜向使用側面圖。 |
 | 女角走路 | 身形比她的其他動作修長，正面的手杖拿在另一手，建議重出。側面原圖偏淡。 |
 | 男角背面走路 | 原圖偏暗、髮色偏棕，匯入時逐格校色（DEC-389）。上衣下襬比站姿短，重出時請對齊站姿。 |
-| 女角造型 | 走路、倒地、跳躍與站姿的服裝或髮型不一致，需依同一造型重出。 |
+| 女角造型 | 站姿已取自走路圖（DEC-390），其他動作由匯入工具修成相同身形與顏色（DEC-391）。以走路圖為準重出全部動作可得到最佳效果。 |
 | R 獸首 | 上緣與左緣超出原圖，需加大畫布重新輸出，男女相同。女角南向已由定稿解決（LOG-104）。 |
 
+## A-HDCHAR-01｜2026-12-25｜角色高清動作（HD-CHAR-01、DEC-386）
 
-### A-265｜男劍士皇室劍士新版走路與待機
+沒有新畫圖，全部由素材庫 `角色/職業角色` 的 640×576 原圖（男劍士三連斬為 384×384）重新縮放。
 
-WAR-WALK-01 · REVIEW（LOG-108、DEC-392）。
+1. `python tools/import_hd_character.py <專案外的資料夾>`：每張原圖先縮成 110×99，和遊戲現有圖逐像素相同才會採用，並輸出 220×198。初心者死亡動作的邊緣存檔略有不同，改依檔名配對。
+2. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾>`：打包成 `assets/characters/v2_hd/<職業>/<動作組>/sprite_frames.res`，動畫名稱與時間沿用原本的動作組。
+
+更換 `v2/` 的角色圖之後，兩步都要重跑，否則畫面會停在舊的高清圖。
+德魯伊的動作與施法是合併圖，由 `tools/import_druid_skills.py` 以同樣的取格與位置輸出 2 倍大。只做男角時加 `--druid male`。
+缺件：各職業空手的走路、跳躍、攻擊，以及男德魯伊的單張舊動作，沒有同一版原圖。加上 `--models <模型資料夾>` 會用 AI 放大現有圖。
+
+## A-HDMON-01｜2026-12-25｜怪物高清圖（HD-MON-01、DEC-386）
+
+`python tools/import_hd_monsters.py <專案外的資料夾> <模型資料夾>`，再執行 `tools/pack_hd_monsters.gd`。每一格先找素材庫原圖，縮小後和現有圖相同才採用，否則用 AI 放大現有圖。
+缺件：`素材盤點/七隻怪物動作_2026-12-19` 的去背動作圖已不在素材庫，七隻怪物（微笑面具野猴、兇狠面具持刀猴、魔法書、小精靈、機器人、蒙面黑衣人、小骷髏）全部是 AI 放大。補回後重跑即可換成原圖。
+
+## A-HDMAP-01｜2026-12-25｜高清地圖（HD-MAP-01、DEC-387）
+
+`python tools/upscale_map.py <模型資料夾> wild_red_rock_1`，輸出到 `assets/maps/wild_hd/`。前景由放大後的地面裁出，兩張完全對齊。模型取得方式寫在程式開頭。
+
+## A-HDART-01｜2026-12-25｜其餘高清圖（HD-ART-01、DEC-392）
+
+更換 `assets/` 內任何地磚、物件、NPC、召喚物、特效或村莊外圍的原圖後，要重做對應的高清圖，否則畫面停在舊圖。
+
+1. `python tools/upscale_art.py <專案外資料夾> <模型資料夾> small effects scenes`，可加 `--only <路徑片段>` 只做一部分。`scenes` 直接輸出到 `assets/maps/scenes_hd/`。
+2. `python tools/draw_slimes.py <同一資料夾>` 重畫史萊姆。
+3. `godot --headless --path . --script res://tools/pack_hd_art.gd -- --src=<同一資料夾>` 打包到 `assets/hd/`。
+4. 執行 `verify_hd_character`。圖片數量有變時，更新其中的 `SMALL_PICTURES`。
+
+野外地圖用 `tools/upscale_map.py`（A-HDMAP-01）。女德魯伊用 `tools/import_hd_character.py --only druid --druid female`，會套用 DEC-391 的修形。
+
+### A-266｜男劍士皇室劍士新版走路與待機
+
+WAR-WALK-01 · REVIEW（LOG-117、DEC-393；避開 PR #70 已用之 A-265）。
 
 - 原始檔位於素材庫 `角色/職業角色/劍士/走路/{S_南,E_東,W_西,N_北}`（保留未動）；去背、北向白金披風校色、西向鏡像東向與 24 格單循環前處理結果存於 `角色/職業角色/劍士/走路/處理完成_2026-12-25/`（含四向 720×720 透明 PNG 序列、待機圖與預覽 GIF）。
 - 遊戲用圖集位於 `assets/characters/v2/warrior/male_sword_motions/{walk.png,idle.png,sprite_frames.tres}`（140×139 格、身高 72 px、腳底 y=108、頭部中心對齊、24 格 / 0.60 秒）。
@@ -456,14 +490,12 @@ WAR-WALK-01 · REVIEW（LOG-108、DEC-392）。
 
 - 待補／後續：女劍士新版走路與待機、劍士新版攻擊與技能動作（負責人指示後續另行調整）。
 
+### A-267｜男劍士皇室劍士紅金三段連斬
 
-### A-266｜男劍士皇室劍士紅金三段連斬
-
-WAR-ATK-01 · REVIEW（LOG-109、DEC-393）。
+WAR-ATK-01 · REVIEW（LOG-118、DEC-394）。
 
 - 原檔：`角色/職業角色/劍士/Gemini_Generated_Gif_74ad83b0d7bb61f9.gif`（30 格，640×360，保留未動）。
 - 前處理透明序列與預覽 GIF：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{E_東,W_西}/{combo1,combo2,combo3}/`（11／10／7 格，640×420 透明 PNG，西向鏡像東向）。
 - 遊戲圖集：`assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、1680×1112、56 格，身高 72 px、腳底 y=108，重製指令同 `python tools/import_warrior_royal_walk.py`）。
 - 待補：男劍士新版南向與北向專屬揮劍圖（目前暫用東向）、女劍士新版普攻與劍士 Q/W/E/R 新版技能動作。
-
-- 2026-12-25 備戰待機升級（LOG-111、DEC-395）：`角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/{S_南,E_東,W_西,N_北}/01..12.png` 與 `預覽/四向備戰待機總覽.gif` 已產出並打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556，4 方向 × 12 格，10 fps 備戰微蹲呼吸循環）。
+- 2026-12-25 備戰待機升級（LOG-120、DEC-396）：`角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/{S_南,E_東,W_西,N_北}/01..12.png` 與 `預覽/四向備戰待機總覽.gif` 已產出並打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556，4 方向 × 12 格，10 fps 備戰微蹲呼吸循環）。
