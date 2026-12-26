@@ -477,3 +477,11 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 4. 執行 `verify_hd_character`。圖片數量有變時，更新其中的 `SMALL_PICTURES`。
 
 野外地圖用 `tools/upscale_map.py`（A-HDMAP-01）。女德魯伊用 `tools/import_hd_character.py --only druid --druid female`，會套用 DEC-391 的修形。
+
+## ART-WP006-01 試作｜男劍士持劍死亡朝東 6 格（2026-12-26，待確認）
+
+1. `godot --headless --path . --script res://tools/export_hd_frames.gd -- --set=warrior/male --anims=die_e --out=<專案外資料夾>/bare`
+2. 同一指令改用 `--set=warrior/male_sword --anims=attack_e --out=<專案外資料夾>/armed`
+3. `python tools/compose_held_weapon.py <專案外資料夾>/bare <專案外資料夾>/armed <專案外資料夾>/out`
+
+腳本會檢查劍以外的像素與原圖相同，且劍沒有超出畫布。核准後應改用素材庫 640×576 原圖重做再匯入。其餘 7 個方向與女劍士仍為 TODO。

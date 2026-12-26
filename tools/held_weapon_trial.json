@@ -1,0 +1,19 @@
+{
+	"_doc": "ART-WP006-01 trial (tools/compose_held_weapon.py). Coordinates are pixels of the 220x198 picture; other sizes are scaled. angle: degrees, 0 = blade to the right, positive = tip down. fist: centre of the hand that holds the weapon.",
+	"canvas": [220, 198],
+	"weapon": {
+		"frame": "attack_e_3.png",
+		"blade_box": [170, 85, 216, 108],
+		"grip": [162, 95]
+	},
+	"fist_radius": 9,
+	"skin_min_red": 150,
+	"frames": [
+		{"file": "die_e_0.png", "fist": [105, 131], "angle": 32},
+		{"file": "die_e_1.png", "fist": [122, 137], "angle": 24},
+		{"file": "die_e_2.png", "fist": [127, 114], "angle": -28},
+		{"file": "die_e_3.png", "fist": [101, 144], "angle": -14},
+		{"file": "die_e_4.png", "fist": [103, 163], "angle": 3},
+		{"file": "die_e_5.png", "fist": [103, 163], "angle": 5}
+	]
+}

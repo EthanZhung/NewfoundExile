@@ -1681,3 +1681,12 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 併入 master（含 PR #71）。`shield_layers_3.png`、`shield_refill_3.png` 改用 2 倍圖，對外仍回報原尺寸，所以設定與格子尺寸不變。移除遊戲已不使用的 5 顆晶石高清圖，5 顆的原圖保留。
 - 執行 `verify_base_shield`、`verify_hd_character`、`verify_core_config`、`verify_skill_vfx`，全部通過，並以遊戲截圖檢查滿盾、剩 2 層與補滿。未重跑全套測試。
 - 未驗證：Windows 實機畫面與人工試玩。
+
+### LOG-118｜2026-12-26｜ART-WP006-01｜男劍士持劍死亡朝東 6 格試作（DEC-399）
+
+- 新增 `tools/compose_held_weapon.py`、`tools/held_weapon_trial.json`、`tools/export_hd_frames.gd`。從男劍士攻擊第 4 格取出劍，逐格放進現有空手死亡圖的右手，輸出 220×198 共 6 格。
+- 結果：6 格的劍以外像素與原圖完全相同，劍都在畫布內。已目視放大圖、對照圖與動畫預覽，並試縮成 110×99。
+- 另以 spritecast 的 3D 假人算出死亡動作朝東 6 格姿勢，倒地方向與現有圖相同。未交給 AI 繪圖。
+- 未接入遊戲，未改素材、設定或存檔格式，所以未跑全套測試。未驗證：Windows、遊戲內畫面、640×576 原圖。
+- 風險：PR #74 把男劍士改成白甲披風，合併後這組藍衣死亡圖不能用。
+- 預覽圖已在對話中交給負責人，未存入證據資料夾。外部日誌鏡像需在負責人電腦同步。
