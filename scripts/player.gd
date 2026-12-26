@@ -16,6 +16,7 @@ const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd
 const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 const Appraisal = preload("res://scripts/equipment/appraisal.gd")
+const Reforge = preload("res://scripts/equipment/reforge.gd")
 const HandAnchors = preload("res://scripts/equipment/hand_anchors.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const FistOverlay = preload("res://scripts/equipment/fist_overlay.gd")
@@ -3423,6 +3424,71 @@ func appraise_equipment(where: String, key: Variant, instance_id: String) -> Dic
 	status_message.emit(msg_ok)
 	return {"ok": true, "reason": "", "message": msg_ok, "item": updated.duplicate(true)}
 
+## AFX-004: spends reforge stones to reroll every affix that is not locked, all or nothing.
+## `seen_affixes` is what the caller showed: a repeated click or a retry no longer matches after
+## the first one went through and is refused. `locked` holds the indexes to keep.
+func reforge_equipment(where: String, key: Variant, instance_id: String, seen_affixes: Array, locked: Array, rng: RandomNumberGenerator = null) -> Dictionary:
+	var item := get_forge_item(where, key)
+	if item.is_empty() or str(item.get("instance_id", "")) != instance_id or item.get("affixes", []) != seen_affixes:
+		return {"ok": false, "reason": "stale", "message": "裝備狀態已變更，請重新確認"}
+	var pv := Reforge.preview(item, locked, get_item_count(Reforge.ITEM_ID))
+	if not bool(pv["affordable"]):
+		return {"ok": false, "reason": str(pv["reason"]), "message": str(pv["message"])}
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var updated := item.duplicate(true)
+	updated["affixes"] = Reforge.reroll(item, locked, level, rng)
+	# Commit: nothing below can fail.
+	_take_items_silent(Reforge.ITEM_ID, int(pv["stones"]))
+	if where == "equipped":
+		equipment_slots[str(key)] = updated
+	else:
+		slots[int(key)] = updated
+	var old_max_hp := max_hp
+	_inventory_updated()
+	if max_hp != old_max_hp:
+		hp_changed.emit(hp, max_hp)
+	if where == "equipped":
+		equipment_changed.emit(equipment_slots.duplicate(true))
+	return {"ok": true, "reason": "", "message": "重鑄完成，已換上新潛能", "item": updated.duplicate(true), "spent_stones": int(pv["stones"])}
+
+## DIS-001: turns bag items into stones. One item that is missing, locked or not eligible, or no
+## room for the stones, refuses the whole batch and changes nothing.
+func dismantle_equipment(instance_ids: Array) -> Dictionary:
+	var updated := _clone_slots()
+	var wanted := {}
+	for id: Variant in instance_ids:
+		wanted[str(id)] = true
+	var stones := 0
+	var found := 0
+	for i in range(1, TOTAL_SLOTS):
+		var item := updated[i]
+		if not wanted.has(str(item.get("instance_id", ""))) or not Reforge.is_eligible(item):
+			continue
+		if bool(item.get("locked", false)):
+			return {"ok": false, "reason": "locked", "message": "鎖定的裝備無法分解"}
+		stones += Reforge.dismantle_yield(item)
+		found += 1
+		updated[i] = {}
+	if found == 0 or found != wanted.size():
+		return {"ok": false, "reason": "stale", "message": "背包內容已變更，請重新勾選"}
+	for id: String in [Enhancement.ITEM_ID, Reforge.ITEM_ID]:
+		if not _insert_into(updated, id, stones, true):
+			return {"ok": false, "reason": "inventory_full", "message": "背包空間不足，放不下分解得到的石頭"}
+	slots = updated
+	_inventory_updated()
+	return {"ok": true, "reason": "", "message": "已分解 %d 件，獲得強化石 ×%d、潛能重鑄石 ×%d" % [found, stones, stones], "count": found, "stones": stones}
+
+## Locked gear cannot be dismantled or sold.
+func set_equipment_locked(where: String, key: Variant, instance_id: String, locked: bool) -> bool:
+	var item := get_forge_item(where, key)
+	if item.is_empty() or str(item.get("instance_id", "")) != instance_id:
+		return false
+	item["locked"] = locked
+	inventory_changed.emit()
+	return true
+
 ## Removes `amount` of an item from the bag (never slot 0) without emitting signals; callers
 ## check the count first and emit once after the whole change.
 func _take_items_silent(item_id: String, amount: int) -> void:
@@ -3464,6 +3530,9 @@ func sell_slot_item(idx: int, sell_all: bool = false) -> int:
 		return 0
 	var entry: Dictionary = slots[idx]
 	var item_id := str(entry.get("id", ""))
+	if bool(entry.get("locked", false)):
+		status_message.emit("這件裝備已鎖定，無法出售。")
+		return 0
 	var unit_price := ItemDB.get_sell_price_for_entry(entry)
 	if unit_price <= 0:
 		status_message.emit("此物品無法出售。")
