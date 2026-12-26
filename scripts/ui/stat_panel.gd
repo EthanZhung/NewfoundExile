@@ -29,6 +29,7 @@ var _points_banner: PanelContainer
 var _points_lbl: Label
 var _alloc_value_labels: Dictionary = {}
 var _alloc_count_labels: Dictionary = {}
+var _level_bonus_labels: Dictionary = {}
 var _alloc_buttons: Dictionary = {}
 var _combat_value_labels: Dictionary = {}
 var _last_snapshot: Dictionary = {}
@@ -122,6 +123,17 @@ func _build_ui() -> void:
 		val_lbl.add_theme_color_override("font_color", Color("#f8fafc"))
 		row.add_child(val_lbl)
 		_alloc_value_labels[stat_key] = val_lbl
+
+		var lv_lbl := Label.new()
+		lv_lbl.name = "StatLevelBonus_" + stat_key
+		lv_lbl.custom_minimum_size = Vector2(84, 0)
+		lv_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		lv_lbl.tooltip_text = "角色隨等級自動提升的數值，各職業不同，不需要配點。"
+		lv_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+		lv_lbl.add_theme_font_size_override("font_size", 13)
+		lv_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
+		row.add_child(lv_lbl)
+		_level_bonus_labels[stat_key] = lv_lbl
 
 		var cnt_lbl := Label.new()
 		cnt_lbl.name = "StatAlloc_" + stat_key
@@ -225,8 +237,10 @@ func refresh_view(player_title: String, level: int, max_level: int, hp: int, sta
 	(_alloc_value_labels["hit"] as Label).text = str(hit_val)
 	(_alloc_value_labels["evasion"] as Label).text = str(eva_val)
 
+	var level_bonus: Dictionary = stats.get("level_bonus", {})
 	for spec: Dictionary in ALLOC_ROWS:
 		var key: String = str(spec["key"])
+		(_level_bonus_labels[key] as Label).text = "等級 +%d" % int(level_bonus.get(key, 0))
 		var alloc_cnt := int(allocated.get(key, 0))
 		(_alloc_count_labels[key] as Label).text = "已配 +%d" % alloc_cnt
 		var btns: Dictionary = _alloc_buttons[key]
@@ -267,6 +281,7 @@ func refresh_view(player_title: String, level: int, max_level: int, hp: int, sta
 		"hp": hp,
 		"unspent_points": unspent_points,
 		"allocated": allocated.duplicate(),
+		"level_bonus": level_bonus.duplicate(),
 		"max_hp": max_hp_val,
 		"attack": atk_val,
 		"defense": def_val,

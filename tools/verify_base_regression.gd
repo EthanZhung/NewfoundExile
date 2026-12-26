@@ -101,9 +101,9 @@ func _check_base_01() -> void:
 		"Fresh player starts at Lv.1 with initial StatCalculator stats")
 	var first_needed: int = player.get_exp_to_next()
 	player.gain_exp(first_needed)
-	_check(player.level == 2 and player.exp == 0 and player.max_hp == 100 and player.hp == 100
+	_check(player.level == 2 and player.exp == 0 and player.max_hp == 106 and player.hp == 106
 		and player.unspent_stat_points == 5,
-		"gain_exp advances to Lv.2 and grants 5 free stat points")
+		"gain_exp advances to Lv.2, raises HP by the novice level growth and grants 5 free stat points")
 	player.gain_exp(10000000)
 	_check(player.level == 150 and player.exp == 0 and player.unspent_stat_points == 745,
 		"gain_exp caps cleanly at Lv.150 with zero overflow EXP and 745 total points")

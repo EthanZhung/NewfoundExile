@@ -80,6 +80,13 @@ static func get_job_data(job_id: String, override_cfg: Dictionary = {}) -> Dicti
 		return ((jobs_dict as Dictionary)[norm] as Dictionary).duplicate(true)
 	return {}
 
+## Per-level gain of the character itself (STAT-004), without the free stat points.
+static func get_level_growth(job_id: String, override_cfg: Dictionary = {}) -> Dictionary:
+	var jobs_dict: Variant = get_jobs_config(override_cfg).get("jobs", {})
+	var job: Variant = (jobs_dict as Dictionary).get(normalize_job_id(job_id)) if jobs_dict is Dictionary else null
+	var growth: Variant = (job as Dictionary).get("level_growth") if job is Dictionary else null
+	return growth as Dictionary if growth is Dictionary else {}
+
 static func get_weapon_category_info(job_id: String, override_cfg: Dictionary = {}) -> Dictionary:
 	var norm := normalize_job_id(job_id)
 	var data := get_job_data(norm, override_cfg)
