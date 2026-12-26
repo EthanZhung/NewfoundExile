@@ -1,0 +1,20 @@
+{
+	"_doc": "Read by tools/cut_pose_sheet.py. Sizes are pixels of guide.png. mask.png: 1 = body of the mannequin, 2 = sword.",
+	"sheet": [1536, 1024],
+	"cell": 512,
+	"columns": 3,
+	"ground_y": 430,
+	"standing_height": 350,
+	"name": "die_e",
+	"durations_ms": [110, 120, 120, 110, 100, 850],
+	"game": {"cell": [240, 139], "standing_height": 72, "ground_y": 108},
+	"checks": {
+		"_doc": "body_cover / sword_cover: least share of the guide covered by the drawing. spread: most pixels drawn further than margin from the guide, as a share of the drawing (cape and hair are allowed for). low: most pixels below the guide. marks: most mannequin-coloured pixels left.",
+		"body_cover": 0.8,
+		"sword_cover": 0.5,
+		"margin": 60,
+		"spread": 0.12,
+		"low": 24,
+		"marks": 0.004
+	}
+}

@@ -485,3 +485,7 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 3. `python tools/compose_held_weapon.py <專案外資料夾>/bare <專案外資料夾>/armed <專案外資料夾>/out`
 
 腳本會檢查劍以外的像素與原圖相同，且劍沒有超出畫布。核准後應改用素材庫 640×576 原圖重做再匯入。其餘 7 個方向與女劍士仍為 TODO。
+
+### 白甲造型改用姿勢圖繪製（2026-12-26，DEC-402）
+
+男劍士改用白甲造型，上面的藍衣合成圖不採用。白甲版的繪圖包在 `docs/pose-guides/warrior_royal_die_e/`，用法見其中的 `PROMPT.md`。狀態：待 Codex 出圖。
