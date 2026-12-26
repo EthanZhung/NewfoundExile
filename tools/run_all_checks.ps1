@@ -87,6 +87,7 @@ $unitScripts = @(
     'tools/verify_forge_mid_cast.gd',
     'tools/verify_camera_portal_scale.gd',
     'tools/verify_pixel_sharp.gd',
+    'tools/verify_hd_character.gd',
     'tools/verify_safe_zones.gd',
     'tools/verify_sky_garden.gd',
     'tools/verify_sky_walk.gd',

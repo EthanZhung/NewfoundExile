@@ -1,5 +1,7 @@
 extends Node2D
 
+const HdArt = preload("res://scripts/core/hd_art.gd")
+const SmoothPixels = preload("res://scripts/core/smooth_pixels.gd")
 const LootDropScript = preload("res://scripts/loot_drop.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
@@ -238,7 +240,13 @@ static func _build_shared_tileset(pixel_art: Node) -> TileSet:
 				bridge_ids[bridge_id] = true
 				keys.append(bridge_key)
 
-	var atlas_img := Image.create_empty(keys.size() * TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
+	# HD-ART-01 (DEC-386): 2x tiles, each with a one-pixel copy of its rim around it, because they are
+	# drawn smoothly and would otherwise show the neighbour's colour at the seams.
+	var sharp := HdArt.enabled("maps")
+	var px := TILE_SIZE * 2 if sharp else TILE_SIZE
+	var rim := 2 if sharp else 0
+	var step := px + rim * 2
+	var atlas_img := Image.create_empty(keys.size() * step, step, false, Image.FORMAT_RGBA8)
 	atlas_img.fill(Color(0, 0, 0, 0))
 	for i in range(keys.size()):
 		var tex: Texture2D = pixel_art.call("get_tex", keys[i])
@@ -251,10 +259,17 @@ static func _build_shared_tileset(pixel_art: Node) -> TileSet:
 		if sub.get_format() != Image.FORMAT_RGBA8:
 			sub = sub.duplicate()
 			sub.convert(Image.FORMAT_RGBA8)
-		if sub.get_width() != TILE_SIZE or sub.get_height() != TILE_SIZE:
+		if sub.get_width() != px or sub.get_height() != px:
 			sub = sub.duplicate()
-			sub.resize(TILE_SIZE, TILE_SIZE, Image.INTERPOLATE_LANCZOS)
-		atlas_img.blit_rect(sub, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), Vector2i(i * TILE_SIZE, 0))
+			# A tile without a 2x picture keeps its pixels.
+			sub.resize(px, px, Image.INTERPOLATE_NEAREST if sub.get_width() * 2 == px else Image.INTERPOLATE_LANCZOS)
+		var at := Vector2i(i * step + rim, rim)
+		if rim > 0:
+			for y in range(-rim, px + rim):
+				for x in range(-rim, px + rim):
+					if x < 0 or y < 0 or x >= px or y >= px:
+						atlas_img.set_pixelv(at + Vector2i(x, y), sub.get_pixel(clampi(x, 0, px - 1), clampi(y, 0, px - 1)))
+		atlas_img.blit_rect(sub, Rect2i(0, 0, px, px), at)
 
 	var atlas_tex := ImageTexture.create_from_image(atlas_img)
 	var ts := TileSet.new()
@@ -265,6 +280,11 @@ static func _build_shared_tileset(pixel_art: Node) -> TileSet:
 	ts.add_occlusion_layer()
 
 	var source := TileSetAtlasSource.new()
+	if sharp:
+		atlas_tex.set_size_override(atlas_img.get_size() / 2)
+		source.use_texture_padding = false # the engine's own padding ignores the size override
+		source.margins = Vector2i(rim, rim) / 2
+		source.separation = Vector2i(rim, 0)
 	source.texture = atlas_tex
 	source.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
 	ts.add_source(source, 0)
@@ -384,6 +404,10 @@ func _build_layers() -> void:
 	boss_container = _ensure_node("Bosses", Node2D, 3) as Node2D
 	bot_container = _ensure_node("Bots", Node2D, 0) as Node2D
 	projectile_container = _ensure_node("Projectiles", Node2D, 6) as Node2D
+	for drawn: CanvasItem in [floor_layer, wall_layer, props_container]:
+		HdArt.smooth(drawn, "maps")
+	for drawn: CanvasItem in [enemy_container, boss_container]:
+		HdArt.smooth(drawn, "monsters")
 	_tileset_built = true
 
 func _create_tileset() -> TileSet:
@@ -593,7 +617,8 @@ func _build_painted_scene(layout: Dictionary, ground_tex: Texture2D, tall_tex: T
 func _build_wild_scene() -> void:
 	var layout := Registry.get_map_layout(current_scene)
 	var picture := "res://assets/maps/wild/%s_%%s.webp" % current_scene
-	_build_painted_scene(layout, load(picture % "ground"), load(picture % "tall"))
+	var hd_picture := "res://assets/maps/wild_hd/%s_%%s.webp" % current_scene
+	_build_painted_scene(layout, _painting(picture % "ground", hd_picture % "ground"), _painting(picture % "tall", hd_picture % "tall"))
 	var meta := Registry.wild(current_scene)
 	var landmarks: Dictionary = layout.get("landmarks", {})
 	_place_prop(CORE_TILE + (landmarks["return"] as Vector2i), GATE_PREFIX + str(meta.previous))
@@ -607,7 +632,8 @@ func _build_wild_scene() -> void:
 
 func _build_hub_scene() -> void:
 	var layout := Registry.get_map_layout(SCENE_HUB)
-	_build_painted_scene(layout, PixelArt.get_tex("star_ring_city_ground"), PixelArt.get_tex("star_ring_city_tall"))
+	_build_painted_scene(layout, _painting("res://assets/star_ring_city/ground.png", "res://assets/maps/scenes_hd/star_ring_city_ground.webp"),
+		_painting("res://assets/star_ring_city/tall.png", "res://assets/maps/scenes_hd/star_ring_city_tall.webp"))
 	var landmarks: Dictionary = layout.get("landmarks", {})
 	for key: String in landmarks:
 		var cell: Vector2i = CORE_TILE + (landmarks[key] as Vector2i)
@@ -637,10 +663,14 @@ func _add_scene_backdrop(scene_id: String, layout: Dictionary) -> void:
 		if not ResourceLoader.exists(path):
 			push_warning("Scene backdrop is missing: %s" % path)
 			return
-		textures[part] = load(path)
+		textures[part] = _painting(path, "res://assets/maps/scenes_hd/%s_%s.webp" % [scene_id, part])
 	_add_painting(backdrop_container, "SceneBackdrop", textures["back"])
 	_add_painting(props_container, "SceneTrim", textures["trim"]) # first prop: above tiles and edges, below the rest
 	_add_tall_parts(layout, textures["front"])
+
+## The 2x painting where there is one (DEC-387), else the normal one.
+func _painting(path: String, hd_path: String) -> Texture2D:
+	return load(hd_path if HdArt.enabled("maps") and ResourceLoader.exists(hd_path) else path)
 
 func _add_painting(parent: Node2D, node_name: String, tex: Texture2D) -> Sprite2D:
 	var spr := Sprite2D.new()
@@ -648,19 +678,30 @@ func _add_painting(parent: Node2D, node_name: String, tex: Texture2D) -> Sprite2
 	spr.texture = tex
 	spr.centered = false
 	spr.position = get_ground_rect().position
+	spr.scale = Vector2.ONE / _painting_density(tex)
+	if spr.scale.x < 1.0:
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # smooth art, not whole pixels
 	parent.add_child(spr)
 	return spr
+
+## Picture pixels per world pixel: 1, or 2 for an HD map (DEC-387).
+func _painting_density(tex: Texture2D) -> float:
+	return tex.get_width() / get_ground_rect().size.x
 
 ## Pieces of the painting that cover a player who stands behind them.
 func _add_tall_parts(layout: Dictionary, tall_tex: Texture2D) -> void:
 	var ground := get_ground_rect()
+	var density := _painting_density(tall_tex)
 	for entry: Dictionary in layout.get("overlays", []):
 		var r: Array = entry["rect"]
 		var region := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
 		var part := Sprite2D.new()
 		part.texture = tall_tex
 		part.region_enabled = true
-		part.region_rect = region
+		part.region_rect = Rect2(region.position * density, region.size * density)
+		part.scale = Vector2.ONE / density
+		if density > 1.0:
+			part.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		part.centered = false
 		part.position = ground.position + region.position
 		part.z_index = 5 # with the container's z this covers the player and the held weapon
@@ -696,6 +737,7 @@ func _place_hub_npc(cell: Vector2i, kind: String, tex_key: String, tag_name: Str
 	node.position = tile_to_world(cell)
 	props_container.add_child(node)
 	var spr := Sprite2D.new()
+	SmoothPixels.apply(spr)
 	spr.texture = PixelArt.get_tex(tex_key)
 	spr.position = Vector2(0, -32)
 	spr.scale = Vector2(NPC_HUMANOID_SCALE, NPC_HUMANOID_SCALE)
@@ -2294,6 +2336,7 @@ func _add_story_npc(node: Node2D, kind: String) -> Sprite2D:
 	var meta := Registry.village(current_scene)
 	var accent: Color = Color("#67e8f9") if travel else (Color("#8ab9fa") if guide else meta.accent)
 	var sprite := Sprite2D.new()
+	SmoothPixels.apply(sprite)
 	sprite.texture = PixelArt.get_tex("star_guide_npc" if travel else kind)
 	var npc_scale := NPC_DRUID_INSTRUCTOR_SCALE if kind == "instructor_druid" else NPC_HUMANOID_SCALE
 	sprite.scale = Vector2(npc_scale, npc_scale)

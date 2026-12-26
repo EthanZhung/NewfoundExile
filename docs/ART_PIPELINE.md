@@ -446,3 +446,34 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 | 男角背面走路 | 原圖偏暗、髮色偏棕，匯入時逐格校色（DEC-389）。上衣下襬比站姿短，重出時請對齊站姿。 |
 | 女角造型 | 站姿已取自走路圖（DEC-390），其他動作由匯入工具修成相同身形與顏色（DEC-391）。以走路圖為準重出全部動作可得到最佳效果。 |
 | R 獸首 | 上緣與左緣超出原圖，需加大畫布重新輸出，男女相同。女角南向已由定稿解決（LOG-104）。 |
+
+## A-HDCHAR-01｜2026-12-25｜角色高清動作（HD-CHAR-01、DEC-386）
+
+沒有新畫圖，全部由素材庫 `角色/職業角色` 的 640×576 原圖（男劍士三連斬為 384×384）重新縮放。
+
+1. `python tools/import_hd_character.py <專案外的資料夾>`：每張原圖先縮成 110×99，和遊戲現有圖逐像素相同才會採用，並輸出 220×198。初心者死亡動作的邊緣存檔略有不同，改依檔名配對。
+2. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾>`：打包成 `assets/characters/v2_hd/<職業>/<動作組>/sprite_frames.res`，動畫名稱與時間沿用原本的動作組。
+
+更換 `v2/` 的角色圖之後，兩步都要重跑，否則畫面會停在舊的高清圖。
+德魯伊的動作與施法是合併圖，由 `tools/import_druid_skills.py` 以同樣的取格與位置輸出 2 倍大。只做男角時加 `--druid male`。
+缺件：各職業空手的走路、跳躍、攻擊，以及男德魯伊的單張舊動作，沒有同一版原圖。加上 `--models <模型資料夾>` 會用 AI 放大現有圖。
+
+## A-HDMON-01｜2026-12-25｜怪物高清圖（HD-MON-01、DEC-386）
+
+`python tools/import_hd_monsters.py <專案外的資料夾> <模型資料夾>`，再執行 `tools/pack_hd_monsters.gd`。每一格先找素材庫原圖，縮小後和現有圖相同才採用，否則用 AI 放大現有圖。
+缺件：`素材盤點/七隻怪物動作_2026-12-19` 的去背動作圖已不在素材庫，七隻怪物（微笑面具野猴、兇狠面具持刀猴、魔法書、小精靈、機器人、蒙面黑衣人、小骷髏）全部是 AI 放大。補回後重跑即可換成原圖。
+
+## A-HDMAP-01｜2026-12-25｜高清地圖（HD-MAP-01、DEC-387）
+
+`python tools/upscale_map.py <模型資料夾> wild_red_rock_1`，輸出到 `assets/maps/wild_hd/`。前景由放大後的地面裁出，兩張完全對齊。模型取得方式寫在程式開頭。
+
+## A-HDART-01｜2026-12-25｜其餘高清圖（HD-ART-01、DEC-392）
+
+更換 `assets/` 內任何地磚、物件、NPC、召喚物、特效或村莊外圍的原圖後，要重做對應的高清圖，否則畫面停在舊圖。
+
+1. `python tools/upscale_art.py <專案外資料夾> <模型資料夾> small effects scenes`，可加 `--only <路徑片段>` 只做一部分。`scenes` 直接輸出到 `assets/maps/scenes_hd/`。
+2. `python tools/draw_slimes.py <同一資料夾>` 重畫史萊姆。
+3. `godot --headless --path . --script res://tools/pack_hd_art.gd -- --src=<同一資料夾>` 打包到 `assets/hd/`。
+4. 執行 `verify_hd_character`。圖片數量有變時，更新其中的 `SMALL_PICTURES`。
+
+野外地圖用 `tools/upscale_map.py`（A-HDMAP-01）。女德魯伊用 `tools/import_hd_character.py --only druid --druid female`，會套用 DEC-391 的修形。

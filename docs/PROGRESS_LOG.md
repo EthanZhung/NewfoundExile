@@ -1579,6 +1579,39 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 依負責人試玩意見，野狼 HP 由玩家的 8 倍改為 5 倍，數量、攻擊與冷卻不變。
 - 執行 `verify_engine_skills`、`verify_druid_skills`，全部通過。16 隻怪物圍攻 60 秒的模擬中，場上維持 2 至 3 隻。狀態 REVIEW，待負責人確認。
 
+### LOG-097｜2026-12-24｜PIXEL-SHARP-02｜介面文字與角色像素（DEC-385）
+
+- 介面文字在視窗模式不再缺筆畫；角色、怪物、NPC、手持武器的像素寬度均勻。鏡頭倍率、顯示大小、存檔不變。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：整套 57 支，56 支通過。唯一失敗的 `verify_warrior_flame_sweep` 是 master 上既有的失敗（橫掃特效跟隨與定位 3 項），負責人已說後續會改。
+- 截圖比對 1280×720、1541×866、1920×1080：「士」「赤」等字筆畫完整。
+- 未驗證：Windows 實機畫面、人工試玩。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
+
+### LOG-098｜2026-12-24｜HD-CHAR-01｜男劍士高清試看（DEC-386、A-HDCHAR-01）
+
+- 持劍男劍士 684 張動作改用 220×198。匯入時每張原圖縮回 110×99 後都和現有圖逐像素相同，證明沒有配錯。
+- 五個動作組載入時間：原圖 136 ms，高清 108 ms（容器無頭模式，不含顯示卡上傳）。
+- 遊戲內以相同操作錄下待機、走路、橫掃、旋風斬、震地、三連斬，原圖與高清站位一致。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：併入 master（含 PR #67）後跑整套 59 支，57 支通過。`verify_motion_grip` 失敗是本次造成的：高清圖讓副手盾牌的握點算錯。改成在原圖上量握點後通過，另重跑 10 支相關測試也都通過，整套未再重跑。`verify_warrior_flame_sweep` 是 master 既有的失敗。新增 `verify_hd_character`，檢查動畫名稱、時間、尺寸、站位、開關與沒有高清圖時的退回。`verify_armed_sets`、`verify_warrior_strikes`、`verify_warrior_flame_sweep` 核對原圖檔案路徑的段落改為先關閉高清。
+- 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。
+
+### LOG-099｜2026-12-25｜HD-CHAR-01、HD-MON-01、HD-MAP-01｜角色、怪物高清圖與赤岩峽谷 I 試看（DEC-386、DEC-387）
+
+- 六職業與初心者（德魯伊除外）共 46 組動作改用 220×198。除初心者死亡動作依檔名配對外，每張原圖縮小後都和現有圖逐像素相同。
+- 16 種野外怪物與 BOSS 改用 2 倍圖：6 種全部取自原圖，3 種部分動作取自原圖，7 種由 AI 放大現有圖。
+- 赤岩峽谷 I 地面與前景改用 3328×1856。載入由 139 ms 變成 216 ms（容器實測）。
+- 取代 LOG-098 的檔案格式：圖片裁到人物範圍，顯示記憶體約省三分之二。
+- `hit_feedback.gd` 的怪物範圍計算改為支援 2 倍圖。`verify_hd_character` 擴充到全部動作組、怪物與地圖。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：全套 59 項，58 項通過。`verify_warrior_flame_sweep` 有 3 個失敗，和未修改的 master 相同。`verify_ninja_double_strike` 與 `verify_lancer_skills_polish` 起初失敗，因為它們檢查原尺寸素材檔，改成檢查時關閉高清圖後通過
+- 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
+
+### LOG-108｜2026-12-25｜HD-CHAR-01｜男德魯伊與各職業空手動作的高清圖（DEC-386）
+
+- 併入 master（含 PR #68）。`import_druid_skills.py` 可輸出 2 倍圖，1 倍輸出與原本逐像素相同（女角南向四招另有定稿，除外）。
+- 新增 13 組：男德魯伊的身體、動作與四招，以及劍士、忍者、槍騎兵、機械師、初心者男女的空手動作。沒有原圖的動作由 AI 放大。共 59 組。
+- 修正 `fist_overlay.gd`：同一張合併圖的各格共用一個圖片編號，德魯伊副手物品因此量到別格的手。現在每格分開量，德魯伊副手位置最多移動約 3 像素，`motion1_grip.json` 只有德魯伊副手的 137 筆更新。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：全套 60 項，58 項通過。`verify_warrior_flame_sweep` 與 master 一樣失敗；`verify_motion_grip` 因上述問題失敗，修正後連同 4 項相關測試重跑通過。
+- 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
+
 ### LOG-106｜2026-12-25｜DRU-WALK-01｜女德魯伊站姿與走路風格一致（DEC-390）
 
 - 女角四個方向的待機圖改取自走路圖，大小與位置和走路相同。待機握點同步更新，德魯伊女角的握持基準重錄，其他職業與身體位置不變。男角、普攻、四招與數值不變。走路與站姿原圖去背殘留的白色（手杖頂端、髮際、手臂與腿間）一併清除。
@@ -1632,3 +1665,19 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - **合入 master `81d83349` 後**：master 已把護盾光環補成完整圓（LOG-090），3 顆晶石的圖改由新版原圖重新產生，截圖確認為完整圓。整套 59 支重跑，只有 `verify_warrior_flame_sweep` 失敗。LOG-100 的德魯伊數據是在野狼等新招式合併前跑的，未重跑。
 - **試玩腳本**：新增 `tools/play_shield.cmd`，直接以 Lv.60、全身優良裝備（與 LOG-100 相同）的劍士開局，F6 叫出 4 隻 Lv.60 怪物。原有試玩腳本的角色沒有裝備和配點，無法用來判斷難度。
 - 存檔格式未改。未驗證：Windows、人工試玩。未用 `run_all_checks.ps1`（容器沒有 PowerShell）。外部日誌鏡像需在負責人電腦同步。編號 LOG-101 已被另一個分支使用。
+
+### LOG-114｜2026-12-25｜HD-ART-01、HD-CHAR-01｜其餘圖片與女德魯伊的高清圖（DEC-392、DEC-386）
+
+- 併入 master（含 PR #73）。女德魯伊三組動作依 DEC-391 的步驟輸出 2 倍圖；同一工具的 1 倍輸出與現有圖逐像素相同。
+- 其餘地圖 15 張、村莊與星環原點外圍、主城、433 張小圖（地磚、物件、NPC、召喚物、坐姿、史萊姆、特效）改用高清圖。赤岩峽谷 I 也補回地面細紋。
+- `verify_hd_character` 擴充到 62 組動作、24 個場景與 433 張小圖，比對大小、位置與開關。五支量測原尺寸素材的測試改為檢查時關閉高清圖：`verify_asset_integration`、`verify_camera_portal_scale`、`verify_onboarding_assets`、`verify_scene_art`、`verify_sky_garden`。
+- `verify_motion_grip` 基準重錄，只有德魯伊副手物品的 134 筆不同，身體與武器位置不變。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：全套 60 項，59 項通過；其中上述五支與 `verify_motion_grip` 首次失敗，修改後重跑通過。`verify_warrior_flame_sweep` 失敗，與修改前的 master 相同。
+- 以遊戲截圖比對 16 個場景、六職業技能、召喚物、五種特效與史萊姆。
+- 未驗證：Windows 實機畫面、幀率與顯示記憶體、人工試玩。存檔格式未改。外部日誌鏡像待同步。
+
+### LOG-115｜2026-12-25｜HD-ART-01｜3 顆晶石護盾的高清圖（DEC-392）
+
+- 併入 master（含 PR #71）。`shield_layers_3.png`、`shield_refill_3.png` 改用 2 倍圖，對外仍回報原尺寸，所以設定與格子尺寸不變。移除遊戲已不使用的 5 顆晶石高清圖，5 顆的原圖保留。
+- 執行 `verify_base_shield`、`verify_hd_character`、`verify_core_config`、`verify_skill_vfx`，全部通過，並以遊戲截圖檢查滿盾、剩 2 層與補滿。未重跑全套測試。
+- 未驗證：Windows 實機畫面與人工試玩。
