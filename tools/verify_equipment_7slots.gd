@@ -347,11 +347,12 @@ func _test_eq002_and_eq003_live_snapshot_equip_combat_and_persistence() -> void:
 
 	var agg := EquipmentInstance.aggregate_equipped_stats(player.equipment_slots)
 	var agg_flat: Dictionary = agg["flat"] as Dictionary
-	var expected_max_hp := 100 + int(root.get_node("ItemDB").call("get_class_spec", "warrior")["hp_bonus"]) + int(agg_flat.get("max_hp", 0))
-	var expected_def := 9 + int(agg_flat.get("defense", 0))
-	var expected_eva := 10 + int(agg_flat.get("evasion", 0))
-	var expected_hit := 10 + int(agg_flat.get("hit", 0))
-	var expected_atk := 12 + int(root.get_node("ItemDB").call("get_class_spec", "warrior")["atk_bonus"]) + int(agg_flat.get("attack", 0))
+	var grown: Dictionary = player.computed_stats["level_bonus"] # STAT-004
+	var expected_max_hp := 100 + int(grown["max_hp"]) + int(root.get_node("ItemDB").call("get_class_spec", "warrior")["hp_bonus"]) + int(agg_flat.get("max_hp", 0))
+	var expected_def := 9 + int(grown["defense"]) + int(agg_flat.get("defense", 0))
+	var expected_eva := 10 + int(grown["evasion"]) + int(agg_flat.get("evasion", 0))
+	var expected_hit := 10 + int(grown["hit"]) + int(agg_flat.get("hit", 0))
+	var expected_atk := 12 + int(grown["attack"]) + int(root.get_node("ItemDB").call("get_class_spec", "warrior")["atk_bonus"]) + int(agg_flat.get("attack", 0))
 	_check(
 		player.max_hp == expected_max_hp
 		and int(player.computed_stats["attack"]) == expected_atk

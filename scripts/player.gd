@@ -3206,6 +3206,7 @@ func recalculate_stats(emit_signal: bool = true) -> void:
 
 	computed_stats = StatCalculator.compute_stats({
 		"level": level,
+		"level_growth": JobSystemScript.get_level_growth(job_id),
 		"allocated_points": allocated_stats,
 		"flat": flat,
 		"pct": pct,

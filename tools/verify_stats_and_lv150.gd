@@ -5,6 +5,7 @@ const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
 const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const Registry = preload("res://scripts/world_registry.gd")
+const JobSystemScript = preload("res://scripts/core/job_system.gd")
 
 var slime_script: GDScript
 var slime_king_script: GDScript
@@ -81,6 +82,7 @@ func _run() -> void:
 
 	_test_lv1_to_lv10_and_lv150_cap()
 	_test_stat_allocation_and_bounds()
+	_test_level_growth()
 	_test_live_combat_level_diff_and_defense()
 	await _test_account_save_v3_persistence()
 	await _test_stat_panel_ui()
@@ -140,7 +142,7 @@ func _test_stat_allocation_and_bounds() -> void:
 
 	player.hp = 60
 	_check(player.allocate_stat("max_hp", 3), "Allocate +3 points into max_hp")
-	_check(player.max_hp == 130 and player.hp == 60,
+	_check(player.max_hp == 148 and player.hp == 60, # 100 + 3 levels x 6 + 30
 		"Allocating max_hp increases max_hp (+30) without auto-healing current hp (60)")
 
 	_check(player.allocate_stat("attack", 4), "Allocate +4 points into attack")
@@ -152,26 +154,72 @@ func _test_stat_allocation_and_bounds() -> void:
 	var combat_cfg: Dictionary = root.get_node("GameConfig").get_section("combat")
 	var expected: Dictionary = StatCalculator.compute_stats({
 		"level": player.level,
+		"level_growth": JobSystemScript.get_level_growth("novice"),
 		"allocated_points": {"attack": 4, "defense": 3, "max_hp": 3, "hit": 3, "evasion": 2},
 		"flat": {},
 		"pct": {},
 		"current_hp": 60,
 	}, combat_cfg)
-	_check(int(player.computed_stats["max_hp"]) == int(expected["max_hp"]) and player.max_hp == 130,
+	_check(int(player.computed_stats["max_hp"]) == int(expected["max_hp"]) and player.max_hp == 148,
 		"Allocated max_hp (+30) matches StatCalculator")
-	_check(int(player.computed_stats["attack"]) == int(expected["attack"]) and int(player.computed_stats["attack"]) == 16,
+	_check(int(player.computed_stats["attack"]) == int(expected["attack"]) and int(player.computed_stats["attack"]) == 18,
 		"Allocated attack (+4) matches StatCalculator")
-	_check(int(player.computed_stats["defense"]) == int(expected["defense"]) and int(player.computed_stats["defense"]) == 12,
+	_check(int(player.computed_stats["defense"]) == int(expected["defense"]) and int(player.computed_stats["defense"]) == 13,
 		"Allocated defense (+3) matches StatCalculator")
-	_check(int(player.computed_stats["hit"]) == int(expected["hit"]) and int(player.computed_stats["hit"]) == 25,
+	_check(int(player.computed_stats["hit"]) == int(expected["hit"]) and int(player.computed_stats["hit"]) == 27,
 		"Allocated hit (+15) matches StatCalculator")
-	_check(int(player.computed_stats["evasion"]) == int(expected["evasion"]) and int(player.computed_stats["evasion"]) == 20,
+	_check(int(player.computed_stats["evasion"]) == int(expected["evasion"]) and int(player.computed_stats["evasion"]) == 22,
 		"Allocated evasion (+10) matches StatCalculator")
 
 	for _i in range(5):
 		_check(not player.allocate_stat("attack", 1), "Repeated allocation at 0 points returns false")
 	_check(player.unspent_stat_points == 0 and int(player.allocated_stats["attack"]) == 4,
 		"Repeated allocation at 0 points never goes negative or mutates stats")
+
+## STAT-004: the character itself grows with its level, on top of the free stat points.
+func _test_level_growth() -> void:
+	var keys: Array[String] = ["max_hp", "attack", "defense", "hit", "evasion"]
+	var novice: Dictionary = JobSystemScript.get_level_growth("novice")
+	for job: String in JobSystemScript.VALID_JOBS:
+		var growth: Dictionary = JobSystemScript.get_level_growth(job)
+		var worth := 0.0
+		var never_lower := true
+		for key: String in keys:
+			worth += float(growth[key]) / float(StatCalculator.DEFAULT_STAT_POINT_GAINS[key])
+			never_lower = never_lower and float(growth[key]) >= float(novice[key])
+		_check(is_equal_approx(worth, 1.7 if job == "novice" else 3.0), "%s level growth is worth its share of free points (%.2f)" % [job, worth])
+		_check(never_lower, "%s grows at least as fast as the novice in every stat, so a job change never lowers one" % job)
+
+		player.reset_new_character()
+		player.set_character(job)
+		player.level = 1
+		player.recalculate_stats()
+		var first: Dictionary = player.computed_stats.duplicate(true)
+		player.level = 100
+		player.recalculate_stats()
+		var exact := true
+		for key: String in keys:
+			exact = exact and absf(float(player.computed_stats[key]) - float(first[key]) - 99.0 * float(growth[key])) <= 0.5001
+			exact = exact and int(player.computed_stats["level_bonus"][key]) == roundi(99.0 * float(growth[key])) and int(first["level_bonus"][key]) == 0
+		_check(exact, "%s Lv.1 to Lv.100 without any stat point gains 99 x its level growth" % job)
+		var again: Dictionary = player.computed_stats.duplicate(true)
+		player.recalculate_stats()
+		_check(player.computed_stats == again, "%s recalculating does not add the growth twice" % job)
+
+	var before: Dictionary = {}
+	player.reset_new_character()
+	_level_to(10)
+	before = player.computed_stats.duplicate(true)
+	_check(player.hp == player.max_hp and player.max_hp == 154, "Leveling up raises max HP and heals to the new maximum")
+	player.set_character("mage")
+	var kept := true
+	for key: String in keys:
+		kept = kept and int(player.computed_stats[key]) >= int(before[key])
+	_check(kept, "Changing job at Lv.10 lowers no stat")
+	_check(StatCalculator.compute_stats({"level": 50}, {})["max_hp"] == 100, "Without level_growth the calculator adds nothing (monsters, summons)")
+	var broken: Dictionary = StatCalculator.compute_stats({"level": 50, "level_growth": {"max_hp": -5.0, "attack": NAN}}, {})
+	_check(int(broken["max_hp"]) == 100 and int(broken["attack"]) == 12, "Negative or invalid growth is ignored")
+	player.reset_new_character()
 
 func _test_live_combat_level_diff_and_defense() -> void:
 	game.switch_scene(Registry.SCENE_DUNGEON)
@@ -305,6 +353,8 @@ func _test_stat_panel_ui() -> void:
 		and int(shown["max_hp"]) == int(player.computed_stats["max_hp"])
 		and int(shown["hit"]) == int(player.computed_stats["hit"])
 		and int(shown["evasion"]) == int(player.computed_stats["evasion"])
+		and shown["level_bonus"] == player.computed_stats["level_bonus"]
+		and hud._stat_panel._level_bonus_labels["max_hp"].text == "等級 +%d" % int(player.computed_stats["level_bonus"]["max_hp"])
 		and is_equal_approx(float(shown["crit_rate"]), float(player.computed_stats["crit_rate"]))
 		and is_equal_approx(float(shown["crit_damage"]), float(player.computed_stats["crit_damage"]))
 		and is_equal_approx(float(shown["crit_resist"]), float(player.computed_stats["crit_resist"]))
