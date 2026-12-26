@@ -31,6 +31,8 @@ func _check(ok: bool, context: String) -> void:
 		printerr("[FAIL] %s" % context)
 
 func _run() -> void:
+	# This check measures the normal pictures; verify_hd_character compares the 2x ones with them (DEC-392).
+	root.get_node("PixelArt").hd_art = {"characters": false, "monsters": false, "maps": false, "effects": false}
 	Saves.save_path = "user://verify_scene_art_%d.json" % Time.get_ticks_usec()
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)

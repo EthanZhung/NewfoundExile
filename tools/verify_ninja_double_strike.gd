@@ -21,6 +21,8 @@ static func _same_image(a: Texture2D, b: Texture2D) -> bool:
 
 func _test_frames() -> void:
 	var art: Node = root.get_node("PixelArt")
+	# This checks the files of the normal set; verify_hd_character compares the 2x set with it (DEC-386).
+	art.hd_art = {"characters": false}
 	var cfg := WeaponHoldStyles.armed_set_for("ninja", "weapon_ninja_dagger")
 	for g: String in ["male", "female"]:
 		var sf: SpriteFrames = art.get_armed_sprite_frames(cfg["frames"], g, cfg["skill_frames"])
@@ -56,6 +58,7 @@ func _test_frames() -> void:
 				bad_meta.append("doublestrike_" + d)
 		_check(bad_meta.is_empty(), "%s: doublestrike e/w/n/s only, 8 frames each, 110x99 like walk, 30/30/50/40/70/40/20/20 ms (bad: %s)" % [g, str(bad_meta)])
 		_check(bad_art.is_empty(), "%s: frames 1-4 and 7-8 are the dagger swing 1/2/4/5/5/6, frames 5-6 are new (bad: %s)" % [g, str(bad_art)])
+	art.hd_art = {} # as configured
 
 func _test_dir4_mapping() -> void:
 	var bad: Array = []

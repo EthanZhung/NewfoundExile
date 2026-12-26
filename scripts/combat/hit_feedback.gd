@@ -64,13 +64,15 @@ static func flash(body: CanvasItem) -> void:
 		made.shader = shader
 		made.set_shader_parameter("strength", strength)
 		_flash_materials[strength] = made
+	if not is_flashing(body):
+		body.set_meta("flash_over", body.material)
 	body.material = _flash_materials[strength]
 	if body.has_meta("flash_tween"):
 		(body.get_meta("flash_tween") as Tween).kill()
 	# Bound to the picture itself, so it also ends on a body that is left behind as a corpse.
 	var tween := body.create_tween()
 	tween.tween_interval(Tuning.num("flash_sec"))
-	tween.tween_callback(body.set.bind("material", null))
+	tween.tween_callback(body.set.bind("material", body.get_meta("flash_over")))
 	body.set_meta("flash_tween", tween)
 
 static func is_flashing(body: CanvasItem) -> bool:
@@ -89,7 +91,9 @@ static func sprite_box(sprite: Sprite2D, scale: float, offset: Vector2) -> Rect2
 		var img := tex.get_image()
 		if img.is_compressed():
 			img.decompress()
-		_boxes[key] = Rect2(img.get_region(Rect2i(Vector2i.ZERO, Vector2i(cell))).get_used_rect())
+		var density := img.get_width() / float(tex.get_width()) # 2 for the sharper pictures (DEC-386)
+		var drawn := Rect2(img.get_region(Rect2i(Vector2i.ZERO, Vector2i(cell * density))).get_used_rect())
+		_boxes[key] = Rect2(drawn.position / density, drawn.size / density)
 	var used: Rect2 = _boxes[key]
 	var origin := sprite.offset - (cell * 0.5 if sprite.centered else Vector2.ZERO)
 	return Rect2((used.position + origin) * scale + offset, used.size * scale)

@@ -14,6 +14,7 @@ extends Node2D
 ## Until the art exists a PLACEHOLDER is drawn in the same box: cyan ring segments, one per layer;
 ## an expanding cyan ring with shards; a closing ring. Visual only, never part of any rule.
 
+const HdArt = preload("res://scripts/core/hd_art.gd")
 const DEFAULT_CLIPS := {
 	"layers": {"texture": "res://assets/vfx/shield/shield_layers.png", "frames": 5, "frame_size": [96, 96],
 		"anchor": [48, 48], "offset": [0, -25], "alpha": 0.85},
@@ -57,12 +58,13 @@ static func _vec(v: Variant, fallback: Vector2) -> Vector2:
 static func load_texture(path: String) -> Texture2D:
 	if path == "" or not ResourceLoader.exists(path):
 		return null
-	return load(path) as Texture2D
+	return HdArt.sharp(path, "effects")
 
 static func _make(clip: String, cfg: Dictionary) -> Node2D:
 	var spec := clip_spec(cfg, clip)
 	var fx: Node2D = (load("res://scripts/combat/base_shield_vfx.gd") as GDScript).new()
 	fx.name = "BaseShield_" + clip
+	HdArt.smooth(fx, "effects")
 	fx.mode = clip
 	fx.frames = maxi(1, int(spec.get("frames", 1)))
 	fx.frame_size = _vec(spec.get("frame_size"), Vector2(96, 96))

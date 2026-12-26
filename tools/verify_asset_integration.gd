@@ -111,6 +111,8 @@ func _expected_assets() -> Dictionary:
 	return assets
 
 func _run() -> void:
+	# This check measures the normal pictures; verify_hd_character compares the 2x ones with them (DEC-392).
+	root.get_node("PixelArt").hd_art = {"characters": false, "monsters": false, "maps": false, "effects": false}
 	await process_frame
 	Saves.save_path = "user://verify_asset_integration_%d.json" % Time.get_ticks_usec()
 	var pixel_art := root.get_node_or_null("PixelArt")

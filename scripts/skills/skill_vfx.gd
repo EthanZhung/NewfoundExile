@@ -9,6 +9,7 @@ extends Node2D
 ## placement from data/config/skill_vfx.json (hand tuned). When either is missing, `play()` returns
 ## null and callers fall back to the vector drawing in SkillEffect.
 
+const HdArt = preload("res://scripts/core/hd_art.gd")
 const CLIPS_PATH := "res://data/config/skill_vfx_clips.json"
 const LAYERED_CLIPS_PATH := "res://data/config/skill_vfx_layered_clips.json"
 ## Polished per-direction art (tools/import_skill_polish_vfx.py, tools/import_warrior_actions_v2.py,
@@ -122,7 +123,7 @@ static func sheet_path(p_skill_id: String, p_clip: String) -> String:
 static func get_sheet(p_skill_id: String, p_clip: String) -> Texture2D:
 	var path := sheet_path(p_skill_id, p_clip)
 	if not _textures.has(path):
-		_textures[path] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+		_textures[path] = HdArt.sharp(path, "effects")
 	return _textures[path]
 
 ## `p_clip` picks another clip than the layout's (one drawing per direction, see opts.clip).
@@ -271,6 +272,7 @@ func _ready() -> void:
 		set_physics_process(false)
 	process_physics_priority = 10
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	HdArt.smooth(self, "effects")
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	material = unshaded
