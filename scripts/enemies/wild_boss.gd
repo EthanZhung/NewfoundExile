@@ -225,6 +225,9 @@ func _drop_loot() -> void:
 	_drop_equipment()
 	world_ref.spawn_floating_text(global_position + Vector2(0, -60), "BOSS 討伐成功！", Color("#fde047"), 22)
 
+func _death_sound() -> String:
+	return "boss_death"
+
 func _die(killer: Node) -> void:
 	_clear_telegraph()
 	super._die(killer)

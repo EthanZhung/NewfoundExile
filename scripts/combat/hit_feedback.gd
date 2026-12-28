@@ -7,6 +7,7 @@ extends RefCounted
 const HitNumbers = preload("res://scripts/combat/hit_numbers.gd")
 const HitSpark = preload("res://scripts/combat/hit_spark.gd")
 const Tuning = preload("res://scripts/combat/hit_feedback_tuning.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 
 ## "+EXP" starts under the monster and stays below its numbers.
 const EXP_OFFSET := Vector2(0.0, 16.0)
@@ -34,6 +35,7 @@ static func show_hit(monster: Node2D, body: Sprite2D, world: Node, amount: int, 
 	flash(body)
 	if not visible_hit:
 		return
+	Sfx.play_at("hit_crit" if is_crit else "hit", monster.global_position)
 	show_text(monster, world, str(amount) + ("!" if is_crit else ""),
 		Color(str(Tuning.value("number_crit_color" if is_crit else "number_color"))), is_crit, true)
 	var parent := _effects_parent(world)

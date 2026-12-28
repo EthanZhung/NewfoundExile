@@ -96,7 +96,8 @@ $unitScripts = @(
     'tools/verify_sky_training.gd',
     'tools/verify_skill_motion.gd',
     'tools/verify_motion_grip.gd',
-    'tools/verify_base_shield.gd'
+    'tools/verify_base_shield.gd',
+    'tools/verify_sfx.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

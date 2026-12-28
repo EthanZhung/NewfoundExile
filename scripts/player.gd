@@ -26,6 +26,7 @@ const SkillExecutorScript = preload("res://scripts/skills/skill_executor.gd")
 const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 const AutoBattleScript = preload("res://scripts/combat/auto_battle_controller.gd")
 const BaseShieldScript = preload("res://scripts/combat/base_shield.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 
 signal inventory_changed
 signal equipment_changed(equipment_slots: Dictionary)
@@ -190,6 +191,7 @@ var _knock_vel: Vector2 = Vector2.ZERO
 var _move_vel: Vector2 = Vector2.ZERO
 var _move_tuning: Dictionary = {}
 var _last_cell: Vector2i = Vector2i(-999, -999)
+var _last_step := -1 # which half of the walk cycle last made a footstep, -1 = standing
 var skill_cd: float = 0.0
 var skill_cd_max: float = 0.0
 var skill_buff_timer: float = 0.0
@@ -2359,11 +2361,27 @@ func _physics_process(delta: float) -> void:
 	else:
 		_play_anim("idle_" + _facing, 1.0)
 
+	_tick_footsteps()
 	_update_held_tool_pose(is_moving)
 	_update_offhand_pose(is_moving)
 
 	if not Input.is_action_pressed("primary_action"):
 		_await_world_release = false
+
+## A foot lands at the start of each half of the walk cycle: every walk sheet begins with the legs wide
+## apart and swaps legs halfway. Counted as a share of the cycle, so the number of pictures is free.
+func _tick_footsteps() -> void:
+	var step := Sfx.footstep_config()
+	var walking := _sprite != null and _sprite.sprite_frames != null and String(_sprite.animation).begins_with("walk_") \
+		and get_position_delta().length() >= float(step.get("min_move_px", 0.5))
+	if not walking:
+		_last_step = -1
+		return
+	var share := (_sprite.frame + _sprite.frame_progress) / maxf(1.0, _sprite.sprite_frames.get_frame_count(_sprite.animation))
+	var current := int(share * float(step.get("steps_per_cycle", 2)))
+	if current != _last_step:
+		_last_step = current
+		Sfx.footstep(str(world_ref.current_scene) if is_instance_valid(world_ref) else "")
 
 func _report_movement_actions(requested: Vector2, traveled: Vector2) -> void:
 	if requested.x < 0.0 and traveled.x < -0.01:
@@ -2864,6 +2882,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
+		Sfx.play("player_death")
 		base_shield.refill(false)
 		base_shield.set_hidden(true)
 		enemy_slow_timer = 0.0
@@ -2901,6 +2920,8 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null, is_
 	var invuln_before := _invuln_timer
 	var knock_before := _knock_vel
 	_apply_hp_loss(mitigated, knockback, source_enemy)
+	if not plain_dot and not _is_dead:
+		Sfx.play("hurt")
 	if plain_dot:
 		_invuln_timer = invuln_before
 		_knock_vel = knock_before
@@ -2926,6 +2947,8 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 		res["shield_absorbed"] = true
 		return res
 	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
+	if not _is_dead:
+		Sfx.play("hurt")
 	return res
 
 ## SHIELD-001: a real hit while the base shield has layers takes one layer and no HP. By default
@@ -2934,6 +2957,7 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 func _absorb_with_shield(knockback: Vector2, source_enemy: Node) -> bool:
 	if not bool(base_shield.absorb_on(self, world_ref)["absorbed"]):
 		return false
+	Sfx.play("shield_block")
 	leave_garden_bench()
 	if is_instance_valid(source_enemy):
 		last_attacker_enemy = weakref(source_enemy)
@@ -3287,6 +3311,7 @@ func gain_exp(amount: int) -> void:
 		if not computed_stats.is_empty():
 			computed_stats["hp"] = hp
 		hp_changed.emit(hp, max_hp)
+		Sfx.play("level_up")
 		_float_message("LEVEL UP! Lv.%d" % level, Color.GOLD, 23)
 		_celebrate(Color.GOLD)
 		var unlocked := old_level < JobSystemScript.get_tier_required_level(1) and can_advance_job()

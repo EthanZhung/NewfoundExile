@@ -12,6 +12,7 @@ const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
 const DropBonus = preload("res://scripts/equipment/drop_bonus.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
 signal boss_defeated(boss_name: String)
@@ -405,6 +406,7 @@ func _summon_minions() -> void:
 
 func _die(killer: Node) -> void:
 	_is_dead = true
+	Sfx.play_at("boss_death", global_position)
 	var cfg: Dictionary = BOSS_CONFIGS[boss_id]
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		var gold_range: Array = cfg["gold"]
