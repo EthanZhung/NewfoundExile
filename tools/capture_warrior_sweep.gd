@@ -37,6 +37,7 @@ func _run() -> void:
 	root.add_child(game)
 	var world: Node2D = game.get_node("World")
 	var player: CharacterBody2D = game.get_node("Player")
+	JobSystem._get_skills_config()["skills"]["SK-WAR-02"]["disabled"] = false # off in game (DEC-407); its mechanics stay covered
 	await create_timer(0.3).timeout
 	game.call("switch_scene", "village_warrior")
 	await create_timer(1.5).timeout

@@ -57,6 +57,10 @@ static func get_skill(skill_id: String) -> Dictionary:
 	var raw: Variant = get_all_skills().get(skill_id, null)
 	return (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
 
+## `"disabled": true` takes a skill out of play but keeps its data, art and saved unlock (DEC-407).
+static func is_disabled(skill: Dictionary) -> bool:
+	return bool(skill.get("disabled", false))
+
 static func get_runtime() -> Dictionary:
 	var raw: Variant = get_config().get("runtime", {})
 	return raw as Dictionary if raw is Dictionary else {}

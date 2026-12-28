@@ -925,6 +925,14 @@ const ITEMS: Dictionary = {
 		"icon": "item_appraisal_magnifier",
 		"max_stack": 99,
 		"desc": "鑑定未鑑定裝備用。在背包選取標有「？」的裝備後按「鑑定」，每次消耗 1 個。"
+	},
+	# DUN-001: dropped by monsters (loot_config.json atlas_drop_chance), spent at the atlas portal.
+	"dungeon_atlas": {
+		"name": "輿圖",
+		"category": "material",
+		"icon": "item_dungeon_atlas",
+		"max_stack": 99,
+		"desc": "打倒怪物有機率掉落。在星環城中央的輿圖傳送門消耗 1 張，開啟一座隨機副本。"
 	}
 }
 
@@ -945,6 +953,7 @@ const SELL_PRICES: Dictionary = {
 	"hp_potion": 15,
 	"high_potion": 35,
 	"magnifier": 20,
+	"dungeon_atlas": 40,
 	"novice_club": 22,
 	"novice_dagger": 32,
 	"copper_sword": 45,

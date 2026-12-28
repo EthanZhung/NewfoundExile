@@ -36,6 +36,8 @@ func check_cast(skill: Dictionary, ctx: Dictionary) -> Dictionary:
 		return _fail("input_locked", "目前無法施放技能")
 	if skill.is_empty():
 		return _fail("no_skill", "此技能欄尚未設定技能")
+	if SkillDataScript.is_disabled(skill):
+		return _fail("disabled", "【%s】技能改版中，暫時無法使用" % SkillDataScript.normalize_slot(str(skill.get("slot", ""))))
 	var sid := str(skill.get("id", ""))
 	var name := str(skill.get("name", sid))
 	var errors := SkillDataScript.validate_skill(skill, str(ctx.get("job_id", "")))

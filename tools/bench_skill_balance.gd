@@ -74,6 +74,7 @@ func _say(line: String) -> void:
 	_out.append(line)
 
 func _run() -> void:
+	JobSystem._get_skills_config()["skills"]["SK-WAR-02"]["disabled"] = false # off in game (DEC-407); its mechanics stay covered
 	var stamp := Time.get_ticks_usec()
 	Saves.save_path = "user://bench_skill_balance_%d.json" % stamp
 	Saves.account_path = "user://bench_skill_balance_account_%d.json" % stamp

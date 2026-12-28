@@ -12,6 +12,11 @@
   },
   "magnifier_drop_chance": 0.03,
   "atlas_drop_chance": 0.02,
+  "atlas_drop_rarity_mult": {
+    "normal": 1.0,
+    "magic": 1.5,
+    "rare": 5.0
+  },
   "auto_battle_defaults": {
     "enabled": false,
     "disable_on_scene_change": true,

@@ -217,8 +217,8 @@ func _test_live_instructor_flow_and_persistence() -> void:
 
 	_level_to(player, 10)
 	_check(bool(world.call("try_interact_prop", war_inst, player)) and not hud._instructor_advance_btn.disabled
-		and "一轉" in hud._instructor_advance_btn.text and "橫掃" in hud._instructor_advance_btn.text,
-		"Warrior instructor enables tier 1 button at Lv.10 with SK-WAR-02 preview")
+		and "一轉" in hud._instructor_advance_btn.text and not ("橫掃" in hud._instructor_advance_btn.text) and not ("解鎖" in hud._instructor_advance_btn.text),
+		"Warrior instructor enables tier 1 button at Lv.10 without advertising the switched-off 橫掃")
 	hud._instructor_advance_btn.pressed.emit()
 	await physics_frame
 	_check(str(player.job_id) == "warrior" and int(player.job_tier) == 1

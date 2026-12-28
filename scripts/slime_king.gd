@@ -10,6 +10,7 @@ const KNOCK_DECEL := 650.0
 const BaseShield = preload("res://scripts/combat/base_shield.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 const Appraisal = preload("res://scripts/equipment/appraisal.gd")
+const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
 const DropBonus = preload("res://scripts/equipment/drop_bonus.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
@@ -414,6 +415,7 @@ func _die(killer: Node) -> void:
 			world_ref.spawn_loot(item_id, int(drops[item_id]), global_position + spread)
 		Enhancement.drop_stones_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # ENH-001
 		Appraisal.drop_magnifier_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # AFX-002
+		AtlasInstance.drop_atlas_at(world_ref, global_position, "normal", DropBonus.item_mult(_player_ref)) # DUN-001
 		var drop_lv := maxi(1, int(_player_ref.get("level"))) if (is_instance_valid(_player_ref) and "level" in _player_ref) else boss_level
 		var boss_eq := EquipmentGenerator.generate_random_equipment(drop_lv)
 		if not boss_eq.is_empty():

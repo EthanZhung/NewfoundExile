@@ -134,8 +134,9 @@ func _check_city() -> void:
 	_check(world.try_interact_prop(_cell("merchant"), player) and hud._shop_panel.visible, "Supply merchant opens the shop")
 	hud.close_panels()
 	toasts.clear()
-	_check(world.try_interact_prop(_cell("atlas"), player) and toasts.size() == 1 and not game._is_transitioning,
-		"Atlas portal explains that it is not open yet")
+	_check(world.try_interact_prop(_cell("atlas"), player) and hud._travel_panel.visible and not game._is_transitioning,
+		"Atlas portal opens its menu")
+	hud.close_panels()
 
 	var cam := player.get_node("Camera2D") as Camera2D
 	var ground: Rect2 = world.get_ground_rect()
