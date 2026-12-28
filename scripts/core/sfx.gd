@@ -40,6 +40,13 @@ static func play_at(event: String, pos: Vector2) -> void:
 	if node != null:
 		node.call("_play", event, pos)
 
+## The sound of a hit by this attacker: `hit_by_job` in sfx.json, or the blade ("hit").
+static func hit_event(attacker: Node, is_crit: bool) -> String:
+	var node := instance()
+	var by_job: Dictionary = (node.get("config") as Dictionary).get("hit_by_job", {}) if node != null else {}
+	var job := str(attacker.get("job_id")) if is_instance_valid(attacker) else ""
+	return str(by_job.get(job, "hit")) + ("_crit" if is_crit else "")
+
 static func footstep(scene_id: String) -> void:
 	var step := footstep_config()
 	play("footstep_stone" if scene_id in (step.get("stone_scenes", []) as Array) else str(step.get("default", "footstep_grass")))

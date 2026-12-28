@@ -46,6 +46,7 @@ func _run() -> void:
 	_test_files()
 	await _test_limits()
 	await _test_fight()
+	await _test_jobs()
 	await _test_player()
 	await _test_footsteps()
 	_test_volume()
@@ -65,7 +66,7 @@ func _test_files() -> void:
 		for stream: AudioStream in list:
 			if stream == null or stream.get_length() < 0.05 or stream.get_length() > 2.0:
 				bad.append(event + " length")
-	_check(bad.is_empty() and events.size() == 12, "all 12 sounds have their files (bad: %s)" % [bad])
+	_check(bad.is_empty() and events.size() == 14, "all 14 sounds have their files (bad: %s)" % [bad])
 	var registry: GDScript = load("res://scripts/world_registry.gd")
 	var unknown: Array = (sfx.config["footstep"]["stone_scenes"] as Array).filter(func(id: String) -> bool: return not registry.is_valid_scene(id))
 	_check(unknown.is_empty(), "every stone scene exists (unknown: %s)" % [unknown])
@@ -126,6 +127,21 @@ func _test_fight() -> void:
 		await process_frame
 	for node: Node in get_nodes_in_group("enemies"):
 		node.free()
+
+func _test_jobs() -> void:
+	var was: String = player.job_id
+	for row: Array in [["novice", "hit"], ["warrior", "hit"], ["ninja", "hit"], ["lancer", "hit"],
+			["mechanist", "hit_shot"], ["druid", "hit_shot"], ["mage", "hit_shot"]]:
+		player.job_id = row[0]
+		for crit: bool in [false, true]:
+			await _wait(0.15)
+			var enemy := _spawn("wild")
+			heard.clear()
+			player.apply_attack_result(enemy, {"hit": true, "is_crit": crit, "total_damage": 1}, Vector2.ZERO)
+			_check(heard == [row[1] + ("_crit" if crit else "")], "%s: crit %s sounds like %s" % [row[0], crit, heard])
+			enemy.free()
+	player.job_id = was
+	_check(sfx.hit_event(null, false) == "hit", "a hit without an attacker sounds like a blade")
 
 func _test_player() -> void:
 	await _wait(0.6)

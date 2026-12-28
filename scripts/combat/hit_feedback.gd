@@ -31,11 +31,11 @@ static var _boxes: Dictionary = {}
 
 ## One landed hit. `body` is the monster's picture, `visible_hit` is false for fights far away that
 ## only need the flash.
-static func show_hit(monster: Node2D, body: Sprite2D, world: Node, amount: int, is_crit: bool, visible_hit: bool) -> void:
+static func show_hit(monster: Node2D, body: Sprite2D, world: Node, amount: int, is_crit: bool, visible_hit: bool, attacker: Node = null) -> void:
 	flash(body)
 	if not visible_hit:
 		return
-	Sfx.play_at("hit_crit" if is_crit else "hit", monster.global_position)
+	Sfx.play_at(Sfx.hit_event(attacker, is_crit), monster.global_position)
 	show_text(monster, world, str(amount) + ("!" if is_crit else ""),
 		Color(str(Tuning.value("number_crit_color" if is_crit else "number_color"))), is_crit, true)
 	var parent := _effects_parent(world)

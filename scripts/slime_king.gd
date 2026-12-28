@@ -359,7 +359,7 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 		_damaged_by_player_side = _damaged_by_player_side or _is_player_side(attacker)
 	hp = maxi(0, hp - amount)
 	_knock_vel = knockback * 0.35
-	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS))
+	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS), attacker)
 
 	if not is_enraged and hp > 0 and hp * 2 <= max_hp:
 		_enter_enrage_phase()

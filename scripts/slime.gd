@@ -266,7 +266,7 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 	if is_instance_valid(_health_bar):
 		_health_bar.value = hp
 		_health_bar.show()
-	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS))
+	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS), attacker)
 	_knock_vel = knockback
 	if hp <= 0:
 		_die(attacker)

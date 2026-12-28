@@ -4,8 +4,10 @@
 	"max_distance_px": 700,
 	"attenuation": 1.0,
 	"events": {
-		"hit": {"variants": 5, "volume_db": -6.0, "pitch_random": 0.08, "min_interval_sec": 0.05},
-		"hit_crit": {"variants": 3, "volume_db": -3.0, "pitch_random": 0.05, "min_interval_sec": 0.06},
+		"hit": {"variants": 2, "volume_db": -6.0, "pitch_random": 0.08, "min_interval_sec": 0.05},
+		"hit_crit": {"variants": 2, "volume_db": -3.0, "pitch_random": 0.05, "min_interval_sec": 0.06},
+		"hit_shot": {"variants": 1, "volume_db": -6.0, "pitch_random": 0.08, "min_interval_sec": 0.05},
+		"hit_shot_crit": {"variants": 1, "volume_db": -3.0, "pitch_random": 0.05, "min_interval_sec": 0.06},
 		"hurt": {"variants": 5, "volume_db": -4.0, "pitch_random": 0.05, "min_interval_sec": 0.1},
 		"shield_block": {"variants": 5, "volume_db": -10.0, "pitch_random": 0.05, "min_interval_sec": 0.1},
 		"footstep_grass": {"variants": 5, "volume_db": -16.0, "pitch_random": 0.08, "min_interval_sec": 0.12},
@@ -17,6 +19,7 @@
 		"death_female": {"variants": 1, "volume_db": -5.0, "pitch_random": 0.05, "min_interval_sec": 0.12},
 		"level_up": {"variants": 1, "volume_db": -4.0, "pitch_random": 0.0, "min_interval_sec": 0.5}
 	},
+	"hit_by_job": {"mechanist": "hit_shot", "druid": "hit_shot", "mage": "hit_shot"},
 	"footstep": {
 		"steps_per_cycle": 2,
 		"min_move_px": 0.5,

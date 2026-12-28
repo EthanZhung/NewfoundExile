@@ -1845,6 +1845,10 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **試聽回饋（同日追加）**：負責人要求「打怪要有砍東西的聲音，死亡則是人類的叫聲」。
   - 打擊與爆擊改為刀刃劃過、砍進肉與重擊混合的聲音，所有職業共用。
   - 玩家與 AI 隊友倒下改為人類叫聲，男女不同，取代原本的下行音樂。蒙面黑衣人、蒙面刀客與妖刀刀客 BOSS 死亡時也會叫（`enemies_config.json` 的 `death_voice`）。動物、機械、雕像與史萊姆維持非人聲。
-  - 人聲第一版太像慘叫，負責人從 19 個候選中選了「男 1、女 1」（短促悶哼），已換上。來源為 0 A.D.（Wildfire Games，CC BY-SA 3.0），發布時要註明出處。砍擊聲仍為 CC0。目前共 12 種、38 個檔案。
-  - 砍擊聲以 YAMNet 聲音分類模型檢查，判為 Whack／Slap。換上男 1、女 1 後只重跑 `verify_sfx`、`verify_wild_monsters`、`verify_core_config`，全部通過。
+  - 人聲第一版太像慘叫，負責人從 19 個候選中選了「男 1、女 1」（短促悶哼），已換上。來源為 0 A.D.（Wildfire Games，CC BY-SA 3.0），發布時要註明出處。砍擊聲仍為 CC0。（同日攻擊聲再依候選更換，見下。）
+  - 砍擊聲以 YAMNet 聲音分類模型檢查，判為 Whack／Slap（首批砍擊聲，後來已更換）。換上男 1、女 1 後只重跑 `verify_sfx`、`verify_wild_monsters`、`verify_core_config`，全部通過。
   - 測試：`verify_sfx`、`verify_bots`、`verify_wild_monsters`、`verify_core_config`、`verify_atlas_dungeons`、`verify_loot_and_auto`、`verify_skeleton_mage`、`verify_base_shield` 通過，沒有重跑全套。
+- **攻擊聲選定（同日追加）**：負責人從 23 個候選中選了「砍 2、刀劍 5、法術 4」。
+  - 初心者、劍士、忍者、槍騎兵輪流播砍 2 與刀劍 5；機械師、德魯伊、魔法師播法術 4。職業對應由 Claude 判定，設定在 `sfx.json` 的 `hit_by_job`。
+  - 爆擊為同一個聲音加上重擊聲。裁掉揮刀的前段，讓聲音和傷害數字同時出現。
+  - 召喚物沒有職業，使用砍擊聲。來源為 0 A.D. 與 Flare（CC BY-SA 3.0）。目前共 14 種、36 個檔案。
