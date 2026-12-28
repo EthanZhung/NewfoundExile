@@ -7,6 +7,7 @@ const _ItemDB = preload("res://scripts/item_db.gd")
 const _JobSystem = preload("res://scripts/core/job_system.gd")
 const _EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const _EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const _Appraisal = preload("res://scripts/equipment/appraisal.gd")
 
 const _SkyLayout = preload("res://scripts/sky_layout.gd")
 
@@ -380,6 +381,7 @@ static func _normalize_item_entry(entry: Dictionary) -> void:
 		for stat_key: String in _EquipmentInstance.INT_STAT_KEYS:
 			if bsd.has(stat_key) and _is_whole_int(bsd[stat_key]):
 				bsd[stat_key] = int(bsd[stat_key])
+	_Appraisal.replace_retired(entry)
 
 static func normalize_account(data: Dictionary) -> Dictionary:
 	data["account_version"] = int(data["account_version"])

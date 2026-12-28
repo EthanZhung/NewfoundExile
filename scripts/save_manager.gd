@@ -3,6 +3,7 @@ extends RefCounted
 const BotRosterScript = preload("res://scripts/bot_roster.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const AccountSaveScript = preload("res://scripts/core/account_save.gd")
+const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 
 static var save_path := "user://savegame.json"
 static var account_path := "user://account_save_v3.json"
@@ -77,6 +78,7 @@ static func _read(path: String) -> Dictionary:
 		if bool(info.get("class_default", false)) or cnt < 1 or cnt > int(info.get("max_stack", 99)):
 			return {}
 		slot_dict["count"] = cnt
+		Appraisal.replace_retired(slot_dict)
 	if not (parsed.get("opened_landmark_chests") is Dictionary) or not (parsed.get("pending_chest_loot") is Dictionary):
 		return {}
 	var opened_chests: Dictionary = parsed["opened_landmark_chests"]
