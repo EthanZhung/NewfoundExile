@@ -4,7 +4,7 @@
   "stat_points_per_level": 5,
   "stat_point_gains": {
     "attack": 1,
-    "defense": 1,
+    "defense": 5,
     "max_hp": 10,
     "hit": 5,
     "evasion": 5

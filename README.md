@@ -126,4 +126,4 @@
 
 ## 開發流程
 
-在功能分支開發，PR 指向 `master`，不直接推 `master`。一輪只處理一個任務 ID，完成後同步更新任務表、進度紀錄、`DEVLOG.md` 與開發日誌；沒有實際測試證據不標 DONE。細節見 `AGENTS.md`。
+在功能分支開發，PR 指向 `master`，不直接推 `master`。同一目標可涵蓋多個任務 ID，沿用開啟中的 PR，逐項驗收。分級、測試與日誌依 [AGENTS.md](AGENTS.md) 執行，沒有實際驗收證據不標 DONE。

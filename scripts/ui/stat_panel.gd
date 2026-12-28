@@ -5,11 +5,11 @@ signal allocate_requested(stat_key: String, points: int)
 signal close_requested
 
 const ALLOC_ROWS := [
-	{"key": "max_hp", "label": "最大 HP", "hint": "(+10)"},
-	{"key": "attack", "label": "攻擊力", "hint": "(+1)"},
-	{"key": "defense", "label": "防禦力", "hint": "(+1)"},
-	{"key": "hit", "label": "命中值", "hint": "(+5)"},
-	{"key": "evasion", "label": "迴避值", "hint": "(+5)"},
+	{"key": "max_hp", "label": "最大 HP"},
+	{"key": "attack", "label": "攻擊力"},
+	{"key": "defense", "label": "防禦力"},
+	{"key": "hit", "label": "命中值"},
+	{"key": "evasion", "label": "迴避值"},
 ]
 
 const COMBAT_ROWS := [
@@ -110,7 +110,7 @@ func _build_ui() -> void:
 		row_card.add_child(row)
 
 		var name_lbl := Label.new()
-		name_lbl.text = "%s %s" % [str(spec["label"]), str(spec["hint"])]
+		name_lbl.text = "%s (+%d)" % [str(spec["label"]), _point_gain(stat_key)]
 		name_lbl.custom_minimum_size = Vector2(148, 0)
 		name_lbl.add_theme_font_size_override("font_size", 14)
 		name_lbl.add_theme_color_override("font_color", Color("#e2e8f0"))
@@ -189,6 +189,11 @@ func _build_ui() -> void:
 		val.add_theme_color_override("font_color", Color("#f8fafc"))
 		cell.add_child(val)
 		_combat_value_labels[ckey] = val
+
+## What one free point adds, from combat_config `stat_point_gains`.
+func _point_gain(stat_key: String) -> int:
+	var cfg: Dictionary = GameConfig.get_section("combat")
+	return int((cfg.get("stat_point_gains", {}) as Dictionary).get(stat_key, StatCalculator.DEFAULT_STAT_POINT_GAINS[stat_key]))
 
 func _make_alloc_btn(stat_key: String, pts: int) -> Button:
 	var btn := Button.new()

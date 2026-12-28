@@ -856,6 +856,12 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 執行 `verify_druid_skills`、`verify_weapon_hold`、`verify_motion_grip`、`verify_movement_smoothness`、`verify_basic_attacks`、`verify_asset_integration`、`verify_base_shield`、`verify_armed_sets`，全部通過。以遊戲截圖檢查男女四方向走路與普攻。
 - 狀態 REVIEW。待負責人在 Windows 再試玩確認。
 
+### LOG-101｜2026-12-25｜DRU-VIS-07｜女德魯伊南向四招定稿
+
+- 負責人確認 W、R 及 Q、E 南向動作。更新 §4.3 的造型對照、四向圖、戰場動畫與六格分鏡共 13 項，同步兩份外部 Word 和素材庫。
+- 執行上層 evidence/druid-south-approved/publish.py live，核對 334 張南向圖和 4 個戰場 GIF 與核准檔逐位元組一致。驗證預覽格數、播放時間、45 個媒體引用及兩份 Word 的內嵌圖檔。原件保存在同目錄 backup。
+- DONE 僅指素材與文件。未改遊戲圖集、程式或存檔，未執行 Godot 回歸。
+
 ### LOG-103｜2026-12-25｜DRU-SK-01、DRU-WALK-01｜野狼數量與耐打程度、男角背面顏色（DEC-389）
 
 - 依負責人試玩意見，野狼改為一次 3 隻、最多 12 隻，HP 改為玩家的 8 倍，冷卻改為施放後起算。技能欄顯示「在場 N/12」。野狼各有跟隨位置並保持距離，有多隻怪物時分散追擊。
@@ -1018,3 +1024,18 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - **測試與實機**：16 支測試全數 PASS（合計 6,037 項、0 失敗，含 `verify_hd_character` 1514/1514、`verify_warrior_actions_v2` 31/31、`verify_basic_attacks` 209/209、`verify_base_shield` 145/145），無頭 `--quit` Exit 0；Vulkan Forward+ 實機截圖存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261226_234205/` 目視確認通過。狀態 REVIEW。
 - **2026-12-28 補記**：合入 `origin/master`（`3cc24fd8`，含 PR #70 潛能重鑄與分解、PR #75 等級成長），解決 5 份文件衝突，兩邊內容都保留。走路紀錄由 `LOG-117` 改為 `LOG-124`。
 - 補記測試（Linux 雲端容器、Godot 4.7.2、存檔隔離、最多 3 支同時執行）：合併後跑全套 61 支，60 支通過。`verify_warrior_flame_sweep` 2 項失敗，與 LOG-094 記錄的主線情況相同。未驗證：Windows、人工試玩、外部日誌鏡像同步。
+
+
+## 2026-12-28｜STAT-005｜每點防禦由 +1 改為 +5
+
+- 原本全點防禦和不配點差不多。改為每點 +5 後，Lv.60 與 Lv.100 單人戰全防禦的未獲勝場數由 72 場中的 29 場降為 21 場，和其他單一配法接近（DEC-401、LOG-125）。
+- 只影響自由點數，存檔格式未改。待負責人試玩。
+
+## LOG-126｜2026-12-28｜TOOL-005｜代理工作規則（REVIEW）
+
+依任務區分唯讀、指定修改與自主開發。改按相依查閱文件，移除舊啟動指令與代理身分綁定，補上動畫連續動作驗收及鏡像工具例外。見 DEC-402。
+文件驗收以 PowerShell 核對章節、引用、三種任務的行動邊界與鏡像內容，並執行 git diff --cached --check。未改遊戲或存檔，未跑 Godot 測試。實際任務成效待觀察。
+
+TOOL-005／LOG-126 追加（2026-12-28，PR #77）。§1 定義長時間開發的里程碑、停點與交接，§2 加入隔離試玩、修正及回歸，§7 分配多代理責任並保留全機串行測試，§6 明確沿用現有 PR。文件驗收核對章節、行動邊界、鏡像及 Git 差異。未執行遊戲或多代理長跑。
+
+TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，依目標整合相關 ID、沿用 PR。交付時統一記錄，只有實際衝突才暫停相關工作。README.md 同步修正。已核對分級、引用、權限及 Git 差異，未跑遊戲。
