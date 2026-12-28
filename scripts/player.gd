@@ -164,6 +164,15 @@ const BASIC_COMBO_SPECS := [
 var _basic_combo_step: int = 0
 var _basic_combo_reset_timer: float = 0.0
 var _basic_combo_vfx: Node2D = null
+## Between two slashes the body stays in the last pose of the slash ("<combo clip>_<dir>", "" = off).
+## Only when no further attack comes does it play `comboend_<dir>` and go back to standing.
+var _combo_rest_anim: String = ""
+var _combo_rest_dir: String = ""
+var _combo_rest_t: float = 0.0
+## The attack starting now follows directly on the pose of the third slash.
+var _from_finisher: bool = false
+## Pixels still missing to the locked target's attack range (INF = not chasing one).
+var _chase_gap: float = INF
 var _basic_combo_vfx_offset: int = 0
 var _held_tool_stale: bool = false
 var _swing_aim_dir: Vector2 = Vector2.DOWN
@@ -1280,6 +1289,55 @@ func stop_skill_swing() -> void:
 	_swing_arc_spawned = false
 	_end_skill_swing()
 
+func _in_combo_finisher_pose() -> bool:
+	var anim := _combo_rest_anim if _combo_rest_anim != "" else (String(_sprite.animation) if _swing_timer > 0.0 and _sprite != null else "")
+	return anim.begins_with("combo3_")
+
+func _start_combo_rest(clip: String, dir: String) -> void:
+	if not has_skill_clip("comboend", dir) or not has_skill_clip(clip, dir):
+		return
+	_combo_rest_anim = "%s_%s" % [clip, dir]
+	_combo_rest_dir = dir
+	_combo_rest_t = 0.0
+
+func _clear_combo_rest() -> void:
+	_combo_rest_anim = ""
+
+## Keeps the last slash pose for a moment, then lowers the sword. A short chase after a pushed target
+## keeps the pose (steps after it) instead of flickering into the walk; the player's own movement ends it.
+func _tick_combo_rest(delta: float, wants_move: bool) -> void:
+	if _combo_rest_anim == "":
+		return
+	var hold := DelayedHit.combo_flow_value("rest_hold_sec")
+	if wants_move:
+		if not _is_short_chase() or _combo_rest_t >= DelayedHit.combo_flow_value("chase_hold_sec"):
+			_clear_combo_rest()
+			return
+		_combo_rest_t += delta
+		return
+	if _locked_target != null and _action_cd > 0.0:
+		_combo_rest_t = minf(_combo_rest_t, hold) # the next slash is about to start
+		return
+	_combo_rest_t += delta
+	if _combo_rest_t >= hold + DelayedHit.combo_flow_value("rest_end_sec"):
+		_clear_combo_rest()
+
+func _is_short_chase() -> bool:
+	return _chase_gap <= DelayedHit.combo_flow_value("chase_hold_px")
+
+func _show_combo_rest() -> void:
+	var sf := _sprite.sprite_frames
+	var past := _combo_rest_t - DelayedHit.combo_flow_value("rest_hold_sec")
+	var ending := past > 0.0 and _chase_gap == INF
+	var anim := "comboend_" + _combo_rest_dir if ending else _combo_rest_anim
+	if sf == null or not sf.has_animation(anim):
+		_clear_combo_rest()
+		return
+	_play_anim(anim, 0.0)
+	var count := sf.get_frame_count(anim)
+	var k := past / maxf(0.01, DelayedHit.combo_flow_value("rest_end_sec"))
+	_sprite.set_frame_and_progress(clampi(int(k * count), 0, count - 1) if ending else count - 1, 0.0)
+
 func _sync_basic_combo_vfx() -> void:
 	if is_instance_valid(_basic_combo_vfx) and _sprite != null:
 		_basic_combo_vfx.call("show_frame", _basic_combo_vfx_offset + _sprite.frame)
@@ -1292,6 +1350,7 @@ func _clear_basic_combo_vfx() -> void:
 
 func _end_skill_swing() -> void:
 	_clear_basic_combo_vfx()
+	_clear_combo_rest()
 	if _skill_swing_hit >= 0.0:
 		_skill_swing_hit = -1.0
 		_swing_blow = null
@@ -2190,6 +2249,7 @@ func _physics_process(delta: float) -> void:
 
 	var key_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var move_dir := Vector2.ZERO
+	_chase_gap = INF
 	var arrive_dist := INF
 	if key_dir.length() > 0.01:
 		leave_garden_bench()
@@ -2204,6 +2264,7 @@ func _physics_process(delta: float) -> void:
 				var to_tgt := tgt.global_position - global_position
 				if to_tgt.length() > get_primary_attack_range() * 0.88:
 					move_dir = to_tgt.normalized()
+					_chase_gap = to_tgt.length() - get_primary_attack_range() * 0.88
 				else:
 					move_dir = Vector2.ZERO
 					if _action_cd <= 0.0:
@@ -2311,7 +2372,7 @@ func _physics_process(delta: float) -> void:
 
 	if _swing_timer > 0.0:
 		var in_combo_recovery := _swing_blow != null and not _swing_blow.is_pending() and _skill_swing_clip.begins_with("combo")
-		if move_dir.length() > 0.1 and (in_combo_recovery or (skill_executor != null and (skill_executor.is_strike_recovering() or skill_executor.is_cast_clip_walkable()))):
+		if move_dir.length() > 0.1 and ((in_combo_recovery and not _is_short_chase()) or (skill_executor != null and (skill_executor.is_strike_recovering() or skill_executor.is_cast_clip_walkable()))):
 			_end_skill_swing() # walk instead of sliding while finishing a combo or skill
 			_swing_timer = 0.0
 		_swing_timer = maxf(0.0, _swing_timer - delta)
@@ -2320,7 +2381,13 @@ func _physics_process(delta: float) -> void:
 		if _swing_timer <= 0.0:
 			_swing_uses_body_attack = false
 			_swing_arc_spawned = false
+			var done_clip := _skill_swing_clip
+			var done_dir := _skill_swing_clip_dir
 			_end_skill_swing()
+			if in_combo_recovery and (move_dir.length() <= 0.1 or _is_short_chase()):
+				_start_combo_rest(done_clip, done_dir)
+	else:
+		_tick_combo_rest(delta, move_dir.length() > 0.1)
 	if _attack_timer > 0.0:
 		_attack_timer = maxf(0.0, _attack_timer - delta)
 
@@ -2348,6 +2415,8 @@ func _physics_process(delta: float) -> void:
 			_play_anim("walk_" + _facing, 1.2)
 		else:
 			_play_anim("idle_" + _facing, 1.0)
+	elif _combo_rest_anim != "":
+		_show_combo_rest()
 	elif is_moving:
 		_facing = _vec_to_dir8_sticky(facing_vec, _facing)
 		_play_anim("walk_" + _facing, walk_scale)
@@ -2409,6 +2478,7 @@ func _do_primary_action(mouse_pos: Vector2) -> void:
 	leave_garden_bench()
 	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
 		return
+	_from_finisher = _in_combo_finisher_pose()
 	_end_skill_swing()
 	if _held_tool_stale:
 		_apply_character_frames(false)
@@ -2504,6 +2574,8 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	if baked_slash or has_combo_vfx:
 		arc = {}
 	var combo_step := _basic_combo_step if use_combo else 0
+	# Coming straight out of the wide third cut the sword is on the other side: bring it back first.
+	var from_finisher := baked_slash and combo_step == 0 and _from_finisher and has_skill_clip("combo1back", dir4)
 	var combo_dmg_mult := DelayedHit.warrior_combo_damage_mult(combo_step) if use_combo else 1.0
 	var finished_combo := use_combo and combo_step == BASIC_COMBO_SPECS.size() - 1
 	if finished_combo:
@@ -2522,7 +2594,7 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 		if finished_combo:
 			_action_cd = maxf(_action_cd, DelayedHit.warrior_combo_finish_cd_sec())
 		var swing_dur := _action_cd if finished_combo else float(c_spec["dur"])
-		_begin_timed_swing(aim_dir, hit_sec, swing_dur, DelayedHit.basic_contact_frame(), str(c_spec["clip"]), contact, blow, [], true)
+		_begin_timed_swing(aim_dir, hit_sec, swing_dur, DelayedHit.basic_contact_frame(), "combo1back" if from_finisher else str(c_spec["clip"]), contact, blow, [], true)
 		if has_combo_vfx:
 			_basic_combo_vfx = skill_executor.play_body_art("SK-WAR-BASIC", combo_entry, combo_clip, global_position + _sprite.position, {"follow": self, "offset": _sprite.position})
 			_basic_combo_vfx_offset = int(c_spec["vfx_offset"])

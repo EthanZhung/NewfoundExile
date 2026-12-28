@@ -79,7 +79,14 @@
     "warrior_combo_finish_cd_sec": 1.05,
     "warrior_combo3_hit_sec": 0.24,
     "warrior_combo_damage_mults": [1.0, 1.0, 1.6],
-    "male_combo_contact_frames": [9, 7, 5],
+    "male_combo_contact_frames": [5, 7, 5],
+    "combo_flow": {
+      "_doc": "How the warrior slashes join. After a slash the body keeps its last pose for rest_hold_sec, then lowers the sword in rest_end_sec, unless the next slash starts. While chasing a locked target that is at most chase_hold_px out of reach it keeps the attack pose (up to chase_hold_sec after the slash) instead of flickering into the walk. Moving with the keyboard always ends the pose at once.",
+      "rest_hold_sec": 0.12,
+      "rest_end_sec": 0.14,
+      "chase_hold_px": 60.0,
+      "chase_hold_sec": 0.4
+    },
     "hit_sec": {
       "default": 0.1,
       "novice": 0.1,

@@ -7,7 +7,8 @@ extends RefCounted
 const TIME_EPS := 0.0001
 const DEFAULT_HIT_SEC := 0.1
 const DEFAULT_CONTACT_FRAME := 3
-const DEFAULT_MALE_COMBO_CONTACT := [9, 7, 5]
+const DEFAULT_MALE_COMBO_CONTACT := [5, 7, 5]
+const DEFAULT_COMBO_FLOW := {"rest_hold_sec": 0.12, "rest_end_sec": 0.14, "chase_hold_px": 60.0, "chase_hold_sec": 0.4}
 
 var hit_sec := 0.0
 var t := 0.0
@@ -55,6 +56,11 @@ static func male_combo_contact_frame(stage_idx: int) -> int:
 	if not frames is Array or (frames as Array).size() != DEFAULT_MALE_COMBO_CONTACT.size():
 		frames = DEFAULT_MALE_COMBO_CONTACT
 	return int((frames as Array)[clampi(stage_idx, 0, DEFAULT_MALE_COMBO_CONTACT.size() - 1)])
+
+## How the warrior's slashes join (see combat_config.json basic_attack.combo_flow).
+static func combo_flow_value(key: String) -> float:
+	var flow: Variant = _basic_config().get("combo_flow", {})
+	return maxf(0.0, float((flow as Dictionary).get(key, DEFAULT_COMBO_FLOW[key]) if flow is Dictionary else DEFAULT_COMBO_FLOW[key]))
 
 func is_pending() -> bool:
 	return _land.is_valid()

@@ -14,9 +14,9 @@ const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd
 const Saves = preload("res://scripts/save_manager.gd")
 
 const DT := 1.0 / 60.0
-## Male slash art [combo1, combo2, combo3], the same in every direction (WAR-ATK-01).
-const MALE_FRAMES := [16, 16, 18]
-const MALE_CONTACT := [9, 7, 5]
+## Male slash art [combo1, combo2, combo3] (WAR-ATK-01): the contact frame is the same in every direction.
+const MALE_FRAMES := {"e": [13, 14, 12], "w": [13, 14, 12], "n": [12, 15, 12], "s": [12, 15, 12]}
+const MALE_CONTACT := [5, 7, 5]
 const DIRS4: Array[String] = ["e", "w", "n", "s"]
 const DIR_VEC := {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}
 const DUMMY_SRC := """extends CharacterBody2D
@@ -156,10 +156,11 @@ func _test_basic_combo() -> void:
 				player.call("_do_primary_action", player.global_position + dir_v * 50.0)
 				var arts := _arts()
 				var want_z := 3 if d == "n" else 6
-				ok = ok and _sprite().animation == "%s_%s" % [expected_clips[idx], d]
+				var want_clip: String = "combo1back" if g == "male" and stage == 3 else expected_clips[idx] # straight after the 3rd slash the sword comes back first
+				ok = ok and _sprite().animation == "%s_%s" % [want_clip, d]
 				if g == "male":
 					ok = ok and arts.is_empty()
-					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == MALE_FRAMES[idx]
+					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == MALE_FRAMES[d][idx]
 				else:
 					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
@@ -176,6 +177,7 @@ func _test_basic_combo() -> void:
 			_check(ok, "%s %s: 3-stage combo cycles 1->2->3->1 with heavy 3rd hit and cleans up" % [g, d])
 
 	_test_male_combo_art()
+	await _test_male_combo_flow()
 
 	for g: String in ["male", "female"]:
 		await _setup(g)
@@ -310,8 +312,102 @@ func _test_male_combo_art() -> void:
 		var fire := {}
 		for d: String in DIRS4:
 			fire[d] = _fire_saturation(sf, d)
+		# Standing uses the drawing style of the slashes: as sharp and as tall as the first wind-up frame's art,
+		# twelve breathing frames, feet never moving.
+		var stands := true
+		for d: String in DIRS4:
+			var bottoms := {}
+			var kinds := {}
+			for i in range(sf.get_frame_count("idle_" + d)):
+				var pic := _picture(sf, "idle_" + d, i)
+				bottoms[int(sf.get_frame_texture("idle_" + d, i).get_size().y) if pack[0] == "v2" else pic.get_used_rect().size.y >= 140] = true
+				kinds[hash(pic.get_data())] = true
+			stands = stands and sf.get_frame_count("idle_" + d) == 12 and kinds.size() >= 6 and bottoms.size() == 1
+		_check(stands, "%s: standing has 12 breathing frames in every direction" % pack[0])
 		_check(fire.values().max() - fire.values().min() < 0.05, "%s: the fire is equally strong in every direction %s" % [pack[0], fire])
 		_check(moving, "%s: no frame of the south and north slashes repeats the one before" % pack[0])
+
+## One step of the player's own clock; the engine only runs every sixth one, which keeps the long checks short.
+func _tick_fast(i: int) -> void:
+	if i % 6 == 0:
+		await physics_frame
+	player._physics_process(DT)
+
+func _press(action: String, down: bool) -> void:
+	if down:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
+
+## Holding the attack: the body never shows the walk or the standing pose between two slashes, also when the
+## target is pushed away and followed. After the last slash the sword is lowered before he stands, the third
+## slash ends in one held pose, and the player's own movement still ends the pose at once.
+func _test_male_combo_flow() -> void:
+	for d: String in DIRS4:
+		for pushed in [false, true]:
+			await _setup("male")
+			var dir_v: Vector2 = DIR_VEC[d]
+			var target := _dummy(dir_v * 40.0)
+			player.call("command_attack_target", target)
+			var odd := {}
+			var seen := {}
+			var hits := 0
+			var first := true
+			var spot := player.global_position
+			for i in range(260):
+				await _tick_fast(i)
+				var clip := String(_sprite().animation).get_slice("_", 0)
+				seen[clip] = true
+				if clip.begins_with("combo"):
+					first = false
+				elif not first:
+					odd[clip] = int(odd.get(clip, 0)) + 1
+				if clip == "comboend":
+					odd[clip] = int(odd.get(clip, 0)) + 1
+				if pushed and int(target.get("hits")) > hits:
+					# About what a slash pushes a normal monster. Both start again from the open spot, or the
+					# chase would run into the houses of the village.
+					var back: Vector2 = spot - player.global_position
+					player.global_position += back
+					target.global_position += back + dir_v * 45.0
+				hits = int(target.get("hits"))
+			_check(odd.is_empty() and seen.has("combo1back") and hits >= 6,
+				"male %s, target %s: slashes join without walk, stand or lowered sword (%s, %d hits)" % [d, "pushed" if pushed else "still", odd, hits])
+		# the held pose of the third slash, then lowering the sword, then standing
+		await _setup("male")
+		for s in range(3):
+			player.set("_action_cd", 0.0)
+			player.call("_do_primary_action", player.global_position + DIR_VEC[d] * 50.0)
+			await _tick(16 if s == 2 else 10)
+		var poses: Array[String] = []
+		for i in range(110):
+			var now := "%s:%d" % [_sprite().animation, _sprite().frame]
+			if poses.is_empty() or poses[-1] != now:
+				poses.append(now)
+			await _tick_fast(i)
+		var last: int = MALE_FRAMES[d][2] - 1
+		var held := poses.find("combo3_%s:%d" % [d, last])
+		var tail := poses.slice(held + 1).map(func(p: String) -> String: return p.get_slice("_", 0))
+		var lowered := tail.filter(func(p: String) -> bool: return p == "comboend").size()
+		_check(held >= 0 and lowered >= 2 and tail.slice(0, lowered).all(func(p: String) -> bool: return p == "comboend") and tail.size() > lowered and tail[lowered] == "idle",
+			"male %s: the third slash is held, then the sword is lowered, then he stands %s" % [d, poses.slice(maxi(0, held - 1), held + 6)])
+	await _setup("male")
+	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
+	await _tick(12)
+	var before := String(_sprite().animation)
+	_press("move_left", true)
+	await _tick(2)
+	var walking := String(_sprite().animation)
+	_press("move_left", false)
+	_check(before == "combo1_e" and walking.begins_with("walk_"), "the player's own movement still ends the slash at once (%s -> %s)" % [before, walking])
+	await _setup("male")
+	var far := _dummy(Vector2.RIGHT * 40.0)
+	player.call("command_attack_target", far)
+	await _tick(12)
+	far.global_position += Vector2.RIGHT * 220.0
+	await _tick(4)
+	_check(String(_sprite().animation).begins_with("walk_"), "a target that is far away is followed on foot (%s)" % _sprite().animation)
+	player.call("clear_mouse_move_target")
 
 ## The drawn pixels of one frame. A 2x picture reports half its size in the game, so cutting it through
 ## the AtlasTexture around it would return only a part.

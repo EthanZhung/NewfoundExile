@@ -199,8 +199,8 @@ func _in_contact(sprite: AnimatedSprite2D) -> bool:
 	var anim := String(sprite.animation)
 	if anim.begins_with("attack_"):
 		return sprite.frame == CONTACT
-	if anim.begins_with("combo1_"):
-		return sprite.frame == (9 if player.gender == "male" else 2)
+	if anim.begins_with("combo1_") or anim.begins_with("combo1back_"):
+		return sprite.frame == (5 if player.gender == "male" else 2)
 	if anim.begins_with("combo2_"):
 		return sprite.frame == (7 if player.gender == "male" else 1)
 	if anim.begins_with("combo3_"):
@@ -208,7 +208,7 @@ func _in_contact(sprite: AnimatedSprite2D) -> bool:
 	return false
 
 static func _is_basic_attack_anim(anim: String) -> bool:
-	return anim.begins_with("attack_") or anim.begins_with("combo1_") or anim.begins_with("combo2_") or anim.begins_with("combo3_")
+	return anim.begins_with("attack_") or anim.begins_with("combo1_") or anim.begins_with("combo1back_") or anim.begins_with("combo2_") or anim.begins_with("combo3_")
 
 # -------------------------------------------------------------------------------------------
 # Timing
@@ -355,7 +355,7 @@ func _test_hotbar_switch(job: String) -> void:
 			continue
 		_check(d.get("hits") == 1 and d.get("last_damage") == want, "%s: switching to %s before the contact keeps the damage (%d, expected %d)" % [job, what, d.get("last_damage"), want])
 		_check(ok and step > 8, "%s: switching to %s keeps the swing until it ends" % [job, what])
-		await _tick(2)
+		await _tick(20) # the male warrior first lowers his sword (combat_config.json basic_attack.combo_flow)
 		_check(String(_sprite().animation).begins_with("idle_") and bool(player.call("_is_using_default_weapon")) == (what == "an empty slot") \
 			and bool(player.get("_using_unarmed_frames")) == (what != "an empty slot"), "%s: the look of %s appears after the swing" % [job, what])
 	# The next attack may start before the swing has faded out and must use the new weapon.
