@@ -263,6 +263,17 @@ func _walk_to_next() -> void:
 		player.call("command_move_to", path[mini(3, path.size() - 1)])
 	ab.anchor = player.global_position
 
+## Better right now, or clearly better once both are enhanced as far as their level allows (DEC-412).
+func _worth_wearing(item: Dictionary, worn: Dictionary) -> bool:
+	if worn.is_empty() or _score(item) > _score(worn):
+		return true
+	var starter: bool = root.get_node("ItemDB").is_starter_weapon(str(worn["id"]))
+	return starter or _best_score(item) > _best_score(worn) * 1.25
+
+func _best_score(item: Dictionary) -> float:
+	var top := maxi(int(item["enhance_level"]), _enhance.level_cap(item))
+	return _score({"base_stats": _enhance.enhanced_base_stats(item, top)})
+
 func _score(item: Dictionary) -> float:
 	var s := 0.0
 	for key: String in item.get("base_stats", {}):
@@ -279,7 +290,7 @@ func _chores() -> void:
 		var item: Dictionary = player.slots[i]
 		if not item.has("base_stats") or not bool(player.call("can_equip_entry", item).get("ok", false)):
 			continue
-		if _score(item) > _score(player.call("get_equipped_item", str(item["slot"]))):
+		if _worth_wearing(item, player.call("get_equipped_item", str(item["slot"]))):
 			player.call("equip_from_inventory", i)
 			break
 	for slot: String in player.equipment_slots:
@@ -315,7 +326,7 @@ func _spend_stones() -> void:
 		var low := 9999
 		for slot: String in player.equipment_slots:
 			var worn: Dictionary = player.call("get_equipped_item", slot)
-			if worn.is_empty() or root.get_node("ItemDB").is_starter_weapon(str(worn["id"])):
+			if worn.is_empty() or int(worn["enhance_level"]) >= _enhance.level_cap(worn) or root.get_node("ItemDB").is_starter_weapon(str(worn["id"])):
 				continue
 			var at := int(worn["enhance_level"]) - (3 if slot == "weapon" else 0)
 			if at < low:

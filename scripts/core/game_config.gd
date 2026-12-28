@@ -331,6 +331,9 @@ func _validate_equipment(data: Dictionary) -> Array[String]:
 		var step: Variant = (enhancement as Dictionary).get("cost_double_step", null)
 		if not _is_whole_int(step) or int(step) <= 0:
 			errors.append("equipment.enhancement.cost_double_step must be > 0")
+		var per_level: Variant = (enhancement as Dictionary).get("max_per_item_level", 1.0)
+		if not (per_level is int or per_level is float) or not is_finite(float(per_level)) or float(per_level) < 0.0:
+			errors.append("equipment.enhancement.max_per_item_level must be >= 0")
 	return errors
 
 func _validate_skills(data: Dictionary) -> Array[String]:
@@ -548,7 +551,7 @@ func _default_domain(domain: String) -> Dictionary:
 				],
 				"potential_affixes": affixes,
 				"reforge": {"lock_costs": [1, 2, 6, 18, 54, 162]},
-				"enhancement": {"cost_double_step": 10, "base_stones": 1, "base_gold": 100},
+				"enhancement": {"cost_double_step": 10, "max_per_item_level": 1.0, "base_stones": 1, "base_gold": 100},
 			}
 		"skills":
 			var default_skills: Dictionary = {}
