@@ -402,6 +402,8 @@ func _death_sound() -> String:
 func _die(killer: Node) -> void:
 	_is_dead = true
 	Sfx.play_at(_death_sound(), global_position)
+	if definition.has("death_voice"): # people cry out, animals and things do not
+		Sfx.play_at(str(definition["death_voice"]), global_position)
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		_drop_loot()
 	_award_exp(_exp_reward(), killer)

@@ -4,8 +4,8 @@
 	"max_distance_px": 700,
 	"attenuation": 1.0,
 	"events": {
-		"hit": {"variants": 5, "volume_db": -7.0, "pitch_random": 0.08, "min_interval_sec": 0.05},
-		"hit_crit": {"variants": 5, "volume_db": -3.0, "pitch_random": 0.05, "min_interval_sec": 0.06},
+		"hit": {"variants": 5, "volume_db": -6.0, "pitch_random": 0.08, "min_interval_sec": 0.05},
+		"hit_crit": {"variants": 3, "volume_db": -3.0, "pitch_random": 0.05, "min_interval_sec": 0.06},
 		"hurt": {"variants": 5, "volume_db": -4.0, "pitch_random": 0.05, "min_interval_sec": 0.1},
 		"shield_block": {"variants": 5, "volume_db": -10.0, "pitch_random": 0.05, "min_interval_sec": 0.1},
 		"footstep_grass": {"variants": 5, "volume_db": -16.0, "pitch_random": 0.08, "min_interval_sec": 0.12},
@@ -13,7 +13,9 @@
 		"enemy_death": {"variants": 5, "volume_db": -5.0, "pitch_random": 0.08, "min_interval_sec": 0.06},
 		"slime_death": {"variants": 1, "volume_db": -9.0, "pitch_random": 0.12, "min_interval_sec": 0.06},
 		"boss_death": {"variants": 1, "volume_db": -1.0, "pitch_random": 0.0, "min_interval_sec": 0.5},
-		"player_death": {"variants": 1, "volume_db": -4.0, "pitch_random": 0.0, "min_interval_sec": 0.5},
+		"death_male": {"variants": 2, "volume_db": -4.0, "pitch_random": 0.03, "min_interval_sec": 0.3},
+		"death_female": {"variants": 2, "volume_db": -6.0, "pitch_random": 0.03, "min_interval_sec": 0.3},
+		"death_foe": {"variants": 3, "volume_db": -7.0, "pitch_random": 0.06, "min_interval_sec": 0.12},
 		"level_up": {"variants": 1, "volume_db": -4.0, "pitch_random": 0.0, "min_interval_sec": 0.5}
 	},
 	"footstep": {

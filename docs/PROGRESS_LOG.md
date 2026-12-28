@@ -1836,9 +1836,15 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **腳步**：依走路動畫的進度，每輪兩步，在腳落地的那一格發聲。現有 6 格走路、德魯伊與 PR 74 的 24 格走路都是第一格與正中間落地，換圖不必改。石地與草地聲音不同，場景分類在 `sfx.json`。
 - **音量**：系統選單新增「音效音量」拉桿，預設 80%，存在帳號設定 `settings.sfx_volume`。舊存檔沒有這欄就用預設值，拉到 0 為靜音。
 - **播放**：新增 Autoload `SfxPlayer`（`scripts/core/sfx.gd`）。同一種聲音有最短間隔，範圍技能打中一群怪不會疊成噪音。遠處的打擊會變小聲。音量、間隔、音高變化都在 `sfx.json`。
-- **來源**：Kenney 的 CC0 音效，見 `assets/audio/sfx/CREDITS.md`、DEC-410。專案與雲端素材庫原本都沒有遊戲音效；筆電離線，`D:/dev/遊戲素材` 未查。
+- **來源**：首版為 Kenney 的 CC0 音效（後續更動見下方試聽回饋），見 `assets/audio/sfx/CREDITS.md`、DEC-410。專案與雲端素材庫原本都沒有遊戲音效；筆電離線，`D:/dev/遊戲素材` 未查。
 - **不變**：戰鬥數值、命中時機、掉落與隨機數（音效用自己的亂數）。
 - **測試**（Linux 雲端容器、Godot 4.7.2、存檔隔離、4 支同時執行）：全套 62 支全部通過，含新增的 `verify_sfx.gd` 34 項。之後只調整腳步音量與拉桿外觀，重跑 `verify_sfx`、`verify_input_bindings`、`verify_world_map_and_hub` 通過。
 - **錄影**：以 OpenGL 相容模式錄了走路、打怪、升級、受擊與倒下，確認各時機都有聲音、沒有破音。
 - **未驗證**：聲音好不好聽需要人耳確認，這次只量了音量與時間點。Windows 實機未驗證，外部日誌鏡像待同步。
 - **沒做**：背景音樂、技能專屬音效、揮空、撿東西、介面按鍵、AI 隊友的腳步。
+- **試聽回饋（同日追加）**：負責人要求「打怪要有砍東西的聲音，死亡則是人類的叫聲」。
+  - 打擊與爆擊改為刀刃劃過、砍進肉與重擊混合的聲音，所有職業共用。
+  - 玩家與 AI 隊友倒下改為人類慘叫，男女不同，取代原本的下行音樂。蒙面黑衣人、蒙面刀客與妖刀刀客 BOSS 死亡時也會叫（`enemies_config.json` 的 `death_voice`）。動物、機械、雕像與史萊姆維持非人聲。
+  - 人聲來自 UFO: Alien Invasion（CC BY-SA 3.0），發布時要註明出處。砍擊聲仍為 CC0。目前共 13 種、43 個檔案。
+  - 以 YAMNet 聲音分類模型檢查，男女慘叫都判為 Screaming，敵人的叫聲判為 Groan，砍擊判為 Whack／Slap。這不能取代人耳試聽。
+  - 測試：`verify_sfx`、`verify_bots`、`verify_wild_monsters`、`verify_core_config`、`verify_atlas_dungeons`、`verify_loot_and_auto`、`verify_skeleton_mage`、`verify_base_shield` 通過，沒有重跑全套。

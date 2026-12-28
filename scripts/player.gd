@@ -2882,7 +2882,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
-		Sfx.play("player_death")
+		Sfx.play("death_female" if gender == "female" else "death_male")
 		base_shield.refill(false)
 		base_shield.set_hidden(true)
 		enemy_slow_timer = 0.0

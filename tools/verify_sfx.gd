@@ -65,7 +65,7 @@ func _test_files() -> void:
 		for stream: AudioStream in list:
 			if stream == null or stream.get_length() < 0.05 or stream.get_length() > 2.0:
 				bad.append(event + " length")
-	_check(bad.is_empty() and events.size() == 11, "all 11 sounds have their files (bad: %s)" % [bad])
+	_check(bad.is_empty() and events.size() == 13, "all 13 sounds have their files (bad: %s)" % [bad])
 	var registry: GDScript = load("res://scripts/world_registry.gd")
 	var unknown: Array = (sfx.config["footstep"]["stone_scenes"] as Array).filter(func(id: String) -> bool: return not registry.is_valid_scene(id))
 	_check(unknown.is_empty(), "every stone scene exists (unknown: %s)" % [unknown])
@@ -94,12 +94,12 @@ func _spawn(kind: String) -> Node2D:
 		enemy.setup((enemy.get_script() as GDScript).BOSS_CONFIGS.keys()[0], player.global_position + Vector2(60, 0), world)
 	else:
 		var data: GDScript = load("res://scripts/enemies/enemy_data.gd")
-		if kind == "boss":
+		if kind.begins_with("boss"):
 			enemy = (load("res://scripts/enemies/wild_boss.gd") as GDScript).new()
-			enemy.setup_boss(data.bosses().keys()[0], 5, player.global_position + Vector2(60, 0), world)
+			enemy.setup_boss(data.bosses().keys()[0] if kind == "boss" else kind, 5, player.global_position + Vector2(60, 0), world)
 		else:
 			enemy = (load("res://scripts/enemies/wild_enemy.gd") as GDScript).new()
-			enemy.setup_wild(data.monsters().keys()[0], 5, "normal", player.global_position + Vector2(60, 0), world)
+			enemy.setup_wild(data.monsters().keys()[0] if kind == "wild" else kind, 5, "normal", player.global_position + Vector2(60, 0), world)
 	world.enemy_container.add_child(enemy)
 	enemy.set_physics_process(false)
 	return enemy
@@ -108,7 +108,8 @@ func _test_fight() -> void:
 	for node: Node in get_nodes_in_group("enemies"):
 		node.free()
 	player.set_physics_process(false)
-	for row: Array in [["wild", "enemy_death"], ["slime", "slime_death"], ["boss", "boss_death"], ["slime_king", "boss_death"]]:
+	for row: Array in [["wild", "enemy_death"], ["slime", "slime_death"], ["boss", "boss_death"], ["slime_king", "boss_death"],
+			["masked_assassin", "enemy_death", "death_foe"], ["masked_swordsman", "enemy_death", "death_foe"], ["boss_cursed_samurai", "boss_death", "death_male"]]:
 		await _wait(0.6)
 		var enemy := _spawn(row[0])
 		heard.clear()
@@ -120,6 +121,8 @@ func _test_fight() -> void:
 		heard.clear()
 		player.apply_attack_result(enemy, {"hit": true, "is_crit": true, "total_damage": int(enemy.hp) + 10}, Vector2.ZERO)
 		_check(heard.has("hit_crit") and heard.count(row[1]) == 1, "%s: a killing crit and the death are heard %s" % [row[0], heard])
+		var cries := heard.filter(func(e: String) -> bool: return e.begins_with("death_"))
+		_check(cries == row.slice(2), "%s: only people cry out %s" % [row[0], cries])
 		await process_frame
 	for node: Node in get_nodes_in_group("enemies"):
 		node.free()
@@ -146,8 +149,18 @@ func _test_player() -> void:
 	player.take_damage(1, Vector2.ZERO, null, true)
 	_check(heard.is_empty(), "a tick of poison or fire is not a hit %s" % [heard])
 	player.take_damage(999999, Vector2.ZERO)
-	_check(heard == ["player_death"], "dying plays only the death sound %s" % [heard])
+	_check(heard == ["death_male"], "a man dies with one man's cry %s" % [heard])
 	player._respawn_at_core()
+	player.gender = "female"
+	player._invuln_timer = 0.0
+	heard.clear()
+	player.take_damage(999999, Vector2.ZERO)
+	while not player._is_dead: # the shield is back after a respawn
+		player._invuln_timer = 0.0
+		player.take_damage(999999, Vector2.ZERO)
+	_check(heard.count("death_female") == 1 and not heard.has("death_male"), "a woman dies with a woman's cry %s" % [heard])
+	player._respawn_at_core()
+	player.gender = "male"
 	player.set_physics_process(true)
 
 ## Walks right for a while; returns [footsteps heard, half walk cycles shown].
