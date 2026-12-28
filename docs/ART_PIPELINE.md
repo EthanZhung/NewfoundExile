@@ -483,3 +483,8 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 | ID | 素材 | 規格 | 狀態 |
 |---|---|---|---|
 | A-265 | 潛能重鑄石 | 道具圖示，規格比照強化石，紫色系，與強化石一眼可分；貼圖鍵 `item_reforge_stone`，檔名 `assets/icons/v2/reforge_stone.png` | 待製作。目前由 `PixelArt` 畫紫色暫代石頭 |
+
+## WILD-ANIM-08｜2026-12-28｜A-043 進度（備案）
+
+小熊爪擊 4 格已接入，待定案。圖由 agent-sprite-forge 的 `painted_motion.py` 產生，再以 `tools/add_monster_action.py` 加入一般圖與 2 倍圖，最後執行 `tools/pack_hd_monsters.gd`。用法寫在工具檔頭。沒有 640×576 原圖。
+待評估：Google Drive 的 `monster_翡翠森境_受污染小熊.png` 與四個 GIF（受污染小熊-靜止呼吸、走路、發動攻擊、受到攻擊）。未找到倒下動作。

@@ -55,6 +55,7 @@ func _run() -> void:
 	await _test_ranged()
 	await _test_walk_frames()
 	await _test_frame_groups()
+	await _test_cub_attack()
 	await _test_control_and_knockback()
 	await _test_death()
 	await _test_gorilla()
@@ -332,6 +333,33 @@ func _test_frame_groups() -> void:
 		_check(corpse.frame % corpse.hframes == 0 and die_row == int(e._clip["anims"]["die"]["row"]), "%s starts its fall" % id)
 		await create_timer(0.6).timeout
 		_check(is_instance_valid(corpse) and corpse.frame == die_row * corpse.hframes + 3, "%s ends lying down" % id)
+	_clear()
+
+## WILD-ANIM-08: the cub has its own attack frames, but no hit or death frames yet.
+func _test_cub_attack() -> void:
+	_clear()
+	var e := _monster("corrupted_cub", Vector2(30, 0))
+	_force_hit_stats(e)
+	var clip: Dictionary = e._clip["anims"]["attack"]
+	var ms: Array = clip["ms"].map(func(v: float) -> int: return int(v))
+	_check(int(clip["frames"]) == 4 and is_equal_approx(e._windup, (ms[0] + ms[1]) / 1000.0), "the cub strikes when its third attack frame starts")
+	_check(_play(e, "attack", func(t: float) -> void: e._attack_time = t) == ms, "the cub plays its attack in time")
+	e._attack_time = -1.0
+	var struck := -1
+	for i in range(120):
+		await physics_frame
+		e._physics_process(STEP)
+		if e._attack_landed:
+			struck = e._sprite.frame - int(clip["row"]) * int(e._clip["cols"])
+			break
+	_check(struck == 2 and _hits(1000000), "the cub hits on the strike pose in a fight")
+	e._attack_time = -1.0
+	e.velocity = Vector2.ZERO
+	e.take_damage(1, Vector2.ZERO, false, player)
+	e._animate(0.0)
+	_check(e._hit_pose > 0.0 and e._sprite.frame == int(e._clip["anims"]["idle"]["row"]) * int(e._clip["cols"]), "without hit frames the cub keeps its idle picture")
+	e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
+	_check(get_nodes_in_group("enemy_corpses").size() == 1, "without death frames the cub still leaves a body")
 	_clear()
 
 ## Runs one round of a group in 5 ms steps and returns how many ms each frame was shown.

@@ -67,6 +67,9 @@ FRAME_MS = {
     "rogue_robot": {"attack": [250, 250, 80, 180], "hit": HIT_MS, "die": DIE_MS},
     "masked_assassin": {"attack": [150, 150, 80, 160], "hit": HIT_MS, "die": DIE_MS},
 }
+FRAME_MS["corrupted_cub"] = {"attack": [190, 190, 180, 120]}
+# Made by tools/add_monster_action.py: there is no 640x576 original, so an import keeps the frames of the game.
+KEPT_ACTIONS = {"corrupted_cub": ["attack"]}
 FRAME_MS["boss_skeleton_mage"] = {"idle": [220] * 4, "move": [150] * 4, "attack": [140, 180, 80, 140],
                                   "beam": [220, 300, 120, 200], "die": [160, 200, 550]}
 # Glowing muzzle, palm or crystal at the moment of the shot: source pixels of the third attack frame.
@@ -209,13 +212,13 @@ BODY_PX = {
 }
 
 
-def existing_fall(mid: str, clip: dict) -> list[Frame]:
-    """The four-action delivery lacks death frames. Keep the shipped fall at native scale."""
+def existing(mid: str, clip: dict, name: str) -> list[Frame]:
+    """Frames of an action as they are in the game now, at native scale."""
     sheet = load(OUT_DIR / f"{mid}.png")
     w, h = clip["cell"]
-    fall = clip["anims"]["die"]
-    y = fall["row"] * h
-    return [(sheet[y:y+h, i*w:(i+1)*w], *clip["feet"]) for i in range(fall["frames"])]
+    anim = clip["anims"][name]
+    y = anim["row"] * h
+    return [(sheet[y:y+h, i*w:(i+1)*w], *clip["feet"]) for i in range(anim["frames"])]
 
 
 def load_motion(folder: Path, mid: str) -> dict[str, list[Frame]]:
@@ -254,10 +257,12 @@ def main() -> None:
             scale = height / SPRITE_SCALE / (feet_y - top(idle))
         small = {name: [shrink(f, scale, mirror) for f in fs] for name, fs in anims.items()}
         if kind == "motion" and "die" in FRAME_MS.get(mid, {}):
-            small["die"] = existing_fall(mid, clips[mid])
+            small["die"] = existing(mid, clips[mid], "die")  # the four-action delivery lacks death frames
         fps = 0
         if mid in MOVE_STRIPS:
             small["move"], fps = load_strip(src / MOVE_STRIPS[mid], mid)
+        for name in KEPT_ACTIONS.get(mid, []):
+            small[name] = existing(mid, clips[mid], name)
         sheet, meta = pack(small)
         if kind == "motion":
             for name in ("idle", "move"):

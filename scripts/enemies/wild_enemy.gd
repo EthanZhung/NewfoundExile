@@ -356,13 +356,15 @@ func _animate(delta: float) -> void:
 	if _has_anim("attack"):
 		if _attack_time >= 0.0:
 			_set_frame("attack", _attack_frame())
-		elif _hit_pose > 0.0:
+		elif _hit_pose > 0.0 and _has_anim("hit"):
 			var ms := _frame_ms("hit")
 			_set_frame("hit", int((1.0 - _hit_pose / HIT_POSE_SEC) * 3.0) if ms.is_empty() else _timed_index(ms, _hit_pose_sec() - _hit_pose))
 		elif moving:
 			_set_loop_frame("move", MOVE_FPS)
 		else:
 			_set_loop_frame("idle", IDLE_FPS)
+			if int(_clip["anims"]["idle"]["frames"]) == 1:
+				squash = 1.0 + sin(_anim_time * 3.0) * 0.015 # a single picture still breathes
 	else:
 		# No attack frames: pull back, then lunge. Without a walk either: hop, waddle or float.
 		var walks := _has_anim("move")
