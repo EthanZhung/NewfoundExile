@@ -99,7 +99,7 @@ func _check_roster_and_saves() -> void:
 	_check(game.get_party_bots().is_empty() and (not is_instance_valid(before) or not before.is_inside_tree()), "Switch removes old actors and dissolves party")
 	_check(not is_instance_valid(stray) or not stray.is_inside_tree(), "Switch removes even projectiles outside their container")
 	_check(game.invite_all_eligible() == 0, "Lv.1 cannot invite Lv.8–11 sky candidates")
-	player.gain_exp(1800)
+	_to_level_10(player)
 	_check(player.level >= 10 and game.invite_all_eligible() == 5, "Lv.10+ can invite every sky candidate")
 	game.switch_scene("dungeon")
 	_check(world.current_scene == "dungeon", "Switch returns cleanly to dungeon")
@@ -200,7 +200,7 @@ func _check_battle() -> void:
 			break
 	_check(mage != null, "Wind Mage candidate available in at most two visits")
 	if mage != null:
-		mage.gain_exp(1800)
+		_to_level_10(mage)
 		mage.global_position = arena
 		mage.hunt_allowed = true
 		mage.set_physics_process(true)
@@ -220,7 +220,7 @@ func _check_battle() -> void:
 		_check(saw_bolt and not is_instance_valid(ranged) and _total_exp(mage) - previous_total == 55, "Autonomous ranged kill credits the caster")
 		mage.set_physics_process(false)
 
-	player.gain_exp(1800)
+	_to_level_10(player)
 	player.global_position = arena + Vector2(0, 50)
 	_check(game.invite_all_eligible() == 5, "Party fills with five bots")
 	var party: Array = game.get_party_bots()
@@ -268,7 +268,7 @@ func _check_battle() -> void:
 	_check(game.get_party_bots().is_empty(), "Disband clears all party membership")
 	_clear_enemies()
 	player.reset_new_character()
-	player.gain_exp(1800)
+	_to_level_10(player)
 	player.allocate_stat("hit", 45)
 	player.advance_job("wind_mage")
 	player.global_position = arena
@@ -296,7 +296,7 @@ func _check_navigation() -> void:
 	world._clear_container(world.enemy_container)
 	game._replenish_enemies()
 	_check(world.enemy_container.get_child_count() > 0, "Sky City replenishes training monsters")
-	player.gain_exp(1800)
+	_to_level_10(player)
 	game.invite_all_eligible()
 	var follower: CharacterBody2D = game.get_party_bots()[0]
 	var start: Vector2 = world.tile_to_world(world.CORE_TILE + Vector2i(5, 5))
@@ -335,6 +335,12 @@ func _spawn_slime(pos: Vector2, kind: String = "green") -> CharacterBody2D:
 	world.enemy_container.add_child(slime)
 	slime.set_physics_process(false)
 	return slime
+
+func _to_level_10(actor: Node) -> void:
+	var need: int = -int(actor.exp)
+	for lv in range(int(actor.level), 10):
+		need += int(player.get_exp_to_next(lv))
+	actor.gain_exp(maxi(1, need))
 
 func _total_exp(actor: Node) -> int:
 	var total: int = actor.exp

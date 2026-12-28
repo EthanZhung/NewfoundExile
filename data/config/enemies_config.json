@@ -7,13 +7,18 @@
     "boss_aggro_px": 340.0,
     "boss_knockback_mult": 0.35,
     "monster_exp_per_level": 28.0,
-    "boss_exp_per_level": 58.0,
+    "boss_exp_per_level": 700.0,
     "monster_gold_per_level": [2.6, 4.2],
-    "boss_gold_per_level": [7.0, 10.0],
+    "boss_gold_per_level": [60.0, 84.0],
     "rarity_weights": {"normal": 80.0, "magic": 16.0, "rare": 4.0},
     "equipment_drop_chance": {"normal": 0.18, "magic": 0.35, "rare": 0.70},
     "monster_drops": {"hp_potion": 0.30, "high_potion": 0.15, "core_shard": 0.20},
-    "boss_drops": {"core_shard": 2, "high_potion": 3},
+    "boss_drops": {"core_shard": 2, "high_potion": 3, "enhancement_stone": 6, "magnifier": 1},
+    "boss_equipment_min_rarity": ["rare", "common"],
+    "slime_kings": {
+      "dungeon_king": {"exp": 1800, "gold": [200, 300], "gear_max_level_gap": 10},
+      "sky_king": {"exp": 2400, "gold": [280, 400], "gear_max_level_gap": 10}
+    },
     "muzzle_settle_px": 90.0,
     "corpse_hold_sec": 0.9,
     "corpse_fade_sec": 0.5

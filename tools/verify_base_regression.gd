@@ -104,7 +104,7 @@ func _check_base_01() -> void:
 	_check(player.level == 2 and player.exp == 0 and player.max_hp == 106 and player.hp == 106
 		and player.unspent_stat_points == 5,
 		"gain_exp advances to Lv.2, raises HP by the novice level growth and grants 5 free stat points")
-	player.gain_exp(10000000)
+	player.gain_exp(1000000000)
 	_check(player.level == 150 and player.exp == 0 and player.unspent_stat_points == 745,
 		"gain_exp caps cleanly at Lv.150 with zero overflow EXP and 745 total points")
 	player.gain_exp(1000000)
@@ -172,7 +172,7 @@ func _check_base_03() -> void:
 	_check(int(r10.get("new_level", 0)) == 10 and bool(r10.get("auto_advanced", false))
 		and str(r10.get("new_job", "")) == str(initial.target_job),
 		"apply_bot_exp auto-advances bot at Lv.10")
-	var r30: Dictionary = game.bot_roster.apply_bot_exp(test_id, 250000)
+	var r30: Dictionary = game.bot_roster.apply_bot_exp(test_id, 100000000)
 	_check(int(r30.get("new_level", 0)) == 30 and int(r30.get("exp", -1)) == 0,
 		"apply_bot_exp caps bot at Lv.30 with zero overflow EXP")
 	var r_extra: Dictionary = game.bot_roster.apply_bot_exp(test_id, 500)

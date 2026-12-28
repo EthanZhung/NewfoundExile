@@ -105,9 +105,11 @@
     "reduced_spark_frame": 3
   },
   "exp_curve": {
-    "base": 60,
-    "linear_per_level": 35,
-    "high_tier_quad_factor": 4
+    "base": 120,
+    "linear_per_level": 60,
+    "quad_per_level": 240,
+    "early_until_level": 10,
+    "early_mult": 0.5
   },
   "shield": {
     "enabled": true,

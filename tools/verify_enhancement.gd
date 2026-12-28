@@ -226,7 +226,7 @@ func _test_kill_drops() -> void:
 		b.set_physics_process(false)
 		b.take_damage(b.max_hp, Vector2.ZERO, false, player)
 		await process_frame
-		_check(_stones_on_ground().size() == 1, "a field boss drops stones too")
+		_check(_stones_on_ground().size() == 2, "a field boss drops its guaranteed stones plus the random pile (DEC-409)")
 	else:
 		_check(false, "could not spawn a field boss")
 

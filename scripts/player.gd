@@ -3248,17 +3248,8 @@ func allocate_stat(stat_key: String, points: int = 1) -> bool:
 	return true
 
 func get_exp_to_next(lv: int = -1) -> int:
-	var current: int = maxi(1, level if lv < 0 else lv)
-	var curve_v: Variant = _get_combat_config().get("exp_curve", {})
-	var curve: Dictionary = curve_v as Dictionary if curve_v is Dictionary else {}
-	var base_exp: int = int(curve.get("base", 60))
-	var linear_per_level: int = int(curve.get("linear_per_level", 35))
-	var quad_factor: int = int(curve.get("high_tier_quad_factor", 4))
-	var needed: int = SafeMath.safe_add(base_exp, SafeMath.safe_mul(current - 1, linear_per_level))
-	if current > 30:
-		var over: int = current - 30
-		needed = SafeMath.safe_add(needed, SafeMath.safe_mul(SafeMath.safe_mul(over, over), quad_factor))
-	return maxi(1, needed)
+	var curve: Variant = _get_combat_config().get("exp_curve", {})
+	return ExpCurve.to_next(level if lv < 0 else lv, curve as Dictionary if curve is Dictionary else {})
 
 func _float_message(message: String, tint: Color, size: int = 16) -> void:
 	if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):

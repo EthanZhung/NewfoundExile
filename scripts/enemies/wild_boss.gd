@@ -6,6 +6,8 @@ extends "res://scripts/enemies/wild_enemy.gd"
 ##   roar   slow everyone inside the circle, then attack faster for a while
 ##   iaido  lock the target's current position, then jump there and slash; it never follows
 
+const BossRewards = preload("res://scripts/enemies/boss_rewards.gd")
+
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
 signal boss_defeated(boss_name: String)
 
@@ -212,7 +214,7 @@ func _release_tail() -> float:
 	return float(_ult.get("release_sec", 0.6)) * 0.4 if ms.is_empty() else float(ms[3]) / 1000.0
 
 func _exp_reward() -> int:
-	return maxi(1, roundi(EnemyDataScript.rt_float("boss_exp_per_level", 58.0) * level))
+	return maxi(1, roundi(EnemyDataScript.rt_float("boss_exp_per_level", 700.0) * level))
 
 func _drop_loot() -> void:
 	world_ref.spawn_loot("gold_coin", DropBonus.gold(_roll_gold("boss_gold_per_level"), _player_ref), global_position)
@@ -221,8 +223,7 @@ func _drop_loot() -> void:
 		world_ref.spawn_loot(item_id, int(drops[item_id]), global_position + _spread(26.0))
 	Enhancement.drop_stones_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # ENH-001
 	Appraisal.drop_magnifier_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # AFX-002
-	AtlasInstance.drop_atlas_at(world_ref, global_position, rarity, DropBonus.item_mult(_player_ref)) # DUN-001
-	_drop_equipment()
+	BossRewards.drop(world_ref, global_position, level, _player_ref) # BOSS-RWD-001
 	world_ref.spawn_floating_text(global_position + Vector2(0, -60), "BOSS 討伐成功！", Color("#fde047"), 22)
 
 func _die(killer: Node) -> void:

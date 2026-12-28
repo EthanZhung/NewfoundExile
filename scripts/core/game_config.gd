@@ -172,6 +172,17 @@ func _validate_combat(data: Dictionary) -> Array[String]:
 			errors.append("combat.caps hit_rate_min and hit_rate_max must be finite numbers")
 		elif float(hit_min) <= 0.0 or float(hit_min) >= float(hit_max) or float(hit_max) > 1.0:
 			errors.append("combat.caps must satisfy 0 < hit_rate_min < hit_rate_max <= 1.0")
+	var curve: Variant = data.get("exp_curve", ExpCurve.FALLBACK)
+	if not (curve is Dictionary):
+		errors.append("combat.exp_curve must be an object")
+	else:
+		for key: String in ["base", "linear_per_level", "quad_per_level"]:
+			var v: Variant = (curve as Dictionary).get(key, null)
+			if not _is_whole_int(v) or int(v) < (1 if key == "base" else 0):
+				errors.append("combat.exp_curve.%s must be a whole number of at least %d" % [key, 1 if key == "base" else 0])
+		var early: Variant = (curve as Dictionary).get("early_mult", 1.0)
+		if not _SafeMath.is_finite_number(early) or float(early) <= 0.0 or float(early) > 1.0:
+			errors.append("combat.exp_curve.early_mult must be in (0.0, 1.0]")
 	var mg: Variant = data.get("monster_growth", null)
 	if not (mg is Dictionary):
 		errors.append("combat.monster_growth must be an object")

@@ -2,7 +2,6 @@ extends CharacterBody2D
 
 const SlimeScript = preload("res://scripts/slime.gd")
 const CombatResolver = preload("res://scripts/combat/combat_resolver.gd")
-const EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
 const HitFeedback = preload("res://scripts/combat/hit_feedback.gd")
 const EnemySkillStatus = preload("res://scripts/skills/enemy_skill_status.gd")
 ## px/s² the knockback velocity slows by.
@@ -10,7 +9,7 @@ const KNOCK_DECEL := 650.0
 const BaseShield = preload("res://scripts/combat/base_shield.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 const Appraisal = preload("res://scripts/equipment/appraisal.gd")
-const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
+const BossRewards = preload("res://scripts/enemies/boss_rewards.gd")
 const DropBonus = preload("res://scripts/equipment/drop_bonus.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
@@ -405,7 +404,8 @@ func _summon_minions() -> void:
 
 func _die(killer: Node) -> void:
 	_is_dead = true
-	var cfg: Dictionary = BOSS_CONFIGS[boss_id]
+	var cfg: Dictionary = BOSS_CONFIGS[boss_id].duplicate()
+	cfg.merge(BossRewards.slime_king(boss_id), true)
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		var gold_range: Array = cfg["gold"]
 		world_ref.spawn_loot("gold_coin", DropBonus.gold(randi_range(int(gold_range[0]), int(gold_range[1])), _player_ref), global_position)
@@ -415,12 +415,10 @@ func _die(killer: Node) -> void:
 			world_ref.spawn_loot(item_id, int(drops[item_id]), global_position + spread)
 		Enhancement.drop_stones_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # ENH-001
 		Appraisal.drop_magnifier_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # AFX-002
-		AtlasInstance.drop_atlas_at(world_ref, global_position, "normal", DropBonus.item_mult(_player_ref)) # DUN-001
 		var drop_lv := maxi(1, int(_player_ref.get("level"))) if (is_instance_valid(_player_ref) and "level" in _player_ref) else boss_level
-		var boss_eq := EquipmentGenerator.generate_random_equipment(drop_lv)
-		if not boss_eq.is_empty():
-			var eq_spread := Vector2(randf_range(-24.0, 24.0), randf_range(-18.0, 18.0))
-			world_ref.spawn_equipment_loot(boss_eq, global_position + eq_spread)
+		# The kings keep their level while the gear follows the player's, so only a fair fight
+		# gives the guaranteed quality; a Lv.100 player must not farm it from a Lv.12 king.
+		BossRewards.drop(world_ref, global_position, drop_lv, _player_ref, drop_lv <= boss_level + int(cfg.get("gear_max_level_gap", 10))) # BOSS-RWD-001
 		world_ref.spawn_floating_text(global_position + Vector2(0, -36), "BOSS 討伐成功！", Color("#fde047"), 22)
 	_award_exp(int(cfg["exp"]), killer)
 	boss_hp_changed.emit(boss_name, 0, max_hp, is_enraged)
