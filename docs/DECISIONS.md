@@ -501,3 +501,7 @@
 - 只改自由點數。裝備、怪物與減傷公式不變。
 - 等級成長的數值不變。DEC-398 的「等於 3 點自由點數」是當時的換算，改用固定權重（HP 10＝攻擊 1＝防禦 1＝命中 5＝迴避 5）計算，不跟著自由點數變動。
 - 模擬結果見 LOG-125。
+
+## DEC-402｜2026-12-28｜TOOL-005｜依任務查閱開發文件
+
+依負責人要求調整代理規則。取代 DEC-360 的固定必讀範圍，保留其證據、素材與歷史路徑規則。以 AGENTS.md §1 為準，舊啟動提示僅供查考。分開唯讀、指定與自主任務，避免誤領工作。參考 [Astra 指南](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra.md#prompting-best-practices)、[Codex 指南](https://developers.openai.com/cookbook/examples/codex/codex_prompting_guide) 與 [AGENTS.md 研究](https://arxiv.org/abs/2602.11988)。未變更模型設定，無本專案效能量測。
