@@ -177,6 +177,7 @@ func _test_basic_combo() -> void:
 			_check(ok, "%s %s: 3-stage combo cycles 1->2->3->1 with heavy 3rd hit and cleans up" % [g, d])
 
 	_test_male_combo_art()
+	_test_male_motion_art()
 	await _test_male_combo_flow()
 
 	for g: String in ["male", "female"]:
@@ -326,6 +327,51 @@ func _test_male_combo_art() -> void:
 		_check(stands, "%s: standing has 12 breathing frames in every direction" % pack[0])
 		_check(fire.values().max() - fire.values().min() < 0.05, "%s: the fire is equally strong in every direction %s" % [pack[0], fire])
 		_check(moving, "%s: no frame of the south and north slashes repeats the one before" % pack[0])
+
+## Walk, jump and death are drawn like the slashes (generate2dsprite). The player and the AI adventurers use them with
+## the sword in hand; without a weapon in hand only the death is taken over, as the others show the sword.
+func _test_male_motion_art() -> void:
+	var fmt := "res://assets/characters/v2/warrior/%s_sword"
+	var art := root.get_node("PixelArt")
+	var armed: SpriteFrames = art.get_armed_sprite_frames(fmt + "/sprite_frames.tres", "male", "", fmt + "_motions/sprite_frames.tres")
+	var bare: SpriteFrames = art.get_character_sprite_frames("warrior", "male", true)
+	var normal := load("res://assets/characters/v2/warrior/male_sword_motions/sprite_frames.tres") as SpriteFrames
+	var hd := load("res://assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res") as SpriteFrames
+	for want: Array in [["walk", 12, 12, 0.60], ["jump", 8, 9, 0.48], ["die", 9, 9, 1.05]]:
+		var bad: Array[String] = []
+		for d: String in ["s", "se", "e", "ne", "n", "nw", "w", "sw"]:
+			var anim := "%s_%s" % [want[0], d]
+			var n := normal.get_frame_count(anim)
+			var sec := 0.0
+			var kinds := {}
+			for i in range(n):
+				sec += normal.get_frame_duration(anim, i) / normal.get_animation_speed(anim)
+				kinds[hash(_picture(normal, anim, i).get_data())] = true
+			if n < want[1] or n > want[2] or kinds.size() != n or absf(sec - want[3]) > 0.005:
+				bad.append("%s: %d frames, %d different, %.3f s" % [anim, n, kinds.size(), sec])
+			if hd.get_frame_count(anim) != n or armed.get_frame_count(anim) != n or armed.get_frame_texture(anim, 0).get_width() != 140:
+				bad.append("%s: not the art in use" % anim)
+			if (bare.get_frame_texture(anim, 0).get_width() == 140) != (want[0] == "die"):
+				bad.append("%s: wrong art with empty hands" % anim)
+		_check(bad.is_empty(), "male %s: new art in 8 directions, every frame its own drawing %s" % [want[0], bad])
+	for d: String in DIRS4:
+		var ground := true
+		for i in range(12):
+			ground = ground and absi(_picture(normal, "walk_" + d, i).get_used_rect().end.y - 108) <= 2
+		_check(ground, "male walk %s: a foot is on the ground in every frame" % d)
+		var foot := func(i: int) -> int: return _picture(normal, "jump_" + d, i).get_used_rect().end.y
+		var last := normal.get_frame_count("jump_" + d) - 1
+		_check(foot.call(0) >= 106 and foot.call(last) >= 106 and foot.call(4) <= 100, "male jump %s: starts and lands on the ground, the middle is in the air (%d %d %d)" % [d, foot.call(0), foot.call(4), foot.call(last)])
+		var lying := _picture(normal, "die_" + d, 8).get_used_rect()
+		_check(lying.size.x > lying.size.y * 2 and lying.end.y >= 107, "male death %s: ends lying on the ground %s" % [d, lying])
+		# The highest drawn pixel of the held third slash is the tip of the sword: over his head, at his own left.
+		var held := _picture(normal, "combo3_" + d, normal.get_frame_count("combo3_" + d) - 1)
+		var top := held.get_used_rect().position.y
+		var tip := 0
+		for x in range(held.get_width()):
+			if held.get_pixel(x, top).a > 0.0:
+				tip = x
+		_check(top < 36 and ((tip > 124) if d in ["s", "e"] else (tip < 116)), "male third slash %s ends with the sword up at his left (tip %d,%d)" % [d, tip, top])
 
 ## One step of the player's own clock; the engine only runs every sixth one, which keeps the long checks short.
 func _tick_fast(i: int) -> void:

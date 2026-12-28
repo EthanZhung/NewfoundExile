@@ -127,6 +127,8 @@ const CHARACTER_JOBS: Dictionary = {
 		"dir": "res://assets/characters/v2/warrior/male",
 		"unarmed_dir": "res://assets/characters/v2/warrior/male",
 		"sprite_frames_path": "res://assets/characters/v2/warrior/%s/sprite_frames.tres",
+		"motion_frames_path": "res://assets/characters/v2/warrior/%s_sword_motions/sprite_frames.tres", # WAR-WALK-01: only the clips below; the others have the sword drawn in the hand
+		"motion_clips": "die_",
 		"has_gender": true,
 		"supports_gender": true,
 		"default_gender": "male",
@@ -669,7 +671,7 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 					_add_sprite_clips(loaded_sf, _load_frames(skill_path))
 				var motion_path := _sharpest_frames_path(str(meta.get("motion_frames_path", "")).replace("%s", norm_gender))
 				if motion_path != "" and ResourceLoader.exists(motion_path):
-					_add_sprite_clips(loaded_sf, _load_frames(motion_path), true)
+					_add_sprite_clips(loaded_sf, _load_frames(motion_path), true, str(meta.get("motion_clips", "")))
 				_char_frames_cache[sf_cache_key] = loaded_sf
 				_forget_old_hd_sets(sf_cache_key)
 				return loaded_sf
@@ -839,8 +841,11 @@ func _load_frames(path: String) -> SpriteFrames:
 	return frames
 
 ## Adds every animation of `extra` that `out` does not have yet, or all of them with `replace` (in memory only).
-func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames, replace: bool = false) -> void:
+## `prefix`: only clips whose name begins with it.
+func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames, replace: bool = false, prefix: String = "") -> void:
 	for anim: StringName in extra.get_animation_names():
+		if not String(anim).begins_with(prefix):
+			continue
 		if out.has_animation(anim):
 			if not replace:
 				continue

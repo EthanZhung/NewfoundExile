@@ -1,20 +1,20 @@
-"""Import the male Royal Swordsman walk, idle, 3-stage basic combo, and portrait art (WAR-WALK-01 / WAR-ATK-01).
+"""Import the male Royal Swordsman walk, idle, 3-stage basic combo, jump, death and portrait art (WAR-WALK-01 / WAR-ATK-01).
 
 Sources (in the external art library):
-    角色/職業角色/劍士/走路/處理完成_2026-12-25/{S_南,E_東,W_西,N_北}/01..24.png
-    角色/職業角色/劍士/動作/皇室劍士三刀_2026-12-28/{E_東,W_西,S_南,N_北}/{格,待機}/NN.png + meta.json
+    角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-28/{E_東,W_西,S_南,N_北}/格/NNN.png + meta.json
     角色/職業角色/劍士/立繪.png
 Output:
     assets/characters/v2/warrior/male_sword_motions/walk.png
     assets/characters/v2/warrior/male_sword_motions/idle.png
     assets/characters/v2/warrior/male_sword_motions/combo.png
+    assets/characters/v2/warrior/male_sword_motions/action.png   (jump and death)
     assets/characters/v2/warrior/male_sword_motions/sprite_frames.tres
     assets/characters/v2/portraits/warrior/male.png
-    (with --hd-out <dir>: <dir>/warrior/male_sword_motions/{walk,idle,combo}.png at 2x native resolution)
+    (with --hd-out <dir>: <dir>/warrior/male_sword_motions/{walk,idle,combo,action}.png at 2x native resolution)
 
-West is mirrored from east; north walk's outer cape is recolored white-and-gold to match the 2K reference.
+Every clip is drawn by generate2dsprite (agent-sprite-forge, Codex route) in one style; west mirrors east.
 The three slashes run from his right to his left, back to his right, and in one wide sweep to his left
-(agent-sprite-forge + Codex, west mirrors east). The meta.json beside each direction gives size, foot point
+and end with the sword at his own upper left. The meta.json beside each direction gives size, foot point
 and, for every clip, its pictures in order and the time share of each. The contact frames are in
 combat_config.json (basic_attack.male_combo_contact_frames), the same in all directions: change both together.
 
@@ -36,8 +36,7 @@ from art_paths import art_dir  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-SRC_REL = "角色/職業角色/劍士/走路/處理完成_2026-12-25"
-COMBO_REL = "角色/職業角色/劍士/動作/皇室劍士三刀_2026-12-28"
+COMBO_REL = "角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-28"
 COMBO_DIRS = (("e", "E_東"), ("w", "W_西"), ("s", "S_南"), ("n", "N_北"))
 PORTRAIT_DIR_REL = "角色/職業角色/劍士"
 OUT_DIR = REPO / "assets/characters/v2/warrior/male_sword_motions"
@@ -50,6 +49,7 @@ ALSO = {"e": ("ne", "se"), "w": ("nw", "sw")}
 # combo1back = the first slash straight after the third one (the sword comes back first);
 # comboend = lowering the sword when no further attack follows.
 COMBO_CLIPS = ("combo1", "combo2", "combo3", "combo1back", "comboend")
+ACTION_SEC = {"jump": 0.48, "die": 1.05}  # as long as JUMP_DURATION and DEATH_DURATION in player.gd
 
 CELL_W, CELL_H = 140, 139
 COMBO_W, COMBO_H = 240, 139  # wide enough for full 360-deg fiery slash arcs without clipping
@@ -57,33 +57,26 @@ FOOT_BELOW_CENTRE = 88.0 - 99.0 / 2.0  # 38.5 -> foot at y = 108 inside height 1
 BODY_HEIGHT = 72  # hair top to boot sole (matches warrior 69..73 px and druid 71..72 px)
 WALK_SEC = 0.60   # same full-stride pace as all other V2 jobs
 WALK_COLS = 12
+ACTION_COLS = 9
 COMBO_COLS = 7
 
 
-def solid_metrics(im: Image.Image) -> tuple[int, int, float]:
-    """Return (top_y, bottom_y, head_center_x) of solid pixels (alpha > 140)."""
-    alpha = im.getchannel("A")
-    mask = alpha.point(lambda v: 255 if v > 140 else 0)
-    bb = mask.getbbox()
-    if bb is None:
-        raise ValueError("Empty transparent frame")
-    top, bottom = bb[1], bb[3]
-    head_end = top + max(12, int((bottom - top) * 0.22))
-    head_crop = mask.crop((0, top, im.width, head_end))
-    hbb = head_crop.getbbox()
-    if hbb is None:
-        head_cx = 0.5 * (bb[0] + bb[2])
-    else:
-        w = head_crop.width
-        data = head_crop.tobytes()
-        sx = 0
-        cnt = 0
-        for idx, val in enumerate(data):
-            if val:
-                sx += idx % w
-                cnt += 1
-        head_cx = (sx / cnt) if cnt > 0 else 0.5 * (hbb[0] + hbb[2])
-    return top, bottom, head_cx
+def clip_cells(d_dir: Path, clip: str, label: str, res_mult: int) -> tuple[list[Image.Image], list[float]]:
+    """The pictures of one clip in 140x139 cells, and the time share of each."""
+    meta = json.loads((d_dir / "meta.json").read_text(encoding="utf-8"))
+    frames, weights = meta["clips"][clip]["frames"], meta["clips"][clip]["weights"]
+    if not frames or len(weights) != len(frames):
+        raise SystemExit(f"{d_dir}: {clip} has {len(frames)} frames but {len(weights)} weights")
+    scale = BODY_HEIGHT * res_mult / float(meta["stand_h"])
+    cells = [
+        place_cell(
+            Image.open(d_dir / "格" / f"{f}.png").convert("RGBA"), scale, float(meta["pivot_x"]), float(meta["foot_y"]),
+            f"{label}_{i}", cell_w=CELL_W * res_mult, cell_h=CELL_H * res_mult, clean_alpha=False, res_mult=res_mult,
+        )
+        for i, f in enumerate(frames)
+    ]
+    print(f"{label} ({res_mult}x): {len(cells)} frames")
+    return cells, [float(w) for w in weights]
 
 
 def place_cell(
@@ -142,7 +135,7 @@ def build_tres(anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, 
             )
             frames.append('{\n"duration": %.1f,\n"texture": SubResource("a%d")\n}' % (dur, n))
         blocks.append(
-            '{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": %.1f\n}'
+            '{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": %.4g\n}'
             % (", ".join(frames), str(loop).lower(), name, fps)
         )
     ext = "\n".join(
@@ -169,7 +162,7 @@ def import_combo(
         meta = json.loads((dir_root / "meta.json").read_text(encoding="utf-8"))
         scale = (BODY_HEIGHT * res_mult) / float(meta["stand_h"])
         at: dict[str, tuple[int, int]] = {}  # each picture is stored once, clips may share it
-        for name in sorted({f for clip in meta["clips"].values() for f in clip["frames"]}):
+        for name in sorted({f for clip in COMBO_CLIPS for f in meta["clips"][clip]["frames"]}):
             cell = place_cell(
                 Image.open(dir_root / "格" / f"{name}.png").convert("RGBA"), scale, float(meta["pivot_x"]), float(meta["foot_y"]),
                 f"combo_{d}_{name}", cell_w=cw, cell_h=ch, clean_alpha=False, res_mult=res_mult,
@@ -229,44 +222,12 @@ def import_portrait() -> None:
 
 
 def build_sheets(out_dir: Path, res_mult: int = 1, write_tres: bool = True) -> None:
-    src_root = art_dir(SRC_REL)
     out_dir.mkdir(parents=True, exist_ok=True)
     cw, ch = CELL_W * res_mult, CELL_H * res_mult
-    body_h = BODY_HEIGHT * res_mult
 
-    walk_cells: dict[str, list[Image.Image]] = {}
-    idle_cells: dict[str, list[Image.Image]] = {}
-
-    for d, folder_name in DIRS:
-        d_dir = src_root / folder_name
-        pngs = sorted(d_dir.glob("*.png"))
-        if not pngs:
-            raise SystemExit(f"No walk frames in {d_dir}")
-        raw_frames = [Image.open(p).convert("RGBA") for p in pngs]
-        metrics = [solid_metrics(im) for im in raw_frames]
-        heights = sorted(b - t for t, b, _ in metrics)
-        median_h = heights[len(heights) // 2]
-        scale = body_h / float(median_h)
-        ground_y = max(b for _, b, _ in metrics)
-        walk_cells[d] = [
-            place_cell(im, scale, cx, ground_y, f"walk_{d}_{i}", cell_w=cw, cell_h=ch, res_mult=res_mult)
-            for i, (im, (_t, _b, cx)) in enumerate(zip(raw_frames, metrics))
-        ]
-        print(f"walk_{d} ({res_mult}x): {len(raw_frames)} frames, median_h={median_h}, scale={scale:.4f}, ground_y={ground_y}")
-
-        # The standing pose is drawn in the style of the slashes and breathes (12 frames).
-        stand_root = art_dir(COMBO_REL) / folder_name
-        meta = json.loads((stand_root / "meta.json").read_text(encoding="utf-8"))
-        idle_cells[d] = [
-            place_cell(
-                Image.open(p).convert("RGBA"), body_h / float(meta["stand_h"]), float(meta["pivot_x"]), float(meta["foot_y"]),
-                f"idle_{d}_{i}", cell_w=cw, cell_h=ch, clean_alpha=False, res_mult=res_mult,
-            )
-            for i, p in enumerate(sorted((stand_root / "待機").glob("*.png")))
-        ]
-        if not idle_cells[d]:
-            raise SystemExit(f"No idle frames in {stand_root}")
-        print(f"idle_{d} ({res_mult}x): {len(idle_cells[d])} frames")
+    root = art_dir(COMBO_REL)
+    walk_cells = {d: clip_cells(root / folder, "walk", f"walk_{d}", res_mult)[0] for d, folder in DIRS}
+    idle_cells = {d: clip_cells(root / folder, "idle", f"idle_{d}", res_mult)[0] for d, folder in DIRS}
 
     rows_per_dir = {d: -(-len(walk_cells[d]) // WALK_COLS) for d, _ in DIRS}
     sheet_w = cw * min(WALK_COLS, max(len(walk_cells[d]) for d, _ in DIRS))
@@ -303,11 +264,24 @@ def build_sheets(out_dir: Path, res_mult: int = 1, write_tres: bool = True) -> N
                 anims.append(("idle.png", f"idle_{alias}", True, regions, idle_fps))
     idle_sheet.save(out_dir / "idle.png", optimize=True)
 
+    rows = [(clip, d, folder) for clip in ACTION_SEC for d, folder in DIRS]
+    action_sheet = Image.new("RGBA", (cw * ACTION_COLS, ch * len(rows)), (0, 0, 0, 0))
+    for row, (clip, d, folder) in enumerate(rows):
+        cells, weights = clip_cells(root / folder, clip, f"{clip}_{d}", res_mult)
+        regions = []
+        for col, (cell, weight) in enumerate(zip(cells, weights)):
+            action_sheet.paste(cell, (col * cw, row * ch))
+            regions.append((col * cw, row * ch, cw, ch, weight))
+        if anims is not None:
+            for alias in (d, *ALSO.get(d, ())):
+                anims.append(("action.png", f"{clip}_{alias}", False, regions, sum(weights) / ACTION_SEC[clip]))
+    action_sheet.save(out_dir / "action.png", optimize=True)
+
     import_combo(anims, out_dir, res_mult=res_mult)
 
     if write_tres and anims is not None:
         (out_dir / "sprite_frames.tres").write_text(build_tres(anims), encoding="utf-8", newline="\n")
-    print(f"Wrote {out_dir / 'walk.png'} ({walk_sheet.size}), idle.png ({idle_sheet.size}), combo.png ({res_mult}x)")
+    print(f"Wrote {out_dir / 'walk.png'} ({walk_sheet.size}), idle.png ({idle_sheet.size}), action.png ({action_sheet.size}), combo.png ({res_mult}x)")
 
 
 def main() -> None:
