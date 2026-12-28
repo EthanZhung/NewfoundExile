@@ -72,6 +72,7 @@ $unitScripts = @(
     'tools/verify_warrior_f6.gd',
     'tools/verify_skill_vfx.gd',
     'tools/verify_loot_and_auto.gd',
+    'tools/verify_auto_battle_walls.gd',
     'tools/verify_wild_monsters.gd',
     'tools/verify_skeleton_mage.gd',
     'tools/verify_world_map_and_hub.gd',

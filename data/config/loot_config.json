@@ -17,6 +17,19 @@
     "magic": 1.5,
     "rare": 5.0
   },
+  "auto_battle_pathing": {
+    "max_walk_ratio": 2.0,
+    "scan_interval_sec": 0.25,
+    "repath_sec": 0.3,
+    "stuck_sec": 2.0,
+    "progress_px": 14.0,
+    "no_hit_sec": 8.0,
+    "target_retry_sec": 6.0,
+    "seek_scenes": ["dungeon", "atlas_dungeon"],
+    "seek_delay_sec": 0.5,
+    "seek_max_level_above": 5,
+    "seek_boss_gap_px": 340.0
+  },
   "auto_battle_defaults": {
     "enabled": false,
     "disable_on_scene_change": true,
