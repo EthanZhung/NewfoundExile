@@ -90,6 +90,7 @@ $unitScripts = @(
     'tools/verify_pixel_sharp.gd',
     'tools/verify_hd_character.gd',
     'tools/verify_safe_zones.gd',
+    'tools/verify_atlas_dungeons.gd',
     'tools/verify_sky_garden.gd',
     'tools/verify_sky_walk.gd',
     'tools/verify_sky_dual.gd',

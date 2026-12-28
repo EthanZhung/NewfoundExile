@@ -6,6 +6,8 @@ const SCENE_DUNGEON := "dungeon"
 const SCENE_SKY_CITY := "sky_city"
 const SCENE_SKY_RING := "sky_city_2"
 const SCENE_HUB := "star_ring_city"
+## DUN-004: the random dungeon opened with an atlas. Exists only while World holds an instance.
+const SCENE_ATLAS := "atlas_dungeon"
 
 enum OnboardingPhase {
 	TUTORIAL_MOVE,
@@ -139,6 +141,10 @@ static func is_valid_scene(scene_id: String) -> bool:
 static func scene(scene_id: String) -> Dictionary:
 	return SCENES.get(scene_id, {})
 
+## What a save may name: an atlas dungeon is gone once the game closes, so it counts as the city.
+static func save_scene_id(scene_id: String) -> String:
+	return SCENE_HUB if scene_id == SCENE_ATLAS else scene_id
+
 ## Scenes without monsters: the tutorial field, the hub city and the six villages.
 static func is_safe_scene(scene_id: String) -> bool:
 	return scene_id == SCENE_TUTORIAL or scene_id == SCENE_HUB or not village(scene_id).is_empty()
@@ -259,6 +265,11 @@ static func _build_scenes() -> Dictionary:
 	hub["lantern_energy"] = 0.0
 	hub["fit_camera_to_ground"] = true
 	scenes[SCENE_HUB] = hub
+	var atlas := _safe_scene("輿圖副本", Color("#67e8f9"), Vector2i.ZERO) # spawn comes from the instance
+	atlas["has_enemies"] = true
+	atlas["minimap_zoomed"] = false
+	atlas["reveal_radius"] = 9
+	scenes[SCENE_ATLAS] = atlas
 	for meta: Dictionary in VILLAGES:
 		var entry := _safe_scene(meta.village_name, meta.accent, _layout_spawn_offset(meta.scene_id, Vector2i(0, 2)))
 		entry["village"] = meta

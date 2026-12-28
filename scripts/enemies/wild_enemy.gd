@@ -426,6 +426,7 @@ func _drop_loot() -> void:
 			world_ref.spawn_loot(item_id, 1, global_position + _spread(14.0))
 	Enhancement.drop_stones_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # ENH-001
 	Appraisal.drop_magnifier_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # AFX-002
+	AtlasInstance.drop_atlas_at(world_ref, global_position, rarity, DropBonus.item_mult(_player_ref)) # DUN-001
 	if randf() < DropBonus.chance(_get_equipment_drop_chance(), _player_ref):
 		_drop_equipment()
 

@@ -11,6 +11,7 @@ const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 const IdGen = preload("res://scripts/core/id_generator.gd")
+const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 
 static var pending_account_slot: int = -1
@@ -28,6 +29,7 @@ var _boss_back_at_ms: Dictionary = {}
 var tutorial_completed: bool:
 	get:
 		return is_instance_valid(world) and world.tutorial_completed
+var _atlas_leave_until_ms := 0
 var _save_pending := false
 var _autosave_enabled := true
 var _respawn_timer: Timer
@@ -68,6 +70,10 @@ func _ready() -> void:
 	world.travel_npc_interacted.connect(hud.open_travel_npc_dialogue)
 	world.stash_npc_interacted.connect(hud.open_stash_panel)
 	world.return_portal_interacted.connect(hud.open_return_portal_menu)
+	world.atlas_portal_interacted.connect(hud.open_atlas_menu)
+	world.atlas_exit_interacted.connect(_on_atlas_exit_interacted)
+	hud.atlas_open_requested.connect(open_atlas_dungeon)
+	player.respawned.connect(_on_player_respawned)
 	hud.village_teleport_requested.connect(_on_village_teleport_requested)
 	hud.scene_teleport_requested.connect(_on_scene_teleport_requested)
 	player.movement_action_performed.connect(hud.record_tutorial_move)
@@ -182,6 +188,7 @@ func load_account_slot(slot_index: int) -> bool:
 	var target_scene := str(ch.get("current_scene", Registry.SCENE_TUTORIAL))
 	if not Registry.is_valid_scene(target_scene):
 		target_scene = Registry.SCENE_TUTORIAL
+	target_scene = Registry.save_scene_id(target_scene)
 	if not world.load_scene(target_scene):
 		return false
 
@@ -200,7 +207,7 @@ func _sync_active_character_into_account() -> bool:
 		return false
 	var updated_ch: Dictionary = player.export_account_character(chars[active_account_slot] as Dictionary)
 	updated_ch["tutorial_completed"] = bool(world.tutorial_completed)
-	updated_ch["current_scene"] = str(world.current_scene)
+	updated_ch["current_scene"] = Registry.save_scene_id(str(world.current_scene))
 	updated_ch["world_state"] = {
 		"core_is_active": bool(world.core_is_active),
 		"core_shards_inserted": int(world.core_shards_inserted),
@@ -500,7 +507,7 @@ func _change_scene(target_scene: String) -> bool:
 	return true
 
 func _apply_scene_environment(scene_id: String, is_initial: bool, from_scene: String = "") -> void:
-	var meta := Registry.scene(scene_id)
+	var meta: Dictionary = world.get_scene_meta()
 	if is_instance_valid(darkness):
 		darkness.color = meta.light_color
 
@@ -686,8 +693,83 @@ func _on_sky_elite_defeated(region: int) -> void:
 		return
 	_show_sky_progress()
 
+## DUN-001 / DUN-004: opens a random dungeon at the atlas portal. Returns the refusal reason, or ""
+## when the trip started. The atlas is only taken once the dungeon stands (_enter_atlas_dungeon).
+func open_atlas_dungeon(p_seed: int = -1) -> String:
+	if _is_transitioning or world.current_scene != Registry.SCENE_HUB or player.is_dead():
+		return "busy"
+	if player.level < AtlasInstance.min_player_level():
+		hud.show_toast("Lv.%d 以上才能開啟輿圖副本。" % AtlasInstance.min_player_level())
+		return "level"
+	if player.get_item_count(AtlasInstance.ITEM_ID) < 1:
+		hud.show_toast("沒有輿圖。打倒怪物有機率掉落。")
+		return "no_atlas"
+	var instance: AtlasInstance = AtlasInstance.create(player.level, p_seed)
+	if instance == null:
+		hud.show_toast("這次沒能開啟副本，輿圖沒有消耗，請再試一次。")
+		return "generation_failed"
+	_is_transitioning = true
+	player.transition_locked = true
+	_run_atlas_trip(instance)
+	return ""
+
+func _run_atlas_trip(instance: AtlasInstance) -> void:
+	await hud.play_teleport_fade("輿圖展開中：【%s】…" % instance.theme_name(), _enter_atlas_dungeon.bind(instance))
+	player.transition_locked = false
+	_is_transitioning = false
+	if world.current_scene == Registry.SCENE_ATLAS:
+		hud.show_toast("【輿圖副本・%s】怪物與 BOSS 固定為 Lv.%d。" % [instance.theme_name(), instance.level])
+	else:
+		hud.show_toast("這次沒能開啟副本，輿圖沒有消耗，請再試一次。")
+
+## Runs in one frame: either the dungeon is loaded and one atlas is gone, or neither happened.
+func _enter_atlas_dungeon(instance: AtlasInstance) -> void:
+	if player.get_item_count(AtlasInstance.ITEM_ID) < 1:
+		return
+	world.atlas_instance = instance
+	if not _change_scene(Registry.SCENE_ATLAS):
+		world.atlas_instance = null
+		return
+	player.consume_item(AtlasInstance.ITEM_ID, 1)
+
+func _fill_atlas_dungeon() -> void:
+	var instance: AtlasInstance = world.atlas_instance
+	for row: Dictionary in instance.plan["monsters"]:
+		WildSpawner.spawn_monster(world, str(row["id"]), instance.level, str(row["rarity"]), world.tile_to_world(row["cell"]))
+	var boss := WildSpawner.spawn_boss(world, str(instance.plan["boss_id"]), instance.level, world.tile_to_world(instance.plan["boss"]))
+	boss.boss_defeated.connect(func(bname: String) -> void:
+		instance.cleared = true
+		world.refresh_atlas_exit()
+		hud.show_toast("【副本完成】你擊敗了 %s！BOSS 房的傳送門已開啟。" % bname))
+
+## Leaving ends the instance, so walking out before the boss is beaten takes a second press.
+func _on_atlas_exit_interacted(from_boss_room: bool) -> void:
+	var cleared: bool = world.atlas_instance.cleared
+	if from_boss_room and not cleared:
+		hud.show_toast("打倒這裡的 BOSS 後，傳送門才會開啟。")
+		return
+	if not cleared and Time.get_ticks_msec() >= _atlas_leave_until_ms:
+		_atlas_leave_until_ms = Time.get_ticks_msec() + int(float(AtlasInstance.config().get("leave_confirm_sec", 4.0)) * 1000.0)
+		hud.show_toast("BOSS 還沒打倒。離開後副本就會關閉，輿圖不會退還。再按一次離開。")
+		return
+	_leave_atlas_dungeon()
+
+func _leave_atlas_dungeon() -> void:
+	_atlas_leave_until_ms = 0
+	teleport_to_scene(Registry.SCENE_HUB, Registry.scene(Registry.SCENE_HUB).display_name)
+
+## DEC-209 prototype rule: falling in an atlas dungeon ends it.
+func _on_player_respawned() -> void:
+	if world.current_scene != Registry.SCENE_ATLAS:
+		return
+	hud.show_toast("你在副本中倒下了，副本已關閉，正在返回星環城。")
+	_leave_atlas_dungeon()
+
 func _spawn_enemies_for_scene(scene_id: String) -> void:
 	if not Registry.scene(scene_id).get("has_enemies", false):
+		return
+	if scene_id == Registry.SCENE_ATLAS:
+		_fill_atlas_dungeon()
 		return
 	if scene_id == Registry.SCENE_SKY_CITY:
 		WildSpawner.fill_sky(world, player, _on_sky_elite_defeated)
@@ -726,6 +808,8 @@ func _monster_cells(min_dist: float, max_dist: float) -> Array[Vector2i]:
 func _replenish_enemies() -> void:
 	if not Registry.scene(world.current_scene).get("has_enemies", false):
 		return
+	if world.current_scene == Registry.SCENE_ATLAS:
+		return # one atlas, one set of monsters
 	if world.current_scene == Registry.SCENE_SKY_CITY:
 		WildSpawner.fill_sky(world, player, _on_sky_elite_defeated)
 		return

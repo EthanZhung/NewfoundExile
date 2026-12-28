@@ -221,6 +221,7 @@ func _drop_loot() -> void:
 		world_ref.spawn_loot(item_id, int(drops[item_id]), global_position + _spread(26.0))
 	Enhancement.drop_stones_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # ENH-001
 	Appraisal.drop_magnifier_at(world_ref, global_position, DropBonus.item_mult(_player_ref)) # AFX-002
+	AtlasInstance.drop_atlas_at(world_ref, global_position, rarity, DropBonus.item_mult(_player_ref)) # DUN-001
 	_drop_equipment()
 	world_ref.spawn_floating_text(global_position + Vector2(0, -60), "BOSS 討伐成功！", Color("#fde047"), 22)
 

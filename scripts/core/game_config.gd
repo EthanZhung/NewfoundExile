@@ -386,9 +386,20 @@ func _validate_world(data: Dictionary) -> Array[String]:
 	if not (atlas is Dictionary):
 		errors.append("world.atlas_dungeon must be an object")
 	else:
-		var drop_rate: Variant = (atlas as Dictionary).get("drop_rate", null)
-		if not _SafeMath.is_finite_number(drop_rate) or float(drop_rate) <= 0.0 or float(drop_rate) > 1.0:
-			errors.append("world.atlas_dungeon.drop_rate must be in (0.0, 1.0]")
+		var themes: Variant = (atlas as Dictionary).get("themes", null)
+		if not (themes is Array) or (themes as Array).is_empty():
+			errors.append("world.atlas_dungeon.themes must be a non-empty array")
+		else:
+			for theme: Variant in themes:
+				for key: String in ["floor", "wall", "monsters", "bosses"]:
+					var pool: Variant = (theme as Dictionary).get(key, null) if theme is Dictionary else null
+					if not (pool is Array) or (pool as Array).is_empty():
+						errors.append("world.atlas_dungeon.themes[].%s must be a non-empty array" % key)
+		for key: String in ["area_tiles", "boss_room_tiles", "rooms", "room_width_tiles", "room_height_tiles", "monsters_per_room"]:
+			var pair: Variant = (atlas as Dictionary).get(key, null)
+			if not (pair is Array) or (pair as Array).size() != 2 or not (pair as Array).all(func(n: Variant) -> bool:
+					return _SafeMath.is_finite_number(n) and float(n) >= 1.0):
+				errors.append("world.atlas_dungeon.%s must be two numbers >= 1" % key)
 	var interaction: Variant = data.get("interaction", null)
 	if not (interaction is Dictionary):
 		errors.append("world.interaction must be an object")
@@ -438,6 +449,9 @@ func _validate_loot(data: Dictionary) -> Array[String]:
 	var magnifier: Variant = data.get("magnifier_drop_chance", 0.03)
 	if not _SafeMath.is_finite_number(magnifier) or float(magnifier) < 0.0 or float(magnifier) > 1.0:
 		errors.append("loot.magnifier_drop_chance must be in [0.0, 1.0]")
+	var atlas: Variant = data.get("atlas_drop_chance", 0.02)
+	if not _SafeMath.is_finite_number(atlas) or float(atlas) < 0.0 or float(atlas) > 1.0:
+		errors.append("loot.atlas_drop_chance must be in [0.0, 1.0]")
 	var auto_def: Variant = data.get("auto_battle_defaults", null)
 	if not (auto_def is Dictionary):
 		errors.append("loot.auto_battle_defaults must be an object")
@@ -549,7 +563,7 @@ func _default_domain(domain: String) -> Dictionary:
 				})
 			return {
 				"regions": regions,
-				"atlas_dungeon": {"drop_rate": 0.02},
+				"atlas_dungeon": {}, # no themes: an atlas cannot be opened, and none is spent
 				"interaction": {"npc_radius": 64.0, "portal_radius": 72.0, "object_radius": 56.0,
 					"core_radius": 92.0, "npc_priority_margin": 8.0},
 				"safe_zones": {"dungeon": {"radius_tiles": 9}},

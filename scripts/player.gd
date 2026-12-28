@@ -63,6 +63,7 @@ signal job_advanced(new_job_id: String, display_name: String)
 signal item_picked_up(item_id: String, amount: int, placed_in_backpack: bool)
 signal backpack_full
 signal job_panel_requested
+signal respawned
 signal movement_action_performed(direction_key: String)
 signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: float, buff_remaining: float)
 signal skill_slot_triggered(slot_id: String)
@@ -2405,6 +2406,7 @@ func _respawn_at_core() -> void:
 	_refresh_held_tool()
 	_refresh_offhand_sprite()
 	status_message.emit("你在冒險途中倒下了，已回到此區域的入口！")
+	respawned.emit()
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
 	leave_garden_bench()
