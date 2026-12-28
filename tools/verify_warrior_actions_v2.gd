@@ -140,8 +140,9 @@ func _test_basic_combo() -> void:
 	var expected_offsets := [0, 12, 20]
 	var expected_clips := ["combo1", "combo2", "combo3"]
 	for g: String in ["male", "female"]:
-		var expected_hits := [5, 2, 2] if g == "male" else [2, 1, 3]
 		for d: String in DIRS4:
+			var expected_hits := ([9, 7, 5] if d in ["s", "n"] else [5, 2, 2]) if g == "male" else [2, 1, 3]
+			var expected_counts := [16, 16, 18] if d in ["s", "n"] else [11, 10, 7]
 			await _setup(g)
 			var dir_v: Vector2 = DIR_VEC[d]
 			var target := _dummy(dir_v * 40.0)
@@ -155,7 +156,7 @@ func _test_basic_combo() -> void:
 				ok = ok and _sprite().animation == "%s_%s" % [expected_clips[idx], d]
 				if g == "male":
 					ok = ok and arts.is_empty()
-					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == [11, 10, 7][idx]
+					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == expected_counts[idx]
 				else:
 					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame

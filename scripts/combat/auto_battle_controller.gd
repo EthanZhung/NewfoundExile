@@ -434,6 +434,8 @@ func _tick_skills(tgt: Node2D, delta: float) -> void:
 		var skill := _usable_skill(slot, dist)
 		if skill.is_empty():
 			continue
+		if _skip_warrior_v2_auto_cast(skill, tgt):
+			continue
 		var chk: Dictionary = caster.call("check_cast", skill, player.call("get_skill_cast_context", skill))
 		if not bool(chk.get("ok", false)):
 			continue
@@ -458,7 +460,30 @@ func _usable_skill(slot: String, dist: float) -> Dictionary:
 	if sid.is_empty():
 		return {}
 	var skill := SkillDataScript.get_skill(sid)
-	return {} if skill.is_empty() or dist > _skill_reach(skill) * 0.95 else skill
+	if skill.is_empty():
+		return {}
+	if SkillDataScript.is_warrior_v2_active() and sid == "SK-WAR-02":
+		var caster: Variant = player.get("skill_caster")
+		if caster != null and bool(caster.call("has_recast", sid)):
+			var q2_reach := SkillDataScript.get_mech_float(skill, "q2_range_px", 320.0)
+			return skill if dist <= q2_reach * 0.95 else {}
+	return {} if dist > _skill_reach(skill) * 0.95 else skill
+
+## WAR-SK-V2 (DEC-402): keep auto-battle anchored when using W dash, and never waste Q2 into air.
+func _skip_warrior_v2_auto_cast(skill: Dictionary, tgt: Node2D) -> bool:
+	if not SkillDataScript.is_warrior_v2_active():
+		return false
+	var behaviour := SkillDataScript.get_behaviour(skill)
+	if behaviour == "warrior_v2_dim_slash":
+		var to_tgt := tgt.global_position - player.global_position
+		if to_tgt.length() < 1.0:
+			return false
+		var dash_dist := SkillDataScript.get_mech_float(skill, "dash_dist_px", 210.0)
+		var dest := player.global_position + to_tgt.normalized() * dash_dist
+		var max_r := float(settings.get("auto_target_radius_px", 260.0)) + float(settings.get("target_leash_margin_px", 40.0))
+		if dest.distance_to(anchor) > max_r:
+			return true
+	return false
 
 # --- pickup ----------------------------------------------------------------------------------
 

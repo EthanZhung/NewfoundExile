@@ -16,11 +16,14 @@ const STATE_COOLDOWN := "cooldown"
 const STATE_CHARGING := "charging"
 const STATE_CHANNELING := "channeling"
 const STATE_SUMMON_ACTIVE := "summon_active"
+const STATE_RECAST := "recast"
 
 ## skill_id -> {"remaining": float, "total": float}
 var _cooldowns: Dictionary = {}
 ## skill_id -> "release" | "summons" while a cooldown waits for its trigger
 var _pending: Dictionary = {}
+## skill_id -> {"remaining": float, "total": float, "name": String, "icon_id": String}
+var _recasts: Dictionary = {}
 var _cast_lock: float = 0.0
 ## Only one charge or channel may run at a time; it blocks every other engine cast.
 var busy_skill_id: String = ""
@@ -54,7 +57,7 @@ func check_cast(skill: Dictionary, ctx: Dictionary) -> Dictionary:
 		return _fail("busy", "正在%s，無法施放其他技能" % ("集氣" if busy_state == STATE_CHARGING else "連續施放"))
 	if _cast_lock > 0.0:
 		return _fail("cast_lock", "")
-	if get_cooldown_remaining(sid) > 0.0:
+	if not has_recast(sid) and get_cooldown_remaining(sid) > 0.0:
 		return _fail("cooldown", "【%s】冷卻中（剩餘 %.1f 秒）" % [name, get_cooldown_remaining(sid)])
 	var block_recast := bool(SkillDataScript.get_mech(skill, "block_recast_while_alive", false))
 	if block_recast and int(ctx.get("live_summons", 0)) > 0:
@@ -75,8 +78,12 @@ static func _tier_label(tier: int) -> String:
 	return names[clampi(tier, 0, names.size() - 1)]
 
 ## Call once the skill has actually fired (targets found, effect started).
-func commit_cast(skill: Dictionary) -> void:
+func commit_cast(skill: Dictionary, is_recast: bool = false) -> void:
 	var sid := str(skill.get("id", ""))
+	if is_recast:
+		_recasts.erase(sid)
+		_cast_lock = SkillDataScript.get_mech_float(skill, "recast_lock_sec", 0.05)
+		return
 	_cast_lock = SkillDataScript.get_mech_float(skill, "cast_lock_sec", SkillDataScript.rt_float("cast_lock_sec", 0.3))
 	match str(skill.get("cooldown_trigger", "on_cast")):
 		"on_release":
@@ -85,6 +92,30 @@ func commit_cast(skill: Dictionary) -> void:
 			_pending[sid] = "summons"
 		_:
 			start_cooldown(skill)
+
+func open_recast(skill_id: String, window_sec: float, recast_name: String = "", icon_id: String = "") -> void:
+	if skill_id.is_empty() or window_sec <= 0.0 or not is_finite(window_sec):
+		return
+	_recasts[skill_id] = {
+		"remaining": window_sec,
+		"total": window_sec,
+		"name": recast_name,
+		"icon_id": icon_id,
+	}
+
+func close_recast(skill_id: String) -> void:
+	_recasts.erase(skill_id)
+
+func clear_all_recasts() -> void:
+	_recasts.clear()
+
+func has_recast(skill_id: String) -> bool:
+	var rec: Variant = _recasts.get(skill_id, null)
+	return rec is Dictionary and float((rec as Dictionary).get("remaining", 0.0)) > 0.0
+
+func get_recast(skill_id: String) -> Dictionary:
+	var rec: Variant = _recasts.get(skill_id, null)
+	return (rec as Dictionary).duplicate() if rec is Dictionary else {}
 
 func start_cooldown(skill: Dictionary) -> void:
 	var sid := str(skill.get("id", ""))
@@ -138,6 +169,14 @@ func tick(delta: float) -> void:
 			done.append(sid)
 	for sid: Variant in done:
 		_cooldowns.erase(sid)
+	var expired_recasts: Array = []
+	for sid: Variant in _recasts.keys():
+		var rec: Dictionary = _recasts[sid]
+		rec["remaining"] = maxf(0.0, float(rec["remaining"]) - delta)
+		if float(rec["remaining"]) <= 0.0:
+			expired_recasts.append(sid)
+	for sid: Variant in expired_recasts:
+		_recasts.erase(sid)
 
 func get_cooldown_remaining(skill_id: String) -> float:
 	var cd: Variant = _cooldowns.get(skill_id, null)
@@ -150,6 +189,8 @@ func get_cooldown_total(skill_id: String) -> float:
 func get_state(skill_id: String) -> String:
 	if busy_skill_id == skill_id:
 		return busy_state
+	if has_recast(skill_id):
+		return STATE_RECAST
 	if _pending.get(skill_id, "") == "summons":
 		return STATE_SUMMON_ACTIVE
 	if get_cooldown_remaining(skill_id) > 0.0:
@@ -160,6 +201,7 @@ func get_state(skill_id: String) -> String:
 func reset_all() -> void:
 	_cooldowns.clear()
 	_pending.clear()
+	_recasts.clear()
 	_cast_lock = 0.0
 	end_busy()
 

@@ -48,12 +48,12 @@ ALSO = {"e": ("ne", "se"), "w": ("nw", "sw")}
 COMBO_STAGES = ("combo1", "combo2", "combo3")
 
 CELL_W, CELL_H = 140, 139
-COMBO_W, COMBO_H = 240, 139  # wide enough for full 360-deg fiery slash arcs without clipping
-FOOT_BELOW_CENTRE = 88.0 - 99.0 / 2.0  # 38.5 -> foot at y = 108 inside height 139
+COMBO_W, COMBO_H = 240, 180  # 180 px height leaves 128 px above & 52 px below feet so N/S slashes never clip
+FOOT_BELOW_CENTRE = 88.0 - 99.0 / 2.0  # 38.5 -> foot at y = 108 in 139h, y = 128.5 in 180h (zero jump)
 BODY_HEIGHT = 72  # hair top to boot sole (matches warrior 69..73 px and druid 71..72 px)
 WALK_SEC = 0.60   # same full-stride pace as all other V2 jobs
 WALK_COLS = 12
-COMBO_COLS = 7
+COMBO_COLS = 12
 
 
 def solid_metrics(im: Image.Image) -> tuple[int, int, float]:
@@ -150,27 +150,39 @@ def build_tres(anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, 
     )
 
 
+def _combo_dir_ready(combo_root: Path, folder_cn: str) -> bool:
+    return all(any((combo_root / folder_cn / st).glob("*.png")) for st in COMBO_STAGES)
+
+
 def import_combo(
     anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, float]], float]] | None,
     out_dir: Path,
     res_mult: int = 1,
 ) -> None:
     combo_root = art_dir(COMBO_REL)
-    meta = json.loads((combo_root / "meta.json").read_text(encoding="utf-8"))
+    base_meta = json.loads((combo_root / "meta.json").read_text(encoding="utf-8"))
     cw, ch = COMBO_W * res_mult, COMBO_H * res_mult
-    scale = (BODY_HEIGHT * res_mult) / float(meta["stand_h"])
-    pivot_x = float(meta["pivot_x"])
-    foot_y = float(meta["foot_y"])
 
     all_cells: list[Image.Image] = []
     stage_ranges: dict[tuple[str, str], list[tuple[int, int, int, int, float]]] = {}
+    native_dirs: set[str] = set()
 
-    for d, folder_cn in (("e", "E_東"), ("w", "W_西")):
+    for d, folder_cn in (("e", "E_東"), ("w", "W_西"), ("s", "S_南"), ("n", "N_北")):
+        if d in ("s", "n") and not _combo_dir_ready(combo_root, folder_cn):
+            continue
+        native_dirs.add(d)
+        dir_meta_path = combo_root / folder_cn / "meta.json"
+        meta = json.loads(dir_meta_path.read_text(encoding="utf-8")) if dir_meta_path.is_file() else base_meta
+        scale = (BODY_HEIGHT * res_mult) / float(meta["stand_h"])
+        pivot_x = float(meta["pivot_x"])
+        foot_y = float(meta["foot_y"])
+        fw_map = meta.get("frame_weights", {}) if isinstance(meta.get("frame_weights"), dict) else {}
         for stage in COMBO_STAGES:
             sdir = combo_root / folder_cn / stage
             pngs = sorted(sdir.glob("*.png"))
             if not pngs:
                 raise SystemExit(f"No combo frames in {sdir}")
+            stage_weights = fw_map.get(stage) if isinstance(fw_map.get(stage), list) else None
             regions: list[tuple[int, int, int, int, float]] = []
             for i, p in enumerate(pngs):
                 im = Image.open(p).convert("RGBA")
@@ -182,9 +194,12 @@ def import_combo(
                 all_cells.append(cell)
                 x = (idx % COMBO_COLS) * cw
                 y = (idx // COMBO_COLS) * ch
-                # Heavy 3rd-stage pacing: deliberate wind-up, heavy impact hitstop on frame 2, smooth arc, clean hold
-                combo3_durs = (5.0, 5.0, 7.0, 6.0, 5.0, 5.0, 12.0)
-                dur = combo3_durs[i] if (stage == "combo3" and i < len(combo3_durs)) else 4.0
+                if stage_weights is not None and i < len(stage_weights):
+                    dur = float(stage_weights[i])
+                else:
+                    # Heavy 3rd-stage pacing: deliberate wind-up, heavy impact hitstop on frame 2, smooth arc, clean hold
+                    combo3_durs = (5.0, 5.0, 7.0, 6.0, 5.0, 5.0, 12.0)
+                    dur = combo3_durs[i] if (stage == "combo3" and i < len(combo3_durs)) else 4.0
                 regions.append((x, y, cw, ch, dur))
             stage_ranges[(stage, d)] = regions
             print(f"{stage}_{d} ({res_mult}x): {len(pngs)} frames, scale={scale:.4f}")
@@ -194,11 +209,12 @@ def import_combo(
     for idx, cell in enumerate(all_cells):
         sheet.paste(cell, ((idx % COMBO_COLS) * cw, (idx // COMBO_COLS) * ch))
     sheet.save(out_dir / "combo.png", optimize=True)
-    print(f"Wrote {out_dir / 'combo.png'} ({sheet.size}, {len(all_cells)} cells)")
+    print(f"Wrote {out_dir / 'combo.png'} ({sheet.size}, {len(all_cells)} cells, native_dirs={sorted(native_dirs)})")
 
     if anims is not None:
-        # Map E/W directly; S/N temporarily reuse east-facing Royal Swordsman combo until dedicated S/N art arrives
-        for d, src_d in (("e", "e"), ("w", "w"), ("s", "e"), ("n", "e")):
+        # Use dedicated S/N frames automatically when present; otherwise fall back to E until S/N video art lands
+        for d in ("e", "w", "s", "n"):
+            src_d = d if d in native_dirs else "e"
             for stage in COMBO_STAGES:
                 anims.append(("combo.png", f"{stage}_{d}", False, stage_ranges[(stage, src_d)], 100.0))
 

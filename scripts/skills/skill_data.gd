@@ -26,7 +26,12 @@ const SUPPORTED_BEHAVIOURS: Array[String] = [
 	"blink_strike", "line_pierce", "charged_single_target", "homing_tornado", "hold_channel_line", "hold_spin",
 	"ranged_projectile", "lob_aoe", "summon", "telegraph_barrage", "party_heal", "party_invincible",
 	"aoe_blast", "chain_lightning", "root_dot_aoe", "single_target_tri_element", "meteor_aoe",
+	"warrior_v2_flame_dragon", "warrior_v2_dim_slash", "warrior_v2_holy_array", "warrior_v2_sky_swords",
 ]
+## Runtime / test override for Warrior kit version ("" = read skills_config.json runtime.warrior_kit_version).
+static var warrior_kit_override: String = ""
+## Runtime / test override for Warrior v2 cooldown preset ("" = read skills_config.json runtime.warrior_v2_tuning).
+static var warrior_v2_tuning_override: String = ""
 
 ## MOTION-1 (skill_motion.gd): the words a `mechanics.motion` block may use.
 const MOTION_PHASES: Array[String] = ["cast", "charge", "release", "hit", "stab", "end"]
@@ -53,7 +58,34 @@ static func get_all_skills() -> Dictionary:
 	var raw: Variant = get_config().get("skills", {})
 	return raw as Dictionary if raw is Dictionary else {}
 
+static func get_warrior_kit_version() -> String:
+	if not warrior_kit_override.is_empty():
+		return warrior_kit_override
+	var v := str(get_runtime().get("warrior_kit_version", "legacy")).strip_edges().to_lower()
+	return v if v in ["legacy", "v2"] else "legacy"
+
+static func get_warrior_v2_tuning() -> String:
+	if not warrior_v2_tuning_override.is_empty():
+		return warrior_v2_tuning_override
+	var v := str(get_runtime().get("warrior_v2_tuning", "fast")).strip_edges().to_lower()
+	return v if v in ["fast", "proposal"] else "fast"
+
+static func is_warrior_v2_active() -> bool:
+	return get_warrior_kit_version() == "v2"
+
 static func get_skill(skill_id: String) -> Dictionary:
+	if is_warrior_v2_active() and skill_id.begins_with("SK-WAR-"):
+		var v2_map: Variant = get_config().get("warrior_v2_skills", {})
+		if v2_map is Dictionary and (v2_map as Dictionary).has(skill_id):
+			var sk: Dictionary = ((v2_map as Dictionary)[skill_id] as Dictionary).duplicate(true)
+			var tuning_key := get_warrior_v2_tuning()
+			var presets: Variant = get_runtime().get("warrior_v2_presets", {})
+			if presets is Dictionary and (presets as Dictionary).has(tuning_key):
+				var p_entry: Variant = ((presets as Dictionary)[tuning_key] as Dictionary).get(skill_id, null)
+				if p_entry is Dictionary:
+					for k: Variant in (p_entry as Dictionary).keys():
+						sk[k] = (p_entry as Dictionary)[k]
+			return sk
 	var raw: Variant = get_all_skills().get(skill_id, null)
 	return (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
 

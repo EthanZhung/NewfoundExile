@@ -274,6 +274,8 @@ func _physics_process(delta: float) -> void:
 		desired_vel = Vector2.ZERO
 		_knock_vel = Vector2.ZERO
 		_charge_timer = 0.0
+	else:
+		desired_vel *= EnemySkillStatus.get_speed_mult(self)
 	velocity = desired_vel + _knock_vel
 	_knock_vel = _knock_vel.move_toward(Vector2.ZERO, KNOCK_DECEL * delta)
 	if _in_safe_zone(global_position + velocity * delta):
