@@ -92,7 +92,7 @@ func _test_stat_calculator(combat_cfg: Dictionary) -> void:
 	_check(s == s_no_cfg, "Scaled compute_stats matches with and without combat_cfg")
 	_check(int(s["max_hp"]) == 240, "max_hp = round((100 + 50 + 50) * 1.20) = 240")
 	_check(int(s["attack"]) == 75, "attack = round((12 + 10 + 28) * 1.50) = 75")
-	_check(int(s["defense"]) == 38, "defense = round((9 + 4 + 17) * 1.25) = 38")
+	_check(int(s["defense"]) == 58, "defense = round((9 + 4 x 5 + 17) * 1.25) = 58")
 	_check(int(s["hit"]) == 110, "hit = round((10 + 30 + 60) * 1.10) = 110")
 	_check(int(s["evasion"]) == 60, "evasion = round((10 + 15 + 25) * 1.20) = 60")
 	_check(_approx(float(s["crit_rate"]), 0.40), "crit_rate = 0.01 + 0.25 + 0.14 = 0.40")

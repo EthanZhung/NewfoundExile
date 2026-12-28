@@ -28,7 +28,7 @@ const DEFAULT_INITIAL_STATS := {
 
 const DEFAULT_STAT_POINT_GAINS := {
 	"attack": 1,
-	"defense": 1,
+	"defense": 5,
 	"max_hp": 10,
 	"hit": 5,
 	"evasion": 5,
