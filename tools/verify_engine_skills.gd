@@ -40,6 +40,8 @@ var _perp: Vector2 = Vector2.DOWN
 var _checks := 0
 var _failures := 0
 
+var shipped_sweep_off := false
+
 func _initialize() -> void:
 	_run.call_deferred()
 	create_timer(240.0).timeout.connect(func():
@@ -66,6 +68,8 @@ func _cleanup() -> void:
 
 func _run() -> void:
 	await process_frame
+	shipped_sweep_off = SkillData.is_disabled(SkillData.get_skill("SK-WAR-02"))
+	JobSystem._get_skills_config()["skills"]["SK-WAR-02"]["disabled"] = false # off in game (DEC-407); its mechanics stay covered
 	var stamp := Time.get_ticks_usec()
 	Saves.save_path = "user://verify_engine_skills_%d.json" % stamp
 	Saves.account_path = "user://verify_engine_skills_account_%d.json" % stamp
@@ -956,6 +960,22 @@ func _test_hud() -> void:
 	await process_frame
 	q_btn.emit_signal("pressed")
 	_check(_cd("SK-WAR-02") > 0.0, "clicking the HUD Q panel casts the engine Q skill")
+	# DEC-407: with 橫掃 switched off, Q does nothing (no legacy skill either) and the HUD says so.
+	_check(shipped_sweep_off, "skills_config.json ships with SK-WAR-02 switched off")
+	JobSystem._get_skills_config()["skills"]["SK-WAR-02"]["disabled"] = true
+	player.skill_caster.reset_all()
+	await _wait(0.86)
+	var casts_before := _cast_signals.size()
+	_check(not _cast("q", _dir * 60.0) and _cast_signals.size() == casts_before and _cd("SK-WAR-02") == 0.0 and player.skill_cd <= 0.0,
+		"a switched-off Q casts nothing and starts no cooldown")
+	_check(_last_msg().contains("改版中"), "a switched-off Q explains itself (%s)" % _last_msg())
+	await process_frame
+	await process_frame
+	_check(q_name.text == "Q技能" and q_status.text.contains("改版中"), "HUD Q panel shows the empty slot (%s / %s)" % [q_name.text, q_status.text])
+	_check(player.unlocked_skill_ids.has("SK-WAR-02"), "the saved unlock is kept while the skill is off")
+	_check(_cast("w", _dir * 60.0), "W still casts while Q is off")
+	JobSystem._get_skills_config()["skills"]["SK-WAR-02"]["disabled"] = false
+	await _wait(0.95)
 	await _setup_job("novice", 0)
 	await process_frame
 	await process_frame

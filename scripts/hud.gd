@@ -796,7 +796,12 @@ func _refresh_engine_q_panel() -> void:
 	var border := Color("#334155")
 	var bg := Color(0.06, 0.08, 0.13, 0.88)
 	var ratio := 1.0
-	if not bool(st.get("unlocked", false)):
+	var disabled := str(st.get("state", "")) == "disabled"
+	if disabled:
+		name_text = "%s技能" % key_label
+		status_text = "改版中，暫無技能"
+		ratio = 0.0
+	elif not bool(st.get("unlocked", false)):
 		status_text = "Lv.%d %s解鎖" % [int(st.get("unlock_level", 0)), str(st.get("tier_name", ""))]
 		ratio = 0.0
 	else:
@@ -820,6 +825,8 @@ func _refresh_engine_q_panel() -> void:
 		_style_panel(_skill_panel, bg, border, 2, 8, 8, 6)
 	if _skill_btn:
 		var tip := "%s（%s）\n冷卻 %s 秒" % [name_text, sid, String.num(float(st.get("cooldown_sec", 0.0)), 2).trim_suffix(".0")]
+		if disabled:
+			tip = status_text
 		if _skill_btn.tooltip_text != tip:
 			_skill_btn.tooltip_text = tip
 
@@ -844,6 +851,10 @@ func _refresh_engine_skill_slots() -> void:
 		if sid == "":
 			name_text = "%s技能" % str(st.get("tier_name", ""))
 			status_text = "Lv.%d 轉職解鎖" % int(st.get("unlock_level", 0))
+			icon_alpha = 0.0
+		elif str(st.get("state", "")) == "disabled":
+			name_text = "%s技能" % slot.to_upper()
+			status_text = "改版中"
 			icon_alpha = 0.0
 		elif not bool(st.get("unlocked", false)):
 			status_text = "Lv.%d %s解鎖" % [int(st.get("unlock_level", 0)), str(st.get("tier_name", ""))]
@@ -1849,10 +1860,11 @@ func _refresh_instructor_job_card() -> void:
 	var reason := str(check.get("reason", ""))
 	if ok:
 		_instructor_advance_btn.disabled = false
+		var unlock_suffix := "（解鎖 %s）" % next_tier_skill_name if not next_tier_skill_name.is_empty() else ""
 		if next_tier == 1:
-			_instructor_advance_btn.text = "一轉為%s（解鎖 %s）" % [str(cat_info.get("name", target_job)), next_tier_skill_name]
+			_instructor_advance_btn.text = "一轉為%s%s" % [str(cat_info.get("name", target_job)), unlock_suffix]
 		else:
-			_instructor_advance_btn.text = "進行%s（解鎖 %s）" % [JobSystemScript.get_tier_name(next_tier), next_tier_skill_name]
+			_instructor_advance_btn.text = "進行%s%s" % [JobSystemScript.get_tier_name(next_tier), unlock_suffix]
 	elif reason == "wrong_instructor":
 		_instructor_advance_btn.disabled = true
 		_instructor_advance_btn.text = "已轉職其他職業"
