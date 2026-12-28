@@ -65,7 +65,7 @@ func _test_files() -> void:
 		for stream: AudioStream in list:
 			if stream == null or stream.get_length() < 0.05 or stream.get_length() > 2.0:
 				bad.append(event + " length")
-	_check(bad.is_empty() and events.size() == 13, "all 13 sounds have their files (bad: %s)" % [bad])
+	_check(bad.is_empty() and events.size() == 12, "all 12 sounds have their files (bad: %s)" % [bad])
 	var registry: GDScript = load("res://scripts/world_registry.gd")
 	var unknown: Array = (sfx.config["footstep"]["stone_scenes"] as Array).filter(func(id: String) -> bool: return not registry.is_valid_scene(id))
 	_check(unknown.is_empty(), "every stone scene exists (unknown: %s)" % [unknown])
@@ -109,7 +109,7 @@ func _test_fight() -> void:
 		node.free()
 	player.set_physics_process(false)
 	for row: Array in [["wild", "enemy_death"], ["slime", "slime_death"], ["boss", "boss_death"], ["slime_king", "boss_death"],
-			["masked_assassin", "enemy_death", "death_foe"], ["masked_swordsman", "enemy_death", "death_foe"], ["boss_cursed_samurai", "boss_death", "death_male"]]:
+			["masked_assassin", "enemy_death", "death_male"], ["masked_swordsman", "enemy_death", "death_male"], ["boss_cursed_samurai", "boss_death", "death_male"]]:
 		await _wait(0.6)
 		var enemy := _spawn(row[0])
 		heard.clear()

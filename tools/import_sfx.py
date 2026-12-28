@@ -2,15 +2,14 @@
 
 Sources:
     1. the npm package `game-sound-effects` 0.2.6 (public/sounds): Kenney's packs and OpenGameArt clips, all CC0
-    2. human voices ("ufo:") from UFO: Alien Invasion, CC BY-SA 3.0, in Ubuntu's `ufoai-sound` 2.5-2 package
-       (usr/share/games/ufoai/base/0snd.pk3 is a zip file). Its other sounds have other licences: check
-       usr/share/doc/ufoai-sound/copyright before taking more.
+    2. human voices ("0ad:") from 0 A.D. by Wildfire Games, CC BY-SA 3.0 (its audio/LICENSE.txt), in Ubuntu's
+       `0ad-data` 0.0.26-1 package (usr/share/games/0ad/mods/public/public.zip).
 Each output is one source, or several mixed together, cut to its first sound, with the same loudness inside
 one event and saved as 44.1 kHz mono WAV, so it starts without delay.
 
 Usage (needs ffmpeg and numpy):
     npm pack game-sound-effects@0.2.6 && tar xzf game-sound-effects-0.2.6.tgz
-    python tools/import_sfx.py package/public/sounds <unpacked 0snd.pk3>/sound
+    python tools/import_sfx.py package/public/sounds <unpacked public.zip>/audio/actor/human/death
 """
 
 from __future__ import annotations
@@ -39,7 +38,7 @@ def cut(blade: str, skip: float, flesh: str, punch: str) -> list[Layer]:
 
 
 def voice(name: str) -> list[Layer]:
-    return [(f"ufo:{name}", 1.0, 0.0)]
+    return [(f"0ad:{name}", 1.0, 0.0)]
 
 
 # output name -> one list of layers per variant
@@ -63,9 +62,8 @@ EVENTS: dict[str, list[list[Layer]]] = {
     "enemy_death": series(5, ("impact-sounds/impactSoft_heavy_00{i}", 1.0), ("rpg-audio/dropLeather", 0.8)),
     "slime_death": series(1, ("sci-fi-sounds/slime_000", 1.0)),
     "boss_death": series(1, ("sci-fi-sounds/explosionCrunch_003", 1.0), ("sci-fi-sounds/lowFrequency_explosion_001", 1.0)),
-    "death_male": [voice("civilians/civmaledeath01a"), voice("civilians/civmaledeath02a")],
-    "death_female": [voice("civilians/civfemdeath01a"), voice("civilians/civfemdeath02a")],
-    "death_foe": [voice(f"soldiers/maledeath0{n}") for n in (1, 2, 5)],
+    "death_male": [voice("male_death_28")],
+    "death_female": [voice("female_death_10")],
     "level_up": series(1, ("music-jingles/jingles_STEEL10", 1.0)),
 }
 MAX_SEC = 1.8
@@ -83,13 +81,13 @@ def load(path: Path) -> np.ndarray:
 
 
 def main() -> int:
-    cc0, ufo = Path(sys.argv[1]), Path(sys.argv[2])
+    cc0, zero_ad = Path(sys.argv[1]), Path(sys.argv[2])
     OUT.mkdir(parents=True, exist_ok=True)
     for name, variants in EVENTS.items():
         for i, layers in enumerate(variants):
             parts = []
             for rel, gain, skip in layers:
-                src = ufo / (rel[4:] + ".ogg") if rel.startswith("ufo:") else cc0 / (rel + ".mp3")
+                src = zero_ad / (rel[4:] + ".ogg") if rel.startswith("0ad:") else cc0 / (rel + ".mp3")
                 parts.append(load(src)[int(skip * RATE):] * gain)
             mix = np.zeros(max(len(p) for p in parts))
             for p in parts:
