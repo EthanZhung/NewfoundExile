@@ -441,3 +441,4 @@ IN_PROGRESS → REVIEW。驗收唯讀不寫入、指定修改不自選題、自�
 
 - TOOL-005 追加（IN_PROGRESS）。在 PR #77 補上多代理分工、自主試玩修正與長時間任務交接。
 - TOOL-005 追加（REVIEW）。三項規則已寫入，見 LOG-126 與 DEC-402 補記。
+- TOOL-005（REVIEW）。PR #77 已納入 L0 至 L3 分級與同一目標跨 ID 規則，見 DEC-402、LOG-126。

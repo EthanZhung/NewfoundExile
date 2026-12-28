@@ -507,3 +507,5 @@
 依負責人要求調整代理規則。取代 DEC-360 的固定必讀範圍，保留其證據、素材與歷史路徑規則。以 AGENTS.md §1 為準，舊啟動提示僅供查考。分開唯讀、指定與自主任務，避免誤領工作。參考 [Astra 指南](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra.md#prompting-best-practices)、[Codex 指南](https://developers.openai.com/cookbook/examples/codex/codex_prompting_guide) 與 [AGENTS.md 研究](https://arxiv.org/abs/2602.11988)。未變更模型設定，無本專案效能量測。
 
 DEC-402 追加（2026-12-28）。負責人核准三項規則。大型任務按可分工性並行，遊戲變更主動試玩複驗，跨階段按里程碑接續。保留原授權、人工核准與使用者停點。
+
+DEC-402 補記（2026-12-28）。依負責人核准，取代 DEC-332 與先前流程中單一 ID、逐里程碑寫入及固定分工的限制。同一目標可涵蓋多個 ID，逐項驗收。按風險分級，L1 簡記，L2、L3 交付時統一更新，需交接時提前留存。保留指定停點與合併限制。
