@@ -5,6 +5,7 @@ signal save_requested
 signal restart_requested
 signal village_teleport_requested(scene_id: String, village_name: String)
 signal scene_teleport_requested(target_scene: String, banner_name: String)
+signal atlas_open_requested
 signal stats_panel_requested
 signal forge_panel_requested
 signal keybinds_changed(keybinds: Dictionary)
@@ -14,6 +15,7 @@ signal return_to_login_requested
 signal reduced_ancient_vfx_changed(enabled: bool)
 
 const SlotButton = preload("res://scripts/inventory_slot_button.gd")
+const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
 const StashPanelScript = preload("res://scripts/ui/stash_panel.gd")
@@ -374,6 +376,12 @@ func open_return_portal_menu() -> void:
 	if _fade_overlay.visible:
 		return
 	_populate_travel_panel("return_portal")
+	_set_panel(_travel_panel)
+
+func open_atlas_menu() -> void:
+	if _fade_overlay.visible:
+		return
+	_populate_travel_panel("atlas")
 	_set_panel(_travel_panel)
 
 func open_shop_panel() -> void:
@@ -788,7 +796,12 @@ func _refresh_engine_q_panel() -> void:
 	var border := Color("#334155")
 	var bg := Color(0.06, 0.08, 0.13, 0.88)
 	var ratio := 1.0
-	if not bool(st.get("unlocked", false)):
+	var disabled := str(st.get("state", "")) == "disabled"
+	if disabled:
+		name_text = "%s技能" % key_label
+		status_text = "改版中，暫無技能"
+		ratio = 0.0
+	elif not bool(st.get("unlocked", false)):
 		status_text = "Lv.%d %s解鎖" % [int(st.get("unlock_level", 0)), str(st.get("tier_name", ""))]
 		ratio = 0.0
 	else:
@@ -812,6 +825,8 @@ func _refresh_engine_q_panel() -> void:
 		_style_panel(_skill_panel, bg, border, 2, 8, 8, 6)
 	if _skill_btn:
 		var tip := "%s（%s）\n冷卻 %s 秒" % [name_text, sid, String.num(float(st.get("cooldown_sec", 0.0)), 2).trim_suffix(".0")]
+		if disabled:
+			tip = status_text
 		if _skill_btn.tooltip_text != tip:
 			_skill_btn.tooltip_text = tip
 
@@ -836,6 +851,10 @@ func _refresh_engine_skill_slots() -> void:
 		if sid == "":
 			name_text = "%s技能" % str(st.get("tier_name", ""))
 			status_text = "Lv.%d 轉職解鎖" % int(st.get("unlock_level", 0))
+			icon_alpha = 0.0
+		elif str(st.get("state", "")) == "disabled":
+			name_text = "%s技能" % slot.to_upper()
+			status_text = "改版中"
 			icon_alpha = 0.0
 		elif not bool(st.get("unlocked", false)):
 			status_text = "Lv.%d %s解鎖" % [int(st.get("unlock_level", 0)), str(st.get("tier_name", ""))]
@@ -1841,10 +1860,11 @@ func _refresh_instructor_job_card() -> void:
 	var reason := str(check.get("reason", ""))
 	if ok:
 		_instructor_advance_btn.disabled = false
+		var unlock_suffix := "（解鎖 %s）" % next_tier_skill_name if not next_tier_skill_name.is_empty() else ""
 		if next_tier == 1:
-			_instructor_advance_btn.text = "一轉為%s（解鎖 %s）" % [str(cat_info.get("name", target_job)), next_tier_skill_name]
+			_instructor_advance_btn.text = "一轉為%s%s" % [str(cat_info.get("name", target_job)), unlock_suffix]
 		else:
-			_instructor_advance_btn.text = "進行%s（解鎖 %s）" % [JobSystemScript.get_tier_name(next_tier), next_tier_skill_name]
+			_instructor_advance_btn.text = "進行%s%s" % [JobSystemScript.get_tier_name(next_tier), unlock_suffix]
 	elif reason == "wrong_instructor":
 		_instructor_advance_btn.disabled = true
 		_instructor_advance_btn.text = "已轉職其他職業"
@@ -1868,7 +1888,7 @@ func _on_instructor_advance_pressed() -> void:
 		close_panels()
 
 func _build_debug_panel(root: Control) -> void:
-	_debug_panel = _new_panel(root, Vector2(330, 136))
+	_debug_panel = _new_panel(root, Vector2(330, 160))
 	_debug_panel.name = "DebugPanel"
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
@@ -1891,6 +1911,10 @@ func _build_debug_panel(root: Control) -> void:
 		var btn := _onboarding_button(grid, str(JobSystemScript.get_job_data(job).get("name", job)), _on_debug_max_out.bind(job), Color("#67e8f9"))
 		btn.name = "DebugJob_" + job
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onboarding_button(body, "取得 5 張輿圖", _on_debug_atlas, Color("#a7f3d0")).name = "DebugAtlas"
+
+func _on_debug_atlas() -> void:
+	show_toast("【測試】取得 5 張輿圖。" if player_ref.pickup_item(AtlasInstance.ITEM_ID, 5) else "【測試】背包已滿。")
 
 func _on_debug_max_out(job: String) -> void:
 	if player_ref.debug_max_out(job):
@@ -1929,7 +1953,7 @@ func _build_travel_panel(root: Control) -> void:
 	_travel_grid.add_theme_constant_override("v_separation", 12)
 	scroll.add_child(_travel_grid)
 
-func _add_travel_card(scene_id: String, title: String, subtitle: String, desc: String, accent: Color) -> void:
+func _add_travel_card(scene_id: String, title: String, subtitle: String, desc: String, accent: Color, action: Callable = Callable(), caption: String = "前往此區域") -> Button:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.custom_minimum_size = Vector2(0, 146)
@@ -1943,11 +1967,29 @@ func _add_travel_card(scene_id: String, title: String, subtitle: String, desc: S
 	var dlbl := _onboarding_label(vb, desc, 14, Color("#e2e8f0"))
 	dlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dlbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var btn := _onboarding_button(vb, "前往此區域", func():
+	var btn := _onboarding_button(vb, caption, func():
 		close_panels()
-		scene_teleport_requested.emit(scene_id, title)
+		if action.is_valid():
+			action.call()
+		else:
+			scene_teleport_requested.emit(scene_id, title)
 	, accent)
 	btn.name = "TravelTo_" + scene_id
+	return btn
+
+## DUN-001: what opening costs and what comes with it, then one button.
+func _add_atlas_card() -> void:
+	var held: int = player_ref.get_item_count(AtlasInstance.ITEM_ID)
+	var need_level := AtlasInstance.min_player_level()
+	var caption := "開啟副本（消耗 1 張輿圖）"
+	if player_ref.level < need_level:
+		caption = "需要 Lv.%d" % need_level
+	elif held < 1:
+		caption = "沒有輿圖"
+	var btn := _add_travel_card(Registry.SCENE_ATLAS, "隨機副本", "持有輿圖 %d 張・怪物與 BOSS 固定 Lv.%d" % [held, player_ref.level],
+		"地形、怪物與 BOSS 每次不同。打倒 BOSS 後從 BOSS 房離開；中途離開或倒下，副本就會關閉，輿圖不退還。",
+		Color("#67e8f9"), func(): atlas_open_requested.emit(), caption)
+	btn.disabled = held < 1 or player_ref.level < need_level
 
 func _add_hub_travel_card() -> void:
 	_add_travel_card(Registry.SCENE_HUB, "星環城", "中央主城・倉庫與補給", "六座城門通往六座村莊，也有帳號共用倉庫。", Color("#7dd3fc"))
@@ -1958,7 +2000,15 @@ func _populate_travel_panel(mode: String) -> void:
 	for child in _travel_grid.get_children():
 		child.queue_free()
 	var current_scene: String = str(world_ref.current_scene) if (is_instance_valid(world_ref) and "current_scene" in world_ref) else ""
-	if mode == "return_portal":
+	_travel_grid.columns = 1 if mode == "atlas" else 3
+	var half_height := 130.0 if mode == "atlas" else 315.0
+	_travel_panel.offset_top = -half_height
+	_travel_panel.offset_bottom = half_height
+	if mode == "atlas":
+		_travel_title.text = "輿圖傳送門"
+		_travel_subtitle.text = "輿圖由野外與地下城的怪物掉落，稀有怪更容易掉。"
+		_add_atlas_card()
+	elif mode == "return_portal":
 		_travel_title.text = "返回轉職區傳送門"
 		_travel_subtitle.text = "可前往星環城、返回星環原野，或直接傳送至六座職業村莊找教官轉職與補給。"
 		_add_hub_travel_card()
@@ -2223,6 +2273,8 @@ func _refresh_all() -> void:
 			elif (enc.get("monsters", []) as Array).is_empty():
 				goal = "BOSS 尚未登場，可從入口傳送門返回%s。"
 			_goal_lbl.text = goal % Registry.scene(Registry.wild(scene_id).previous).display_name
+		elif scene_id == Registry.SCENE_ATLAS:
+			_goal_lbl.text = "找到並打倒副本 BOSS，再從 BOSS 房的傳送門離開。"
 		elif scene_id == Registry.SCENE_SKY_CITY:
 			_goal_lbl.text = "討伐四島精英，靠近風晶按 %s 查進度" % InputCfg.get_action_key_label("secondary_action")
 		elif world_ref.core_is_active:
@@ -2470,7 +2522,8 @@ func _update_dungeon_minimap() -> void:
 
 	# Mark Ancient Core (cyan), Portals (sky cyan), & Player (bright yellow)
 	var cc: Vector2i = world_ref.CORE_TILE
-	_stamp_minimap_dot(cc.x, cc.y, Color("#2dd4bf"), 1)
+	if is_instance_valid(world_ref.core_node):
+		_stamp_minimap_dot(cc.x, cc.y, Color("#2dd4bf"), 1)
 	if "portal_cells" in world_ref:
 		for pcell: Vector2i in world_ref.portal_cells.keys():
 			_stamp_minimap_dot(pcell.x, pcell.y, Color("#67e8f9"), 1)

@@ -113,7 +113,7 @@ static func save_game(player: Node, world: Node, bot_roster: RefCounted = null) 
 		"allocated_stats": (player.allocated_stats as Dictionary).duplicate(true) if "allocated_stats" in player else {"attack": 0, "defense": 0, "max_hp": 0, "hit": 0, "evasion": 0},
 		"selected_slot": int(player.selected_slot),
 		"slots": serialized_slots,
-		"current_scene": str(world.current_scene),
+		"current_scene": Registry.save_scene_id(str(world.current_scene)),
 		"tutorial_completed": bool(world.tutorial_completed),
 		"core_is_active": bool(world.core_is_active),
 		"core_shards_inserted": int(world.core_shards_inserted),
@@ -163,7 +163,7 @@ static func load_game(player: Node, world: Node, bot_roster: RefCounted = null) 
 	world.core_shards_inserted = clampi(int(data["core_shards_inserted"]), 0, world.CORE_SHARDS_REQUIRED)
 	world.core_is_active = bool(data["core_is_active"])
 	world.tutorial_completed = data["tutorial_completed"]
-	if not world.load_scene(str(data["current_scene"])):
+	if not world.load_scene(Registry.save_scene_id(str(data["current_scene"]))):
 		return false
 	player.restore_progress(data)
 	return true

@@ -8,6 +8,7 @@ const InputCfg = preload("res://scripts/core/input_config.gd")
 
 const FloatingText = preload("res://scripts/floating_text.gd")
 const PixelCamera = preload("res://scripts/core/pixel_camera.gd")
+const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
 const RETURN_PORTAL_OFFSET := Vector2i(3, 2)
 const TRAVEL_NPC_OFFSET := Vector2i(-4, 0)
 const SkyLayout = preload("res://scripts/sky_layout.gd")
@@ -116,6 +117,8 @@ signal instructor_interacted(village_meta: Dictionary)
 signal travel_npc_interacted
 signal stash_npc_interacted
 signal return_portal_interacted
+signal atlas_portal_interacted
+signal atlas_exit_interacted(from_boss_room: bool)
 signal progress_committed
 signal core_activated
 signal status_message(text: String)
@@ -128,6 +131,8 @@ var opened_landmark_chests: Dictionary = {}
 var pending_chest_loot: Dictionary = {}
 
 var current_scene: String = SCENE_DUNGEON
+## The open atlas dungeon; set by main before load_scene(SCENE_ATLAS), dropped by any other scene.
+var atlas_instance: AtlasInstance = null
 var _safe_zone_radius: float = 0.0
 var tutorial_completed := false
 
@@ -470,7 +475,20 @@ func get_scene_display_name(scene_id: String = "") -> String:
 	var sid := current_scene if scene_id == "" else scene_id
 	return str(Registry.scene(sid).get("display_name", sid))
 
+## Registry.scene() of the current map, with the look of the open atlas dungeon filled in.
+func get_scene_meta() -> Dictionary:
+	var meta := Registry.scene(current_scene)
+	if current_scene != Registry.SCENE_ATLAS:
+		return meta
+	var theme: Dictionary = atlas_instance.plan["theme"]
+	meta = meta.duplicate()
+	meta["light_color"] = Color(str(theme.get("light", "#ffffff")))
+	meta["lantern_energy"] = float(theme.get("lantern_energy", 0.25))
+	return meta
+
 func get_spawn_tile() -> Vector2i:
+	if current_scene == Registry.SCENE_ATLAS:
+		return atlas_instance.plan["spawn"]
 	var offset: Vector2i = Registry.scene(current_scene).spawn_offset
 	return CORE_TILE + offset
 
@@ -493,6 +511,11 @@ func get_arrival_world_pos(from_scene: String) -> Vector2:
 func load_scene(scene_id: String) -> bool:
 	if not Registry.is_valid_scene(scene_id):
 		return false
+	if scene_id == Registry.SCENE_ATLAS:
+		if atlas_instance == null:
+			return false
+	else:
+		atlas_instance = null
 	_build_layers()
 	current_scene = scene_id
 	_safe_zone_radius = get_safe_zone_radius(scene_id)
@@ -510,6 +533,8 @@ func load_scene(scene_id: String) -> bool:
 			_build_layout_scene(SCENE_TUTORIAL, Registry.ORIGIN_THEME)
 		SCENE_HUB:
 			_build_hub_scene()
+		Registry.SCENE_ATLAS:
+			_build_atlas_scene()
 		_:
 			if Registry.wild(current_scene).is_empty():
 				_build_layout_scene(current_scene, Registry.village(current_scene))
@@ -639,7 +664,7 @@ func _build_hub_scene() -> void:
 		var cell: Vector2i = CORE_TILE + (landmarks[key] as Vector2i)
 		match key:
 			"atlas":
-				_place_hub_spot(cell, "atlas_portal", "輿圖傳送門", "查看", Color("#67e8f9"), Vector2(0, -206))
+				_place_hub_spot(cell, "atlas_portal", "輿圖傳送門", "開啟", Color("#67e8f9"), Vector2(0, -206))
 			"stash":
 				_place_hub_npc(cell, "stash_npc", "star_ring_stash_keeper", "倉庫管理員", Color("#38bdf8"))
 			"merchant":
@@ -651,6 +676,35 @@ func _build_hub_scene() -> void:
 					var meta := Registry.village(key.trim_prefix(GATE_PREFIX))
 					_place_hub_spot(cell, key, "前往" + str(meta.village_name), "傳送", meta.accent, Vector2(0, -72))
 					portal_cells[cell] = str(meta.scene_id)
+
+## DUN-002: draws the plan of the open atlas dungeon with the tiles its theme names.
+func _build_atlas_scene() -> void:
+	var plan := atlas_instance.plan
+	var theme: Dictionary = plan["theme"]
+	var floors := _tile_ids(theme["floor"])
+	var walls := _tile_ids(theme["wall"])
+	for cell: Vector2i in plan["floor"]:
+		floor_layer.set_cell(cell, 0, Vector2i(floors[(cell.x * 37 + cell.y * 91) % floors.size()], 0))
+	for cell: Vector2i in plan["walls"]:
+		floor_layer.set_cell(cell, 0, Vector2i(floors[0], 0))
+		_set_indestructible_wall(cell, walls[(cell.x * 19 + cell.y * 43) % walls.size()])
+	for row: Dictionary in plan["decor"]:
+		_place_prop(row["cell"], str(row["kind"]))
+	_place_prop(plan["entrance"], "portal_to_city")
+	_place_prop(plan["exit"], "portal_to_city")
+	refresh_atlas_exit()
+	reveal_around(plan["spawn"], 9)
+
+func _tile_ids(keys: Array) -> Array[int]:
+	var ids: Array[int] = []
+	for key: String in keys:
+		ids.append(int(_onboarding_tile_ids.get(key, TileIdx.get(key.to_upper(), TileIdx.FLOOR_STONE))))
+	return ids
+
+## The portal in the boss room stays dark until the boss is beaten.
+func refresh_atlas_exit() -> void:
+	if atlas_instance != null and placed_props.has(atlas_instance.plan["exit"]):
+		(placed_props[atlas_instance.plan["exit"]].node as Node2D).modulate = Color.WHITE if atlas_instance.cleared else Color(0.45, 0.45, 0.55)
 
 ## ART-BG-01: painted surroundings of a tiled scene. The three layers share one canvas whose
 ## place is "ground" in the layout; tools/import_scene_backdrops.py makes them.
@@ -1818,11 +1872,15 @@ func try_interact_prop(cell: Vector2i, player: Node) -> bool:
 		return true
 
 	if kind == "atlas_portal":
-		status_message.emit("輿圖傳送門尚未啟動，輿圖副本會在之後開放。")
+		atlas_portal_interacted.emit()
 		return true
 
 	if kind == "wild_locked":
 		status_message.emit("前方是【%s】，地圖尚未開放。" % Registry.wild(current_scene).next_name)
+		return true
+
+	if atlas_instance != null and kind == "portal_to_city":
+		atlas_exit_interacted.emit(cell == atlas_instance.plan["exit"])
 		return true
 
 	if kind == "portal_to_hub":
@@ -2045,7 +2103,7 @@ func _place_prop(cell: Vector2i, kind: String) -> void:
 				SCENE_SKY_CITY: "天空之城",
 				SCENE_DUNGEON: "返回地下城" if not sky_regions.is_empty() else "前往地下城",
 				SCENE_TUTORIAL: "前往星環原野" if current_scene == SCENE_HUB else "返回星環原野",
-				SCENE_HUB: "前往星環城",
+				SCENE_HUB: "返回星環城" if atlas_instance != null else "前往星環城",
 			}.get(destination, ("返回%s" if going_back else "前往%s") % get_scene_display_name(destination))
 		_register_interact_tag(tag, tag_name, "傳送")
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -127,12 +127,15 @@ static func get_skill_for_tier(job_id: String, tier: int, override_cfg: Dictiona
 	var slot_key: String = TIER_SLOT_ORDER[tier - 1]
 	return str((tier_skills as Dictionary).get(slot_key, ""))
 
+## Name to show the player; "" for a skill that is switched off (`disabled`), so it is never advertised.
 static func get_skill_display_name(skill_id: String) -> String:
 	if skill_id.is_empty():
 		return ""
 	var cfg := _get_skills_config()
 	var skills_dict: Variant = cfg.get("skills", {})
 	if skills_dict is Dictionary and (skills_dict as Dictionary).get(skill_id) is Dictionary:
+		if bool(((skills_dict as Dictionary)[skill_id] as Dictionary).get("disabled", false)):
+			return ""
 		var sname := str(((skills_dict as Dictionary)[skill_id] as Dictionary).get("name", ""))
 		if not sname.is_empty():
 			return sname

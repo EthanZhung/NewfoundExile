@@ -57,10 +57,10 @@
 | WORLD-001 | P1 | 大地圖資料、主城及六區連接 | CORE-001, AUD-002 | READY |
 | WORLD-002 | P1 | 地圖 UI、定位及熱鍵（暫建議 M） | WORLD-001, CORE-003 | TODO |
 | WORLD-003 | P1 | 避難所、轉職 NPC 及既有職業流程基礎 | WORLD-001, EQ-001 | TODO |
-| DUN-001 | P1 | 輿圖掉落、使用與實例快照 | EQ-002, CORE-002 | READY |
-| DUN-002 | P1 | 程序化地形、連通性及出生點 | DUN-001 | TODO |
-| DUN-003 | P1 | 地城怪物/BOSS 等級鎖定 | DUN-002, AUD-002 | TODO |
-| DUN-004 | P1 | 副本進出、失敗回復與消耗一致性 | DUN-003 | TODO |
+| DUN-001 | P1 | 輿圖掉落、使用與實例快照 | EQ-002, CORE-002 | REVIEW |
+| DUN-002 | P1 | 程序化地形、連通性及出生點 | DUN-001 | REVIEW |
+| DUN-003 | P1 | 地城怪物/BOSS 等級鎖定 | DUN-002, AUD-002 | REVIEW |
+| DUN-004 | P1 | 副本進出、失敗回復與消耗一致性 | DUN-003 | REVIEW |
 | QA-001 | P0 | 存檔、經濟與跨系統完整回歸 | STAT-003, ENH-003, AFX-003, LOOT-001, AUTO-004, WORLD-002, WORLD-003, DUN-004 | TODO |
 | QA-002 | P1 | 抽樣、數值邊界與效能檢查 | QA-001 | TODO |
 | ART-001 | P2 | 建立並核准美術風格基準與規格 | AUD-001 | READY |
@@ -127,6 +127,7 @@
 - [ ] **DUN-002** 同 seed/版本可重現地形、不同 seed 有變化；至少 100 組種子通過入口、出口、BOSS 區、有效出生及連通性檢查；有限次重試後安全回退或取消。
 - [ ] **DUN-003** 10 級開啟副本後升 11 級，副本現存/後生成一般怪/BOSS 均維持 10 級；新副本為 11 級；原世界成長不受影響。
 - [ ] **DUN-004** 安全進出、建立失敗、重複開啟、死亡/重入（依核准規則）正確；輿圖不重扣不複製；組隊與多人規則未核准不得假裝完成。
+- `DUN-001`～`004` 自動測試通過（`verify_atlas_dungeons.gd`，LOG-130），待負責人試玩並確認 DEC-406 的暫定規則。
 
 ### QA 與 ART｜完整驗收
 - [ ] **QA-001** 執行規格第 10 節完整跨系統流程與全部既有功能回歸；新舊存檔、經濟與重複操作均通過；缺口列修正任務。 重用 V1 回歸證據與測試；V2 共通相容驗收須與 SK-QA-01／02 同步。
@@ -154,7 +155,7 @@
 | SK-QB-01 | P0 | `Q` 改接新技能引擎＋德魯伊／魔法師基礎普攻技（補齊 26 招中其餘 8 招） | SK-CORE-01, SK-WER-01 | REVIEW | 六職業 `Q` 改施放一轉技能（旋風斬／雙重打擊／突刺／雙重射擊／治療術／連鎖閃電），初心者保留舊「鼓舞衝刺」；德魯伊普攻改讀 `SK-DRU-01 魔法彈`（射程 280、1.0x、依攻速），魔法師普攻改讀 `SK-MAG-01 冰霜彈`（另 10% 冰凍 2 秒、BOSS 減半）；HUD `Q` 面板顯示新技能冷卻；影分身依 `sync_slots` 協同 `Q`。`verify_engine_skills.gd` 206/206、全套 18 支腳本見 LOG-022；待負責人實機手感驗收，暫定規則見 `DEC-316` |
 | SK-VFX-01 | P1 | 26 招正式戰鬥特效接入（`ART-SK-02` 的特效部分） | SK-WER-01, SK-QB-01 | REVIEW | 26 招施放、飛行、命中、持續與預警改播正式像素特效；只換畫面，傷害／冷卻／範圍不變；缺圖或關閉時退回程式繪製；`verify_skill_vfx.gd` 通過；待負責人實機目視驗收 |
 | WILD-MON-01 | P1 | 通用怪物框架＋11 種一般怪＋3 隻野外 BOSS（`PR-19` 的怪物部分，先放進地下城） | CORE-002, STAT-001 | REVIEW | 怪物資料全在 `enemies_config.json`；白／藍／黃變異、出手前搖、遠程彈、紅圈預警與三種必殺技；`verify_wild_monsters.gd` 59/59；待負責人實機試玩手感與數值。18 張野外圖、骷髏魔法師／大型機器人／山賊頭目尚未做，暫定規則見 `DEC-321` |
-| WORLD-HUB-01 | P0 | 星環城與 `M` 大地圖（`PR-18`，`WORLD-001`～`003` 初版） | CORE-003, WP-001 | REVIEW | 可行走的星環城、六座城門雙向連通六村、共用倉庫管理員、補給商人、`M` 大地圖標出目前位置；`verify_world_map_and_hub.gd` 142/142；待負責人審視廣場配置與大地圖介面。輿圖傳送門只有外觀，副本屬 `PR-20`。暫定規則見 `DEC-320` |
+| WORLD-HUB-01 | P0 | 星環城與 `M` 大地圖（`PR-18`，`WORLD-001`～`003` 初版） | CORE-003, WP-001 | REVIEW | 可行走的星環城、六座城門雙向連通六村、共用倉庫管理員、補給商人、`M` 大地圖標出目前位置；`verify_world_map_and_hub.gd` 142/142；待負責人審視廣場配置與大地圖介面。輿圖傳送門已接上副本（`DUN-001`～`004`）。暫定規則見 `DEC-320` |
 | SK-CORE-02 | P0 | 技能輸入與四槽 UI | SK-CORE-01, CORE-003 | READY | Q/W/E/R 解鎖與冷卻提示；現有移動、UI 焦點與 M 地圖不衝突（E 互動及既有 Q 也須回歸；正式鍵位待 DEC-212） |
 | SK-CORE-03 | P0 | 多段、範圍、投射與連鎖 | SK-CORE-01 | READY | 各次命中唯一、範圍/敵我、一次連鎖與無次要目標 |
 | SK-CORE-04 | P0 | Buff、減益、治療及週期結算 | SK-CORE-01 | READY | 狀態生命週期、固定 tick、治療上限、無敵、清理 |
@@ -229,7 +230,7 @@ SK-QA-02 待 V1 QA-003 及表列 V2 相依通過後執行，合併保存當前�
 | SK-NIN-HIT-01 | P1 | 忍者四招改為揮到才命中 | SK-WAR-QUAKE-01 | REVIEW | 負責人核准（`DEC-338`），其中兩點待試玩確認。測試在 `verify_ninja_skills.gd`，試玩用 `tools/play_ninja.cmd`。其餘測試未跑，見 LOG-044 |
 | WILD-002B | P1 | 不死的骷髏魔法師進駐不死法師聖壇 | WILD-002A, WILD-006A | REVIEW | 魔法彈、魔力束、亡靈召喚三招；Lv.56～75，擊敗後 120 秒重生；子彈從手掌／砲口畫出。`verify_skeleton_mage.gd` 20/20，其他測試未跑；試玩用 `tools/play_skeleton_mage.cmd`。見 LOG-045、`DEC-339` |
 | WP-009 | P1 | 忍者手里劍投擲八方向專用動作（項目 36） | SK-NIN-HIT-01, WP-004 | REVIEW | 負責人核准的男女 8 向 × 6 格（96 格）已匯入並接上 `SK-NIN-03`（僅第 3、4 格新圖，第 5 格＝第 2 格，第 4 格 0.08 秒離手）；缺圖退回 `attack_<dir>`，W 分身延後同步支援 `shuriken_`。`verify_ninja_shuriken_art.gd` 19/19、`verify_warrior_strikes.gd` 181/181，其餘舊測試未跑；試玩用 `tools/play_ninja_shuriken.cmd`。見 LOG-046、`DEC-340` |
-| SK-WAR-FLAME-01 | P1 | 劍士 270° 火焰橫掃完整實作（`SK-WAR-02`，取代已關閉 PR #30，項目 19） | SK-WAR-SPIN-01, WP-008 | REVIEW | 負責人核准（`DEC-341`）。角度 135°→270°、半徑 125→145 px、全程 420 ms 共用時鐘（170 ms F3 命中）；匯入男女四向 48 格（90/80/90/60/60/40 ms）並移除舊斜向圖，連續向量最近正向選圖不改原始 `θ`；匯入 320×320 火焰 6 格圖集（`starts_ms=[0,90,170,260,320,380,420]`），僅 `SK-WAR-02.once` 禁用左向 Y 鏡射保持全方向順時針與 270° 凹扇形裁切。`verify_warrior_flame_sweep.gd` 60/60、headless `--quit` 通過，其餘舊測試未跑；試玩用 `tools/play_warrior_sweep.cmd`。見 LOG-047 |
+| SK-WAR-FLAME-01 | P1 | 劍士 270° 火焰橫掃完整實作（`SK-WAR-02`，取代已關閉 PR #30，項目 19） | SK-WAR-SPIN-01, WP-008 | REVIEW | 2026-12-28 依負責人決定停用，等劍士技能改版（`DEC-407`）。負責人核准（`DEC-341`）。角度 135°→270°、半徑 125→145 px、全程 420 ms 共用時鐘（170 ms F3 命中）；匯入男女四向 48 格（90/80/90/60/60/40 ms）並移除舊斜向圖，連續向量最近正向選圖不改原始 `θ`；匯入 320×320 火焰 6 格圖集（`starts_ms=[0,90,170,260,320,380,420]`），僅 `SK-WAR-02.once` 禁用左向 Y 鏡射保持全方向順時針與 270° 凹扇形裁切。`verify_warrior_flame_sweep.gd` 60/60、headless `--quit` 通過，其餘舊測試未跑；試玩用 `tools/play_warrior_sweep.cmd`。見 LOG-047 |
 | CAM-PORTAL-01 | P1 | 全地圖鏡頭縮放（`2.4→2.8`）、傳送點放大／點擊區修正與站點 NPC 放大至玩家 1.2×（方案 C，項目 42） | — | REVIEW | 負責人核准方案 C 並補充站點 NPC 放大至玩家 1.2×（`DEC-342`）。全地圖 `Camera2D.zoom`、`DRAW_ZOOM`、`LABEL_ZOOM` 調至 `2.8`（不動玩家 `0.84`、AI 同伴、怪物、技能與 HUD）；主題傳送門 `1.30×`、水晶傳送門 `1.35×`/`1.45×` 維持 `±6%` 脈動與 `24×20` 碰撞盒，標籤 `0.60×` 置中且上移清出 `+6%` 峰頂間距；全地圖站點 NPC 放大至 `72–75.4 px`（村莊攤位商人 `72.6–89.8 px`），同步腳底、頭頂標籤、`click_area` 與 `tag_rect` 精準點選。`verify_camera_portal_scale.gd` 476/476、headless `--quit` 通過，其餘舊測試未跑；試玩用 `tools/play_camera_portal.cmd`。見 LOG-048 |
 | WP-010 | P1 | 忍者雙重打擊四向專用動作（`SK-NIN-01`） | SK-NIN-HIT-01, WP-004 | REVIEW | 負責人核准（`DEC-344`）。男女 4 向 × 8 格（64 格）匯入 `{male,female}_dagger_doublestrike/`，每格 30/30/50/40/70/40/20/20 ms，第 3 格 60 ms、第 6 格 220 ms 命中；斜向取最近 4 方位，紫刃對準出刀方向，缺圖退回 `attack_<dir>`。`verify_ninja_double_strike.gd` 17/17，`verify_ninja_skills`／`verify_ninja_shuriken_art`／`verify_engine_skills`／`verify_warrior_strikes` 通過，headless `--quit` 無錯誤；截圖 `tools/evidence/ninja_double_strike/`，試玩用 `tools/play_ninja_double_strike.cmd`。見 LOG-050 |
 | SAFE-001 | P1 | 有怪物的地方不放 NPC：天空之城改純城鎮、地下城中央安全區、天空史萊姆王移至地下城深處 | CAM-PORTAL-01 | REVIEW | 負責人核准（`DEC-345`）。天空之城不再出怪與 BOSS；地下城中央 9 格安全區內不生成、不進入、不追擊；`sky_king` 與原天空史萊姆移到地下城深處。新增 `tools/verify_safe_zones.gd`，並更新 `verify_input_bindings`、`verify_bots`、`verify_base_regression`、`verify_onboarding`、`verify_wild_monsters` 的場景假設（見 LOG-051）。 |

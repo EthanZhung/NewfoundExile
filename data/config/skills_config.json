@@ -143,6 +143,7 @@
     },
     "SK-WAR-02": {
       "id": "SK-WAR-02",
+      "disabled": true,
       "job_id": "warrior",
       "slot": "Q",
       "unlock_tier": 1,
