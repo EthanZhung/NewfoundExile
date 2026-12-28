@@ -45,9 +45,8 @@ func _run() -> void:
 		m.set("move_speed", 0.0)
 		m.set("_atk_cd", 999.0)
 	await create_timer(0.5).timeout
-	await _shoot("1_full_5_layers", 5)
-	for i in 3:
-		_hit()
+	await _shoot("1_full_3_layers", 3)
+	_hit()
 	await create_timer(0.3).timeout # after the block flash
 	await _shoot("2_two_layers_left", 2)
 	_hit()
@@ -57,7 +56,7 @@ func _run() -> void:
 	await create_timer(1.0).timeout
 	shield.set("regen_left", 0.01)
 	await create_timer(0.25).timeout
-	await _shoot("4_refilled", 5)
+	await _shoot("4_refilled", 3)
 	print("VERIFY_BASE_SHIELD_CAPTURE %s, %d failures" % [_out, _failures])
 	_game.free()
 	Saves.delete_save()

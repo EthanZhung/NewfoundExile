@@ -40,6 +40,8 @@ func _check(ok: bool, context: String) -> void:
 
 func _run() -> void:
 	PixelArt = root.get_node("PixelArt")
+	# This checks the files of the normal set; verify_hd_character compares the 2x set with it (DEC-386).
+	PixelArt.hd_art = {"characters": false}
 	WeaponHoldStyles = load("res://scripts/equipment/weapon_hold_styles.gd")
 	WeaponHoldStyles.reload()
 	_check_config()

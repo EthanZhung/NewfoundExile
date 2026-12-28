@@ -5,6 +5,7 @@ extends "res://scripts/slime.gd"
 ## A hit only lands if the target is still in reach when the wind-up ends, so stepping away or
 ## knocking the monster back avoids it.
 
+const SmoothPixels = preload("res://scripts/core/smooth_pixels.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const EnemyProjectile = preload("res://scripts/enemies/enemy_projectile.gd")
 
@@ -96,6 +97,7 @@ func _ready() -> void:
 	add_child(shadow)
 
 	_sprite = Sprite2D.new()
+	SmoothPixels.apply(_sprite)
 	_sprite.texture = EnemyDataScript.sheet(monster_id)
 	_sprite.hframes = int(_clip["cols"])
 	_sprite.vframes = int(_clip["rows"])

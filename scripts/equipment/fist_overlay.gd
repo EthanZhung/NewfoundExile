@@ -31,7 +31,7 @@ static func get_patch(frame_tex: Texture2D, center: Vector2) -> Dictionary:
 		return {}
 	var cx := int(round(center.x))
 	var cy := int(round(center.y))
-	var key := "%d|%d|%d" % [frame_tex.get_rid().get_id(), cx, cy]
+	var key := "%s|%d|%d" % [_picture_id(frame_tex), cx, cy]
 	if _cache.has(key):
 		return _cache[key]
 	var img := _image_for(frame_tex)
@@ -43,10 +43,19 @@ static func get_patch(frame_tex: Texture2D, center: Vector2) -> Dictionary:
 	_cache[key] = result
 	return result
 
+## Frames cut from one sheet share its RID, so the place on the sheet belongs to the name.
+static func _picture_id(tex: Texture2D) -> String:
+	return "%d%s" % [tex.get_rid().get_id(), (tex as AtlasTexture).region if tex is AtlasTexture else ""]
+
 static func _image_for(tex: Texture2D) -> Image:
-	var rid := tex.get_rid().get_id()
+	var rid := _picture_id(tex)
+	var region := Rect2()
 	if _images.has(rid):
 		return _images[rid]
+	# A 2x picture (DEC-386) is measured on the normal one: anchors and radii are in its pixels.
+	if tex.has_meta("normal_picture"):
+		region = tex.get_meta("normal_region", Rect2())
+		tex = load(str(tex.get_meta("normal_picture")))
 	var img: Image = tex.get_image()
 	if img != null:
 		if img.is_compressed():
@@ -55,6 +64,8 @@ static func _image_for(tex: Texture2D) -> Image:
 		if img.get_format() != Image.FORMAT_RGBA8:
 			img = img.duplicate()
 			img.convert(Image.FORMAT_RGBA8)
+		if region.has_area():
+			img = img.get_region(Rect2i(region))
 	if _images.size() >= CACHE_LIMIT:
 		_images.clear()
 	_images[rid] = img

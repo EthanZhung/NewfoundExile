@@ -63,9 +63,13 @@ static func compute_stats(input: Dictionary, combat_cfg: Dictionary = {}) -> Dic
 	var alloc: Dictionary = _sub_dict(input, "allocated_points")
 	var flat: Dictionary = _sub_dict(input, "flat")
 	var pct: Dictionary = _sub_dict(input, "pct")
+	# STAT-004: what the character itself gains per level above 1 (jobs_config `level_growth`).
+	var growth: Dictionary = _sub_dict(input, "level_growth")
 
 	var stats: Dictionary = {}
 	stats["level"] = maxi(1, int(input.get("level", 1)))
+	var levels_gained: float = float(int(stats["level"]) - 1)
+	var level_bonus: Dictionary = {}
 
 	for spec: Dictionary in SCALED_STAT_SPECS:
 		var key: String = spec["key"]
@@ -75,7 +79,11 @@ static func compute_stats(input: Dictionary, combat_cfg: Dictionary = {}) -> Dic
 		var alloc_pts: float = maxf(0.0, _safe_float(alloc.get(key, 0.0), 0.0))
 		var flat_val: float = _safe_float(flat.get(key, 0.0), 0.0)
 		var pct_val: float = _safe_float(pct.get(key, 0.0), 0.0)
-		stats[key] = _compute_scaled_int(base_val, alloc_pts, gain_val, flat_val, pct_val, min_floor)
+		var level_val: float = levels_gained * maxf(0.0, _resolve_dict_float(growth, key, 0.0))
+		level_bonus[key] = roundi(level_val)
+		stats[key] = _compute_scaled_int(base_val + level_val, alloc_pts, gain_val, flat_val, pct_val, min_floor)
+
+	stats["level_bonus"] = level_bonus # shown in the stat panel
 
 	var crit_rate_cap: float = clampf(_resolve_dict_float(cfg_caps, "crit_rate", float(DEFAULT_CAPS["crit_rate"])), 0.0, 1.0)
 	var crit_resist_cap: float = clampf(_resolve_dict_float(cfg_caps, "crit_resist", float(DEFAULT_CAPS["crit_resist"])), 0.0, 1.0)

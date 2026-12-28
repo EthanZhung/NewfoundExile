@@ -864,6 +864,9 @@ func _refresh_engine_skill_slots() -> void:
 					if float(st.get("buff_remaining", 0.0)) > 0.0:
 						status_text = "增益 %ds" % int(ceil(float(st.get("buff_remaining", 0.0))))
 						status_col = Color("#c4b5fd")
+					elif int(st.get("max_summons", 0)) > 0 and int(st.get("live_summons", 0)) > 0:
+						status_text = "在場 %d/%d" % [int(st["live_summons"]), int(st["max_summons"])]
+						status_col = Color("#fde68a")
 					else:
 						status_text = "就緒"
 						status_col = Color("#5eead4")
@@ -944,6 +947,8 @@ func _apply_ancient_colors() -> void:
 func _build_ui() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# The project default (nearest) drops strokes from text when the window is not 1920x1080 (DEC-385).
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 

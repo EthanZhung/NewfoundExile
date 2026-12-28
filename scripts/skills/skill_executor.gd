@@ -1910,6 +1910,16 @@ func _cast_summon(skill: Dictionary, col: Color) -> Dictionary:
 	var facing: Vector2 = player.call("_facing_vector")
 	var ahead := SkillDataScript.get_mech_float(skill, "summon_offset_px", 0.0)
 	var refs: Array = []
+	var taken: Array[int] = []
+	var cap := int(SkillDataScript.get_mech_float(skill, "max_alive", 0.0))
+	if cap > 0: # the pack grows cast by cast: keep the living ones, fill up to the cap
+		for s: Node in get_summons(sid):
+			if not bool(s.call("is_dead")):
+				refs.append(weakref(s))
+				taken.append(int(s.get("pack_slot")))
+		count = mini(count, cap - refs.size())
+		if count <= 0:
+			return {"ok": false, "reason": "summon_cap", "message": "【%s】已達上限 %d 隻" % [str(skill.get("name", "")), cap]}
 	for i in range(count):
 		var ang := PI * 0.5 + (float(i) - float(count - 1) * 0.5) * 1.3 + PI
 		var pos := player.global_position + Vector2.RIGHT.rotated(ang) * 40.0
@@ -1921,6 +1931,12 @@ func _cast_summon(skill: Dictionary, col: Color) -> Dictionary:
 		var s := Node2D.new()
 		s.set_script(SUMMON_SCRIPTS.get(kind, SkillSummonScript))
 		s.call("setup", player, kind, sid, stats, int(player.get("level")), pos, ang)
+		if cap > 0:
+			var slot := 0
+			while taken.has(slot):
+				slot += 1
+			taken.append(slot)
+			s.set("pack_slot", slot)
 		parent.add_child(s)
 		s.tree_exited.connect(_on_summon_exited.bind(sid))
 		refs.append(weakref(s))
@@ -1929,7 +1945,7 @@ func _cast_summon(skill: Dictionary, col: Color) -> Dictionary:
 		play_art(sid, "loop", pos, {"follow": s, "loop": true})
 	_summons[sid] = refs
 	_play_cast_clip(skill, facing)
-	return {"ok": true, "summons": count, "message": _announce(skill, col, "召喚 %d 隻（攻擊 %d、HP %d）" % [count, int(stats["attack"]), int(stats["max_hp"])])}
+	return {"ok": true, "summons": count, "message": _announce(skill, col, "召喚 %d 隻（攻擊 %d、HP %d）" % [count, int(stats["attack"]), int(stats["max_hp"])] + (("，場上 %d／%d" % [refs.size(), cap]) if cap > 0 else ""))}
 
 func _on_summon_exited(skill_id: String) -> void:
 	if not is_instance_valid(player):

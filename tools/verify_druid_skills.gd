@@ -85,6 +85,7 @@ func _run() -> void:
 	await _test_guard_and_light()
 	await _test_wolf_hit()
 	await _test_wolf_whiff()
+	await _test_wolf_pack()
 
 	_cleanup()
 	print("VERIFY_DRUID_SKILLS %d checks, %d failures" % [_checks, _failures])
@@ -135,9 +136,12 @@ func _cast(slot: String) -> bool:
 func _anim() -> String:
 	return str((player.get("_sprite") as AnimatedSprite2D).animation)
 
+## The first wolf of the cast; the others are sent away, so that the bites of one wolf can be counted.
 func _wolf() -> Node2D:
 	var all: Array[Node] = player.skill_executor.get_summons("SK-DRU-03")
-	return all[0] as Node2D if all.size() == 1 else null
+	for i in range(1, all.size()):
+		all[i].call("die")
+	return all[0] as Node2D if not all.is_empty() else null
 
 ## Names of the wolf effects that are in the scene now.
 func _wolf_art() -> Array[String]:
@@ -256,7 +260,7 @@ func _test_wolf_hit() -> void:
 	var d := _dummy(Vector2.RIGHT * 250.0)
 	_cast("W")
 	var w := _wolf()
-	_check(w != null and w.global_position.x > player.global_position.x + 40.0, "one wolf appears in front of the druid")
+	_check(w != null and w.global_position.x > player.global_position.x, "a wolf appears in front of the druid")
 	if w == null:
 		return
 	var from := w.global_position
@@ -302,3 +306,40 @@ func _test_wolf_whiff() -> void:
 				seen.append(a)
 	_check((d.get("events") as Array).is_empty(), "an enemy that got away takes no damage")
 	_check(seen.has("whiff") and seen.has("landing") and not seen.has("bite") and not seen.has("spark"), "a miss shows only the swish and landing dust (%s)" % str(seen))
+
+## Three wolves a cast, twelve at most, and a new cast never loses the older wolves (DEC-389).
+func _test_wolf_pack() -> void:
+	await _setup("male", "e")
+	var ex: RefCounted = player.skill_executor
+	for want: int in [3, 6, 9, 12]:
+		player.skill_caster.reset_all()
+		_check(_cast("W") and int(ex.call("count_live_summons", "SK-DRU-03")) == want, "cast adds three wolves: %d" % want)
+		_check(is_equal_approx(float(player.skill_caster.get_cooldown_total("SK-DRU-03")), 10.0), "the 10 s cooldown starts with the cast")
+		await _wait(0.4)
+	player.skill_caster.reset_all()
+	_check(not _cast("W") and int(ex.call("count_live_summons", "SK-DRU-03")) == 12, "a full pack refuses the cast")
+	_check(float(player.skill_caster.get_cooldown_remaining("SK-DRU-03")) == 0.0, "a refused cast costs no cooldown")
+	await _wait(3.0)
+	var pack: Array[Node] = ex.call("get_summons", "SK-DRU-03")
+	var slots := {}
+	var nearest := INF
+	for i in range(pack.size()):
+		slots[int(pack[i].get("pack_slot"))] = true
+		for j in range(i):
+			nearest = minf(nearest, (pack[i] as Node2D).global_position.distance_to((pack[j] as Node2D).global_position))
+	_check(slots.size() == 12 and nearest > 30.0, "twelve wolves wait on twelve places (closest %.0f px)" % nearest)
+	pack[4].call("die")
+	pack[7].call("die")
+	await _frames(2)
+	_check(_cast("W") and int(ex.call("count_live_summons", "SK-DRU-03")) == 12, "with ten alive a cast only fills up to twelve")
+	slots.clear()
+	for w: Node in ex.call("get_summons", "SK-DRU-03"):
+		slots[int(w.get("pack_slot"))] = true
+	_check(slots.size() == 12 and slots.has(4) and slots.has(7), "new wolves take the free places")
+	var d := _dummy(Vector2.RIGHT * 200.0)
+	await _wait(5.0)
+	var bites := (d.get("events") as Array).size()
+	_check(bites >= 30, "the whole pack reaches one enemy and bites (%d bites in 5 s)" % bites)
+	ex.call("dismiss_all_summons")
+	await _frames(2)
+	_check(int(ex.call("count_live_summons", "SK-DRU-03")) == 0, "death or a scene change dismisses all casts, not only the last")

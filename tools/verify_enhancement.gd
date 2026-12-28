@@ -437,9 +437,9 @@ func _test_forge_panel() -> void:
 	var r3: Dictionary = panel.press_enhance()
 	_check(not bool(r3["ok"]) and player.gold == 10 and int(player.get_equipped_item("weapon")["enhance_level"]) == 1, "pressing anyway spends nothing")
 	panel.set_tab(1)
-	_check(panel.get_tab() == 1, "the [潛能重鑄] tab opens (placeholder)")
+	_check(panel.get_tab() == 1, "the [潛能重鑄] tab opens")
 	panel.set_tab(2)
-	_check(panel.get_tab() == 2, "the [分解] tab opens (placeholder)")
+	_check(panel.get_tab() == 2, "the [分解] tab opens")
 	panel.set_tab(0)
 	# Stones picked up while the window is open show up at once.
 	player.pickup_item(Enhancement.ITEM_ID, 5)

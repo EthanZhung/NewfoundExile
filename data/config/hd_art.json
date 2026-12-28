@@ -1,0 +1,7 @@
+{
+  "_doc": "Which sharper pictures are used where they exist; false = the normal pictures. Sizes in the world are the same either way. characters: assets/characters/v2_hd/, monsters: assets/enemies/wild_hd/ (DEC-386). maps: assets/maps/wild_hd/ and scenes_hd/, tiles, props and NPCs in assets/hd/ (DEC-387). effects: skill effects in assets/hd/vfx/.",
+  "characters": true,
+  "monsters": true,
+  "maps": true,
+  "effects": true
+}

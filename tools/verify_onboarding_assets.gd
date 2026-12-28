@@ -31,6 +31,9 @@ func _initialize() -> void:
 
 func _verify() -> void:
 	var pixel_art := root.get_node_or_null("PixelArt")
+	# This check measures the normal pictures; verify_hd_character compares the 2x ones with them (DEC-392).
+	if pixel_art != null:
+		pixel_art.hd_art = {"characters": false, "monsters": false, "maps": false, "effects": false}
 	if pixel_art == null:
 		push_error("PixelArt autoload is unavailable.")
 		quit(1)

@@ -33,6 +33,8 @@ func _check(ok: bool, detail: String) -> void:
 
 
 func _run() -> void:
+	# This check measures the normal pictures; verify_hd_character compares the 2x ones with them (DEC-392).
+	root.get_node("PixelArt").hd_art = {"characters": false, "monsters": false, "maps": false, "effects": false}
 	if OS.get_environment("SKY_DUAL_CAPTURE") == "1" and DisplayServer.get_name() != "headless":
 		output = EvidencePaths.new_run_dir("sky_garden")
 		print("VERIFY_SKY_EVIDENCE ", output)

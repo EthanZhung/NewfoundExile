@@ -270,6 +270,8 @@ func _set_status(msg: String, is_error: bool) -> void:
 	_status_lbl.add_theme_color_override("font_color", Color("#fca5a5") if is_error else Color("#bae6fd"))
 
 func _build_ui() -> void:
+	# The project default (nearest) drops strokes from text when the window is not 1920x1080 (DEC-385).
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var bg_rect := TextureRect.new()
 	bg_rect.name = "StarlightBackdrop"
 	bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

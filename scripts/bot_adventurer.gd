@@ -4,6 +4,7 @@ signal progression_changed
 
 enum State { PATROL, HUNT, FOLLOW, ASSIST, DOWNED }
 
+const SmoothPixels = preload("res://scripts/core/smooth_pixels.gd")
 const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
 const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
@@ -114,6 +115,7 @@ func _build_visuals() -> void:
 	_shadow.z_index = 3
 	add_child(_shadow)
 	_sprite = AnimatedSprite2D.new()
+	SmoothPixels.apply(_sprite)
 	_sprite.name = "Sprite"
 	_sprite.z_index = 4
 	add_child(_sprite)

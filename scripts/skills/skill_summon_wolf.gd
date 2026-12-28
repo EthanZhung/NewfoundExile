@@ -17,6 +17,8 @@ var _bitten := false
 ## Distance this leap can still cover, so that an enemy that runs or dashes off is missed.
 var _leap_left := 0.0
 var _landed := false
+## The enemy this wolf runs after, 0 = none; pack mates look for another one first.
+var _prey_id := 0
 var _leaf_shown := false
 var _run_art: Array[Node2D] = []
 
@@ -54,6 +56,7 @@ func _behave(delta: float, owner_pos: Vector2, leash: float) -> void:
 			_art("leaf", global_position, {"dir": Vector2(_side, 0)})
 		return
 	if not _arrived:
+		_atk_timer = float(pack_slot % 3) * _cfg("bite_stagger_sec", 0.15)
 		_arrived = true
 		_sprite.self_modulate.a = 1.0
 		queue_redraw()
@@ -62,6 +65,7 @@ func _behave(delta: float, owner_pos: Vector2, leash: float) -> void:
 		return
 	var speed := _cfg("move_speed_px_s", 235.0)
 	var target := _find_target(owner_pos, leash)
+	_prey_id = target.get_instance_id() if target != null else 0
 	var move := Vector2.ZERO
 	if target != null:
 		var to_t := target.global_position - global_position
@@ -72,13 +76,50 @@ func _behave(delta: float, owner_pos: Vector2, leash: float) -> void:
 			_begin_bite(target)
 			return
 	else:
-		var home := owner_pos + Vector2.RIGHT.rotated(_slot_angle) * SkillDataScript.rt_float("summon.follow_distance_px", 56.0)
+		var home := owner_pos + _home_offset()
 		var to_h := home - global_position
 		if to_h.length() > 8.0:
 			move = to_h.normalized() * minf(speed * 1.2, to_h.length() / maxf(delta, 0.001))
 			_turn(to_h.x)
-	global_position += move * delta
+	global_position += (move + _keep_apart()) * delta
 	_show_run(move.length() > 20.0)
+
+## Own place around the druid, so that a full pack does not stand on one spot.
+func _home_offset() -> Vector2:
+	var wolf: Variant = (SkillDataScript.get_runtime().get("summon", {}) as Dictionary).get("wolf", {})
+	var rings: Variant = (wolf as Dictionary).get("follow_rings", []) if wolf is Dictionary else []
+	var slot := pack_slot
+	if rings is Array:
+		for ring: Variant in (rings as Array):
+			var places := maxi(1, int(ring[0]))
+			if slot < places:
+				return Vector2.RIGHT.rotated(TAU * (float(slot) + 0.5) / float(places)) * float(ring[1])
+			slot -= places
+	return Vector2.RIGHT.rotated(_slot_angle) * SkillDataScript.rt_float("summon.follow_distance_px", 56.0)
+
+func _crowding(enemy: Node2D) -> float:
+	var id := enemy.get_instance_id()
+	var others := 0
+	for mate: Node in get_tree().get_nodes_in_group("player_summons"):
+		if mate != self and mate.get("skill_id") == skill_id and int(mate.get("_prey_id")) == id:
+			others += 1
+	return float(others) * _cfg("crowding_px", 45.0)
+
+## Push away from pack mates that are too close; wolves in the middle of a bite are not moved.
+func _keep_apart() -> Vector2:
+	var gap := _cfg("separation_px", 34.0)
+	var push := Vector2.ZERO
+	for mate: Node in get_tree().get_nodes_in_group("player_summons"):
+		if mate == self or not (mate is Node2D) or mate.get("skill_id") != skill_id:
+			continue
+		var away := global_position - (mate as Node2D).global_position
+		var dist := away.length()
+		if dist >= gap:
+			continue
+		if dist < 0.5: # same spot: part in the direction of the own place
+			away = _home_offset()
+		push += away.normalized() * (1.0 - dist / maxf(1.0, gap))
+	return push.limit_length(1.0) * _cfg("separation_speed_px_s", 120.0)
 
 func _show_run(running: bool) -> void:
 	var anim := "run" if running else "idle"
