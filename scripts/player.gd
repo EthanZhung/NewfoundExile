@@ -2900,6 +2900,8 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null, is_
 	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
 	var invuln_before := _invuln_timer
 	var knock_before := _knock_vel
+	if not plain_dot:
+		base_shield.note_hit()
 	_apply_hp_loss(mitigated, knockback, source_enemy)
 	if plain_dot:
 		_invuln_timer = invuln_before
@@ -2925,6 +2927,7 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	if _absorb_with_shield(knockback, source_enemy):
 		res["shield_absorbed"] = true
 		return res
+	base_shield.note_hit()
 	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
 	return res
 

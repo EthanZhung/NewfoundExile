@@ -209,11 +209,11 @@ func _validate_shield(raw: Variant) -> Array[String]:
 	var layers: Variant = sh.get("max_layers", 3)
 	if not _is_whole_int(layers) or int(layers) < 1 or int(layers) > 99:
 		errors.append("combat.shield.max_layers must be an integer in [1, 99]")
-	for key: String in ["regen_after_break_sec", "absorbed_hit_invuln_sec", "shockwave_radius_px", "shockwave_push_px", "partial_regen_delay_sec", "partial_regen_interval_sec"]:
+	for key: String in ["regen_unhit_sec", "absorbed_hit_invuln_sec", "shockwave_radius_px", "shockwave_push_px"]:
 		var v: Variant = sh.get(key, 0.0)
 		if not _SafeMath.is_finite_number(v) or float(v) < 0.0:
 			errors.append("combat.shield.%s must be a finite number >= 0" % key)
-	for key: String in ["enabled", "absorbed_hit_grants_invuln", "absorbed_hit_knockback", "absorbed_hit_hurt_flash", "partial_regen", "shockwave_push_elite", "shockwave_push_boss", "dot_takes_layer"]:
+	for key: String in ["enabled", "absorbed_hit_grants_invuln", "absorbed_hit_knockback", "absorbed_hit_hurt_flash", "shockwave_push_elite", "shockwave_push_boss", "dot_takes_layer"]:
 		if sh.has(key) and typeof(sh[key]) != TYPE_BOOL:
 			errors.append("combat.shield.%s must be true or false" % key)
 	return errors
@@ -498,14 +498,11 @@ func _default_domain(domain: String) -> Dictionary:
 				"shield": {
 					"enabled": true,
 					"max_layers": 3,
-					"regen_after_break_sec": 10.0,
+					"regen_unhit_sec": 10.0,
 					"absorbed_hit_grants_invuln": true,
 					"absorbed_hit_invuln_sec": 0.72,
 					"absorbed_hit_knockback": false,
 					"absorbed_hit_hurt_flash": false,
-					"partial_regen": true,
-					"partial_regen_delay_sec": 8.0,
-					"partial_regen_interval_sec": 3.0,
 					"shockwave_radius_px": 120.0,
 					"shockwave_push_px": 160.0,
 					"shockwave_push_elite": true,

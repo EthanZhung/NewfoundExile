@@ -908,7 +908,7 @@ func _refresh_engine_skill_slots() -> void:
 func _process(delta: float) -> void:
 	_refresh_engine_skill_slots()
 	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
-	if shield != null and _shield_lbl != null and (shield.is_broken() or shield.is_partial_regenerating()):
+	if shield != null and _shield_lbl != null and shield.regen_left > 0.0:
 		_update_shield_label(shield.layers, shield.max_layers, shield.regen_left)
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
@@ -2411,14 +2411,13 @@ func _on_shield_changed(layers: int, max_layers: int, regen_left: float) -> void
 		_shield_pips[i].color = Color("#38bdf8") if i < layers else Color("#334155")
 	_update_shield_label(layers, max_layers, regen_left)
 
-## Broken: countdown to the full refill. Damaged: seconds until the next layer comes back.
+## Damaged or broken: seconds without a hit until the full refill.
 func _update_shield_label(layers: int, max_layers: int, regen_left: float) -> void:
-	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
 	if layers <= 0 and regen_left > 0.0:
 		_shield_lbl.text = "護盾補回 %.1f 秒" % regen_left
 		_shield_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
-	elif shield != null and bool(shield.is_partial_regenerating()):
-		_shield_lbl.text = "護盾 %d/%d · 回層 %.1f 秒" % [layers, max_layers, float(shield.partial_left)]
+	elif regen_left > 0.0:
+		_shield_lbl.text = "護盾 %d/%d · 補回 %.1f 秒" % [layers, max_layers, regen_left]
 		_shield_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
 	else:
 		_shield_lbl.text = "護盾 %d/%d" % [layers, max_layers]
