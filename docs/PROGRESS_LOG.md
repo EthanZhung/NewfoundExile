@@ -1803,6 +1803,7 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - 測試工具（F10，只在除錯版）加了「取得 5 張輿圖」，方便試玩。
 - **測試**（Linux 雲端容器、Godot 4.7.2、存檔隔離）：`verify_atlas_dungeons.gd` 312 項全過，含 100 組種子的連通、出生點與出口檢查，每張平均約 5 ms、最慢約 15 ms（門檻 40／120 ms）。
 - **全套** 62 支中 61 支通過。`verify_warrior_flame_sweep` 失敗，這支在 master 上原本就會失敗，負責人已知。
+- **火焰橫掃測試**：負責人要求「先拿掉」，因為劍士技能都要大改。已把 `verify_warrior_flame_sweep` 移出 `run_all_checks.ps1`，腳本檔保留，技能與素材未動。橫掃的命中時間與倍率仍由 `verify_warrior_strikes` 檢查。
 - **畫面**：以 `capture_atlas_dungeons.gd` 截圖檢查七種主題的入口、怪物房、BOSS 房與全圖。使用 OpenGL 相容模式，不是遊戲正式的 Forward+。
 - **未驗證**：Windows 實機、戰鬥難度與手感、每場所需時間、輿圖掉落多寡的感受。外部日誌鏡像待同步。
 - 暫定規則見 DEC-406。
