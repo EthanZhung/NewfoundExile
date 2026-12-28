@@ -449,7 +449,7 @@ func _test_bear() -> void:
 	_force_hit_stats(b)
 	await _cast(b)
 	await _simulate(b, 2.1)
-	_check(player.enemy_slow_timer > 4.5 and is_equal_approx(player.enemy_slow_ratio, 0.5) and not _hits(1000000), "狂暴威嚇 slows by 50%% for 5 s without damage (timer %.2f, ratio %.2f, hp loss %d)" % [player.enemy_slow_timer, player.enemy_slow_ratio, 1000000 - player.hp])
+	_check(player.enemy_slow_timer > 4.5 and is_equal_approx(player.enemy_slow_ratio, 0.5) and 1000000 - player.hp == 500000, "狂暴威嚇 slows by 50%% for 5 s and costs half of the maximum HP (timer %.2f, ratio %.2f, hp loss %d)" % [player.enemy_slow_timer, player.enemy_slow_ratio, 1000000 - player.hp])
 	_check(b.is_enraged, "the bear enters its frenzy")
 	b._atk_cd = 0.0
 	await _simulate(b, 0.6)

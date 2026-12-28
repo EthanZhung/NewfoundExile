@@ -373,6 +373,7 @@
     "min_player_level": 10,
     "max_gen_retries": 20,
     "leave_confirm_sec": 4.0,
+    "revives": 2,
     "area_tiles": [64, 48],
     "rooms": [7, 9],
     "room_width_tiles": [8, 12],

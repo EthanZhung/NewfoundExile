@@ -97,7 +97,8 @@ $unitScripts = @(
     'tools/verify_skill_motion.gd',
     'tools/verify_motion_grip.gd',
     'tools/verify_base_shield.gd',
-    'tools/verify_leveling_rewards.gd'
+    'tools/verify_leveling_rewards.gd',
+    'tools/verify_boss_fight.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

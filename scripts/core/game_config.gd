@@ -145,7 +145,53 @@ func _validate_enemies(data: Dictionary) -> Array[String]:
 			for id: Variant in (enc as Dictionary).get(group, []):
 				if not (data[group] as Dictionary).has(id):
 					errors.append("enemies.encounters.%s refers to unknown %s '%s'" % [scene_id, group, id])
+	errors.append_array(_validate_boss_fight((data["runtime"] as Dictionary).get("boss_fight", {})))
 	return errors
+
+## BOSS-FIGHT-001: how long a boss fight lasts and what an ultimate does. A missing key uses the
+## default in code.
+func _validate_boss_fight(raw: Variant) -> Array[String]:
+	var errors: Array[String] = []
+	if not (raw is Dictionary):
+		errors.append("enemies.runtime.boss_fight must be an object")
+		return errors
+	var bf := raw as Dictionary
+	for table: Array in [["hp_mult_by_level", true], ["party_hp_by_level", false]]:
+		if not _is_level_table(bf.get(table[0], [[1, 1.0]]), table[1]):
+			errors.append("enemies.runtime.boss_fight.%s must be a list of [level, value] with rising levels" % table[0])
+	for key: String in ["weak_damage_mult", "circle_radius_px", "circle_telegraph_sec"]:
+		if not _SafeMath.is_finite_number(bf.get(key, 1.0)) or float(bf.get(key, 1.0)) <= 0.0:
+			errors.append("enemies.runtime.boss_fight.%s must be > 0" % key)
+	for key: String in ["weak_sec", "circle_damage_mult"]:
+		if not _SafeMath.is_finite_number(bf.get(key, 0.0)) or float(bf.get(key, 0.0)) < 0.0:
+			errors.append("enemies.runtime.boss_fight.%s must be >= 0" % key)
+	var share: Variant = bf.get("ultimate_hp_share", 0.5)
+	if not _SafeMath.is_finite_number(share) or float(share) < 0.0 or float(share) > 1.0:
+		errors.append("enemies.runtime.boss_fight.ultimate_hp_share must be in [0, 1]")
+	var jobs: Variant = bf.get("job_hp_mult", {})
+	if not (jobs is Dictionary) or (jobs as Dictionary).values().any(func(v: Variant) -> bool: return not (_is_level_table(v, true) if v is Array else _SafeMath.is_finite_number(v) and float(v) > 0.0)):
+		errors.append("enemies.runtime.boss_fight.job_hp_mult must map jobs to numbers > 0 or lists of [level, number > 0]")
+	var below := 1.0
+	var phases: Variant = bf.get("phases", [])
+	for ph: Variant in phases if phases is Array else [null]:
+		var at: Variant = (ph as Dictionary).get("hp_below") if ph is Dictionary else null
+		if not _SafeMath.is_finite_number(at) or float(at) <= 0.0 or float(at) >= below:
+			errors.append("enemies.runtime.boss_fight.phases must be a list with falling hp_below between 0 and 1")
+			break
+		below = float(at)
+	return errors
+
+## A list of [level, value] with rising levels; values are >= 0, or > 0 with `positive`.
+func _is_level_table(points: Variant, positive: bool) -> bool:
+	if not (points is Array) or (points as Array).is_empty():
+		return false
+	var last := 0.0
+	for p: Variant in points:
+		if not (p is Array) or (p as Array).size() != 2 or not _SafeMath.is_finite_number(p[0]) or not _SafeMath.is_finite_number(p[1]) \
+				or float(p[0]) <= last or float(p[1]) < 0.0 or (positive and float(p[1]) == 0.0):
+			return false
+		last = float(p[0])
+	return true
 
 func _validate_combat(data: Dictionary) -> Array[String]:
 	var errors: Array[String] = []

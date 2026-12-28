@@ -63,6 +63,15 @@ static func cost_for_target(target_level: int, override_eq_cfg: Dictionary = {})
 		int(enh.get("base_gold", 100)),
 		int(enh.get("cost_double_step", 10)))
 
+## ENH-005: everything the enhancements of this item have cost at today's prices.
+static func total_cost(inst: Dictionary, override_eq_cfg: Dictionary = {}) -> Dictionary:
+	var out := {"stones": 0, "gold": 0}
+	for target in range(1, maxi(0, int(inst.get("enhance_level", 0))) + 1):
+		var cost := cost_for_target(target, override_eq_cfg)
+		for key: String in out:
+			out[key] = mini(_SafeMath.MAX_SAFE_INT, int(out[key]) + int(cost.get(key, 0)))
+	return out
+
 static func multiplier(enhance_level: int, override_eq_cfg: Dictionary = {}) -> float:
 	return _Equip._compute_enhance_multiplier(maxi(0, enhance_level), _Equip.get_equipment_config(override_eq_cfg))
 

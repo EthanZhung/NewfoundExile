@@ -10,6 +10,7 @@ const BaseShield = preload("res://scripts/combat/base_shield.gd")
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const BossRewards = preload("res://scripts/enemies/boss_rewards.gd")
+const BossFight = preload("res://scripts/enemies/boss_fight.gd")
 const DropBonus = preload("res://scripts/equipment/drop_bonus.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
@@ -95,13 +96,15 @@ var _telegraph_timer: float = 0.0
 var _charge_timer: float = 0.0
 var _charge_dir: Vector2 = Vector2.DOWN
 var _base_combat_stats: Dictionary = {}
+var _side_mult := 1.0
+var _side_check := 0.0
 
 func setup(p_boss_id: String, pos: Vector2, p_world: Node2D) -> void:
 	boss_id = p_boss_id if BOSS_CONFIGS.has(p_boss_id) else "dungeon_king"
 	global_position = pos
 	reset_physics_interpolation()
 	world_ref = p_world
-	var cfg: Dictionary = BOSS_CONFIGS[boss_id]
+	var cfg := _config()
 	boss_name = str(cfg["name"])
 	boss_level = int(cfg["level"])
 	max_hp = int(cfg["hp"])
@@ -110,6 +113,22 @@ func setup(p_boss_id: String, pos: Vector2, p_world: Node2D) -> void:
 	enrage_speed = float(cfg["enrage_speed"])
 	contact_dmg = int(cfg["damage"])
 	_rebuild_base_combat_stats()
+
+## BOSS_CONFIGS with the tuned values of enemies_config.json `slime_kings` on top.
+func _config() -> Dictionary:
+	var cfg: Dictionary = BOSS_CONFIGS[boss_id].duplicate()
+	cfg.merge(BossRewards.slime_king(boss_id), true)
+	return cfg
+
+## Same rule as the wild bosses: the HP follows the job and the party, the share that is left stays the same.
+func _match_side(mult: float) -> void:
+	if is_equal_approx(mult, _side_mult):
+		return
+	var full := maxi(1, roundi(max_hp * mult / _side_mult))
+	_side_mult = mult
+	hp = clampi(roundi(float(hp) / max_hp * full), 1, full)
+	max_hp = full
+	boss_hp_changed.emit(boss_name, hp, max_hp, is_enraged)
 
 func _rebuild_base_combat_stats() -> void:
 	_base_combat_stats = {
@@ -208,6 +227,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _is_dead:
 		return
+	_side_check -= delta
+	if _side_check <= 0.0:
+		_side_check = 0.5
+		_match_side(BossFight.side_mult(get_tree(), boss_level))
 	if _atk_cd > 0.0:
 		_atk_cd -= delta
 	if _charge_cd > 0.0:
@@ -404,8 +427,7 @@ func _summon_minions() -> void:
 
 func _die(killer: Node) -> void:
 	_is_dead = true
-	var cfg: Dictionary = BOSS_CONFIGS[boss_id].duplicate()
-	cfg.merge(BossRewards.slime_king(boss_id), true)
+	var cfg := _config()
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		var gold_range: Array = cfg["gold"]
 		world_ref.spawn_loot("gold_coin", DropBonus.gold(randi_range(int(gold_range[0]), int(gold_range[1])), _player_ref), global_position)

@@ -1018,3 +1018,10 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 
 - 低等裝備不能再一路強化到後期，換裝重新有意義。已超過上限的裝備保留原樣（DEC-412、LOG-135）。
 - 升級速度幾乎不變，到 Lv.100 推算約 21 小時。
+
+## 2026-12-28｜SHIELD-002、BOSS-FIGHT-001、ENH-005｜BOSS 至少 5 分鐘、護盾回復、一轉新手武器（待試玩）
+
+- 護盾改為 10 秒沒被打中才補滿（DEC-413）。
+- BOSS 戰拉長到 5 分鐘以上，有三階段、必殺與虛弱，報酬同步提高。數值在 `enemies_config.json` 的 `runtime.boss_fight`，算式在 `scripts/enemies/boss_fight.gd`（DEC-414）。
+- 輿圖副本可復活 2 次。一轉前先確認，並退還舊存檔花在新手武器上的材料。
+- 新增 `verify_boss_fight.gd` 與參考用的 `bench_boss_fight.gd`。見 LOG-136。

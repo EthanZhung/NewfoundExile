@@ -436,7 +436,11 @@ func _check_boss_interrupt() -> void:
 	var b0: Vector2 = boss.global_position
 	var bhp: int = boss.hp
 	_break_player_shield()
-	_check(not boss.is_casting(), "Shockwave interrupts the boss's cast")
+	_check(boss.is_casting(), "BOSS-FIGHT-001: a shockwave does not interrupt an ultimate")
+	boss._charge_left = 0.0
+	boss._attack_time = 0.1
+	boss.receive_shield_shockwave(Vector2.RIGHT, 0.0)
+	_check(boss._attack_time < 0.0, "Shockwave interrupts the boss's basic attack")
 	_check(boss._knock_vel == Vector2.ZERO and boss.hp == bhp, "Boss is not pushed and takes no damage")
 	var king: CharacterBody2D = CharacterBody2D.new()
 	king.set_script(load("res://scripts/slime_king.gd"))
@@ -461,7 +465,8 @@ func _check_boss_interrupt() -> void:
 	var m0: Vector2 = mage.global_position
 	_check(mage.is_casting(), "Skeleton mage is charging its beam")
 	_break_player_shield()
-	_check(not mage.is_casting() and mage._knock_vel == Vector2.ZERO and mage.global_position == m0, "Shockwave interrupts the skeleton mage without pushing it")
+	_check(mage.is_casting() and mage._knock_vel == Vector2.ZERO and mage.global_position == m0, "Shockwave neither interrupts nor pushes the charging skeleton mage")
+	mage._cancel_actions()
 	var original: Dictionary = _shield()._cfg
 	var flipped := original.duplicate(true)
 	flipped["shockwave_push_boss"] = true

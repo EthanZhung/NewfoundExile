@@ -188,23 +188,27 @@ func _check_base_04() -> void:
 			kings[b.boss_id] = b
 	_check(kings.size() == 2 and kings.has("dungeon_king") and kings.has("sky_king"),
 		"Dungeon spawns both slime kings (dungeon_king + sky_king moved from Sky City, DEC-345)")
+	var rewards: GDScript = load("res://scripts/enemies/boss_rewards.gd")
 	var sky_boss: CharacterBody2D = kings.get("sky_king")
-	_check(sky_boss != null and sky_boss.hp == 920 and sky_boss.max_hp == 920 and not sky_boss.is_enraged,
+	_check(sky_boss != null and sky_boss.hp == rewards.slime_king("sky_king")["hp"] and sky_boss.max_hp == sky_boss.hp and not sky_boss.is_enraged,
 		"sky_king starts in the dungeon with full HP")
 	var boss: CharacterBody2D = kings.get("dungeon_king")
 	_check(boss.get_script() == slime_king_script and boss.boss_id == "dungeon_king"
-		and boss.hp == 680 and boss.max_hp == 680 and not boss.is_enraged,
+		and boss.hp == rewards.slime_king("dungeon_king")["hp"] and boss.max_hp == boss.hp and not boss.is_enraged,
 		"Dungeon boss is initialized as dungeon_king with full HP")
 	player.global_position = boss.global_position + Vector2(32, 0)
 	world._clear_container(world.loot_container)
+	var full: int = boss.max_hp
 	boss.take_damage(100, Vector2.ZERO, false, player)
-	_check(boss.hp == 580 and not boss.is_enraged, "take_damage reduces boss HP without early enrage")
-	boss.take_damage(250, Vector2.ZERO, false, player)
-	_check(boss.hp == 330 and boss.is_enraged and boss.has_summoned_minions,
+	_check(boss.hp == full - 100 and not boss.is_enraged, "take_damage reduces boss HP without early enrage")
+	@warning_ignore("integer_division")
+	var half := full / 2
+	boss.take_damage(half, Vector2.ZERO, false, player)
+	_check(boss.hp == full - 100 - half and boss.is_enraged and boss.has_summoned_minions,
 		"Boss triggers enrage below 50% HP and summons minions")
 	var defeated_names: Array[String] = []
 	boss.boss_defeated.connect(func(bname: String): defeated_names.append(bname))
-	boss.take_damage(10000, Vector2.ZERO, false, player)
+	boss.take_damage(full, Vector2.ZERO, false, player)
 	var expected_drop_count: int = slime_king_script.BOSS_CONFIGS["dungeon_king"]["drops"].size() + 1
 	_check(defeated_names.size() == 1 and defeated_names[0] == boss.boss_name,
 		"Killing boss emits boss_defeated with boss name")

@@ -115,13 +115,13 @@ func _test_wild_boss() -> void:
 	_clear()
 	_set_level(40)
 	var boss: CharacterBody2D = spawner.spawn_boss(world, "boss_gorilla", 40, player.global_position + Vector2(40, 0))
-	_check(boss.max_hp == data.compute_hp("boss_gorilla", 40) and is_equal_approx(float(root.get_node("GameConfig").get_section("combat")["monster_growth"]["boss_base_hp"]), 680.0), "boss HP is unchanged")
+	_check(boss.max_hp == load("res://scripts/enemies/boss_fight.gd").boss_hp("boss_gorilla", 40) and is_equal_approx(float(root.get_node("GameConfig").get_section("combat")["monster_growth"]["boss_base_hp"]), 680.0), "boss HP is the growth formula times the fight length factor")
 	boss.take_damage(boss.max_hp * 2, Vector2.ZERO, false, player)
 	var loot := _loot()
 	var boss_exp: int = player.exp
 	_check(player.level == 40 and boss_exp == int(rt["boss_exp_per_level"]) * 40, "the boss gives its EXP once (%d)" % boss_exp)
-	var hp_ratio: float = data.compute_hp("boss_gorilla", 40) / float(data.compute_hp("corrupted_deer", 40))
-	_check(boss_exp / (float(rt["monster_exp_per_level"]) * 40) > hp_ratio, "EXP per point of HP beats a common monster (HP x%.1f)" % hp_ratio)
+	var kills: float = boss_exp / (float(rt["monster_exp_per_level"]) * 40)
+	_check(kills >= 140.0 and kills <= 170.0, "five minutes against a boss pay about as much as five minutes of hunting (%.0f kills)" % kills)
 	_check(int(loot.get("gold_coin", 0)) >= 60 * 40, "gold follows the config (%s)" % loot.get("gold_coin", 0))
 	_check(int(loot.get("enhancement_stone", 0)) >= int(rt["boss_drops"]["enhancement_stone"]) and int(loot.get("magnifier", 0)) >= 1, "stones and a magnifier are guaranteed")
 	var gear: Array = loot["gear"]
