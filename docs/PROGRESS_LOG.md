@@ -1682,7 +1682,81 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 - 執行 `verify_base_shield`、`verify_hd_character`、`verify_core_config`、`verify_skill_vfx`，全部通過，並以遊戲截圖檢查滿盾、剩 2 層與補滿。未重跑全套測試。
 - 未驗證：Windows 實機畫面與人工試玩。
 
-### LOG-117｜2026-12-25｜WAR-WALK-01｜男劍士走路與待機改用新版皇室劍士（DEC-393、A-266）
+### LOG-116｜2026-12-26｜STAT-004｜角色能力值隨等級成長（DEC-398）
+
+- **原本的狀況**：玩家升級只給 5 點自由點數，角色本身永遠是 Lv.1 的 HP 100、攻擊 12、防禦 9。AI 冒險者與怪物則一直有等級成長，只有玩家沒有。
+- **改法**：各職業每升一級自動增加 HP、攻擊、防禦、命中與迴避，數值在 `jobs_config.json` 的 `level_growth`。自由點數仍是每級 5 點，既有配點不變。
+- **能力值表**（`S`）每一列新增「等級 +N」。
+- **存檔**：格式未改，成長由等級算出。舊角色讀檔後直接得到對應等級的加成，目前 HP 維持存檔時的數值，需要補血才會滿。
+
+| 職業 | HP | 攻擊 | 防禦 | 命中 | 迴避 |
+|---|---:|---:|---:|---:|---:|
+| 初心者 | 6 | 0.5 | 0.3 | 0.75 | 0.75 |
+| 劍士 | 12 | 0.8 | 0.7 | 0.75 | 0.75 |
+| 忍者 | 7 | 1.0 | 0.4 | 2.0 | 2.5 |
+| 槍騎兵 | 10 | 0.9 | 0.6 | 1.25 | 1.25 |
+| 機械師 | 8 | 1.1 | 0.4 | 2.0 | 1.5 |
+| 德魯伊 | 10 | 0.8 | 0.6 | 1.5 | 1.5 |
+| 魔法師 | 7 | 1.3 | 0.3 | 2.0 | 1.5 |
+
+- **模擬**：六職業、Lv.10／30／60／100、單人打 BOSS、單人打 4 隻一波、隊伍打 BOSS，每組 3 個種子，三種設定共 648 場。全身優良裝備、無潛能、自動戰鬥、不喝藥水。「怪物調強」是試算：`hp_linear_per_level` 0.15 改 0.18、`stat_linear_per_level` 0.09 改 0.10，沒有套用。
+
+| 單人戰，每格 36 場 | 玩家倒下：調整前 | 調整後 | 調整後＋怪物調強 |
+|---|---:|---:|---:|
+| Lv.10 | 0 | 0 | 0 |
+| Lv.30 | 0 | 0 | 0 |
+| Lv.60 | 9 | 4 | 6 |
+| Lv.100 | 16 | 11 | 12 |
+
+| 打 BOSS 秒數（三種設定都獲勝的場次） | 調整前 | 調整後 | 調整後＋怪物調強 |
+|---|---:|---:|---:|
+| 單人 Lv.10／30／60／100 | 16.5／30.6／30.3／81.6 | 14.2／24.6／23.5／60.0 | 16.1／28.9／27.8／71.9 |
+| 隊伍 Lv.10／30／60／100 | 2.9／5.0／17.0／62.3 | 2.8／4.8／15.4／55.0 | 3.1／5.4／18.7／65.8 |
+
+- **結論**：Lv.10～30 的單人戰變得更輕鬆，Lv.60 以上原本偏難的單人戰有改善。隊伍低等級打 BOSS 只需 3～5 秒的問題幾乎不受影響，因為傷害主要來自冒險者。怪物維持原樣：全面調強無法解決低等級隊伍太簡單，Lv.100 隊伍的冒險者倒下次數卻會由每場 11.1 次增為 15.5 次。
+- **另外發現**：忍者單人自動戰鬥在 Lv.60 與 Lv.100 的 12 場，調整前全部倒下，調整後仍倒下 10 場。其他職業合計 60 場倒下 5 場。原因未查。
+- **限制**：每個職業與等級只有 3 個種子，倒下場數差幾場不能當成確定的差異。真人會閃招與喝藥水。
+- **測試**（Linux 雲端容器、Godot 4.7.2、存檔隔離、最多 4 支同時執行）：全套 60 支全部通過，包含先前登記為已知失敗的 `verify_warrior_flame_sweep`（本次未查原因）。`verify_stats_and_lv150` 新增職業成長、轉職不降低能力、重算不重複加成與無效設定的檢查。`verify_base_regression`、`verify_equipment_7slots` 的預期值加入等級成長。截圖確認能力值表沒有文字重疊。
+- **未驗證**：Windows 實機、人工試玩、`run_all_checks.ps1`（容器沒有 PowerShell）。外部日誌鏡像待同步。
+
+### LOG-117｜2026-12-26｜STAT-004｜試玩通過與每級 5 點配點的平衡評估（DEC-398）
+
+- 負責人在 Windows 試玩後表示「目前遊玩起來還可以」，並同意檢查無誤後合併。
+- 執行遊戲檢查：用改動前的版本建立 Lv.9 存檔，改用新版讀取，能力值正確補上等級加成。再由自動戰鬥擊殺怪物升到 Lv.10、更換職業、存檔後重新讀檔，數值都一致。
+- 追加 846 場單人模擬，比較配點數量與極端配法。條件同 LOG-116，六職業、每組 3 個種子；Lv.30、60、100 打 BOSS 與 4 隻一波，Lv.150 只打 BOSS。5 點平均配法在 Lv.30～100 沿用 LOG-116 的資料。
+
+| 每級點數（攻 4：血 4：防 2，含等級成長） | Lv.60 與 Lv.100 玩家倒下（72 場） |
+|---|---:|
+| 改動前：5 點、沒有等級成長 | 25 |
+| 不配點 | 34 |
+| 3 點 | 21 |
+| **5 點（目前）** | **15** |
+| 7 點 | 10 |
+
+- **結論**：每級 5 點維持不變，高等級仍有難度。Lv.150 單人 BOSS 18 場中倒下 12 場、逾時 3 場。
+- **極端配法**：沒有打不死的配法。全血與全迴避較耐打，但擊殺時間約為平均配法的 1.4～2 倍，Lv.150 全部沒打贏。
+- **各項點數不等值**：全攻擊的擊殺時間比平均配法短約三到五成，存活只略差（72 場倒下 19 場）。全防禦幾乎等於不配點（倒下 29 場）。這是原有公式的問題，與等級成長無關，尚未處理。
+- 只用自動戰鬥，每組 3 個種子，倒下差幾場不能當成確定差異。沒有模擬潛能裝備。本次只改文件，未重跑測試。
+
+### LOG-094｜2026-12-24｜AFX-004、DIS-001｜潛能重鑄與裝備分解（DEC-384）
+
+- **潛能重鑄**：`O` 鍛造介面第二個分頁。勾選要保留的潛能，其餘花潛能重鑄石重抽，費用依鎖定條數 1/2/6/18/54/162 顆，至少留一條不鎖。固定值依角色目前等級放大。連點或重送不會多扣。
+- **裝備分解**：第三個分頁。可逐件或依品質勾選背包裝備，按兩次確認後得到強化石與潛能重鑄石，依品質各 1～64 顆。穿戴中與鎖定的裝備不會分解，背包放不下時整批不動。
+- **裝備鎖定**：存檔原本就有鎖定欄位但沒有地方可以設定，這次在分解分頁加上按鈕。鎖定的裝備不能分解或出售，提示框會標示「已鎖定」。
+- **新道具**：潛能重鑄石，圖示為暫代圖（A-265）。
+- **驗收補記**：負責人試玩 AFX-001～003 後表示「測試完畢，潛能可以合併」，任務表改為 DONE。
+- 主要檔案：新增 `scripts/equipment/reforge.gd`、`scripts/ui/forge_reforge_tab.gd`、`forge_dismantle_tab.gd`、`tools/verify_reforge_dismantle.gd`；修改 `player.gd`、`forge_panel.gd`、`item_db.gd`、`pixel_art.gd`、`equipment_tooltip.gd`。`tools/play_forge.cmd` 加上重鑄石、帶潛能的裝備與可分解的裝備，方便試玩。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：`verify_reforge_dismantle` 47 項通過。整套 59 支分 3 組同時執行，58 支通過。`verify_warrior_flame_sweep` 有 3 項失敗，與先前在未修改的 master 上看到的 3 項失敗數相同，負責人表示後續會再修改，本次未處理。未用 `run_all_checks.ps1`（容器沒有 PowerShell）。
+- 合入 master `81d83349`（PR #68）後重跑整套 60 支，全部通過。再合入 `32a03570`（PR #73）後重跑，59 支通過，`verify_warrior_flame_sweep` 又有 3 項失敗。同一份程式單獨再跑 6 次，每次 2 項失敗，可見這支測試的結果會變動，前一次通過不代表已修好。
+- 合入 `ead417c2`（PR #71）後重跑，60 支中 59 支通過，火焰橫掃 2 項失敗。
+- 合入 `b599e92e`（PR #69 高清圖）後重跑，61 支中 60 支通過，火焰橫掃 2 項失敗。兩個分頁重新截圖，畫面正常。
+- 合入 `a693a09c`（PR #75 等級成長）後重跑，61 支中 60 支通過，火焰橫掃 2 項失敗。
+- 截圖檢查兩個分頁。原本沒勾選的方框在深色面板上幾乎看不見，已改為有邊框的樣式。圖檔留在雲端容器，可用 `tools/capture_forge_panel.gd` 重拍。
+- 存檔：格式版本未改，沿用既有的 `affixes`、`locked` 欄位。
+- 未驗證：Windows、人工試玩、平衡。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
+- 編號：PR #68、#69 已用到 LOG-093、DEC-383、A-264，本次從 LOG-094、DEC-384、A-265 開始。
+
+### LOG-124｜2026-12-25｜WAR-WALK-01｜男劍士走路與待機改用新版皇室劍士（DEC-393、A-266）
 
 - 素材前處理：由 `角色/職業角色/劍士/走路` 的南／東／北三支 24 fps 原地步行影片各自切出一個完整兩步循環並均勻取 24 格，去白底且清除半透明雜點；北向披風校色為白底金紋以對齊 2K 參考圖（保留紅裡襯下擺、金紋與紅劍）；西向由東向水平鏡像產出；另產出四向待機與預覽 GIF 存於 `角色/職業角色/劍士/走路/處理完成_2026-12-25/`（原檔全數保留）。
 - 遊戲整合：新增 `tools/import_warrior_royal_walk.py`，以 140×139 格、統一身高 72 px、腳底 y=108 與頭部水平中心對齊打包至 `assets/characters/v2/warrior/male_sword_motions/`（`walk.png`、`idle.png`、`sprite_frames.tres`，每步態 0.60 秒、斜向沿用側向）。`weapon_hold_styles.json` 加入 `motion_frames`，`scripts/pixel_art.gd` 於 `SpriteFrames` 複本套用覆蓋並保留 `#motion` 路徑標記，`scripts/player.gd` 與 `scripts/bot_adventurer.gd` 接入；女劍士及劍士既有攻擊／技能動作暫不更動。
@@ -1720,8 +1794,10 @@ Godot 4.7.2 匯入無錯誤。隔離存檔執行 tools/run_all_checks.ps1 -Only 
 
 ### LOG-123｜2026-12-26｜WAR-WALK-01、WAR-ATK-01｜合入主線 2× 原生高清、皇室立繪與女劍士／AI 修正（DEC-400、A-268）
 
-- **主線合併與編號順延**：合入 `origin/master`（`b599e92e`，含 PR #69／#71／#73 之 3 層晶石護盾、`HD-CHAR-01`／`HD-ART-01` 與 `PIXEL-SHARP-02`）；核對主線與開啟中 PR #70／#72／#75 後，將本分支既有紀錄重編為 `DEC-393..397, 399`、`LOG-117..122`、`A-266..267`，消除全部撞號。
+- **主線合併與編號順延**：合入 `origin/master`（`b599e92e`，含 PR #69／#71／#73 之 3 層晶石護盾、`HD-CHAR-01`／`HD-ART-01` 與 `PIXEL-SHARP-02`）；核對主線與開啟中 PR #70／#72／#75 後，將本分支既有紀錄重編為 `DEC-393..397, 399`、`LOG-117..122`（其中 `LOG-117` 後因與 PR #75 撞號，再改為 `LOG-124`）、`A-266..267`，消除全部撞號。
 - **2× 原生高清與立繪（A-268）**：擴充 `tools/import_warrior_royal_walk.py` 支援 `--hd-out` 輸出 2× 原生圖集與立繪去雜點匯入；以 `pack_hd_character.gd --only=warrior/male_sword_motions` 打包 `assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`（200 張精靈，0 跳過）；`scripts/pixel_art.gd` 讓 `motion_frames` 同步接入 `_sharpest_frames_path()`／`_load_frames()`／`_forget_old_hd_sets()` 與單調遞增 `#motion_<seq>`；更新 `tools/verify_hd_character.gd`（`SETS=63` 並納檢 `motion_frames`）；將素材庫 `角色/職業角色/劍士/立繪.png` 清雜點後匯入 `assets/characters/v2/portraits/warrior/male.png`（1199×1312）。
 - **一致性修正（P1）**：`scripts/player.gd` 將女劍士第 3 段收招 `swing_dur` 同步對齊 `_action_cd`（`1.05 s`，消除 0.23 秒閃回待機）；`scripts/bot_adventurer.gd` 讓男劍士 AI 冒險者普攻改播皇室 `combo1_<dir4>`（命中格 5，不再閃變舊藍背心）；補齊 `tools/capture_warrior_royal_walk.gd.uid` 並於 `tools/verify_warrior_actions_v2.gd` 新增 3 項回歸斷言。
 - **握持基準與測試證據（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）**：重錄 `tools/baselines/motion1_grip.json`（相對 `origin/master` 僅 `warrior_male_held` 55 筆變更，其餘 5 職業與女劍士 0 變更）；16 支核心與回歸測試全數 PASS（合計 6,037 項檢查／姿勢、0 失敗）：`verify_hd_character` 1514、`verify_warrior_actions_v2` 31、`verify_basic_attacks` 209、`verify_warrior_strikes` 181、`verify_warrior_whirlwind` 207、`verify_warrior_flame_sweep` 60、`verify_armed_sets` 354、`verify_weapon_hold` 148、`verify_motion_grip` 2496、`verify_movement_smoothness` 19、`verify_asset_integration` 337、`verify_base_shield` 145、`verify_core_config` 67、`verify_bots` 83、`verify_art_paths` 138、`verify_pixel_sharp` 48；無頭啟動 `--quit` Exit 0。
 - **實機視覺驗收**：Vulkan Forward+（RTX 4060）擷圖存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261226_234205/`，目視確認 2× 高清四向走路／待機／紅金三段斬、3 層晶石護盾疊加與 HUD 左上角新版立繪均清晰無誤。存檔格式未變。未驗證：完整全套 60 支腳本與人工實機長時間試玩。狀態 REVIEW。
+- **2026-12-28 補記**：合入 `origin/master`（`3cc24fd8`，含 PR #70 潛能重鑄與分解、PR #75 等級成長），解決 5 份文件衝突，兩邊內容都保留。走路紀錄由 `LOG-117` 改為 `LOG-124`。
+- 補記測試（Linux 雲端容器、Godot 4.7.2、存檔隔離、最多 3 支同時執行）：合併後跑全套 61 支，60 支通過。`verify_warrior_flame_sweep` 2 項失敗，與 LOG-094 記錄的主線情況相同。未驗證：Windows、人工試玩、外部日誌鏡像同步。

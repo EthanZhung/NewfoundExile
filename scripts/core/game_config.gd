@@ -239,6 +239,14 @@ func _validate_jobs(data: Dictionary) -> Array[String]:
 			var crit: Variant = job.get("base_weapon_crit_rate", null)
 			if not _SafeMath.is_finite_number(crit) or float(crit) < 0.0 or float(crit) > 1.0:
 				errors.append("jobs.jobs.%s.base_weapon_crit_rate must be in [0.0, 1.0]" % job_id)
+			var growth: Variant = job.get("level_growth", null)
+			if not (growth is Dictionary):
+				errors.append("jobs.jobs.%s.level_growth must be an object" % job_id)
+			else:
+				for key: String in ["max_hp", "attack", "defense", "hit", "evasion"]:
+					var per_level: Variant = (growth as Dictionary).get(key, null)
+					if not _SafeMath.is_finite_number(per_level) or float(per_level) < 0.0:
+						errors.append("jobs.jobs.%s.level_growth.%s must be a finite number >= 0" % [job_id, key])
 	return errors
 
 func _validate_equipment(data: Dictionary) -> Array[String]:
@@ -481,13 +489,13 @@ func _default_domain(domain: String) -> Dictionary:
 			return {
 				"tier_levels": [10, 30, 60, 100],
 				"jobs": {
-					"novice": {"base_weapon_attack": 3, "base_weapon_hit": 50, "base_weapon_crit_rate": 0.05},
-					"warrior": {"base_weapon_attack": 10, "base_weapon_hit": 80, "base_weapon_crit_rate": 0.10},
-					"ninja": {"base_weapon_attack": 7, "base_weapon_hit": 100, "base_weapon_crit_rate": 0.20},
-					"lancer": {"base_weapon_attack": 5, "base_weapon_hit": 80, "base_weapon_crit_rate": 0.25},
-					"mechanist": {"base_weapon_attack": 6, "base_weapon_hit": 100, "base_weapon_crit_rate": 0.20},
-					"druid": {"base_weapon_attack": 3, "base_weapon_hit": 130, "base_weapon_crit_rate": 0.30},
-					"mage": {"base_weapon_attack": 3, "base_weapon_hit": 130, "base_weapon_crit_rate": 0.30},
+					"novice": {"base_weapon_attack": 3, "base_weapon_hit": 50, "base_weapon_crit_rate": 0.05, "level_growth": {"max_hp": 6.0, "attack": 0.5, "defense": 0.3, "hit": 0.75, "evasion": 0.75}},
+					"warrior": {"base_weapon_attack": 10, "base_weapon_hit": 80, "base_weapon_crit_rate": 0.10, "level_growth": {"max_hp": 12.0, "attack": 0.8, "defense": 0.7, "hit": 0.75, "evasion": 0.75}},
+					"ninja": {"base_weapon_attack": 7, "base_weapon_hit": 100, "base_weapon_crit_rate": 0.20, "level_growth": {"max_hp": 7.0, "attack": 1.0, "defense": 0.4, "hit": 2.0, "evasion": 2.5}},
+					"lancer": {"base_weapon_attack": 5, "base_weapon_hit": 80, "base_weapon_crit_rate": 0.25, "level_growth": {"max_hp": 10.0, "attack": 0.9, "defense": 0.6, "hit": 1.25, "evasion": 1.25}},
+					"mechanist": {"base_weapon_attack": 6, "base_weapon_hit": 100, "base_weapon_crit_rate": 0.20, "level_growth": {"max_hp": 8.0, "attack": 1.1, "defense": 0.4, "hit": 2.0, "evasion": 1.5}},
+					"druid": {"base_weapon_attack": 3, "base_weapon_hit": 130, "base_weapon_crit_rate": 0.30, "level_growth": {"max_hp": 10.0, "attack": 0.8, "defense": 0.6, "hit": 1.5, "evasion": 1.5}},
+					"mage": {"base_weapon_attack": 3, "base_weapon_hit": 130, "base_weapon_crit_rate": 0.30, "level_growth": {"max_hp": 7.0, "attack": 1.3, "defense": 0.3, "hit": 2.0, "evasion": 1.5}},
 				},
 			}
 		"equipment":

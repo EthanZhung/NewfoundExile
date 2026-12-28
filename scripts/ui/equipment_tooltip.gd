@@ -140,7 +140,7 @@ func show_entry(entry: Dictionary, player_job_id: String = "novice", player_job_
 					restrict_text = ("%s・限%s" % [wcat, jname]) if not wcat.is_empty() else "限%s" % jname
 				elif not wcat.is_empty():
 					restrict_text = wcat
-		_meta_lbl.text = "部位：%s｜%s" % [slot_label, restrict_text]
+		_meta_lbl.text = "部位：%s｜%s%s" % [slot_label, restrict_text, "｜已鎖定" if bool(entry.get("locked", false)) else ""]
 		_meta_lbl.visible = true
 
 		var check := _EquipmentInstance.can_equip(player_job_id, player_job_tier, entry)

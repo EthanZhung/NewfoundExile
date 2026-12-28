@@ -945,7 +945,32 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 
 - 全部地圖、村莊、主城、地磚、物件、NPC、召喚物、史萊姆、技能特效與女德魯伊改用高清圖，可在 `data/config/hd_art.json` 分別關閉（DEC-392、A-HDART-01、LOG-114）。
 
-### LOG-117｜2026-12-25｜WAR-WALK-01｜男劍士走路與待機改用新版皇室劍士（DEC-393、A-266）
+## 2026-12-26｜STAT-004｜角色能力值隨等級成長
+
+- 各職業每升一級自動增加 HP、攻擊、防禦、命中與迴避，自由點數照舊。能力值表顯示「等級 +N」。數值在 `jobs_config.json` 的 `level_growth`（DEC-398、LOG-116）。
+- 648 場模擬：Lv.60 與 Lv.100 單人戰倒下由 72 場中的 25 場降為 15 場。隊伍低等級打 BOSS 的時間幾乎不變。怪物數值未改。
+- 全套 60 支測試通過。存檔格式未改。待負責人試玩。
+- 試玩通過。追加 846 場模擬，每級 5 點配點維持不變；攻擊點數偏強、防禦點數偏弱是原有問題，尚未處理（LOG-117）。
+
+### LOG-094｜2026-12-24｜AFX-004、DIS-001｜潛能重鑄與裝備分解（DEC-384）
+
+- **潛能重鑄**：`O` 鍛造介面第二個分頁。勾選要保留的潛能，其餘花潛能重鑄石重抽，費用依鎖定條數 1/2/6/18/54/162 顆，至少留一條不鎖。固定值依角色目前等級放大。連點或重送不會多扣。
+- **裝備分解**：第三個分頁。可逐件或依品質勾選背包裝備，按兩次確認後得到強化石與潛能重鑄石，依品質各 1～64 顆。穿戴中與鎖定的裝備不會分解，背包放不下時整批不動。
+- **裝備鎖定**：存檔原本就有鎖定欄位但沒有地方可以設定，這次在分解分頁加上按鈕。鎖定的裝備不能分解或出售，提示框會標示「已鎖定」。
+- **新道具**：潛能重鑄石，圖示為暫代圖（A-265）。
+- **驗收補記**：負責人試玩 AFX-001～003 後表示「測試完畢，潛能可以合併」，任務表改為 DONE。
+- 主要檔案：新增 `scripts/equipment/reforge.gd`、`scripts/ui/forge_reforge_tab.gd`、`forge_dismantle_tab.gd`、`tools/verify_reforge_dismantle.gd`；修改 `player.gd`、`forge_panel.gd`、`item_db.gd`、`pixel_art.gd`、`equipment_tooltip.gd`。`tools/play_forge.cmd` 加上重鑄石、帶潛能的裝備與可分解的裝備，方便試玩。
+- 測試（Linux 雲端容器、Godot 4.7.2、存檔隔離）：`verify_reforge_dismantle` 47 項通過。整套 59 支分 3 組同時執行，58 支通過。`verify_warrior_flame_sweep` 有 3 項失敗，與先前在未修改的 master 上看到的 3 項失敗數相同，負責人表示後續會再修改，本次未處理。未用 `run_all_checks.ps1`（容器沒有 PowerShell）。
+- 合入 master `81d83349`（PR #68）後重跑整套 60 支，全部通過。再合入 `32a03570`（PR #73）後重跑，59 支通過，`verify_warrior_flame_sweep` 又有 3 項失敗。同一份程式單獨再跑 6 次，每次 2 項失敗，可見這支測試的結果會變動，前一次通過不代表已修好。
+- 合入 `ead417c2`（PR #71）後重跑，60 支中 59 支通過，火焰橫掃 2 項失敗。
+- 合入 `b599e92e`（PR #69 高清圖）後重跑，61 支中 60 支通過，火焰橫掃 2 項失敗。兩個分頁重新截圖，畫面正常。
+- 合入 `a693a09c`（PR #75 等級成長）後重跑，61 支中 60 支通過，火焰橫掃 2 項失敗。
+- 截圖檢查兩個分頁。原本沒勾選的方框在深色面板上幾乎看不見，已改為有邊框的樣式。圖檔留在雲端容器，可用 `tools/capture_forge_panel.gd` 重拍。
+- 存檔：格式版本未改，沿用既有的 `affixes`、`locked` 欄位。
+- 未驗證：Windows、人工試玩、平衡。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
+- 編號：PR #68、#69 已用到 LOG-093、DEC-383、A-264，本次從 LOG-094、DEC-384、A-265 開始。
+
+### LOG-124｜2026-12-25｜WAR-WALK-01｜男劍士走路與待機改用新版皇室劍士（DEC-393、A-266）
 
 - 素材前處理（素材庫 `角色/職業角色/劍士/走路/處理完成_2026-12-25/`，保留原檔未動）：從南／東／北三支 24 fps 步行影片各擷取一個完整兩步循環（各取 24 格），去除白底與邊緣殘留；北向影片原本的全紅外披風依 2K 原圖校色為白底金紋外披風（保留金邊、紅裡襯下擺與紅劍）；西向依指示由東向水平鏡像產生；同步產出四向待機圖與預覽 GIF。
 - 遊戲整合：新增 `tools/import_warrior_royal_walk.py` 將 4 方向 24 格走路與 4 方向待機打包為 `assets/characters/v2/warrior/male_sword_motions/{walk.png,idle.png,sprite_frames.tres}`（140×139 格、統一身高 72 px、腳底對齊 y=108、頭部中心水平對齊、完整步態 0.6 秒）。`weapon_hold_styles.json` 新增 `motion_frames`，`pixel_art.gd` 載入持武器集時於複本覆蓋走路／待機（保留原 `male_sword` 6 格基底與 `resource_path`），`player.gd` 與 `bot_adventurer.gd` 同步傳入；女劍士與劍士攻擊／技能動作維持不變（待後續調整）。
@@ -987,7 +1012,9 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 
 ### LOG-123｜2026-12-26｜WAR-WALK-01、WAR-ATK-01｜合入主線 2× 原生高清、皇室立繪與女劍士／AI 修正（DEC-400、A-268）
 
-- **主線合併與編號順延**：合入 `origin/master`（`b599e92e`，含 3 層晶石護盾、`HD-CHAR-01`／`HD-ART-01`、`PIXEL-SHARP-02`），解完 11 檔衝突並將本分支舊編號順延至 `DEC-393..397, 399`、`LOG-117..122`、`A-266..267`（避開主線與 PR #70／#72／#75）。
+- **主線合併與編號順延**：合入 `origin/master`（`b599e92e`，含 3 層晶石護盾、`HD-CHAR-01`／`HD-ART-01`、`PIXEL-SHARP-02`），解完 11 檔衝突並將本分支舊編號順延至 `DEC-393..397, 399`、`LOG-117..122`（其中 `LOG-117` 後因與 PR #75 撞號，再改為 `LOG-124`）、`A-266..267`（避開主線與 PR #70／#72／#75）。
 - **原生 2× 高清與皇室立繪**：`tools/import_warrior_royal_walk.py` 支援 `--hd-out` 由母圖產出 2× 圖集並打包至 `assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`（200 張）；`scripts/pixel_art.gd` 讓 `motion_frames` 走高清載入路徑；`tools/verify_hd_character.gd` 更新 `SETS=63` 並納檢 `motion_frames`；同步匯入去雜點之新版男劍士立繪至 `assets/characters/v2/portraits/warrior/male.png`。
 - **一致性修正**：`scripts/player.gd` 對齊女劍士第 3 段收招時長消除閃回待機；`scripts/bot_adventurer.gd` 讓男劍士 AI 同伴普攻改用 `combo1_<dir4>` 不再變回舊藍背心；納入 `tools/capture_warrior_royal_walk.gd.uid` 並重錄 `motion1_grip.json`（僅 `warrior_male_held` 55 筆變更）。
 - **測試與實機**：16 支測試全數 PASS（合計 6,037 項、0 失敗，含 `verify_hd_character` 1514/1514、`verify_warrior_actions_v2` 31/31、`verify_basic_attacks` 209/209、`verify_base_shield` 145/145），無頭 `--quit` Exit 0；Vulkan Forward+ 實機截圖存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261226_234205/` 目視確認通過。狀態 REVIEW。
+- **2026-12-28 補記**：合入 `origin/master`（`3cc24fd8`，含 PR #70 潛能重鑄與分解、PR #75 等級成長），解決 5 份文件衝突，兩邊內容都保留。走路紀錄由 `LOG-117` 改為 `LOG-124`。
+- 補記測試（Linux 雲端容器、Godot 4.7.2、存檔隔離、最多 3 支同時執行）：合併後跑全套 61 支，60 支通過。`verify_warrior_flame_sweep` 2 項失敗，與 LOG-094 記錄的主線情況相同。未驗證：Windows、人工試玩、外部日誌鏡像同步。

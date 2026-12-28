@@ -1,6 +1,6 @@
 extends PanelContainer
 ## ENH-003: forge window opened with the toggle_forge key (default O). Three tabs as in the spec
-## (5.3): [強化] works; [潛能重鑄] and [分解] are placeholders until AFX-002 / the dismantle task.
+## (5.3): [強化] is built here; [潛能重鑄] and [分解] are forge_reforge_tab / forge_dismantle_tab.
 ## The panel never changes items itself: it shows Enhancement.preview() and asks
 ## player.enhance_equipment(), which checks and commits everything in one step.
 
@@ -8,6 +8,8 @@ signal close_requested
 
 const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const ReforgeTab = preload("res://scripts/ui/forge_reforge_tab.gd")
+const DismantleTab = preload("res://scripts/ui/forge_dismantle_tab.gd")
 
 const STAT_LABELS := {
 	"attack": "攻擊力", "max_hp": "HP", "defense": "防禦力", "hit": "命中值", "evasion": "迴避值",
@@ -25,7 +27,8 @@ var _cooldown_left := 0.0
 var _close_btn: Button
 var _tab_btns: Array[Button] = []
 var _enhance_box: HBoxContainer
-var _placeholder: Label
+var reforge_tab: HBoxContainer
+var dismantle_tab: VBoxContainer
 var _list: ItemList
 var _name_lbl: Label
 var _level_lbl: Label
@@ -81,12 +84,16 @@ func _init() -> void:
 		tabs.add_child(b)
 		_tab_btns.append(b)
 
-	_placeholder = _label(17, Color("#94a3b8"))
-	_placeholder.custom_minimum_size = Vector2(760, 380)
-	_placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_placeholder.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_placeholder)
+	# The engine's empty checkbox is nearly invisible on this dark panel.
+	var box := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	box.fill_rect(Rect2i(1, 1, 14, 14), Color("#94a3b8"))
+	box.fill_rect(Rect2i(2, 2, 12, 12), Color("#1e293b"))
+	theme = Theme.new()
+	theme.set_icon("unchecked", "CheckBox", ImageTexture.create_from_image(box))
+	reforge_tab = ReforgeTab.new()
+	body.add_child(reforge_tab)
+	dismantle_tab = DismantleTab.new()
+	body.add_child(dismantle_tab)
 
 	_enhance_box = HBoxContainer.new()
 	_enhance_box.add_theme_constant_override("separation", 14)
@@ -148,6 +155,8 @@ func setup(player: Node, key_label: String) -> void:
 			_player.connect("equipment_changed", _on_player_changed.unbind(1))
 	_close_btn.text = "關閉 (%s)" % key_label
 	_msg_lbl.text = ""
+	reforge_tab.call("setup", _player)
+	dismantle_tab.call("setup", _player)
 	refresh()
 	_fit.call_deferred()
 
@@ -169,17 +178,20 @@ func set_tab(idx: int) -> void:
 	for i in range(_tab_btns.size()):
 		_tab_btns[i].button_pressed = i == _tab
 	_enhance_box.visible = _tab == TAB_ENHANCE
-	_placeholder.visible = _tab != TAB_ENHANCE
-	if _tab == TAB_REFORGE:
-		_placeholder.text = "潛能重鑄尚未開放\n（鑑定裝備請到背包，選取裝備後按「鑑定」）"
-	elif _tab == TAB_DISMANTLE:
-		_placeholder.text = "裝備分解尚未開放\n（分解會產出強化石與重鑄石，待後續任務實作）"
+	reforge_tab.visible = _tab == TAB_REFORGE
+	dismantle_tab.visible = _tab == TAB_DISMANTLE
+	if is_instance_valid(_player):
+		refresh()
+		_fit.call_deferred()
 
 func get_tab() -> int:
 	return _tab
 
 func refresh() -> void:
 	if not is_instance_valid(_player):
+		return
+	if _tab != TAB_ENHANCE:
+		(reforge_tab if _tab == TAB_REFORGE else dismantle_tab).call("refresh")
 		return
 	_entries = _player.call("list_forge_items")
 	_list.clear()

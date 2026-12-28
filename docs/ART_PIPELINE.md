@@ -478,9 +478,15 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 
 野外地圖用 `tools/upscale_map.py`（A-HDMAP-01）。女德魯伊用 `tools/import_hd_character.py --only druid --druid female`，會套用 DEC-391 的修形。
 
+## A-265｜2026-12-24｜潛能重鑄石圖示（AFX-004、DIS-001）
+
+| ID | 素材 | 規格 | 狀態 |
+|---|---|---|---|
+| A-265 | 潛能重鑄石 | 道具圖示，規格比照強化石，紫色系，與強化石一眼可分；貼圖鍵 `item_reforge_stone`，檔名 `assets/icons/v2/reforge_stone.png` | 待製作。目前由 `PixelArt` 畫紫色暫代石頭 |
+
 ### A-266｜男劍士皇室劍士新版走路與待機
 
-WAR-WALK-01 · REVIEW（LOG-117、DEC-393；避開 PR #70 已用之 A-265）。
+WAR-WALK-01 · REVIEW（LOG-124、DEC-393；避開 PR #70 已用之 A-265）。
 
 - 原始檔位於素材庫 `角色/職業角色/劍士/走路/{S_南,E_東,W_西,N_北}`（保留未動）；去背、北向白金披風校色、西向鏡像東向與 24 格單循環前處理結果存於 `角色/職業角色/劍士/走路/處理完成_2026-12-25/`（含四向 720×720 透明 PNG 序列、待機圖與預覽 GIF）。
 - 遊戲用圖集位於 `assets/characters/v2/warrior/male_sword_motions/{walk.png,idle.png,sprite_frames.tres}`（140×139 格、身高 72 px、腳底 y=108、頭部中心對齊、24 格 / 0.60 秒）。
