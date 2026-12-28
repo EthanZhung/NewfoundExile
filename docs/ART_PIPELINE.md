@@ -477,3 +477,9 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 4. 執行 `verify_hd_character`。圖片數量有變時，更新其中的 `SMALL_PICTURES`。
 
 野外地圖用 `tools/upscale_map.py`（A-HDMAP-01）。女德魯伊用 `tools/import_hd_character.py --only druid --druid female`，會套用 DEC-391 的修形。
+
+## A-265｜2026-12-24｜潛能重鑄石圖示（AFX-004、DIS-001）
+
+| ID | 素材 | 規格 | 狀態 |
+|---|---|---|---|
+| A-265 | 潛能重鑄石 | 道具圖示，規格比照強化石，紫色系，與強化石一眼可分；貼圖鍵 `item_reforge_stone`，檔名 `assets/icons/v2/reforge_stone.png` | 待製作。目前由 `PixelArt` 畫紫色暫代石頭 |

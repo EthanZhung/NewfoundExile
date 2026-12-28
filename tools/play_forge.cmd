@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem Lv.100 warrior with gear, enhancement stones and gold, to try the O forge window (ENH-003).
+rem Lv.100 warrior with gear, both kinds of stones and gold, to try enhance, reforge and dismantle in the O window.
 rem Own save files (user://playtest_forge.json, playtest_forge_account.json); O = forge, F4 = plenty / too few stones / too little gold.
 rem Options: --poor starts without stones, --job=lancer or --job=ninja, --gender=female.
 setlocal
