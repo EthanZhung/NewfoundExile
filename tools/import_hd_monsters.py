@@ -4,7 +4,7 @@ Every frame of assets/enemies/wild/<id>.png is made again at twice the size, in 
     1. from its original in the art library, when that original still gives the frame in the game
        pixel for pixel (so a wrong pairing is never used);
     2. otherwise from the frame itself with the AI upscaler of tools/upscale_map.py. The keyed originals
-       of the seven MOTION_DIR monsters and of the 10-frame walks are no longer in the library.
+       of the seven MOTION_DIR monsters and of the bear's 10-frame walk are no longer in the library.
 The sheets go to <out>/<id>.png; tools/pack_hd_monsters.gd turns them into assets/enemies/wild_hd/.
 
 Usage:
@@ -36,8 +36,8 @@ def originals(src: Path, mid: str) -> dict[str, list[tuple[normal.Frame, normal.
     kind, rel, height, mirror = normal.MONSTERS[mid]
     if kind == "motion":
         return {}
-    loader = {"seq": normal.load_seq, "caster": normal.load_caster, "sheet": normal.load_sheet, "single": normal.load_single}[kind]
-    anims = loader(src / MOVED.get(mid, rel))
+    folder = src / MOVED.get(mid, rel)
+    anims = normal.load_keyed(folder, mid) if kind == "keyed" else normal.LOADERS[kind](folder)
     idle, _, feet_y = anims["idle"][0]
     scale = height / normal.SPRITE_SCALE / (feet_y - normal.top(idle))
     return {name: [(normal.shrink(f, scale, mirror), normal.shrink(f, scale * 2, mirror)) for f in fs] for name, fs in anims.items()}

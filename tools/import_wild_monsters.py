@@ -5,6 +5,8 @@ Source art:
     seq     一般怪/<區域>/<名稱>/<待機|移動|攻擊|受擊|倒下>/01..04.png   640x576, feet at (320, 510)
     sheet   BOSS動畫序列圖/*_動畫4x4.png   rows: move, attack, ultimate, hit + fall
     caster  <待機與移動|空手魔法彈|法杖魔力束|亡靈召喚|受擊|倒下>/01...png   512x512, robe hem at (256, 457)
+    keyed   monster_<名稱>/<名稱>/<靜止呼吸|走路|發動攻擊|受到攻擊>/<動作> (n).png   640x360 on white with a grey
+            ground shadow; both are cut away here (WILD-ANIM-09)
     single  one 2048x2048 picture; the game adds hops / lunges in code
 MOVE_STRIPS replaces or adds the walk of a monster: one row of finished frames facing right, with
 the cell size, feet and fps in 走動配置.json next to it.
@@ -18,7 +20,7 @@ HEIGHTS is the idle body height in world pixels (the player is about 59). The sh
 the player's own pixel density, so a monster next to the player has pixels of the same size.
 
 Usage:
-    python tools/import_wild_monsters.py [<src_root>] [--motion-only]      default: 怪物 in the art library (tools/art_paths.py)
+    python tools/import_wild_monsters.py [<src_root>] [--motion-only | --only <id> ...]      default: 怪物 in the art library (tools/art_paths.py)
 """
 
 from __future__ import annotations
@@ -50,8 +52,8 @@ MONSTERS = {
     "fierce_monkey": ("motion", MOTION_DIR, 58, False),
     "wild_spellbook": ("motion", MOTION_DIR, 42, False),
     "angry_sprite": ("motion", MOTION_DIR, 48, False),
-    "corrupted_deer": ("single", "一般怪/monster_翡翠森境_受污染梅花鹿.png", 66, True),
-    "corrupted_cub": ("single", "一般怪/monster_翡翠森境_受污染小熊.png", 50, True),
+    "corrupted_deer": ("keyed", "monster_翡翠森境_受污染梅花鹿", 66, False),
+    "corrupted_cub": ("keyed", "monster_翡翠森境_受污染小熊", 50, False),
     "rogue_robot": ("motion", MOTION_DIR, 58, False),
     "masked_assassin": ("motion", MOTION_DIR, 58, False),
     "apprentice_skeleton": ("motion", MOTION_DIR, 46, False),
@@ -69,6 +71,16 @@ FRAME_MS = {
 }
 FRAME_MS["boss_skeleton_mage"] = {"idle": [220] * 4, "move": [150] * 4, "attack": [140, 180, 80, 140],
                                   "beam": [220, 300, 120, 200], "die": [160, 200, 550]}
+# Frames of the white-background deliveries that go into the game (numbers as in the file names). Idle and walk are
+# one seamless round each. Attack: two wind-up poses, the strike, the recovery. The deer's idle PNGs lack the first
+# eight frames, so its idle comes from the GIF beside the folder, which has all thirty.
+KEYED = {
+    "corrupted_deer": ("受汙染梅花鹿", {"idle": range(1, 25), "move": range(12, 28), "attack": [4, 10, 12, 22], "hit": [6, 16, 21]}),
+    "corrupted_cub": ("受污染小熊", {"idle": range(1, 21), "move": range(7, 30), "attack": [7, 10, 13, 20], "hit": [5, 8, 20]}),
+}
+KEYED_DIRS = {"idle": "靜止呼吸", "move": "走路", "attack": "發動攻擊", "hit": "受到攻擊"}
+# A round of the walk takes one second, as with the ten-frame walks these replace.
+KEYED_MS = {"corrupted_deer": {"idle": 100, "move": 60}, "corrupted_cub": {"idle": 100, "move": 45}}
 # Glowing muzzle, palm or crystal at the moment of the shot: source pixels of the third attack frame.
 MUZZLES = {
     "rogue_robot": {"attack": (490, 196)},
@@ -80,8 +92,6 @@ MUZZLES = {
 CASTER_ANIMS = [("idle", "待機與移動", 4), ("move", "待機與移動", 4), ("attack", "空手魔法彈", 4), ("beam", "法杖魔力束", 4),
                 ("ultimate", "亡靈召喚", 4), ("hit", "受擊", 1), ("die", "倒下", 3)]
 MOVE_STRIPS = {
-    "corrupted_deer": "走動動畫/翡翠森境/10幀版",
-    "corrupted_cub": "走動動畫/翡翠森境/10幀版",
     "boss_corrupted_bear": "走動動畫/翡翠森境/10幀版",
 }
 SHEET_ANIMS = {
@@ -148,6 +158,83 @@ def load_single(path: Path) -> dict[str, list[Frame]]:
     a = load(path)
     xs = np.nonzero((a[..., 3] > 128).sum(0) >= 3)[0]
     return {"idle": [(a, int(xs.min() + xs.max()) // 2, bottom(a))]}
+
+
+def cut_out(rgb: np.ndarray) -> tuple[np.ndarray, tuple[int, int]]:
+    """Removes the white background and the grey ground shadow. Returns the RGBA picture and the shadow's centre.
+
+    Glow and outline pixels were blended with the white: they get back their own colour and a soft alpha.
+    """
+    from scipy import ndimage
+
+    c = rgb.astype(np.float32)
+    low, chroma = c.min(2), c.max(2) - c.min(2)
+    height = rgb.shape[0]
+    labels, n = ndimage.label((low >= 232) & (chroma < 14), structure=np.ones((3, 3)))
+    edge = set(np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))) - {0}
+    white = np.isin(labels, list(edge))
+    tint = (chroma > 7) & (c[..., 2] >= c.max(2) - 1)  # purple and blue light
+    bright = tint & (chroma > 20) & (c[..., 2] > 190)
+    for i, box in enumerate(ndimage.find_objects(labels), start=1):
+        if i in edge:
+            continue
+        part = labels[box] == i
+        grown = tuple(slice(max(0, s.start - 2), s.stop + 2) for s in box)
+        ring = ndimage.binary_dilation(labels[grown] == i, iterations=2) & (labels[grown] != i)
+        # Gaps between antlers, legs and arms are background too; teeth, claws and the white heart of a slash are not.
+        paper = np.median(low[box][part]) >= 249 and np.median(chroma[box][part]) <= 4
+        if part.sum() >= (3 if paper else 40) and bright[grown][ring].mean() < 0.5:
+            white[box] |= part
+    grey = (chroma < 16) & (low > 125) & (low < 232)
+    grey[: int(height * 0.84)] = False
+    labels, n = ndimage.label(grey)
+    sizes = ndimage.sum(grey, labels, range(1, n + 1))
+    shadow = np.isin(labels, [i + 1 for i, s in enumerate(sizes) if s >= 25])
+    ys, xs = np.nonzero(shadow)
+    centre = (int(xs.min() + xs.max()) // 2, int(ys.min() + ys.max()) // 2)
+    band = np.zeros_like(shadow)
+    band[ys.min() - 3 : ys.max() + 4, max(0, xs.min() - 3) : xs.max() + 4] = True
+    shadow = ndimage.binary_propagation(shadow, mask=shadow | (band & (chroma < 34) & (low > 100)), structure=np.ones((3, 3)))
+
+    gone = white | shadow
+    alpha = np.where(gone, 0.0, 1.0)
+    back = np.full(low.shape, 253.0, np.float32)
+    rim = ndimage.binary_dilation(white, iterations=2) & ~gone
+    haze = ndimage.binary_propagation(rim, mask=(rim | (tint & (low > 70))) & ~gone)
+    alpha[haze] = np.clip((253 - low[haze]) / 170, 0, 1)
+    dim = ndimage.binary_dilation(shadow, iterations=2) & ~gone & (chroma < 40)
+    back[dim] = 172.0
+    alpha[dim] = np.minimum(alpha[dim], np.clip((172 - low[dim]) / 110, 0, 1))
+    # Crumbs: the shadow's dithered rim in the GIFs, and sparks smaller than one pixel of the game.
+    labels, n = ndimage.label(alpha > 0, structure=np.ones((3, 3)))
+    sizes = ndimage.sum(alpha > 0, labels, range(1, n + 1))
+    weights = ndimage.sum(alpha, labels, range(1, n + 1))
+    alpha[band & np.isin(labels, [i + 1 for i, s in enumerate(sizes) if s < 40])] = 0.0
+    alpha[np.isin(labels, [i + 1 for i, w in enumerate(weights) if w < 14])] = 0.0
+    a = np.maximum(alpha, 1e-3)[..., None]
+    own = np.clip((c - (1 - a) * back[..., None]) / a, 0, 255)
+    return clean(np.dstack([own, alpha * 255]).round().astype(np.uint8)), centre
+
+
+def load_keyed(folder: Path, mid: str) -> dict[str, list[Frame]]:
+    name, groups = KEYED[mid]
+    anims = {}
+    for anim, numbers in groups.items():
+        action = KEYED_DIRS[anim]
+        files = [folder / name / action / f"{action} ({i}).png" for i in numbers]
+        if all(f.exists() for f in files) and mid + anim != "corrupted_deeridle":
+            pictures = [np.array(Image.open(f).convert("RGB")) for f in files]
+        else:
+            gif = Image.open(folder / f"{name}-{action}.gif")
+            pictures = []
+            for i in numbers:
+                gif.seek(i - 1)
+                pictures.append(np.array(gif.convert("RGB")))
+        cut = [cut_out(p) for p in pictures]
+        # One foot point for the whole group, so that steps and leaps keep their height.
+        fx, fy = cut[0][1][0], bottom(cut[0][0])
+        anims[anim] = [(a, fx, fy) for a, _ in cut]
+    return anims
 
 
 def load_strip(folder: Path, mid: str) -> tuple[list[Frame], int]:
@@ -231,25 +318,30 @@ def load_motion(folder: Path, mid: str) -> dict[str, list[Frame]]:
     return frames
 
 
+LOADERS = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single}
+
+
 def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser()
     parser.add_argument("src_root", nargs="?", default="怪物")
     parser.add_argument("--motion-only", action="store_true")
+    parser.add_argument("--only", nargs="*", default=None)
     args = parser.parse_args()
     src = art_dir(args.src_root)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     clips = json.loads(OUT_JSON.read_text(encoding="utf-8"))["clips"]
     for mid, (kind, rel, height, mirror) in MONSTERS.items():
+        if args.only and mid not in args.only:
+            continue
         if kind == "motion":
             anims = load_motion(src / rel, mid)
             scale = height / SPRITE_SCALE / BODY_PX[mid]
         elif args.motion_only:
             continue
         else:
-            loader = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single}[kind]
-            anims = loader(src / rel)
+            anims = load_keyed(src / rel, mid) if kind == "keyed" else LOADERS[kind](src / rel)
             idle, _, feet_y = anims["idle"][0]
             scale = height / SPRITE_SCALE / (feet_y - top(idle))
         small = {name: [shrink(f, scale, mirror) for f in fs] for name, fs in anims.items()}
@@ -264,6 +356,8 @@ def main() -> None:
                 meta["anims"][name]["ms"] = [100] * len(small[name])
         if fps:
             meta["anims"]["move"]["fps"] = fps
+        for name, ms in KEYED_MS.get(mid, {}).items():
+            meta["anims"][name]["ms"] = [ms] * len(small[name])
         for name, ms in FRAME_MS.get(mid, {}).items():
             meta["anims"][name]["ms"] = ms
         for name, (x, y) in MUZZLES.get(mid, {}).items():
