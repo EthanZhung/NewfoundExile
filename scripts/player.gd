@@ -63,6 +63,7 @@ signal job_advanced(new_job_id: String, display_name: String)
 signal item_picked_up(item_id: String, amount: int, placed_in_backpack: bool)
 signal backpack_full
 signal job_panel_requested
+signal respawned
 signal movement_action_performed(direction_key: String)
 signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: float, buff_remaining: float)
 signal skill_slot_triggered(slot_id: String)
@@ -1043,6 +1044,9 @@ func get_engine_slot_state(slot_id: String) -> Dictionary:
 	if sid.is_empty():
 		return out
 	var skill := SkillDataScript.get_skill(sid)
+	if SkillDataScript.is_disabled(skill):
+		out["state"] = "disabled"
+		return out
 	out["name"] = str(skill.get("name", sid))
 	out["cooldown_sec"] = float(skill.get("cooldown_sec", 0.0))
 	out["unlocked"] = unlocked_skill_ids.has(sid)
@@ -2405,6 +2409,7 @@ func _respawn_at_core() -> void:
 	_refresh_held_tool()
 	_refresh_offhand_sprite()
 	status_message.emit("你在冒險途中倒下了，已回到此區域的入口！")
+	respawned.emit()
 
 func _do_primary_action(mouse_pos: Vector2) -> void:
 	leave_garden_bench()
@@ -3593,7 +3598,9 @@ func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 	job_tier_changed.emit(job_id, job_tier, unlocked_skill_ids.duplicate())
 	var skill_names: Array[String] = []
 	for sid: String in (res.get("newly_unlocked_skills", []) as Array[String]):
-		skill_names.append(JobSystemScript.get_skill_display_name(sid))
+		var unlocked_name := JobSystemScript.get_skill_display_name(sid)
+		if not unlocked_name.is_empty():
+			skill_names.append(unlocked_name)
 	var unlocked_suffix := "，解鎖技能：%s" % "、".join(skill_names) if not skill_names.is_empty() else ""
 	if is_first:
 		status_message.emit("已完成一轉成為【%s】，獲得專屬武器：%s%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id)), unlocked_suffix])

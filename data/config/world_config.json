@@ -370,12 +370,100 @@
     "boss_min_separation_tiles": 12
   },
   "atlas_dungeon": {
-    "drop_rate": 0.02,
+    "min_player_level": 10,
     "max_gen_retries": 20,
-    "template_themes": [
-      "dungeon",
-      "sky_city"
-    ],
-    "lock_level_on_entry": true
+    "leave_confirm_sec": 4.0,
+    "area_tiles": [64, 48],
+    "rooms": [7, 9],
+    "room_width_tiles": [8, 12],
+    "room_height_tiles": [7, 10],
+    "boss_room_tiles": [15, 11],
+    "room_gap_tiles": 3,
+    "corridor_width_tiles": 3,
+    "loop_chance": 0.15,
+    "min_boss_path_tiles": 30,
+    "spawn_safe_tiles": 9,
+    "pillars_per_room": [0, 3],
+    "monsters_per_room": [3, 5],
+    "monster_gap_tiles": 3,
+    "themes": [
+      {
+        "id": "ancient_ruins",
+        "name": "遠古遺跡",
+        "floor": ["floor_stone", "floor_stone", "floor_stone_1", "floor_stone_2", "floor_stone_3"],
+        "wall": ["wall_stone", "wall_stone_1", "wall_stone_2", "wall_stone_3"],
+        "light": "#7d879e",
+        "lantern_energy": 0.4,
+        "decor": ["crystal_blue_md", "pillar_broken", "crate", "pot"],
+        "monsters": ["smiling_monkey", "fierce_monkey", "wild_spellbook", "angry_sprite", "corrupted_deer", "corrupted_cub", "rogue_robot", "masked_assassin", "masked_swordsman", "moving_statue", "blade_statue"],
+        "bosses": ["boss_gorilla", "boss_corrupted_bear", "boss_cursed_samurai", "boss_skeleton_mage"]
+      },
+      {
+        "id": "red_rock",
+        "name": "赤岩石窟",
+        "floor": ["village_warrior_floor"],
+        "wall": ["village_warrior_wall"],
+        "light": "#c9b3aa",
+        "lantern_energy": 0.25,
+        "decor": ["crate", "pot", "rock_lg"],
+        "monsters": ["smiling_monkey", "fierce_monkey"],
+        "bosses": ["boss_gorilla"]
+      },
+      {
+        "id": "star_tower",
+        "name": "星塔秘庫",
+        "floor": ["village_mage_floor"],
+        "wall": ["village_mage_wall"],
+        "light": "#b9b4dc",
+        "lantern_energy": 0.25,
+        "decor": ["crystal_purple_md", "crystal_blue_md", "pillar_broken"],
+        "monsters": ["wild_spellbook", "angry_sprite"],
+        "bosses": ["boss_skeleton_mage"]
+      },
+      {
+        "id": "emerald_roots",
+        "name": "翡翠根窟",
+        "floor": ["village_druid_floor"],
+        "wall": ["village_druid_wall"],
+        "light": "#b4c4a8",
+        "lantern_energy": 0.25,
+        "decor": ["rock_lg", "pot", "crystal_blue_md"],
+        "monsters": ["corrupted_deer", "corrupted_cub"],
+        "bosses": ["boss_corrupted_bear"]
+      },
+      {
+        "id": "shadow_den",
+        "name": "幽影石窟",
+        "floor": ["village_ninja_floor"],
+        "wall": ["village_ninja_wall"],
+        "light": "#a9a4cc",
+        "lantern_energy": 0.3,
+        "decor": ["crystal_purple_md", "rock_lg", "pillar_broken"],
+        "monsters": ["moving_statue", "blade_statue"],
+        "bosses": ["boss_cursed_samurai"]
+      },
+      {
+        "id": "wind_keep",
+        "name": "蒼風古寨",
+        "floor": ["village_lancer_floor"],
+        "wall": ["wall_stone", "wall_stone_1", "wall_stone_2", "wall_stone_3"],
+        "light": "#c4c4b0",
+        "lantern_energy": 0.25,
+        "decor": ["crate", "pot", "rock_lg"],
+        "monsters": ["masked_assassin", "masked_swordsman"],
+        "bosses": ["boss_cursed_samurai"]
+      },
+      {
+        "id": "gear_vault",
+        "name": "齒輪機庫",
+        "floor": ["village_mechanist_floor"],
+        "wall": ["village_mechanist_wall"],
+        "light": "#c4b09c",
+        "lantern_energy": 0.25,
+        "decor": ["crate", "pot"],
+        "monsters": ["rogue_robot"],
+        "bosses": ["boss_gorilla"]
+      }
+    ]
   }
 }

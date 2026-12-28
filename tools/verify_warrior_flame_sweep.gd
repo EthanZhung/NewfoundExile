@@ -62,6 +62,7 @@ func _cleanup() -> void:
 
 func _run() -> void:
 	await process_frame
+	JobSystem._get_skills_config()["skills"]["SK-WAR-02"]["disabled"] = false # off in game (DEC-407); its mechanics stay covered
 	var stamp := Time.get_ticks_usec()
 	Saves.save_path = "user://verify_warrior_flame_sweep_%d.json" % stamp
 	Saves.account_path = "user://verify_warrior_flame_sweep_account_%d.json" % stamp
