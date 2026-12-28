@@ -7,6 +7,7 @@ Source art:
     caster  <待機與移動|空手魔法彈|法杖魔力束|亡靈召喚|受擊|倒下>/01...png   512x512, robe hem at (256, 457)
     keyed   monster_<名稱>/<名稱>/<靜止呼吸|走路|發動攻擊|受到攻擊>/<動作> (n).png   640x360 on white with a grey
             ground shadow; both are cut away here (WILD-ANIM-09)
+            monster_<名稱>/倒下/倒下 (1..6).png   512x512, already transparent, ground at y = 480 (generate2dsprite)
     single  one 2048x2048 picture; the game adds hops / lunges in code
 MOVE_STRIPS replaces or adds the walk of a monster: one row of finished frames facing right, with
 the cell size, feet and fps in 走動配置.json next to it.
@@ -79,6 +80,9 @@ KEYED = {
     "corrupted_cub": ("受污染小熊", {"idle": range(1, 21), "move": range(7, 30), "attack": [7, 10, 13, 20], "hit": [5, 8, 20]}),
 }
 KEYED_DIRS = {"idle": "靜止呼吸", "move": "走路", "attack": "發動攻擊", "hit": "受到攻擊"}
+# The fall was drawn larger: (times the size of the other actions, x between the feet of its first frame).
+KEYED_FALL = {"corrupted_deer": (1.16, 240), "corrupted_cub": (1.45, 292)}
+FALL_MS = [90, 110, 120, 180, 260, 550]
 # A round of the walk takes one second, as with the ten-frame walks these replace.
 KEYED_MS = {"corrupted_deer": {"idle": 100, "move": 60}, "corrupted_cub": {"idle": 100, "move": 45}}
 # Glowing muzzle, palm or crystal at the moment of the shot: source pixels of the third attack frame.
@@ -234,7 +238,12 @@ def load_keyed(folder: Path, mid: str) -> dict[str, list[Frame]]:
         # One foot point for the whole group, so that steps and leaps keep their height.
         fx, fy = cut[0][1][0], bottom(cut[0][0])
         anims[anim] = [(a, fx, fy) for a, _ in cut]
+    anims["die"] = [(load(folder / "倒下" / f"倒下 ({i}).png"), KEYED_FALL[mid][1], 480) for i in range(1, len(FALL_MS) + 1)]
     return anims
+
+
+def action_scale(mid: str, anim: str, scale: float) -> float:
+    return scale / KEYED_FALL[mid][0] if anim == "die" and mid in KEYED_FALL else scale
 
 
 def load_strip(folder: Path, mid: str) -> tuple[list[Frame], int]:
@@ -344,7 +353,7 @@ def main() -> None:
             anims = load_keyed(src / rel, mid) if kind == "keyed" else LOADERS[kind](src / rel)
             idle, _, feet_y = anims["idle"][0]
             scale = height / SPRITE_SCALE / (feet_y - top(idle))
-        small = {name: [shrink(f, scale, mirror) for f in fs] for name, fs in anims.items()}
+        small = {name: [shrink(f, action_scale(mid, name, scale), mirror) for f in fs] for name, fs in anims.items()}
         if kind == "motion" and "die" in FRAME_MS.get(mid, {}):
             small["die"] = existing_fall(mid, clips[mid])
         fps = 0
@@ -358,6 +367,8 @@ def main() -> None:
             meta["anims"]["move"]["fps"] = fps
         for name, ms in KEYED_MS.get(mid, {}).items():
             meta["anims"][name]["ms"] = [ms] * len(small[name])
+        if mid in KEYED_FALL:
+            meta["anims"]["die"]["ms"] = FALL_MS
         for name, ms in FRAME_MS.get(mid, {}).items():
             meta["anims"][name]["ms"] = ms
         for name, (x, y) in MUZZLES.get(mid, {}).items():

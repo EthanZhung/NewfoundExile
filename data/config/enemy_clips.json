@@ -498,15 +498,15 @@
   "corrupted_deer": {
    "height": 66,
    "cell": [
-    102,
-    85
+    108,
+    86
    ],
    "feet": [
-    40,
-    83
+    46,
+    84
    ],
    "cols": 24,
-   "rows": 4,
+   "rows": 5,
    "anims": {
     "idle": {
      "row": 0,
@@ -567,21 +567,33 @@
     "hit": {
      "row": 3,
      "frames": 3
+    },
+    "die": {
+     "row": 4,
+     "frames": 6,
+     "ms": [
+      90,
+      110,
+      120,
+      180,
+      260,
+      550
+     ]
     }
    }
   },
   "corrupted_cub": {
    "height": 50,
    "cell": [
-    89,
+    97,
     69
    ],
    "feet": [
-    35,
+    43,
     67
    ],
    "cols": 23,
-   "rows": 4,
+   "rows": 5,
    "anims": {
     "idle": {
      "row": 0,
@@ -645,6 +657,18 @@
     "hit": {
      "row": 3,
      "frames": 3
+    },
+    "die": {
+     "row": 4,
+     "frames": 6,
+     "ms": [
+      90,
+      110,
+      120,
+      180,
+      260,
+      550
+     ]
     }
    }
   },

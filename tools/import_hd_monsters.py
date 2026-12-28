@@ -40,7 +40,8 @@ def originals(src: Path, mid: str) -> dict[str, list[tuple[normal.Frame, normal.
     anims = normal.load_keyed(folder, mid) if kind == "keyed" else normal.LOADERS[kind](folder)
     idle, _, feet_y = anims["idle"][0]
     scale = height / normal.SPRITE_SCALE / (feet_y - normal.top(idle))
-    return {name: [(normal.shrink(f, scale, mirror), normal.shrink(f, scale * 2, mirror)) for f in fs] for name, fs in anims.items()}
+    scales = {name: normal.action_scale(mid, name, scale) for name in anims}
+    return {name: [(normal.shrink(f, scales[name], mirror), normal.shrink(f, scales[name] * 2, mirror)) for f in fs] for name, fs in anims.items()}
 
 
 def in_cell(frame: normal.Frame, w: int, h: int, feet: tuple[int, int]) -> np.ndarray:
