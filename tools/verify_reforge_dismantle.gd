@@ -78,6 +78,8 @@ func _test_rules() -> void:
 	var yields: Array = []
 	for r: String in EquipmentInstance.RARITY_ORDER:
 		yields.append(Reforge.dismantle_yield({"rarity": r}))
+	var icon := (root.get_node("PixelArt").call("get_tex", "item_reforge_stone") as Texture2D).get_size()
+	_check(icon == Vector2(256, 256), "the reforge stone shows its drawn icon, not the placeholder: %s" % str(icon))
 	_check(yields == [1, 2, 4, 8, 16, 32, 64], "qualities dismantle into 1/2/4/8/16/32/64: %s" % str(yields))
 	var item := _make("eq_ring", "legendary")
 	_check(bool(Reforge.preview(item, [0, 1, 2, 3, 4], 162)["affordable"]), "a six-affix item can lock five")
