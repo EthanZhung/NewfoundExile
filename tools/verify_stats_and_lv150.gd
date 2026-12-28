@@ -164,8 +164,8 @@ func _test_stat_allocation_and_bounds() -> void:
 		"Allocated max_hp (+30) matches StatCalculator")
 	_check(int(player.computed_stats["attack"]) == int(expected["attack"]) and int(player.computed_stats["attack"]) == 18,
 		"Allocated attack (+4) matches StatCalculator")
-	_check(int(player.computed_stats["defense"]) == int(expected["defense"]) and int(player.computed_stats["defense"]) == 13,
-		"Allocated defense (+3) matches StatCalculator")
+	_check(int(player.computed_stats["defense"]) == int(expected["defense"]) and int(player.computed_stats["defense"]) == 25, # 9 + 0.9 + 3 points x 5
+		"Allocated defense (+15) matches StatCalculator")
 	_check(int(player.computed_stats["hit"]) == int(expected["hit"]) and int(player.computed_stats["hit"]) == 27,
 		"Allocated hit (+15) matches StatCalculator")
 	_check(int(player.computed_stats["evasion"]) == int(expected["evasion"]) and int(player.computed_stats["evasion"]) == 22,
@@ -179,15 +179,16 @@ func _test_stat_allocation_and_bounds() -> void:
 ## STAT-004: the character itself grows with its level, on top of the free stat points.
 func _test_level_growth() -> void:
 	var keys: Array[String] = ["max_hp", "attack", "defense", "hit", "evasion"]
+	var budget := {"max_hp": 10.0, "attack": 1.0, "defense": 1.0, "hit": 5.0, "evasion": 5.0} # weights in jobs_config, not the free point gains
 	var novice: Dictionary = JobSystemScript.get_level_growth("novice")
 	for job: String in JobSystemScript.VALID_JOBS:
 		var growth: Dictionary = JobSystemScript.get_level_growth(job)
 		var worth := 0.0
 		var never_lower := true
 		for key: String in keys:
-			worth += float(growth[key]) / float(StatCalculator.DEFAULT_STAT_POINT_GAINS[key])
+			worth += float(growth[key]) / float(budget[key])
 			never_lower = never_lower and float(growth[key]) >= float(novice[key])
-		_check(is_equal_approx(worth, 1.7 if job == "novice" else 3.0), "%s level growth is worth its share of free points (%.2f)" % [job, worth])
+		_check(is_equal_approx(worth, 1.7 if job == "novice" else 3.0), "%s level growth uses exactly its growth budget (%.2f)" % [job, worth])
 		_check(never_lower, "%s grows at least as fast as the novice in every stat, so a job change never lowers one" % job)
 
 		player.reset_new_character()
@@ -364,6 +365,10 @@ func _test_stat_panel_ui() -> void:
 		and is_equal_approx(float(shown["item_drop_rate"]), float(player.computed_stats["item_drop_rate"])),
 		"StatPanel displayed values match player.computed_stats exactly")
 
+	for row: Array in [["max_hp", 10], ["attack", 1], ["defense", 5], ["hit", 5], ["evasion", 5]]:
+		var name_lbl: Label = hud._stat_panel._alloc_value_labels[row[0]].get_parent().get_child(0)
+		_check(name_lbl.text.ends_with("(+%d)" % row[1]), "Stat row shows what one point adds: %s" % name_lbl.text)
+
 	var atk_btn_1: Button = hud._stat_panel.get_allocate_button("attack", 1)
 	var def_btn_5: Button = hud._stat_panel.get_allocate_button("defense", 5)
 	_check(atk_btn_1 != null and not atk_btn_1.disabled and def_btn_5 != null and not def_btn_5.disabled,
@@ -379,10 +384,10 @@ func _test_stat_panel_ui() -> void:
 	var shown_after: Dictionary = hud._stat_panel.get_displayed_values()
 	_check(player.unspent_stat_points == pts_before - 6
 		and int(player.computed_stats["attack"]) == atk_before + 1
-		and int(player.computed_stats["defense"]) == def_before + 5
+		and int(player.computed_stats["defense"]) == def_before + 25
 		and int(shown_after["unspent_points"]) == player.unspent_stat_points
 		and int(shown_after["attack"]) == atk_before + 1
-		and int(shown_after["defense"]) == def_before + 5,
+		and int(shown_after["defense"]) == def_before + 25,
 		"Clicking StatPanel +1/+5 buttons allocates stats and updates displayed values live")
 
 	_tap_key(KEY_S)

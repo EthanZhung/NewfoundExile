@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "_level_growth_doc": "level_growth = what the character itself gains per level above 1, on top of the free stat points (STAT-004). Every job is worth 3.0 free points per level (HP 10 = attack 1 = defense 1 = hit 5 = evasion 5), the novice 1.7. No novice value may exceed a job value, so changing job never lowers a stat.",
+  "_level_growth_doc": "level_growth = what the character itself gains per level above 1, on top of the free stat points (STAT-004). Every job has the same budget of 3.0 per level (HP 10 = attack 1 = defense 1 = hit 5 = evasion 5 count as 1.0 each), the novice 1.7. These weights are fixed; they are not combat_config stat_point_gains. No novice value may exceed a job value, so changing job never lowers a stat.",
   "tier_levels": [10, 30, 60, 100],
   "jobs": {
     "novice": {
