@@ -9,10 +9,14 @@ extends SceneTree
 const JobSystem = preload("res://scripts/core/job_system.gd")
 const SkillVfx = preload("res://scripts/skills/skill_vfx.gd")
 const HitSpark = preload("res://scripts/combat/hit_spark.gd")
+const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 
 const DT := 1.0 / 60.0
+## Male slash art [combo1, combo2, combo3], the same in every direction (WAR-ATK-01).
+const MALE_FRAMES := [16, 16, 18]
+const MALE_CONTACT := [9, 7, 5]
 const DIRS4: Array[String] = ["e", "w", "n", "s"]
 const DIR_VEC := {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}
 const DUMMY_SRC := """extends CharacterBody2D
@@ -140,8 +144,8 @@ func _test_basic_combo() -> void:
 	var expected_offsets := [0, 12, 20]
 	var expected_clips := ["combo1", "combo2", "combo3"]
 	for g: String in ["male", "female"]:
-		var expected_hits := [5, 2, 2] if g == "male" else [2, 1, 3]
 		for d: String in DIRS4:
+			var expected_hits: Array = MALE_CONTACT if g == "male" else [2, 1, 3]
 			await _setup(g)
 			var dir_v: Vector2 = DIR_VEC[d]
 			var target := _dummy(dir_v * 40.0)
@@ -155,12 +159,14 @@ func _test_basic_combo() -> void:
 				ok = ok and _sprite().animation == "%s_%s" % [expected_clips[idx], d]
 				if g == "male":
 					ok = ok and arts.is_empty()
-					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == [11, 10, 7][idx]
+					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == MALE_FRAMES[idx]
 				else:
 					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
 				var contact_ticks := 15 if idx == 2 else 9
-				await _tick(contact_ticks)
+				await _tick(contact_ticks - 1)
+				ok = ok and _sprite().frame < expected_hits[idx] and int(target.get("hits")) == stage
+				await _tick()
 				ok = ok and _sprite().frame == expected_hits[idx]
 				if g == "female":
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + expected_hits[idx]
@@ -168,6 +174,8 @@ func _test_basic_combo() -> void:
 			await _tick(65)
 			ok = ok and _arts().is_empty()
 			_check(ok, "%s %s: 3-stage combo cycles 1->2->3->1 with heavy 3rd hit and cleans up" % [g, d])
+
+	_test_male_combo_art()
 
 	for g: String in ["male", "female"]:
 		await _setup(g)
@@ -246,13 +254,83 @@ func _test_basic_combo() -> void:
 	bot.set("job_id", "warrior")
 	bot.set("gender", "male")
 	bot.call("_update_stats")
+	# The 2x sets are dropped from the cache when many are in use, then loaded again for the next one who
+	# needs them: the pictures the player still shows must keep their size (they were halved twice).
+	var shown := _sprite().sprite_frames.get_frame_texture("idle_s", 0) as AtlasTexture
+	var size_before := shown.atlas.get_size()
+	(root.get_node("PixelArt").get("_char_frames_cache") as Dictionary).clear()
 	bot.call("_apply_character_frames")
+	_check(shown.atlas.get_size() == size_before, "player's pictures keep their size when an AI warrior loads the same set (%s -> %s)" % [size_before, shown.atlas.get_size()])
 	bot.global_position = player.global_position + Vector2(0, 30)
 	var d_bot := _dummy(Vector2(40, 30))
 	bot.call("_attack", d_bot)
 	var bot_spr: AnimatedSprite2D = bot.get("_sprite")
 	_check(String(bot_spr.animation) == "combo1_e", "male warrior AI bot uses Royal combo1_e on attack (got %s)" % bot_spr.animation)
+	for d: String in DIRS4:
+		bot.set("_facing", d)
+		var landed := [false]
+		var blow: RefCounted = DelayedHit.start(0.15, func() -> void: landed[0] = true)
+		bot.set("_blow", blow)
+		blow.call("tick", 0.14)
+		bot.call("_show_swing_frame")
+		var before := bot_spr.frame
+		blow.call("tick", 0.01)
+		bot.call("_show_swing_frame")
+		_check(String(bot_spr.animation) == "combo1_" + d and landed[0] and before < MALE_CONTACT[0] and bot_spr.frame == MALE_CONTACT[0],
+			"male warrior AI bot %s: blow lands on the contact frame (%d -> %d)" % [d, before, bot_spr.frame])
+	bot.set("_blow", null)
 	bot.free()
+
+## Normal and 2x art of the male slashes: own pictures for every direction, one after another, and the
+## drawing of south and north is not the east one. The fire has the same strength of colour in all of them
+## (the first east art was much paler than south and north).
+func _test_male_combo_art() -> void:
+	var base := "res://assets/characters/%s/warrior/male_sword_motions/sprite_frames.%s"
+	for pack: Array in [["v2", "tres"], ["v2_hd", "res"]]:
+		var sf := load(base % pack) as SpriteFrames
+		var pictures := {}
+		for d: String in DIRS4:
+			for stage in range(3):
+				var anim := "combo%d_%s" % [stage + 1, d]
+				var hashes: Array[int] = []
+				for i in range(sf.get_frame_count(anim)):
+					hashes.append(hash(_picture(sf, anim, i).get_data()))
+				pictures[anim] = hashes
+		var own := true
+		var moving := true
+		for stage in range(3):
+			for d: String in ["s", "n"]:
+				var anim := "combo%d_%s" % [stage + 1, d]
+				for h: int in pictures[anim]:
+					own = own and not h in pictures["combo%d_e" % (stage + 1)] and not h in pictures["combo%d_w" % (stage + 1)]
+				for i in range(1, pictures[anim].size()):
+					moving = moving and pictures[anim][i] != pictures[anim][i - 1]
+			own = own and pictures["combo%d_s" % (stage + 1)] != pictures["combo%d_n" % (stage + 1)]
+		_check(own, "%s: south and north slashes have their own art, not the east one" % pack[0])
+		var fire := {}
+		for d: String in DIRS4:
+			fire[d] = _fire_saturation(sf, d)
+		_check(fire.values().max() - fire.values().min() < 0.05, "%s: the fire is equally strong in every direction %s" % [pack[0], fire])
+		_check(moving, "%s: no frame of the south and north slashes repeats the one before" % pack[0])
+
+## The drawn pixels of one frame. A 2x picture reports half its size in the game, so cutting it through
+## the AtlasTexture around it would return only a part.
+func _picture(sf: SpriteFrames, anim: String, i: int) -> Image:
+	var tex := sf.get_frame_texture(anim, i) as AtlasTexture
+	return tex.atlas.get_image() if tex.atlas is ImageTexture else tex.get_image()
+
+func _fire_saturation(sf: SpriteFrames, d: String) -> float:
+	var total := 0.0
+	var count := 0
+	for stage in range(3):
+		var img := _picture(sf, "combo%d_%s" % [stage + 1, d], MALE_CONTACT[stage])
+		for y in range(img.get_height()):
+			for x in range(img.get_width()):
+				var c := img.get_pixel(x, y)
+				if c.a > 0.5 and c.r > 0.67 and c.r - c.b > 0.35:
+					total += c.s
+					count += 1
+	return snappedf(total / maxi(1, count), 0.001)
 
 func _test_q_sweep_vfx() -> void:
 	for g: String in ["male", "female"]:

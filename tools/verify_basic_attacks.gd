@@ -200,11 +200,11 @@ func _in_contact(sprite: AnimatedSprite2D) -> bool:
 	if anim.begins_with("attack_"):
 		return sprite.frame == CONTACT
 	if anim.begins_with("combo1_"):
-		return sprite.frame == (5 if player.gender == "male" else 2)
+		return sprite.frame == (9 if player.gender == "male" else 2)
 	if anim.begins_with("combo2_"):
-		return sprite.frame == (2 if player.gender == "male" else 1)
+		return sprite.frame == (7 if player.gender == "male" else 1)
 	if anim.begins_with("combo3_"):
-		return sprite.frame == (2 if player.gender == "male" else 3)
+		return sprite.frame == (5 if player.gender == "male" else 3)
 	return false
 
 static func _is_basic_attack_anim(anim: String) -> bool:

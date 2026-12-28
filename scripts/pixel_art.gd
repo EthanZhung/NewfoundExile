@@ -821,20 +821,20 @@ func _sharpest_frames_path(path: String) -> String:
 	return hd_path if ResourceLoader.exists(hd_path) else path
 
 ## A 2x picture reports half its pixel size, so it covers the same place in the world as the normal
-## one. The file cannot store that; the mark stops a set that is asked for again from halving twice.
-## Each picture is cut to the figure and an AtlasTexture around it gives back the empty margin.
+## one. The file cannot store that; the mark stops a set that is asked for again from halving twice. Each
+## picture has its own mark too: a set that was dropped and loaded again gets the pictures still on screen back.
+## A picture is cut to the figure and an AtlasTexture around it gives back the empty margin.
 func _load_frames(path: String) -> SpriteFrames:
 	var frames := load(path) as SpriteFrames
 	if frames == null or not path.begins_with(HD_CHARACTERS_DIR) or frames.has_meta("world_size"):
 		return frames
 	frames.set_meta("world_size", true)
-	var done := {}
 	for anim: StringName in frames.get_animation_names():
 		for i in range(frames.get_frame_count(anim)):
 			var framed := frames.get_frame_texture(anim, i) as AtlasTexture
 			var tex: ImageTexture = framed.atlas if framed != null else null
-			if tex != null and not done.has(tex):
-				done[tex] = true
+			if tex != null and not tex.has_meta("world_size"):
+				tex.set_meta("world_size", true)
 				tex.set_size_override(Vector2i(tex.get_size() / 2.0))
 	return frames
 

@@ -161,8 +161,6 @@ const BASIC_COMBO_SPECS := [
 	{"clip": "combo2", "hit_frame": 1, "dur": 0.44, "vfx_offset": 12},
 	{"clip": "combo3", "hit_frame": 3, "dur": 0.82, "vfx_offset": 20},
 ]
-# Male sheets include the slash. Contact poses 6/15/25, split after frames 12 and 22.
-const MALE_COMBO_CONTACT := [5, 2, 2]
 var _basic_combo_step: int = 0
 var _basic_combo_reset_timer: float = 0.0
 var _basic_combo_vfx: Node2D = null
@@ -2518,7 +2516,7 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var blow: DelayedHit = skill_executor.begin_basic_hit(hit_sec, land)
 	if use_combo:
 		var c_spec: Dictionary = BASIC_COMBO_SPECS[combo_step]
-		var contact := int(MALE_COMBO_CONTACT[combo_step]) if baked_slash else int(c_spec["hit_frame"])
+		var contact := DelayedHit.male_combo_contact_frame(combo_step) if baked_slash else int(c_spec["hit_frame"])
 		_basic_combo_step = (combo_step + 1) % BASIC_COMBO_SPECS.size()
 		_basic_combo_reset_timer = MALE_COMBO_WINDOW_SEC if gender == "male" else BASIC_COMBO_WINDOW_SEC
 		if finished_combo:

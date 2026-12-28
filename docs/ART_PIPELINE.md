@@ -507,7 +507,7 @@ WAR-ATK-01 · REVIEW（LOG-118、DEC-394）。
 - 原檔：`角色/職業角色/劍士/Gemini_Generated_Gif_74ad83b0d7bb61f9.gif`（30 格，640×360，保留未動）。
 - 前處理透明序列與預覽 GIF：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{E_東,W_西}/{combo1,combo2,combo3}/`（11／10／7 格，640×420 透明 PNG，西向鏡像東向）。
 - 遊戲圖集：`assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、1680×1112、56 格，身高 72 px、腳底 y=108，重製指令同 `python tools/import_warrior_royal_walk.py`）。
-- 待補：男劍士新版南向與北向專屬揮劍圖（目前暫用東向）、女劍士新版普攻與劍士 Q/W/E/R 新版技能動作。
+- 待補：女劍士新版普攻與劍士 Q/W/E/R 新版技能動作。
 - 2026-12-25 備戰待機升級（LOG-120、DEC-396）：`角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/{S_南,E_東,W_西,N_北}/01..12.png` 與 `預覽/四向備戰待機總覽.gif` 已產出並打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556，4 方向 × 12 格，10 fps 備戰微蹲呼吸循環）。
 
 ### A-268｜男劍士皇室劍士 2× 原生高清圖集與立繪
@@ -520,4 +520,16 @@ WAR-WALK-01、WAR-ATK-01 · REVIEW（LOG-123、DEC-400）。
     Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾> --only=warrior/male_sword_motions
 
 - **新版男劍士立繪**：來源 `角色/職業角色/劍士/立繪.png`（2048×2048，原檔保留不動），清除 `alpha <= 8` 邊緣微塵後以 `1199×1312`（實景 `906×1230`、`bbox=(146, 46, 1052, 1276)`）匯入覆蓋 `assets/characters/v2/portraits/warrior/male.png`。
-- **仍缺（P2）**：男劍士南／北向專屬三段揮劍（已備妥 `Flow參考圖_16比9純白/`）、皇室版跳躍／死亡／天空之城長椅坐姿／Q/W/E/R 技能本體、以及女劍士皇室版全套。
+- **仍缺（P2）**：皇室版跳躍／死亡／天空之城長椅坐姿／Q/W/E/R 技能本體、以及女劍士皇室版全套。
+
+### A-269｜男劍士四方向三段普攻
+
+WAR-ATK-01 · REVIEW（LOG-127、DEC-403）。取代 A-267 的圖，原檔保留。
+
+- 南、北向：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{S_南,N_北}/{combo1,combo2,combo3}/`。
+- 東、西向：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-28_東西重畫/{E_東,W_西}/{combo1,combo2,combo3}/`，西向鏡像東向。
+- 規格：16／16／18 格，640×520 透明 PNG。各方向的 `meta.json` 記錄身高、腳底、命中格與每格時間比例。
+- 製作：以 agent-sprite-forge 經 Codex 生圖（東向 6 次），再去背、對齊與調色。提示詞、原圖與腳本在 `D:/dev/NewfoundExile/evidence/warrior_ns_combo_trial_v3/`。
+- 遊戲圖集：`combo.png`（240×139 格、200 格）與高清 `sprite_frames.res`（344 張）。重製指令同 A-268。
+- 未採用：`皇室劍士普攻_2026-12-28_東西清理/`（舊東、西向的清理版），保留備查。
+- 待補：東、西向待機圖的線條較粗糙，可再重畫。南向第 1 刀部分格的劍鞘偏短。

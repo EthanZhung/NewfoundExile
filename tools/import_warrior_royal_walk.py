@@ -3,7 +3,8 @@
 Sources (in the external art library):
     角色/職業角色/劍士/走路/處理完成_2026-12-25/{S_南,E_東,W_西,N_北}/01..24.png
     角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/{S_南,E_東,W_西,N_北}/01..12.png
-    角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{E_東,W_西}/{combo1,combo2,combo3}/01..NN.png
+    角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-28_東西重畫/{E_東,W_西}/{combo1,combo2,combo3}/01..NN.png
+    角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{S_南,N_北}/{combo1,combo2,combo3}/01..NN.png
     角色/職業角色/劍士/立繪.png
 Output:
     assets/characters/v2/warrior/male_sword_motions/walk.png
@@ -14,8 +15,10 @@ Output:
     (with --hd-out <dir>: <dir>/warrior/male_sword_motions/{walk,idle,combo}.png at 2x native resolution)
 
 West is mirrored from east; north walk's outer cape is recolored white-and-gold to match the 2K reference.
-Until dedicated south/north Royal Swordsman attack art is delivered, combo1..3_s and combo1..3_n reuse
-the east-facing Royal Swordsman fiery 3-stage combo so the visual style stays consistent.
+The attacks of all four directions are one set (agent-sprite-forge + Codex, west mirrors east) with the
+same number of frames. The meta.json beside each direction gives its size, foot point and, as
+frame_weights, the time share of every frame. The contact frames are in combat_config.json
+(basic_attack.male_combo_contact_frames): change both together.
 
 Usage:
     python tools/import_warrior_royal_walk.py [--hd-out <folder outside the project>]
@@ -37,6 +40,8 @@ from import_v2_jobs import resize_clean  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 SRC_REL = "角色/職業角色/劍士/走路/處理完成_2026-12-25"
 COMBO_REL = "角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25"
+COMBO_EW_REL = "角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-28_東西重畫"
+COMBO_DIRS = (("e", COMBO_EW_REL, "E_東"), ("w", COMBO_EW_REL, "W_西"), ("s", COMBO_REL, "S_南"), ("n", COMBO_REL, "N_北"))
 PORTRAIT_DIR_REL = "角色/職業角色/劍士"
 OUT_DIR = REPO / "assets/characters/v2/warrior/male_sword_motions"
 PORTRAIT_OUT = REPO / "assets/characters/v2/portraits/warrior/male.png"
@@ -155,22 +160,25 @@ def import_combo(
     out_dir: Path,
     res_mult: int = 1,
 ) -> None:
-    combo_root = art_dir(COMBO_REL)
-    meta = json.loads((combo_root / "meta.json").read_text(encoding="utf-8"))
     cw, ch = COMBO_W * res_mult, COMBO_H * res_mult
-    scale = (BODY_HEIGHT * res_mult) / float(meta["stand_h"])
-    pivot_x = float(meta["pivot_x"])
-    foot_y = float(meta["foot_y"])
 
     all_cells: list[Image.Image] = []
     stage_ranges: dict[tuple[str, str], list[tuple[int, int, int, int, float]]] = {}
 
-    for d, folder_cn in (("e", "E_東"), ("w", "W_西")):
+    for d, root_rel, folder_cn in COMBO_DIRS:
+        dir_root = art_dir(root_rel) / folder_cn
+        meta = json.loads((dir_root / "meta.json").read_text(encoding="utf-8"))
+        scale = (BODY_HEIGHT * res_mult) / float(meta["stand_h"])
+        pivot_x = float(meta["pivot_x"])
+        foot_y = float(meta["foot_y"])
         for stage in COMBO_STAGES:
-            sdir = combo_root / folder_cn / stage
+            sdir = dir_root / stage
             pngs = sorted(sdir.glob("*.png"))
             if not pngs:
                 raise SystemExit(f"No combo frames in {sdir}")
+            weights = meta["frame_weights"][stage]
+            if len(weights) != len(pngs):
+                raise SystemExit(f"{sdir}: {len(pngs)} frames but {len(weights)} frame weights")
             regions: list[tuple[int, int, int, int, float]] = []
             for i, p in enumerate(pngs):
                 im = Image.open(p).convert("RGBA")
@@ -182,10 +190,7 @@ def import_combo(
                 all_cells.append(cell)
                 x = (idx % COMBO_COLS) * cw
                 y = (idx // COMBO_COLS) * ch
-                # Heavy 3rd-stage pacing: deliberate wind-up, heavy impact hitstop on frame 2, smooth arc, clean hold
-                combo3_durs = (5.0, 5.0, 7.0, 6.0, 5.0, 5.0, 12.0)
-                dur = combo3_durs[i] if (stage == "combo3" and i < len(combo3_durs)) else 4.0
-                regions.append((x, y, cw, ch, dur))
+                regions.append((x, y, cw, ch, float(weights[i])))
             stage_ranges[(stage, d)] = regions
             print(f"{stage}_{d} ({res_mult}x): {len(pngs)} frames, scale={scale:.4f}")
 
@@ -197,10 +202,9 @@ def import_combo(
     print(f"Wrote {out_dir / 'combo.png'} ({sheet.size}, {len(all_cells)} cells)")
 
     if anims is not None:
-        # Map E/W directly; S/N temporarily reuse east-facing Royal Swordsman combo until dedicated S/N art arrives
-        for d, src_d in (("e", "e"), ("w", "w"), ("s", "e"), ("n", "e")):
+        for d, _root, _folder in COMBO_DIRS:
             for stage in COMBO_STAGES:
-                anims.append(("combo.png", f"{stage}_{d}", False, stage_ranges[(stage, src_d)], 100.0))
+                anims.append(("combo.png", f"{stage}_{d}", False, stage_ranges[(stage, d)], 100.0))
 
 
 def import_portrait() -> None:
