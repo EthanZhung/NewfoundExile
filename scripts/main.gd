@@ -772,11 +772,16 @@ func _leave_atlas_dungeon() -> void:
 	_atlas_leave_until_ms = 0
 	teleport_to_scene(Registry.SCENE_HUB, Registry.scene(Registry.SCENE_HUB).display_name)
 
-## DEC-209 prototype rule: falling in an atlas dungeon ends it.
+## DEC-414: a fall uses up a revival and starts again at the entrance; without one it ends the dungeon.
 func _on_player_respawned() -> void:
 	if world.current_scene != Registry.SCENE_ATLAS:
 		return
-	hud.show_toast("你在副本中倒下了，副本已關閉，正在返回星環城。")
+	var instance: AtlasInstance = world.atlas_instance
+	if instance.revives_left > 0:
+		instance.revives_left -= 1
+		hud.show_toast("你在副本入口復活了，還能復活 %d 次。BOSS 的血量不會恢復。" % instance.revives_left)
+		return
+	hud.show_toast("復活次數用完了，副本已關閉，正在返回星環城。")
 	_leave_atlas_dungeon()
 
 func _spawn_enemies_for_scene(scene_id: String) -> void:

@@ -164,6 +164,10 @@ func _test_player() -> void:
 	heard.clear()
 	player.take_damage(1, Vector2.ZERO, null, true)
 	_check(heard.is_empty(), "a tick of poison or fire is not a hit %s" % [heard])
+	await _wait(0.15)
+	_check(player.take_unblockable_hit(0.01, Vector2.ZERO, null) and heard == ["hurt"], "a boss ultimate through the shield is heard %s" % [heard])
+	player._invuln_timer = 0.0
+	heard.clear()
 	player.take_damage(999999, Vector2.ZERO)
 	_check(heard == ["death_male"], "a man dies with one man's cry %s" % [heard])
 	player._respawn_at_core()

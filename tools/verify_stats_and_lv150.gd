@@ -97,7 +97,7 @@ func _test_lv1_to_lv10_and_lv150_cap() -> void:
 	var exp_1_to_10 := 0
 	for lv in range(1, 10):
 		exp_1_to_10 += player.get_exp_to_next(lv)
-	_check(exp_1_to_10 == 1800, "Total EXP from Lv.1 to Lv.10 remains 1800 (got %d)" % exp_1_to_10)
+	_check(exp_1_to_10 > 1800, "Lv.1 to Lv.10 takes more than the old 1800 EXP (PROG-001, got %d)" % exp_1_to_10)
 
 	player.gain_exp(exp_1_to_10)
 	_check(player.level == 10 and player.exp == 0 and player.unspent_stat_points == 45,

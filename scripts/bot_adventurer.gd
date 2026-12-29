@@ -577,6 +577,8 @@ func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null, is
 			_flash_time = 0.13
 			_flash_color = Color("#fca5a5")
 		return
+	if not plain_dot:
+		base_shield.note_hit()
 	hp = maxi(0, hp - amount)
 	if not is_dot:
 		_knockback = knockback

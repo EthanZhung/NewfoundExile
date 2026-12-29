@@ -3008,6 +3008,8 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null, is_
 	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
 	var invuln_before := _invuln_timer
 	var knock_before := _knock_vel
+	if not plain_dot:
+		base_shield.note_hit()
 	_apply_hp_loss(mitigated, knockback, source_enemy)
 	if not plain_dot and not _is_dead:
 		Sfx.play("hurt")
@@ -3035,10 +3037,25 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	if _absorb_with_shield(knockback, source_enemy):
 		res["shield_absorbed"] = true
 		return res
+	base_shield.note_hit()
 	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
 	if not _is_dead:
 		Sfx.play("hurt")
 	return res
+
+## BOSS-FIGHT-001: a boss ultimate. Costs `share` of the maximum HP whatever the shield, the defense
+## or the short post-hit invulnerability; only skill invincibility stops it. Returns true when it hit.
+func take_unblockable_hit(share: float, knockback: Vector2, source_enemy: Node = null) -> bool:
+	if _is_dead:
+		return false
+	if has_skill_invincibility():
+		_float_message("無敵", Color("#38bdf8"), 15)
+		return false
+	base_shield.note_hit()
+	_apply_hp_loss(maxi(1, roundi(max_hp * share)), knockback, source_enemy)
+	if not _is_dead:
+		Sfx.play("hurt")
+	return true
 
 ## SHIELD-001: a real hit while the base shield has layers takes one layer and no HP. By default
 ## (DEC-371, switchable in `shield`) the short post-hit invulnerability still starts, so a crowd
@@ -3361,17 +3378,8 @@ func allocate_stat(stat_key: String, points: int = 1) -> bool:
 	return true
 
 func get_exp_to_next(lv: int = -1) -> int:
-	var current: int = maxi(1, level if lv < 0 else lv)
-	var curve_v: Variant = _get_combat_config().get("exp_curve", {})
-	var curve: Dictionary = curve_v as Dictionary if curve_v is Dictionary else {}
-	var base_exp: int = int(curve.get("base", 60))
-	var linear_per_level: int = int(curve.get("linear_per_level", 35))
-	var quad_factor: int = int(curve.get("high_tier_quad_factor", 4))
-	var needed: int = SafeMath.safe_add(base_exp, SafeMath.safe_mul(current - 1, linear_per_level))
-	if current > 30:
-		var over: int = current - 30
-		needed = SafeMath.safe_add(needed, SafeMath.safe_mul(SafeMath.safe_mul(over, over), quad_factor))
-	return maxi(1, needed)
+	var curve: Variant = _get_combat_config().get("exp_curve", {})
+	return ExpCurve.to_next(level if lv < 0 else lv, curve as Dictionary if curve is Dictionary else {})
 
 func _float_message(message: String, tint: Color, size: int = 16) -> void:
 	if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):
@@ -3711,11 +3719,32 @@ func can_advance_job(target_job: String = "") -> bool:
 		return level >= JobSystemScript.get_tier_required_level(1)
 	return bool(get_job_advancement_check(job_id).get("ok", false))
 
+## ENH-005: what the first advancement takes away and gives back. The starter weapon cannot be
+## enhanced any more (DEC-412), but older saves may hold one that was: its stones and gold return.
+## {"weapon": name or "", "enhance_level", "stones", "gold", "fits": the stones fit into the bag}
+func get_starter_weapon_handover() -> Dictionary:
+	var out := {"weapon": "", "enhance_level": 0, "stones": 0, "gold": 0, "fits": true}
+	var worn: Variant = equipment_slots.get("weapon", null)
+	if job_id != "novice":
+		return out
+	if worn is Dictionary and ItemDB.is_starter_weapon(str((worn as Dictionary).get("id", ""))):
+		out["weapon"] = ItemDB.get_item_name(str(worn["id"]))
+		out["enhance_level"] = maxi(0, int(worn.get("enhance_level", 0)))
+		out.merge(Enhancement.total_cost(worn), true)
+		out["fits"] = int(out["stones"]) == 0 or _insert_into(_clone_slots(), Enhancement.ITEM_ID, int(out["stones"]), true)
+	elif starter_weapon_id != "":
+		out["weapon"] = ItemDB.get_item_name(starter_weapon_id)
+	return out
+
 func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 	var resolved_job := ItemDB.normalize_v2_job(target_job)
 	var res := JobSystemScript.apply_advance(get_job_state(), resolved_job, requested_tier)
 	if not bool(res.get("ok", false)):
 		status_message.emit(str(res.get("message", "目前無法轉職")))
+		return false
+	var handover := get_starter_weapon_handover()
+	if not bool(handover["fits"]):
+		status_message.emit("背包放不下要退還的 %d 顆強化石，請先空出一格再轉職。" % int(handover["stones"]))
 		return false
 	job_tier = int(res["job_tier"])
 	unlocked_skill_ids = (res["unlocked_skill_ids"] as Array[String]).duplicate()
@@ -3731,6 +3760,10 @@ func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 		set_character(resolved_job)
 		select_slot(0)
 		equipment_changed.emit(equipment_slots.duplicate(true))
+		if int(handover["stones"]) > 0:
+			pickup_item(Enhancement.ITEM_ID, int(handover["stones"]))
+		if int(handover["gold"]) > 0:
+			add_gold(int(handover["gold"]))
 	hp = max_hp
 	if not computed_stats.is_empty():
 		computed_stats["hp"] = hp
@@ -3749,7 +3782,8 @@ func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 			skill_names.append(unlocked_name)
 	var unlocked_suffix := "，解鎖技能：%s" % "、".join(skill_names) if not skill_names.is_empty() else ""
 	if is_first:
-		status_message.emit("已完成一轉成為【%s】，獲得專屬武器：%s%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id)), unlocked_suffix])
+		status_message.emit("已完成一轉成為【%s】，獲得專屬武器：%s%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id)), unlocked_suffix]
+			+ (" 已退還新手武器的強化石 %d 顆與 %d G。" % [int(handover["stones"]), int(handover["gold"])] if int(handover["stones"]) > 0 else ""))
 	else:
 		status_message.emit("【%s】%s成功%s！" % [get_character_display_name(), tier_label, unlocked_suffix])
 	return true
