@@ -300,14 +300,16 @@ static func create_starter_weapon(
 	}
 
 ## A monster drop: random item, quality and potential (AFX-001). `create_instance` alone gives an
-## item without potential, for starter gear and tests.
+## item without potential, for starter gear and tests. `min_rarity` (bosses, BOSS-RWD-001) is the
+## lowest quality that can come up; it is not supported together with the override configs.
 static func generate_random_equipment(
 	player_level: int,
 	slot_filter: String = "",
 	job_filter: String = "",
 	rng: RandomNumberGenerator = null,
 	override_eq_cfg: Dictionary = {},
-	override_jobs_cfg: Dictionary = {}
+	override_jobs_cfg: Dictionary = {},
+	min_rarity: String = ""
 ) -> Dictionary:
 	var gen_rng: RandomNumberGenerator = rng if rng != null else _get_rng(null)
 	if override_eq_cfg.is_empty() and override_jobs_cfg.is_empty():
@@ -327,8 +329,11 @@ static func generate_random_equipment(
 			return {}
 		var tpl: _CompiledTemplate = bucket[0 if bsize == 1 else (gen_rng.randi() % bsize)]
 		var r_idx: int = _rarity_count - 1
-		var r: float = gen_rng.randf() * _total_weight
-		for i in range(_rarity_count):
+		# `min_rarity` cuts the lower qualities off; the others keep their weights among each other.
+		var first: int = maxi(0, _rarity_ids.find(min_rarity)) if not min_rarity.is_empty() else 0
+		var skipped: float = _cum_weights[first - 1] if first > 0 else 0.0
+		var r: float = skipped + gen_rng.randf() * (_total_weight - skipped)
+		for i in range(first, _rarity_count):
 			if r < _cum_weights[i]:
 				r_idx = i
 				break

@@ -157,6 +157,7 @@
     "can_downgrade": false,
     "can_break": false,
     "cost_double_step": 10,
+    "max_per_item_level": 1.0,
     "base_stones": 1,
     "base_gold": 100,
     "ui_click_cooldown_sec": 0.35,

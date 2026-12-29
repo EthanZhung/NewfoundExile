@@ -139,7 +139,7 @@ func _init() -> void:
 	_msg_lbl.custom_minimum_size.x = 390
 	detail.add_child(_msg_lbl)
 	var note := _label(13, Color("#94a3b8"))
-	note.text = "強化 100% 成功，不會降級或損壞。每 10 級費用加倍。"
+	note.text = "強化 100% 成功，不會降級或損壞。每 10 級費用加倍。裝備等級就是強化上限。"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size.x = 390
 	detail.add_child(note)
@@ -296,6 +296,8 @@ func _refresh_detail() -> void:
 		_need_lbl.text = str(pv.get("message", ""))
 		return
 	_level_lbl.text = "+%d  →  +%d" % [cur, int(pv["target_level"])]
+	if int(pv["cap"]) < 100000: # a config without a limit shows none
+		_level_lbl.text += "（上限 +%d）" % int(pv["cap"])
 	var cs: Dictionary = pv["current_stats"]
 	var ns: Dictionary = pv["next_stats"]
 	var lines: PackedStringArray = []

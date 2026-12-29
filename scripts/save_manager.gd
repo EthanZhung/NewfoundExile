@@ -63,6 +63,7 @@ static func _read(path: String) -> Dictionary:
 	for stat_key: String in AccountSaveScript.ALLOCATED_STAT_KEYS:
 		alloc_out[stat_key] = maxi(0, int(alloc_dict.get(stat_key, 0)))
 	parsed["allocated_stats"] = alloc_out
+	var retired_affixes := Appraisal.retired_ids()
 	for i in range(1, raw_slots.size()):
 		var slot: Variant = raw_slots[i]
 		if not (slot is Dictionary):
@@ -81,7 +82,7 @@ static func _read(path: String) -> Dictionary:
 		if bool(info.get("class_default", false)) or cnt < 1 or cnt > int(info.get("max_stack", 99)):
 			return {}
 		slot_dict["count"] = cnt
-		Appraisal.replace_retired(slot_dict)
+		Appraisal.replace_retired(slot_dict, retired_affixes)
 	if not (parsed.get("opened_landmark_chests") is Dictionary) or not (parsed.get("pending_chest_loot") is Dictionary):
 		return {}
 	var opened_chests: Dictionary = parsed["opened_landmark_chests"]

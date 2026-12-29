@@ -89,24 +89,31 @@ static func roll_affixes(count: int, level: int, rng: RandomNumberGenerator, ove
 		out.append({"id": def.id, "value": roll_value(def, level, rng)})
 	return out
 
-## DEC-408: swaps potential that no longer exists (`retired_affixes`) on a saved item for another
+## Ids of potential that no longer exists, as a set. A whole save is checked at once, so the caller
+## reads this once instead of once per item.
+static func retired_ids() -> Dictionary:
+	var out := {}
+	var raw: Variant = _Equip.get_equipment_config().get("retired_affixes", [])
+	if raw is Array:
+		for id: Variant in raw:
+			out[str(id)] = true
+	return out
+
+## DEC-408: swaps potential that no longer exists (`retired`, from retired_ids()) on a saved item for another
 ## type, so the item keeps its number of affixes. The new one depends only on the item and the
 ## position, so loading the same save again always gives the same result. Returns whether `inst` changed.
-static func replace_retired(inst: Dictionary, override_eq_cfg: Dictionary = {}) -> bool:
+static func replace_retired(inst: Dictionary, retired: Dictionary) -> bool:
 	var affixes: Variant = inst.get("affixes", null)
-	if not (affixes is Array) or (affixes as Array).is_empty():
-		return false
-	var retired: Variant = _Equip.get_equipment_config(override_eq_cfg).get("retired_affixes", [])
-	if not (retired is Array):
+	if not (affixes is Array) or retired.is_empty():
 		return false
 	var changed := false
 	for i in range((affixes as Array).size()):
 		var old: Variant = affixes[i]
-		if not (old is Dictionary) or not (retired as Array).has(str((old as Dictionary).get("id", ""))):
+		if not (old is Dictionary) or not retired.has(old.get("id")):
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash("%s:%d" % [str(inst.get("instance_id", inst.get("id", ""))), i])
-		var rolled := roll_affixes(1, maxi(0, int(inst.get("level", 1))), rng, override_eq_cfg)
+		var rolled := roll_affixes(1, maxi(0, int(inst.get("level", 1))), rng)
 		if rolled.is_empty():
 			continue
 		affixes[i] = rolled[0]

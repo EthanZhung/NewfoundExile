@@ -145,7 +145,57 @@ func _validate_enemies(data: Dictionary) -> Array[String]:
 			for id: Variant in (enc as Dictionary).get(group, []):
 				if not (data[group] as Dictionary).has(id):
 					errors.append("enemies.encounters.%s refers to unknown %s '%s'" % [scene_id, group, id])
+	for id: String in data["bosses"]:
+		var own: Variant = data["bosses"][id].get("fight_hp_mult", 1.0) if data["bosses"][id] is Dictionary else 1.0
+		if not (_is_level_table(own, true) if own is Array else _SafeMath.is_finite_number(own) and float(own) > 0.0):
+			errors.append("enemies.bosses.%s.fight_hp_mult must be a number > 0 or a list of [level, number > 0]" % id)
+	errors.append_array(_validate_boss_fight((data["runtime"] as Dictionary).get("boss_fight", {})))
 	return errors
+
+## BOSS-FIGHT-001: how long a boss fight lasts and what an ultimate does. A missing key uses the
+## default in code.
+func _validate_boss_fight(raw: Variant) -> Array[String]:
+	var errors: Array[String] = []
+	if not (raw is Dictionary):
+		errors.append("enemies.runtime.boss_fight must be an object")
+		return errors
+	var bf := raw as Dictionary
+	for table: Array in [["hp_mult_by_level", true], ["party_hp_by_level", false]]:
+		if not _is_level_table(bf.get(table[0], [[1, 1.0]]), table[1]):
+			errors.append("enemies.runtime.boss_fight.%s must be a list of [level, value] with rising levels" % table[0])
+	for key: String in ["weak_damage_mult", "circle_radius_px", "circle_telegraph_sec"]:
+		if not _SafeMath.is_finite_number(bf.get(key, 1.0)) or float(bf.get(key, 1.0)) <= 0.0:
+			errors.append("enemies.runtime.boss_fight.%s must be > 0" % key)
+	for key: String in ["weak_sec", "circle_damage_mult"]:
+		if not _SafeMath.is_finite_number(bf.get(key, 0.0)) or float(bf.get(key, 0.0)) < 0.0:
+			errors.append("enemies.runtime.boss_fight.%s must be >= 0" % key)
+	var share: Variant = bf.get("ultimate_hp_share", 0.5)
+	if not _SafeMath.is_finite_number(share) or float(share) < 0.0 or float(share) > 1.0:
+		errors.append("enemies.runtime.boss_fight.ultimate_hp_share must be in [0, 1]")
+	var jobs: Variant = bf.get("job_hp_mult", {})
+	if not (jobs is Dictionary) or (jobs as Dictionary).values().any(func(v: Variant) -> bool: return not (_is_level_table(v, true) if v is Array else _SafeMath.is_finite_number(v) and float(v) > 0.0)):
+		errors.append("enemies.runtime.boss_fight.job_hp_mult must map jobs to numbers > 0 or lists of [level, number > 0]")
+	var below := 1.0
+	var phases: Variant = bf.get("phases", [])
+	for ph: Variant in phases if phases is Array else [null]:
+		var at: Variant = (ph as Dictionary).get("hp_below") if ph is Dictionary else null
+		if not _SafeMath.is_finite_number(at) or float(at) <= 0.0 or float(at) >= below:
+			errors.append("enemies.runtime.boss_fight.phases must be a list with falling hp_below between 0 and 1")
+			break
+		below = float(at)
+	return errors
+
+## A list of [level, value] with rising levels; values are >= 0, or > 0 with `positive`.
+func _is_level_table(points: Variant, positive: bool) -> bool:
+	if not (points is Array) or (points as Array).is_empty():
+		return false
+	var last := 0.0
+	for p: Variant in points:
+		if not (p is Array) or (p as Array).size() != 2 or not _SafeMath.is_finite_number(p[0]) or not _SafeMath.is_finite_number(p[1]) \
+				or float(p[0]) <= last or float(p[1]) < 0.0 or (positive and float(p[1]) == 0.0):
+			return false
+		last = float(p[0])
+	return true
 
 func _validate_combat(data: Dictionary) -> Array[String]:
 	var errors: Array[String] = []
@@ -172,6 +222,17 @@ func _validate_combat(data: Dictionary) -> Array[String]:
 			errors.append("combat.caps hit_rate_min and hit_rate_max must be finite numbers")
 		elif float(hit_min) <= 0.0 or float(hit_min) >= float(hit_max) or float(hit_max) > 1.0:
 			errors.append("combat.caps must satisfy 0 < hit_rate_min < hit_rate_max <= 1.0")
+	var curve: Variant = data.get("exp_curve", ExpCurve.FALLBACK)
+	if not (curve is Dictionary):
+		errors.append("combat.exp_curve must be an object")
+	else:
+		for key: String in ["base", "linear_per_level", "quad_per_level"]:
+			var v: Variant = (curve as Dictionary).get(key, null)
+			if not _is_whole_int(v) or int(v) < (1 if key == "base" else 0):
+				errors.append("combat.exp_curve.%s must be a whole number of at least %d" % [key, 1 if key == "base" else 0])
+		var early: Variant = (curve as Dictionary).get("early_mult", 1.0)
+		if not _SafeMath.is_finite_number(early) or float(early) <= 0.0 or float(early) > 1.0:
+			errors.append("combat.exp_curve.early_mult must be in (0.0, 1.0]")
 	var mg: Variant = data.get("monster_growth", null)
 	if not (mg is Dictionary):
 		errors.append("combat.monster_growth must be an object")
@@ -198,11 +259,11 @@ func _validate_shield(raw: Variant) -> Array[String]:
 	var layers: Variant = sh.get("max_layers", 3)
 	if not _is_whole_int(layers) or int(layers) < 1 or int(layers) > 99:
 		errors.append("combat.shield.max_layers must be an integer in [1, 99]")
-	for key: String in ["regen_after_break_sec", "absorbed_hit_invuln_sec", "shockwave_radius_px", "shockwave_push_px", "partial_regen_delay_sec", "partial_regen_interval_sec"]:
+	for key: String in ["regen_unhit_sec", "absorbed_hit_invuln_sec", "shockwave_radius_px", "shockwave_push_px"]:
 		var v: Variant = sh.get(key, 0.0)
 		if not _SafeMath.is_finite_number(v) or float(v) < 0.0:
 			errors.append("combat.shield.%s must be a finite number >= 0" % key)
-	for key: String in ["enabled", "absorbed_hit_grants_invuln", "absorbed_hit_knockback", "absorbed_hit_hurt_flash", "partial_regen", "shockwave_push_elite", "shockwave_push_boss", "dot_takes_layer"]:
+	for key: String in ["enabled", "absorbed_hit_grants_invuln", "absorbed_hit_knockback", "absorbed_hit_hurt_flash", "shockwave_push_elite", "shockwave_push_boss", "dot_takes_layer"]:
 		if sh.has(key) and typeof(sh[key]) != TYPE_BOOL:
 			errors.append("combat.shield.%s must be true or false" % key)
 	return errors
@@ -320,6 +381,9 @@ func _validate_equipment(data: Dictionary) -> Array[String]:
 		var step: Variant = (enhancement as Dictionary).get("cost_double_step", null)
 		if not _is_whole_int(step) or int(step) <= 0:
 			errors.append("equipment.enhancement.cost_double_step must be > 0")
+		var per_level: Variant = (enhancement as Dictionary).get("max_per_item_level", 1.0)
+		if not (per_level is int or per_level is float) or not is_finite(float(per_level)) or float(per_level) < 0.0:
+			errors.append("equipment.enhancement.max_per_item_level must be >= 0")
 	return errors
 
 func _validate_skills(data: Dictionary) -> Array[String]:
@@ -484,14 +548,11 @@ func _default_domain(domain: String) -> Dictionary:
 				"shield": {
 					"enabled": true,
 					"max_layers": 3,
-					"regen_after_break_sec": 10.0,
+					"regen_unhit_sec": 10.0,
 					"absorbed_hit_grants_invuln": true,
 					"absorbed_hit_invuln_sec": 0.72,
 					"absorbed_hit_knockback": false,
 					"absorbed_hit_hurt_flash": false,
-					"partial_regen": true,
-					"partial_regen_delay_sec": 8.0,
-					"partial_regen_interval_sec": 3.0,
 					"shockwave_radius_px": 120.0,
 					"shockwave_push_px": 160.0,
 					"shockwave_push_elite": true,
@@ -537,7 +598,7 @@ func _default_domain(domain: String) -> Dictionary:
 				],
 				"potential_affixes": affixes,
 				"reforge": {"lock_costs": [1, 2, 6, 18, 54, 162]},
-				"enhancement": {"cost_double_step": 10, "base_stones": 1, "base_gold": 100},
+				"enhancement": {"cost_double_step": 10, "max_per_item_level": 1.0, "base_stones": 1, "base_gold": 100},
 			}
 		"skills":
 			var default_skills: Dictionary = {}
