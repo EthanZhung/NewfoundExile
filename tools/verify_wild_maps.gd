@@ -13,7 +13,7 @@ const AGREED := {
 	"wild_shadow_boss": [126, 150, 0, ["boss_cursed_samurai"]],
 	"wild_azure_1": [45, 75, 12, ["masked_assassin", "masked_swordsman"]],
 	"wild_azure_2": [76, 105, 16, ["masked_assassin", "masked_swordsman"]],
-	"wild_azure_boss": [106, 125, 0, []],
+	"wild_azure_boss": [106, 125, 0, ["boss_bandit_chief"]],
 	"wild_gear_1": [30, 55, 12, ["rogue_robot"]],
 	"wild_gear_2": [56, 85, 16, ["rogue_robot"]],
 	"wild_gear_boss": [86, 105, 0, []],

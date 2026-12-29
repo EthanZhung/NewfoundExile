@@ -81,7 +81,10 @@
       "beam": {"name": "法杖魔力束", "interval_sec": 8.0, "charge_sec": 1.0, "damage_mult": 2.2, "hp_share": 0.35, "start_range": 260.0, "length_px": 340.0, "half_width_px": 20.0,
         "knockback": 300.0, "release_sec": 0.32, "show_sec": 0.28, "color": "#67e8f9"},
       "ultimate": {"type": "summon", "start_range": 340.0, "release_sec": 0.6, "monster": "apprentice_skeleton", "ring_px": 78.0, "marker_px": 16.0, "marker_color": "#a78bfa",
-        "explosion_mult": 1.0, "explosion_knockback": 220.0}}
+        "explosion_mult": 1.0, "explosion_knockback": 220.0}},
+    "boss_bandit_chief": {"speed": 84.0, "hp_mult": 1.05, "attack_mult": 1.05, "attack_range": 84.0, "windup_sec": 0.6, "recover_sec": 0.45,
+      "body_radius": 18.0, "aura": "#34d399",
+      "ultimate": {"type": "spin", "hp_share": 0.125, "damage_mult": 0.9, "knockback": 160.0, "start_range": 170.0, "radius_px": 105.0, "release_sec": 0.4}}
   },
   "summons": {
     "apprentice_skeleton": {"name": "學徒小骷髏", "region": "starlight_peaks", "behavior": "ranged", "motion": "walk",
@@ -220,7 +223,16 @@
       "count_per_zone": 4,
       "spawn_min_tiles_from_player": 4
     },
-    "wild_azure_boss": {"min_player_level": 1, "level_min": 106, "level_max": 125, "monsters": [], "bosses": []},
+    "wild_azure_boss": {
+      "min_player_level": 1,
+      "level_min": 106,
+      "level_max": 125,
+      "level_spread": 0,
+      "monsters": [],
+      "bosses": ["boss_bandit_chief"],
+      "boss_respawn_sec": 120,
+      "spawn_min_tiles_from_player": 11
+    },
     "wild_gear_1": {
       "min_player_level": 1,
       "level_min": 30,

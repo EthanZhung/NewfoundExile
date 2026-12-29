@@ -187,7 +187,7 @@ func _ultimate_cd() -> float:
 
 func _start_weak() -> void:
 	_weak_pending = false
-	_weak_left = BossFight.num("weak_sec", 3.0)
+	_weak_left = float(_spec.get("weak_sec", BossFight.num("weak_sec", 3.0)))
 	_attack_time = -1.0
 	if _weak_left > 0.0 and is_instance_valid(world_ref) and _player_within(EFFECT_RADIUS):
 		world_ref.spawn_floating_text(global_position + Vector2(0, -70), "虛弱！", Color("#93c5fd"), 18)

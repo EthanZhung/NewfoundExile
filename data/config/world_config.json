@@ -285,7 +285,7 @@
         "spin_delay_sec": 2.0,
         "spin_sec": 4.0,
         "spin_tick_sec": 1.0,
-        "weak_sec": 2.0,
+        "weak_sec": 3.0,
         "weak_def_penalty": 0.30
       }
     },
@@ -452,7 +452,7 @@
         "lantern_energy": 0.25,
         "decor": ["crate", "pot", "rock_lg"],
         "monsters": ["masked_assassin", "masked_swordsman"],
-        "bosses": ["boss_cursed_samurai"]
+        "bosses": ["boss_bandit_chief"]
       },
       {
         "id": "gear_vault",

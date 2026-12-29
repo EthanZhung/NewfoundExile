@@ -1093,3 +1093,13 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - BOSS 戰拉長到 5 分鐘以上，有三階段、必殺與虛弱，報酬同步提高。數值在 `enemies_config.json` 的 `runtime.boss_fight`，算式在 `scripts/enemies/boss_fight.gd`（DEC-414）。
 - 輿圖副本可復活 2 次。一轉前先確認，並退還舊存檔花在新手武器上的材料。
 - 新增 `verify_boss_fight.gd` 與參考用的 `bench_boss_fight.gd`。見 LOG-136。
+
+## LOG-141｜2026-12-29｜WILD-ANIM-10、HD-MON-02｜五隻小怪的死亡動作與六隻小怪的高清圖（REVIEW）
+
+- 五隻小怪新增 6 格死亡動作與特效，以 generate2dsprite 生成。12 種一般怪至此都有死亡動作。
+- 六隻小怪的高清圖改用素材庫原圖的顏色，細節比 AI 放大清楚。戰鬥數值不變，待負責人試玩。
+
+## LOG-142｜2026-12-29｜BOSS-BANDIT-01｜山賊頭目的全套動作與必殺「狂風陀螺斬」（REVIEW）
+
+- 山賊頭目五組動作與高清圖接入，在山賊頭目營寨與輿圖副本蒼風古寨登場。
+- 必殺依規格分成吼叫、旋轉、虛弱三段，程式在 `scripts/enemies/bandit_chief.gd`。數值為暫定，待負責人試玩。
