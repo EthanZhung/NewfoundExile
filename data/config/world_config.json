@@ -451,7 +451,7 @@
         "lantern_energy": 0.25,
         "decor": ["crate", "pot", "rock_lg"],
         "monsters": ["masked_assassin", "masked_swordsman"],
-        "bosses": ["boss_cursed_samurai"]
+        "bosses": ["boss_bandit_chief"]
       },
       {
         "id": "gear_vault",

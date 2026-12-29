@@ -224,19 +224,19 @@ func _check_base_05() -> void:
 	_check(player.pickup_item("berry", 3) and player.get_item_count("berry") == 3,
 		"player.pickup_item inserts items into inventory")
 	var filled := 0
-	while filled < 40 and player.pickup_item("novice_club", 1):
+	while filled < 300 and player.pickup_item("novice_club", 1):
 		filled += 1
 	var occupied := 0
 	for slot: Dictionary in player.slots:
 		if not slot.is_empty():
 			occupied += 1
-	_check(occupied == 32, "All 32 slots can be filled")
+	_check(occupied == 248, "All 248 slots can be filled")
 	_check(not player.can_pickup_item("novice_club", 1) and not player.pickup_item("novice_club", 1)
 		and not player.pickup_item("slime_gel", 1),
-		"player.pickup_item rejects new items when all 32 slots are full")
+		"player.pickup_item rejects new items when all 248 slots are full")
 	var gold_before: int = player.gold
 	_check(player.pickup_item("gold_coin", 25) and player.gold == gold_before + 25,
-		"Currency pickup still succeeds when all 32 slots are full")
+		"Currency pickup still succeeds when all 248 slots are full")
 
 func _check_base_06() -> void:
 	var item_db: Node = root.get_node("ItemDB")
@@ -340,7 +340,7 @@ func _check_base_08() -> void:
 		"Killing slime spawns slime_gel and gold_coin drops")
 
 func _check_base_09() -> void:
-	_check(player.slots.size() == 32 and player.TOTAL_SLOTS == 32, "Player has 32 inventory slots")
+	_check(player.slots.size() == 248 and player.TOTAL_SLOTS == 248 and player.get_backpack_capacity() == 240, "Player has 8 hotbar and 240 bag slots")
 	_check(player.pickup_item("slime_gel", 5) and player.get_item_count("slime_gel") == 5,
 		"pickup_item adds stackable items")
 	_check(player.pickup_item("slime_gel", 7) and player.get_item_count("slime_gel") == 12,
@@ -362,7 +362,7 @@ func _check_base_09() -> void:
 	_check(saves.save_game(player, world, game.bot_roster), "Saves.save_game persists state")
 	_close_game()
 	_open_game()
-	_check(player.slots.size() == 32 and player.get_item_count("slime_gel") == 8 and player.get_item_count("berry") == 3,
+	_check(player.slots.size() == 248 and player.get_item_count("slime_gel") == 8 and player.get_item_count("berry") == 3,
 		"Reload into fresh main.tscn preserves inventory slots and counts")
 	_check(player.gold == 345 and player.level == 12 and player.job_id == "ninja"
 		and world.current_scene == Registry.SCENE_DUNGEON,
@@ -405,7 +405,7 @@ func _check_base_11() -> void:
 	_check(player.buy_shop_item("berry", 2, 30) and player.gold == 20 and player.get_item_count("berry") == 2,
 		"buy_shop_item debits gold and adds purchased items")
 	var filled := 0
-	while filled < 40 and player.pickup_item("novice_club", 1):
+	while filled < 300 and player.pickup_item("novice_club", 1):
 		filled += 1
 	player.gold = 500
 	var full_slots: Array = player.slots.duplicate(true)
