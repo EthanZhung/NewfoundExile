@@ -469,6 +469,7 @@ const PROP_ASSET_MAP: Dictionary = {
 	"class_staff": "res://assets/icons/class_staff.png",
 	"class_unarmed": "res://assets/icons/class_unarmed.png",
 	"item_enhancement_stone": "res://assets/icons/v2/enhancement_stone.png",
+	"item_reforge_stone": "res://assets/icons/v2/reforge_stone.png",
 	"rarity_frame_common": "res://assets/icons/quality/frame_common.png",
 	"rarity_frame_uncommon": "res://assets/icons/quality/frame_uncommon.png",
 	"rarity_frame_rare": "res://assets/icons/quality/frame_rare.png",
@@ -1514,7 +1515,7 @@ func _build_tex(key: String) -> Texture2D:
 			_rect(img, 6, 2, 4, 12, Color("#00cec9"))
 			_rect(img, 5, 4, 6, 8, Color("#38d9a9"))
 			_rect(img, 7, 5, 2, 6, Color("#e0ffff"))
-		"item_reforge_stone": # placeholder until A-265 is drawn
+		"item_reforge_stone": # only if the picture is missing
 			_rect(img, 5, 3, 6, 10, Color("#7c3aed"))
 			_rect(img, 3, 5, 10, 6, Color("#8b5cf6"))
 			_rect(img, 6, 5, 3, 4, Color("#ddd6fe"))

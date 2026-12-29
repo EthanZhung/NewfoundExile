@@ -248,9 +248,9 @@ func _test_ranged() -> void:
 		await physics_frame
 	_check(_hits(1000000) and get_nodes_in_group("projectiles").is_empty(), "the shot hits once and disappears")
 
-## Monsters with a walk but no attack frames (and the bear): all walk frames at their own speed, no hop.
+## The bear's walk strip has its own speed: all ten frames are shown, no hop.
 func _test_walk_frames() -> void:
-	for id: String in ["corrupted_deer", "corrupted_cub", "boss_corrupted_bear"]:
+	for id: String in ["boss_corrupted_bear"]:
 		_clear()
 		var e := _boss(id, Vector2.ZERO) if id.begins_with("boss") else _monster(id, Vector2.ZERO)
 		var move: Dictionary = e._clip["anims"]["move"]
@@ -274,23 +274,29 @@ func _test_walk_frames() -> void:
 		_check(e._sprite.frame < row, "%s stands still in its idle picture" % id)
 	_clear()
 
-## Seven monsters with new sprite sheets: every group plays with the times of the delivery notes,
+## Nine monsters with full sprite sheets: every group plays with the times of the delivery notes,
 ## and the hit lands exactly on the strike pose (the third attack frame).
 func _test_frame_groups() -> void:
 	var attacks := {"rogue_robot": [250, 250, 80, 180], "masked_assassin": [150, 150, 80, 160]}
-	var loop := []
-	loop.resize(30)
-	loop.fill(100)
-	for id: String in ["rogue_robot", "masked_assassin", "smiling_monkey", "fierce_monkey", "wild_spellbook", "angry_sprite", "apprentice_skeleton"]:
+	# frames and ms per frame of [idle, walk]; the others have 30 of 100 ms
+	var loops := {"corrupted_deer": [[24, 100], [16, 60]], "corrupted_cub": [[20, 100], [23, 45]]}
+	for id: String in ["rogue_robot", "masked_assassin", "smiling_monkey", "fierce_monkey", "wild_spellbook", "angry_sprite", "apprentice_skeleton",
+			"corrupted_deer", "corrupted_cub"]:
+		var rounds: Array = []
+		for round: Array in loops.get(id, [[30, 100], [30, 100]]):
+			var times := []
+			times.resize(int(round[0]))
+			times.fill(int(round[1]))
+			rounds.append(times)
 		_clear()
 		var e := _monster(id, Vector2.ZERO)
 		var groups: Dictionary = e._clip["anims"]
-		_check(int(groups["attack"]["frames"]) == 4 and e._has_anim("die") == attacks.has(id), "%s attack and death groups" % id)
-		_check(_play(e, "idle", func(_t: float) -> void: pass) == loop, "%s idle at 10 fps" % id)
+		_check(int(groups["attack"]["frames"]) == 4 and e._has_anim("die") == (attacks.has(id) or loops.has(id)), "%s attack and death groups" % id)
+		_check(_play(e, "idle", func(_t: float) -> void: pass) == rounds[0], "%s idle at 10 fps" % id)
 		e.velocity = Vector2(e.move_speed, 0)
-		_check(_play(e, "move", func(_t: float) -> void: pass) == loop, "%s walk at full speed" % id)
+		_check(_play(e, "move", func(_t: float) -> void: pass) == rounds[1], "%s walk at full speed" % id)
 		e.velocity *= 0.5
-		_check(_play(e, "move", func(_t: float) -> void: pass) == loop.map(func(v: int) -> int: return v * 2), "%s takes slower steps at half speed" % id)
+		_check(_play(e, "move", func(_t: float) -> void: pass) == rounds[1].map(func(v: int) -> int: return v * 2), "%s takes slower steps at half speed" % id)
 		e.velocity = Vector2.ZERO
 		if not attacks.has(id):
 			var moments := [0.0, e._windup * 0.75, e._windup, e._windup + e._recover * 0.9]
@@ -303,6 +309,13 @@ func _test_frame_groups() -> void:
 				e._hit_pose = e._hit_pose_sec() * (1.0 - (index + 0.5) / 3.0)
 				e._animate(0.0)
 				_check(e._sprite.frame_coords == Vector2i(index, int(groups["hit"]["row"])), "%s hit reaction %d" % [id, index])
+			if loops.has(id): # six frames: the fall, the burst of corruption, the still body
+				e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
+				var body: Sprite2D = get_nodes_in_group("enemy_corpses")[0]
+				var fall := int(groups["die"]["row"])
+				_check(int(groups["die"]["frames"]) == 6 and body.frame_coords == Vector2i(0, fall), "%s starts its fall" % id)
+				await create_timer(0.95).timeout
+				_check(is_instance_valid(body) and body.frame_coords == Vector2i(5, fall), "%s ends lying down" % id)
 			continue
 		var expected := {"attack": attacks[id], "hit": [50, 80, 110, 120], "die": [90, 110, 120, 550]}
 		for anim: String in expected:
