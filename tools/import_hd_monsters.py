@@ -5,6 +5,7 @@ Every frame of assets/enemies/wild/<id>.png is made again at twice the size, in 
        pixel for pixel (so a wrong pairing is never used);
     2. otherwise from the frame itself with the AI upscaler of tools/upscale_map.py. The keyed originals
        of the seven MOTION_DIR monsters and of the bear's 10-frame walk are no longer in the library.
+       Do not run it on those seven: tools/refine_hd_monsters.py gives them better frames.
 The sheets go to <out>/<id>.png; tools/pack_hd_monsters.gd turns them into assets/enemies/wild_hd/.
 
 Usage:
