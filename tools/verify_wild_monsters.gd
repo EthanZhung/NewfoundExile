@@ -291,7 +291,7 @@ func _test_frame_groups() -> void:
 		_clear()
 		var e := _monster(id, Vector2.ZERO)
 		var groups: Dictionary = e._clip["anims"]
-		_check(int(groups["attack"]["frames"]) == 4 and e._has_anim("die") == (attacks.has(id) or loops.has(id)), "%s attack and death groups" % id)
+		_check(int(groups["attack"]["frames"]) == 4 and e._has_anim("die"), "%s attack and death groups" % id)
 		_check(_play(e, "idle", func(_t: float) -> void: pass) == rounds[0], "%s idle at 10 fps" % id)
 		e.velocity = Vector2(e.move_speed, 0)
 		_check(_play(e, "move", func(_t: float) -> void: pass) == rounds[1], "%s walk at full speed" % id)
@@ -309,13 +309,13 @@ func _test_frame_groups() -> void:
 				e._hit_pose = e._hit_pose_sec() * (1.0 - (index + 0.5) / 3.0)
 				e._animate(0.0)
 				_check(e._sprite.frame_coords == Vector2i(index, int(groups["hit"]["row"])), "%s hit reaction %d" % [id, index])
-			if loops.has(id): # six frames: the fall, the burst of corruption, the still body
-				e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
-				var body: Sprite2D = get_nodes_in_group("enemy_corpses")[0]
-				var fall := int(groups["die"]["row"])
-				_check(int(groups["die"]["frames"]) == 6 and body.frame_coords == Vector2i(0, fall), "%s starts its fall" % id)
-				await create_timer(0.95).timeout
-				_check(is_instance_valid(body) and body.frame_coords == Vector2i(5, fall), "%s ends lying down" % id)
+			# Six frames: the fall, the burst of energy, the still body.
+			e.take_damage(e.max_hp * 10, Vector2.ZERO, false, player)
+			var body: Sprite2D = get_nodes_in_group("enemy_corpses")[0]
+			var fall := int(groups["die"]["row"])
+			_check(int(groups["die"]["frames"]) == 6 and body.frame_coords == Vector2i(0, fall), "%s starts its fall" % id)
+			await create_timer(0.95).timeout
+			_check(is_instance_valid(body) and body.frame_coords == Vector2i(5, fall), "%s ends lying down" % id)
 			continue
 		var expected := {"attack": attacks[id], "hit": [50, 80, 110, 120], "die": [90, 110, 120, 550]}
 		for anim: String in expected:

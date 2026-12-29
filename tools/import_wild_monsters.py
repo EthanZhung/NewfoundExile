@@ -21,7 +21,7 @@ HEIGHTS is the idle body height in world pixels (the player is about 59). The sh
 the player's own pixel density, so a monster next to the player has pixels of the same size.
 
 Usage:
-    python tools/import_wild_monsters.py [<src_root>] [--motion-only | --only <id> ...]      default: 怪物 in the art library (tools/art_paths.py)
+    python tools/import_wild_monsters.py [<src_root>] [--motion-only | --fall-only] [--only <id> ...]      default: 怪物 in the art library (tools/art_paths.py)
 """
 
 from __future__ import annotations
@@ -81,7 +81,17 @@ KEYED = {
 }
 KEYED_DIRS = {"idle": "靜止呼吸", "move": "走路", "attack": "發動攻擊", "hit": "受到攻擊"}
 # The fall was drawn larger: (times the size of the other actions, x between the feet of its first frame).
-KEYED_FALL = {"corrupted_deer": (1.16, 240), "corrupted_cub": (1.45, 292)}
+KEYED_FALL = {
+    "corrupted_deer": (1.16, 240), "corrupted_cub": (1.45, 292),
+    "smiling_monkey": (1.25, 262), "fierce_monkey": (1.25, 262), "wild_spellbook": (1.3, 262),
+    "angry_sprite": (1.32, 280), "apprentice_skeleton": (1.35, 278),
+}
+# Falls of the MOTION_DIR monsters (WILD-ANIM-10). Their other actions stay as shipped; see --fall-only.
+FALL_DIRS = {
+    "smiling_monkey": "monster_赤岩高原_微笑面具野猴", "fierce_monkey": "monster_赤岩高原_兇狠面具持刀猴",
+    "wild_spellbook": "monster_星輝群峰_失控魔法書", "angry_sprite": "monster_星輝群峰_憤怒小精靈",
+    "apprentice_skeleton": "monster_星輝群峰_學徒小骷髏",
+}
 FALL_MS = [90, 110, 120, 180, 260, 550]
 # A round of the walk takes one second, as with the ten-frame walks these replace.
 KEYED_MS = {"corrupted_deer": {"idle": 100, "move": 60}, "corrupted_cub": {"idle": 100, "move": 45}}
@@ -238,8 +248,12 @@ def load_keyed(folder: Path, mid: str) -> dict[str, list[Frame]]:
         # One foot point for the whole group, so that steps and leaps keep their height.
         fx, fy = cut[0][1][0], bottom(cut[0][0])
         anims[anim] = [(a, fx, fy) for a, _ in cut]
-    anims["die"] = [(load(folder / "倒下" / f"倒下 ({i}).png"), KEYED_FALL[mid][1], 480) for i in range(1, len(FALL_MS) + 1)]
+    anims["die"] = load_fall(folder, mid)
     return anims
+
+
+def load_fall(folder: Path, mid: str) -> list[Frame]:
+    return [(load(folder / "倒下" / f"倒下 ({i}).png"), KEYED_FALL[mid][1], 480) for i in range(1, len(FALL_MS) + 1)]
 
 
 def action_scale(mid: str, anim: str, scale: float) -> float:
@@ -305,13 +319,25 @@ BODY_PX = {
 }
 
 
-def existing_fall(mid: str, clip: dict) -> list[Frame]:
-    """The four-action delivery lacks death frames. Keep the shipped fall at native scale."""
-    sheet = load(OUT_DIR / f"{mid}.png")
+def existing(mid: str, clip: dict, anim: str) -> list[Frame]:
+    """The frames of an action as shipped, pixel for pixel."""
+    sheet = np.array(Image.open(OUT_DIR / f"{mid}.png").convert("RGBA"))
     w, h = clip["cell"]
-    fall = clip["anims"]["die"]
-    y = fall["row"] * h
-    return [(sheet[y:y+h, i*w:(i+1)*w], *clip["feet"]) for i in range(fall["frames"])]
+    row = clip["anims"][anim]
+    y = row["row"] * h
+    return [(sheet[y:y+h, i*w:(i+1)*w], *clip["feet"]) for i in range(row["frames"])]
+
+
+def add_fall(src: Path, mid: str, clip: dict) -> tuple[Image.Image, dict]:
+    """Adds (or replaces) the fall only: the masters of the other actions are no longer in the library."""
+    scale = MONSTERS[mid][2] / SPRITE_SCALE / BODY_PX[mid]
+    small = {name: existing(mid, clip, name) for name in clip["anims"] if name != "die"}
+    small["die"] = [shrink(f, action_scale(mid, "die", scale), False) for f in load_fall(src / FALL_DIRS[mid], mid)]
+    sheet, meta = pack(small)
+    for name, anim in meta["anims"].items():
+        anim.update({k: v for k, v in clip["anims"].get(name, {}).items() if k not in ("row", "frames")})
+    meta["anims"]["die"]["ms"] = FALL_MS
+    return sheet, {"height": clip["height"], **meta}
 
 
 def load_motion(folder: Path, mid: str) -> dict[str, list[Frame]]:
@@ -336,6 +362,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("src_root", nargs="?", default="怪物")
     parser.add_argument("--motion-only", action="store_true")
+    parser.add_argument("--fall-only", action="store_true", help="only the falls of FALL_DIRS; every other frame stays")
     parser.add_argument("--only", nargs="*", default=None)
     args = parser.parse_args()
     src = art_dir(args.src_root)
@@ -343,6 +370,12 @@ def main() -> None:
     clips = json.loads(OUT_JSON.read_text(encoding="utf-8"))["clips"]
     for mid, (kind, rel, height, mirror) in MONSTERS.items():
         if args.only and mid not in args.only:
+            continue
+        if args.fall_only:
+            if mid in FALL_DIRS:
+                sheet, clips[mid] = add_fall(src, mid, clips[mid])
+                sheet.save(OUT_DIR / f"{mid}.png", optimize=True)
+                print(f"{mid:22s} {sheet.size} cell={clips[mid]['cell']} feet={clips[mid]['feet']} fall added")
             continue
         if kind == "motion":
             anims = load_motion(src / rel, mid)
@@ -355,7 +388,9 @@ def main() -> None:
             scale = height / SPRITE_SCALE / (feet_y - top(idle))
         small = {name: [shrink(f, action_scale(mid, name, scale), mirror) for f in fs] for name, fs in anims.items()}
         if kind == "motion" and "die" in FRAME_MS.get(mid, {}):
-            small["die"] = existing_fall(mid, clips[mid])
+            small["die"] = existing(mid, clips[mid], "die")
+        elif mid in FALL_DIRS:
+            small["die"] = [shrink(f, action_scale(mid, "die", scale), mirror) for f in load_fall(src / FALL_DIRS[mid], mid)]
         fps = 0
         if mid in MOVE_STRIPS:
             small["move"], fps = load_strip(src / MOVE_STRIPS[mid], mid)
