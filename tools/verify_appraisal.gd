@@ -313,7 +313,9 @@ func _test_kill_drops() -> void:
 	Appraisal.set_drop_chance_override(1.0)
 	for kind: String in ["wild", "boss", "slime", "king"]:
 		await _kill(kind, player)
-		_check(_on_ground(Appraisal.ITEM_ID) == 1, "%s killed by the player drops one magnifier at chance 1" % kind)
+		# A field boss adds its guaranteed magnifier to the random one (DEC-409).
+		var want: int = 1 + (int(load("res://scripts/enemies/enemy_data.gd").runtime()["boss_drops"]["magnifier"]) if kind == "boss" else 0)
+		_check(_on_ground(Appraisal.ITEM_ID) == want, "%s killed by the player drops %d magnifier(s) at chance 1" % [kind, want])
 	await _kill("wild", null)
 	_check(_on_ground(Appraisal.ITEM_ID) == 0, "a monster the player side never hit drops none")
 	Appraisal.set_drop_chance_override(0.0)

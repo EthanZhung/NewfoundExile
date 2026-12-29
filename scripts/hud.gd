@@ -13,6 +13,7 @@ signal stash_deposit_requested(inv_index: int)
 signal stash_withdraw_requested(stash_index: int)
 signal return_to_login_requested
 signal reduced_ancient_vfx_changed(enabled: bool)
+signal sfx_volume_changed(value: float)
 
 const SlotButton = preload("res://scripts/inventory_slot_button.gd")
 const Player = preload("res://scripts/player.gd")
@@ -32,6 +33,7 @@ const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 const TUTORIAL_KEYS := {
 	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
@@ -58,6 +60,9 @@ var _shop_bag_btn: Button
 var _shop_buy_rows: Array[Dictionary] = []
 var _shop_sell: ShopSellPanel
 var _reset_confirm: ConfirmationDialog
+## Asks before the first advancement takes the starter weapon.
+var _advance_confirm: ConfirmationDialog
+var _advance_confirm_job := ""
 var _shade: ColorRect
 var _exp_bar: ProgressBar
 var _exp_lbl: Label
@@ -261,7 +266,7 @@ func _input(event: InputEvent) -> void:
 	if _fade_overlay.visible:
 		get_viewport().set_input_as_handled()
 		return
-	if _reset_confirm.visible:
+	if _reset_confirm.visible or _advance_confirm.visible:
 		return
 	if _rebinding_action != "":
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -423,6 +428,43 @@ func set_reduced_ancient_vfx(enabled: bool) -> void:
 	if _backpack_panel != null and _backpack_panel.visible:
 		_refresh_all()
 		_apply_ancient_colors()
+
+func _build_sfx_volume_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "PauseSfxVolumeRow"
+	row.add_theme_constant_override("separation", 12)
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", 18)
+	label.custom_minimum_size.x = 150.0
+	var slider := HSlider.new()
+	slider.name = "SfxVolumeSlider"
+	slider.max_value = 100.0
+	slider.step = 5.0
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.scrollable = false
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var track := StyleBoxFlat.new() # the default track cannot be seen on this dark panel
+	track.bg_color = Color("#334155")
+	track.content_margin_top = 4.0
+	track.content_margin_bottom = 4.0
+	slider.add_theme_stylebox_override("slider", track)
+	var show_value := func() -> void:
+		slider.set_value_no_signal(Sfx.get_volume() * 100.0)
+		label.text = "音效音量：%d%%" % roundi(Sfx.get_volume() * 100.0)
+	slider.value_changed.connect(func(value: float):
+		Sfx.set_volume(value / 100.0)
+		show_value.call()
+	)
+	slider.drag_ended.connect(func(_changed: bool): # once per drag: a sample to judge by, then save
+		Sfx.play("hit")
+		sfx_volume_changed.emit(Sfx.get_volume())
+	)
+	row.visibility_changed.connect(show_value) # the volume of the loaded account
+	show_value.call()
+	row.add_child(label)
+	row.add_child(slider)
+	return row
 
 func toggle_reduced_ancient_vfx() -> void:
 	set_reduced_ancient_vfx(not reduced_ancient_vfx)
@@ -914,7 +956,7 @@ func _refresh_engine_skill_slots() -> void:
 func _process(delta: float) -> void:
 	_refresh_engine_skill_slots()
 	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
-	if shield != null and _shield_lbl != null and (shield.is_broken() or shield.is_partial_regenerating()):
+	if shield != null and _shield_lbl != null and shield.regen_left > 0.0:
 		_update_shield_label(shield.layers, shield.max_layers, shield.regen_left)
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
@@ -1452,6 +1494,7 @@ func _build_ui() -> void:
 	_pause_ancient_vfx_btn.add_theme_font_size_override("font_size", 18)
 	_pause_ancient_vfx_btn.pressed.connect(toggle_reduced_ancient_vfx)
 	p_vb.add_child(_pause_ancient_vfx_btn)
+	p_vb.add_child(_build_sfx_volume_row())
 
 	var btn_login := Button.new()
 	btn_login.name = "PauseReturnLoginBtn"
@@ -1475,6 +1518,14 @@ func _build_ui() -> void:
 		close_panels()
 		restart_requested.emit())
 	root.add_child(_reset_confirm)
+	_advance_confirm = ConfirmationDialog.new()
+	_advance_confirm.title = "確認一轉"
+	_advance_confirm.ok_button_text = "確定轉職"
+	_advance_confirm.cancel_button_text = "先不要"
+	_advance_confirm.confirmed.connect(func():
+		if is_instance_valid(player_ref) and player_ref.advance_job(_advance_confirm_job):
+			close_panels())
+	root.add_child(_advance_confirm)
 
 	var btn_fs := Button.new()
 	btn_fs.text = "切換全螢幕 / 視窗 (F11)"
@@ -1891,8 +1942,22 @@ func _on_instructor_advance_pressed() -> void:
 	if _active_instructor.is_empty() or not is_instance_valid(player_ref):
 		return
 	var target_job := str(_active_instructor.get("job_id", ""))
+	var handover: Dictionary = player_ref.get_starter_weapon_handover()
+	if target_job != "" and str(handover["weapon"]) != "" and player_ref.can_advance_job(target_job):
+		_advance_confirm_job = target_job
+		_advance_confirm.dialog_text = _advance_question(target_job, handover)
+		_advance_confirm.popup_centered()
+		return
 	if target_job != "" and player_ref.advance_job(target_job):
 		close_panels()
+
+func _advance_question(target_job: String, handover: Dictionary) -> String:
+	var enhance_level := int(handover["enhance_level"])
+	var text := "一轉後，%s%s會被收回，換成職業武器「%s」。" % ["+%d " % enhance_level if enhance_level > 0 else "",
+		handover["weapon"], ItemDB.get_item_name(player_ref.get_default_weapon_id(target_job))]
+	if int(handover["stones"]) > 0:
+		text += "\n用在它身上的 %d 顆強化石與 %d G 會全部退還。" % [int(handover["stones"]), int(handover["gold"])]
+	return text + "\n一轉後不能改選其他職業，確定要轉職嗎？"
 
 func _build_debug_panel(root: Control) -> void:
 	_debug_panel = _new_panel(root, Vector2(330, 160))
@@ -2424,14 +2489,13 @@ func _on_shield_changed(layers: int, max_layers: int, regen_left: float) -> void
 		_shield_pips[i].color = Color("#38bdf8") if i < layers else Color("#334155")
 	_update_shield_label(layers, max_layers, regen_left)
 
-## Broken: countdown to the full refill. Damaged: seconds until the next layer comes back.
+## Damaged or broken: seconds without a hit until the full refill.
 func _update_shield_label(layers: int, max_layers: int, regen_left: float) -> void:
-	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
 	if layers <= 0 and regen_left > 0.0:
 		_shield_lbl.text = "護盾補回 %.1f 秒" % regen_left
 		_shield_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
-	elif shield != null and bool(shield.is_partial_regenerating()):
-		_shield_lbl.text = "護盾 %d/%d · 回層 %.1f 秒" % [layers, max_layers, float(shield.partial_left)]
+	elif regen_left > 0.0:
+		_shield_lbl.text = "護盾 %d/%d · 補回 %.1f 秒" % [layers, max_layers, regen_left]
 		_shield_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
 	else:
 		_shield_lbl.text = "護盾 %d/%d" % [layers, max_layers]
@@ -2992,7 +3056,12 @@ func _refresh_boss_bar() -> void:
 	var cur_hp: int = int(boss.get("hp"))
 	var mx_hp: int = maxi(1, int(boss.get("max_hp")))
 	var enraged: bool = bool(boss.get("is_enraged"))
-	_boss_name_lbl.text = "👑 BOSS Lv.%d %s%s" % [blv, bname, " 【狂暴】" if enraged else ""]
+	var state := " 【狂暴】" if enraged else ""
+	if "phase" in boss and int(boss.get("phase")) > 0:
+		state = " 【第 %d 階段】" % (int(boss.get("phase")) + 1) + state
+	if boss.has_method("is_weak") and boss.is_weak():
+		state += " 【虛弱】"
+	_boss_name_lbl.text = "👑 BOSS Lv.%d %s%s" % [blv, bname, state]
 	_boss_hp_lbl.text = "HP %d / %d" % [cur_hp, mx_hp]
 	_boss_hp_bar.max_value = mx_hp
 	_boss_hp_bar.value = cur_hp

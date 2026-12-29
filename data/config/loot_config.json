@@ -15,7 +15,8 @@
   "atlas_drop_rarity_mult": {
     "normal": 1.0,
     "magic": 1.5,
-    "rare": 5.0
+    "rare": 5.0,
+    "boss": 5.0
   },
   "auto_battle_pathing": {
     "max_walk_ratio": 2.0,
