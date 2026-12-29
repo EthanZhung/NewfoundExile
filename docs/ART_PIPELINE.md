@@ -568,3 +568,10 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 原圖限制：梅花鹿抬頭的攻擊與受擊格，鹿角頂端有少許超出原圖上緣而被裁掉。
 
 死亡動作在同資料夾的 `倒下/`，以 generate2dsprite 生成，各 6 格、512×512 透明圖，地面線 y=480。原始圖與提示詞是 `raw.png`、`prompt.txt`。畫得比其他動作大，縮放倍率在 `KEYED_FALL`。
+
+
+## A-273｜2026-12-29｜登入主視覺標題底圖（LOGIN-UI-02）
+
+| 素材 ID | 來源（素材庫，未覆蓋） | 專案路徑 | 尺寸與用途 | 狀態 |
+|---|---|---|---|---|
+| `A-273` | `介面/NewfoundExile-pixel-title.png` | `assets/ui/title_backdrop.png` | `1672×941` RGB；登入標題主畫面與角色大廳滿版底圖（`STRETCH_KEEP_ASPECT_COVERED`＋漸層遮罩） | INTEGRATED（`REVIEW`，待實機確認） |

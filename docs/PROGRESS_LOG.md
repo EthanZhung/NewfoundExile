@@ -1929,3 +1929,19 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **測試**（Windows、Godot 4.7.2、存檔隔離）：全套 61 個測試全數通過（約 30 分鐘），其中劍士動作 77 項、普攻 209 項、握刀位置 2,496 個姿勢皆 0 失敗。
 - **畫面檢查**：走路、跳躍、死亡與新三刀都在遊戲內錄影逐格看過。三刀與連續追擊的錄影在 `D:/dev/NewfoundExile/evidence/warrior_sn_redraw_v7/film_pace/`。前一輪錄下四個方向的待機、走路、三刀、跳躍、死亡並逐格看過，存於 `D:/dev/NewfoundExile/evidence/warrior_full_redraw_v5/`（`全動作_四方向_正常速度.gif`、`全動作_四方向_慢動作.gif`、`全動作一覽.png`、`新舊對照.png`、`game_*.jpg`）。
 - **未驗證**：試玩版已開過，負責人對新節奏的回饋尚未收到。低階顯示卡的記憶體用量。存檔格式未改。狀態 REVIEW。
+
+
+### LOG-145｜2026-12-29｜LOGIN-UI-02｜登入與創角介面升級：方案 B 兩段式標題與選角大廳（DEC-423、A-273）
+
+- **任務範圍**：依負責人 2026-12-29 拍板（大廳採方案 B 兩段式、刪除角色改警示紅、創角頁三按鈕全保留），實作全螢幕主視覺標題畫面、自適應三格角色大廳、跨頁共用系統設定對話框與強化版創角頁；自 `origin/master`（`7a6f9439`）開出獨立副本 `wt_login_ui_v2`（分支 `feat/login-ui-v2`）。
+- **修改與新增檔案**：
+  - `assets/ui/title_backdrop.png`（自素材庫 `介面/NewfoundExile-pixel-title.png` 匯入，1672×941，原檔未改）與 `.import`
+  - `scripts/ui/login_settings_dialog.gd`（新增：按鍵重綁、減少特效靜態模式、全螢幕切換，即時持久化至 Account Save v3）
+  - `scripts/ui/login_screen.gd`（兩段式 `TitleView` → `SelectView` → `CreateView`、自適應 `MarginContainer`、動態待機角色精靈、轉職階級徽章、天空之城四方進度、警示紅刪除鈕與高階角色警示、雙擊進場／空位創角／鍵盤導覽、創角頁隨機名稱＋武器大圖預覽＋三顆底部按鈕）
+  - `tools/verify_login_flow.gd`（更新刪角按鈕契約為 `delete_is_red`，並新增標題頁、設定持久化、創角武器預覽與三按鈕檢查，總計 74 項）
+  - `docs/GAME_SPEC_FINAL.md`、`docs/DECISIONS.md`、`docs/ART_PIPELINE.md`、`docs/TASK_BOARD.md`、`DEVLOG.md`、`docs/開發日誌/115-12-29_開發日誌_登入介面升級.md`
+- **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
+  - `verify_login_flow` **74/74 PASS**（`login_to_world_reference_ms=467.13 <= 600 ms`）、`verify_save_v3` **67/67 PASS**、`verify_input_bindings` **58/58 PASS**、`verify_ui_font` **4/4 PASS**、`verify_pixel_sharp` **48/48 PASS**（5/5 全過，0 失敗）。
+  - Forward+ 實機視覺驗證（Vulkan 1.4.357 / RTX 4060）：0 錯誤擷取 4 張實機圖存於 repo 外 `D:/dev/NewfoundExile/evidence/login_ui_v2/{01_title_view,02_select_lobby,03_create_view,04_settings_dialog}.png`，已逐張目視確認主視覺 Logo 無遮擋、字體清晰、警示紅刪除鈕與三格大廳／創角頁／設定視窗對齊無重疊。
+- **回歸與存檔檢查**：Account Save v3 結構完全相容，設定視窗寫入 `settings.keybinds` 與 `settings.reduced_ancient_vfx` 沿用既有欄位；v2 舊存檔遷移測試通過。
+- **未驗證／風險**：未跑其餘非登入類全套測試腳本，且尚未由負責人實際點擊體驗雙擊／鍵盤與全螢幕切換手感。狀態：`REVIEW`。
