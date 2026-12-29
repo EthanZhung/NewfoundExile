@@ -976,6 +976,56 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 - 未驗證：Windows、人工試玩、平衡。外部日誌鏡像需在負責人電腦執行 `python tools/sync_devlog_mirror.py`。
 - 編號：PR #68、#69 已用到 LOG-093、DEC-383、A-264，本次從 LOG-094、DEC-384、A-265 開始。
 
+### LOG-124｜2026-12-25｜WAR-WALK-01｜男劍士走路與待機改用新版皇室劍士（DEC-393、A-266）
+
+- 素材前處理（素材庫 `角色/職業角色/劍士/走路/處理完成_2026-12-25/`，保留原檔未動）：從南／東／北三支 24 fps 步行影片各擷取一個完整兩步循環（各取 24 格），去除白底與邊緣殘留；北向影片原本的全紅外披風依 2K 原圖校色為白底金紋外披風（保留金邊、紅裡襯下擺與紅劍）；西向依指示由東向水平鏡像產生；同步產出四向待機圖與預覽 GIF。
+- 遊戲整合：新增 `tools/import_warrior_royal_walk.py` 將 4 方向 24 格走路與 4 方向待機打包為 `assets/characters/v2/warrior/male_sword_motions/{walk.png,idle.png,sprite_frames.tres}`（140×139 格、統一身高 72 px、腳底對齊 y=108、頭部中心水平對齊、完整步態 0.6 秒）。`weapon_hold_styles.json` 新增 `motion_frames`，`pixel_art.gd` 載入持武器集時於複本覆蓋走路／待機（保留原 `male_sword` 6 格基底與 `resource_path`），`player.gd` 與 `bot_adventurer.gd` 同步傳入；女劍士與劍士攻擊／技能動作維持不變（待後續調整）。
+- 測試（Windows 11、Godot 4.7.2、隔離存檔）：重錄 `tools/baselines/motion1_grip.json`（僅 `warrior_male_held_*` 55 筆副手微調，其餘 5 職業與女劍士 0 改動）。執行 `run_all_checks.ps1` 驗證 `verify_armed_sets`（354/354）、`verify_weapon_hold`（148/148）、`verify_motion_grip`（2496/2496）、`verify_movement_smoothness`（19/19）、`verify_asset_integration`（337/337）、`verify_warrior_actions_v2`（26/26）、`verify_warrior_strikes`（181/181）、`verify_warrior_whirlwind`（207/207）、`verify_art_paths`（125/125）、`verify_bots`（83/83）、`verify_pixel_sharp`（42/42），全數 PASS。
+- 實機截圖：以 Vulkan Forward+ 執行 `tools/capture_warrior_royal_walk.gd` 拍攝鐵誓營地四向待機／走路實機畫面（證據存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_105421/`），目視確認比例、接地、護盾置中、披風色調與去背均正常。狀態 REVIEW，待負責人實機確認後進行後續攻擊／技能調整。
+
+### LOG-118｜2026-12-25｜WAR-ATK-01｜男劍士普攻三段連斬改用新版皇室劍士紅金烈焰斬（DEC-394、A-267）
+
+- 素材前處理（素材庫 `角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/`，原檔 `Gemini_Generated_Gif_74ad83b0d7bb61f9.gif` 保留未動）：拆解 30 格東向揮劍 GIF，以灰白底外圍 flood-fill＋暖色火焰半透明光暈反混合＋孤立抖動點清除完成去背（白披風零破洞、背景零微塵），依動作切分為三段連斬：`combo1`（11 格，index 5 橫劈爆發）、`combo2`（10 格，index 2 反手上挑星芒）、`combo3`（7 格，index 2 雙環 360° 迴旋斬），命中格 `[5, 2, 2]` 與既有 `MALE_COMBO_CONTACT` 完全一致；西向由東向水平鏡像產生；同步產出東／西向預覽 GIF 與分鏡圖。
+- 遊戲整合：擴充 `tools/import_warrior_royal_walk.py`，以 240×139 寬幅格（統一身高 72 px、腳底 y=108、零裁邊）將三段連斬打包至 `assets/characters/v2/warrior/male_sword_motions/combo.png`（1680×1112，56 格）並寫入 `sprite_frames.tres` 覆蓋 `combo1..3_{e,w,n,s}`（依負責人決定，南／北向暫時沿用東向維持皇室劍士造型一致，待補齊南／北素材後替換）。`scripts/player.gd` 將男劍士第 3 段時長調為 `0.56` 秒以匹配 7 格俐落收招（女劍士維持 `0.82` 秒）；更新 `tools/verify_warrior_actions_v2.gd` 預期格數為 `[11, 10, 7]`。
+- 測試與實機（Windows、Godot 4.7.2、`run_all_checks.ps1` 隔離存檔）：7 支測試全數 PASS（`verify_warrior_actions_v2` 26/26、`verify_basic_attacks` 209/209、`verify_armed_sets` 354/354、`verify_weapon_hold` 148/148、`verify_motion_grip` 2496/2496、`verify_asset_integration` 337/337、`verify_art_paths` 125/125）。Vulkan Forward+ 實機三段連斬截圖（`D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261225_112837/實機三段連斬總覽.png`）目視確認火焰透明發光、比例與接地均正常，並已啟動試玩視窗供負責人體驗。狀態 REVIEW。
+
+### LOG-119｜2026-12-25｜WAR-ATK-01｜劍士三段連斬結束後加入 1.6 秒中斷停頓（DEC-395）
+
+- 依負責人試玩回饋，於 `data/config/combat_config.json` 新增 `basic_attack.warrior_combo_finish_cd_sec: 1.6`，並透過 `scripts/combat/delayed_hit.gd` 與 `scripts/player.gd` 套用至劍士三段連斬：第 1、2 段維持原攻速節奏（0.42 秒），第 3 段揮出後進入 1.6 秒普攻冷卻，在收招回到待機後形成約 1 秒的明確中斷停頓感再開始下一輪第 1 段（停頓期間仍可自由移動、跳躍或施放技能）。
+- 順手修正 `scripts/pixel_art.gd` 複本 `SpriteFrames` 的虛擬 `resource_path` 加上快取序號，消除玩家與 AI 冒險者共用時 Godot 的重複路徑錯誤訊息。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27，含新增三段後中斷停頓驗證）、`verify_basic_attacks`（209/209）全數 PASS。狀態 REVIEW，待負責人實機確認三段節奏手感。
+
+### LOG-120｜2026-12-25｜WAR-WALK-01、WAR-ATK-01｜三段連斬頓點調為 0.88 秒與 12 格備戰呼吸待機（DEC-396）
+
+- **三段頓點手感微調**：依負責人回饋 `1.60 s` 停頓過久易有中斷感，將 `data/config/combat_config.json` 的 `basic_attack.warrior_combo_finish_cd_sec` 調整為 `0.88` 秒（第 3 段 0.56 秒收招後僅頓約 0.32 秒半拍再接下一輪第 1 斬，兼具三段節奏頓點與流暢連擊感）。
+- **四方向 12 格備戰呼吸待機動畫**：將男劍士待機由單張靜態圖升級為 4 方向 × 12 格循環（10 fps / 1.2 秒循環，素材庫輸出至 `角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/` 與 `預覽/四向備戰待機總覽.gif`）。東／西向改採與三段連斬起手一致的戰鬥微蹲待命姿以達成待機接普攻無縫銜接；四方向皆鎖定鞋底不滑動，加入膝蓋微蹲起伏、身體前傾蓄勢、持劍微晃＋紅光呼吸微閃及披風微風波浪；以 `tools/import_warrior_royal_walk.py` 打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556）。
+- **測試與回歸（Windows、Godot 4.7.2、`run_all_checks.ps1` 隔離存檔）**：重錄 `tools/baselines/motion1_grip.json`（僅微調 `warrior_male_held_*` 5 筆待機副手點，其餘 5 職業與女劍士 0 改動）。7 支檢查全數 PASS：`verify_core_config`（67/67）、`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209，零引擎錯誤）、`verify_armed_sets`（354/354）、`verify_motion_grip`（2496/2496）、`verify_asset_integration`（337/337）、`verify_art_paths`（125/125）。狀態 REVIEW，待負責人實機確認。
+
+### LOG-121｜2026-12-25｜WAR-ATK-01｜男劍士第三段收招殘心定格與移動打斷（DEC-397）
+
+- 依負責人試玩意見，修正第 3 段動畫（0.56 秒）結束後到 0.88 秒頓點間會短暫閃回待機的問題：於 `scripts/player.gd` 將男劍士第 3 段動畫長度直接對齊 `_action_cd`（`0.88 s`），並在 `tools/import_warrior_royal_walk.py` 將 `combo3` 最後一格（收劍殘心姿勢）duration 權重設為 `16.0`（前 6 格維持高速 360° 烈焰迴旋，尾格自然定格約 0.36 秒至下一輪第 1 刀無縫銜接，0 幀閃回待機）。
+- 同步於 `scripts/player.gd` 允許普攻連斬命中後的收勢定格期間一移動即打斷切回走路（零滑步），並清理 `combo3/05.png` 披風旁殘留白洞重包 `combo.png`。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_warrior_actions_v2`（27/27）、`verify_basic_attacks`（209/209）全數 PASS，零引擎錯誤。狀態 REVIEW。
+
+### LOG-122｜2026-12-25｜WAR-ATK-01｜劍士第三段重斬放慢蓄力與 1.6 倍重擊傷害（DEC-399）
+
+- 依負責人試玩回饋調整第三段連斬的份量感與傷害：
+  - 於 `data/config/combat_config.json` 新增 `warrior_combo3_hit_sec: 0.24`（原本 `0.15 s`，放慢第三段旋身起手蓄力，消除接第三下突然太快的突兀感）、`warrior_combo_damage_mults: [1.0, 1.0, 1.6]`（第 3 刀造成 1.6 倍重斬傷害），並將 `warrior_combo_finish_cd_sec` 調為 `1.05` 秒。
+  - `tools/import_warrior_royal_walk.py` 將 `combo3` 7 格時間權重調為 `[5, 5, 7, 6, 5, 5, 12]`，強化命中爆發格重擊頓感與雙環烈焰展開厚度，收尾穩穩定格約 0.28 秒再順接下一輪第 1 刀。
+  - `scripts/player.gd` 套用第 3 刀 `1.6×` 傷害倍率、`1.25×` 擊退，並於命中敵人瞬間觸發微幅鏡頭震動（`shake_camera(3.2, 0.14, 24.0)`）。
+- 測試（Windows、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：`verify_core_config`（67/67）、`verify_basic_attacks`（209/209）、`verify_warrior_actions_v2`（28/28，實測非暴擊傷害 `36 → 36 → 57`，倍率 `1.58×`）全數 PASS。
+- 後續：已提供南向（`S_南`）與北向（`N_北`）三段紅金烈焰斬影片生成 Prompt 供負責人產出四方向正式揮劍素材。狀態 REVIEW。
+
+### LOG-123｜2026-12-26｜WAR-WALK-01、WAR-ATK-01｜合入主線 2× 原生高清、皇室立繪與女劍士／AI 修正（DEC-400、A-268）
+
+- **主線合併與編號順延**：合入 `origin/master`（`b599e92e`，含 3 層晶石護盾、`HD-CHAR-01`／`HD-ART-01`、`PIXEL-SHARP-02`），解完 11 檔衝突並將本分支舊編號順延至 `DEC-393..397, 399`、`LOG-117..122`（其中 `LOG-117` 後因與 PR #75 撞號，再改為 `LOG-124`）、`A-266..267`（避開主線與 PR #70／#72／#75）。
+- **原生 2× 高清與皇室立繪**：`tools/import_warrior_royal_walk.py` 支援 `--hd-out` 由母圖產出 2× 圖集並打包至 `assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`（200 張）；`scripts/pixel_art.gd` 讓 `motion_frames` 走高清載入路徑；`tools/verify_hd_character.gd` 更新 `SETS=63` 並納檢 `motion_frames`；同步匯入去雜點之新版男劍士立繪至 `assets/characters/v2/portraits/warrior/male.png`。
+- **一致性修正**：`scripts/player.gd` 對齊女劍士第 3 段收招時長消除閃回待機；`scripts/bot_adventurer.gd` 讓男劍士 AI 同伴普攻改用 `combo1_<dir4>` 不再變回舊藍背心；納入 `tools/capture_warrior_royal_walk.gd.uid` 並重錄 `motion1_grip.json`（僅 `warrior_male_held` 55 筆變更）。
+- **測試與實機**：16 支測試全數 PASS（合計 6,037 項、0 失敗，含 `verify_hd_character` 1514/1514、`verify_warrior_actions_v2` 31/31、`verify_basic_attacks` 209/209、`verify_base_shield` 145/145），無頭 `--quit` Exit 0；Vulkan Forward+ 實機截圖存於 `D:/dev/NewfoundExile/evidence/warrior_royal_walk/20261226_234205/` 目視確認通過。狀態 REVIEW。
+- **2026-12-28 補記**：合入 `origin/master`（`3cc24fd8`，含 PR #70 潛能重鑄與分解、PR #75 等級成長），解決 5 份文件衝突，兩邊內容都保留。走路紀錄由 `LOG-117` 改為 `LOG-124`。
+- 補記測試（Linux 雲端容器、Godot 4.7.2、存檔隔離、最多 3 支同時執行）：合併後跑全套 61 支，60 支通過。`verify_warrior_flame_sweep` 2 項失敗，與 LOG-094 記錄的主線情況相同。未驗證：Windows、人工試玩、外部日誌鏡像同步。
+
+
 ## 2026-12-28｜STAT-005｜每點防禦由 +1 改為 +5
 
 - 原本全點防禦和不配點差不多。改為每點 +5 後，Lv.60 與 Lv.100 單人戰全防禦的未獲勝場數由 72 場中的 29 場降為 21 場，和其他單一配法接近（DEC-401、LOG-125）。
@@ -989,6 +1039,24 @@ Q、W、E、R 冷卻依序改為 1.5、1.5、3.5、6 秒。W 點按後持續旋�
 TOOL-005／LOG-126 追加（2026-12-28，PR #77）。§1 定義長時間開發的里程碑、停點與交接，§2 加入隔離試玩、修正及回歸，§7 分配多代理責任並保留全機串行測試，§6 明確沿用現有 PR。文件驗收核對章節、行動邊界、鏡像及 Git 差異。未執行遊戲或多代理長跑。
 
 TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，依目標整合相關 ID、沿用 PR。交付時統一記錄，只有實際衝突才暫停相關工作。README.md 同步修正。已核對分級、引用、權限及 Git 差異，未跑遊戲。
+
+## LOG-127｜2026-12-28｜WAR-ATK-01｜男劍士四方向三段普攻統一重畫（DEC-403、A-269）
+
+- 男劍士四個方向的三段普攻改用同一套畫風，各 16／16／18 格。南、北向不再借用東向圖，東向重畫，西向鏡像東向。命中時間與傷害不變。
+- 修正高清角色圖重新載入後，畫面上的角色會縮成一半的錯誤。
+- 測試與已知限制見 `docs/PROGRESS_LOG.md` 的 LOG-127。待負責人試玩。
+
+## LOG-128｜2026-12-28｜WAR-ATK-01｜男劍士三刀重新設計、連段順暢度與新站姿（DEC-404、A-270）
+
+- 三刀改為右到左、左到右、右到左大範圍橫掃（以角色自己的左右為準），第三刀收在攻擊姿勢，不再有多餘揮劍。命中時間與傷害不變。
+- 修正追擊被擊退的怪物時，收勢被切成走路動畫造成的卡頓。停止攻擊才收劍。
+- 四個方向的站姿改用與攻擊相同的畫風。走路圖尚未更換。
+
+## LOG-143｜2026-12-29｜WAR-ATK-01｜男劍士四方向三刀統一、走路跳躍死亡重畫、第三刀後 0.3 秒接第一刀（DEC-421、A-271）
+
+- 四個方向的三刀改為同一套動作，第三刀停在劍舉於角色左上方的姿勢，打中後約 0.3 秒接下一輪第一刀。傷害倍率不變，每秒傷害約多 35%。
+- 走路、跳躍、死亡改用與攻擊相同的造型，四個方向都更換。
+- 空手時的站、走、跳仍是舊造型，死亡已更換。
 
 ## LOG-129｜2026-12-28｜WILD-ANIM-09、A-265｜接入素材庫現成的圖（REVIEW）
 
