@@ -363,6 +363,9 @@ func _drop_loot() -> void:
 	BossRewards.drop(world_ref, global_position, level, _player_ref) # BOSS-RWD-001
 	world_ref.spawn_floating_text(global_position + Vector2(0, -60), "BOSS 討伐成功！", Color("#fde047"), 22)
 
+func _death_sound() -> String:
+	return "boss_death"
+
 func _die(killer: Node) -> void:
 	_clear_telegraph()
 	super._die(killer)
