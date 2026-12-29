@@ -4,7 +4,8 @@ extends RefCounted
 ## enemies_config.json.
 ## - `hp_mult_by_level` multiplies the boss HP of the growth formula, because the damage of players
 ##   does not grow at the same pace as that formula. Between two points it is interpolated.
-##   `fight_hp_mult` corrects a single boss, e.g. less when its helpers take a part of the damage.
+##   `fight_hp_mult` corrects a single boss, a number or a list by level: at low levels the bandit
+##   chief can hardly be hit while he spins.
 ## - `party_hp_by_level`: extra HP per party member, as a share of the HP for one player.
 ## - `job_hp_mult`: the HP for one player of this job (1 = not listed), a number or a list by level.
 ##   Lancers, warriors and ninjas deal so much less damage that the same boss would keep them busy two
@@ -34,10 +35,13 @@ static func at_level(points: Variant, level: int, fallback: float) -> float:
 		before = p
 	return float(before[1])
 
+static func number_or_table(value: Variant, level: int) -> float:
+	return at_level(value, level, 1.0) if value is Array else float(value)
+
 ## Boss HP for one player whose job has no entry in `job_hp_mult`.
 static func boss_hp(id: String, level: int) -> int:
 	return maxi(1, roundi(EnemyDataScript.compute_hp(id, level) * at_level(config().get("hp_mult_by_level"), level, 1.0)
-		* float(EnemyDataScript.definition(id).get("fight_hp_mult", 1.0))))
+		* number_or_table(EnemyDataScript.definition(id).get("fight_hp_mult", 1.0), level)))
 
 ## What the player's side multiplies the boss HP by: the job of the player plus every AI adventurer
 ## in the party.
@@ -51,8 +55,7 @@ static func side_mult(tree: SceneTree, level: int) -> float:
 	return side_mult_for(level, job, members)
 
 static func side_mult_for(level: int, job: String, members: int) -> float:
-	var own: Variant = EnemyDataScript._dict(config(), "job_hp_mult").get(job, 1.0)
-	return maxf(0.05, at_level(own, level, 1.0) if own is Array else float(own)) \
+	return maxf(0.05, number_or_table(EnemyDataScript._dict(config(), "job_hp_mult").get(job, 1.0), level)) \
 		+ maxi(0, members) * maxf(0.0, at_level(config().get("party_hp_by_level"), level, 0.0))
 
 ## Phase entries of the config, in the order in which they are reached.

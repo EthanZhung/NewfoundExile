@@ -145,6 +145,10 @@ func _validate_enemies(data: Dictionary) -> Array[String]:
 			for id: Variant in (enc as Dictionary).get(group, []):
 				if not (data[group] as Dictionary).has(id):
 					errors.append("enemies.encounters.%s refers to unknown %s '%s'" % [scene_id, group, id])
+	for id: String in data["bosses"]:
+		var own: Variant = data["bosses"][id].get("fight_hp_mult", 1.0) if data["bosses"][id] is Dictionary else 1.0
+		if not (_is_level_table(own, true) if own is Array else _SafeMath.is_finite_number(own) and float(own) > 0.0):
+			errors.append("enemies.bosses.%s.fight_hp_mult must be a number > 0 or a list of [level, number > 0]" % id)
 	errors.append_array(_validate_boss_fight((data["runtime"] as Dictionary).get("boss_fight", {})))
 	return errors
 

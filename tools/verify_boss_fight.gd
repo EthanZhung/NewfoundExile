@@ -85,9 +85,13 @@ func _test_config() -> void:
 		data["runtime"]["boss_fight"][broken[0]] = broken[1]
 		_check(gc._validate_enemies(data).size() > 0, "config check rejects %s = %s" % broken)
 	_check(BossFight.side_mult_for(30, "druid", 0) > BossFight.side_mult_for(13, "druid", 0) and BossFight.side_mult_for(30, "mage", 0) == 1.0, "the job factor can depend on the level")
+	var bad: Dictionary = gc.get_section("enemies").duplicate(true)
+	bad["bosses"]["boss_bandit_chief"]["fight_hp_mult"] = [[30, 1], [13, 1]]
+	_check(gc._validate_enemies(bad).size() > 0, "config check rejects a broken fight_hp_mult table")
 	var rising := true
 	for lv in range(10, 150):
-		rising = rising and BossFight.boss_hp("boss_gorilla", lv + 1) > BossFight.boss_hp("boss_gorilla", lv)
+		for id: String in EnemyData_.bosses():
+			rising = rising and BossFight.boss_hp(id, lv + 1) > BossFight.boss_hp(id, lv)
 	_check(rising, "a boss one level higher always has more HP")
 
 func _test_hp_follows_side() -> void:
