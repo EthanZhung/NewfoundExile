@@ -1279,6 +1279,7 @@
         "auto_release_after_max_sec": 2.0,
         "slash_damage_mult": 2.0,
         "slash_arc_degrees": 120.0,
+        "slash_range_px": 100.0,
         "slash_hit_sec": 0.14,
         "slash_knockback_px": 160.0,
         "thunder_damage_mult": 4.0,

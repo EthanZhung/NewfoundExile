@@ -441,7 +441,7 @@ func _test_exact_damage_and_combos() -> void:
 
 	# R takes no part in combos: no multiplier, and the W -> Q1 window is not used up by it.
 	_setup_warrior()
-	var d_er := _spawn_dummy(_open_center + Vector2(150, 0))
+	var d_er := _spawn_dummy(_open_center + Vector2(90, 0)) # inside the 100 px slash
 	player.skill_aim_override = _open_center + Vector2(150, 0)
 	player.call("try_cast_engine_slot", "e")
 	_step_sec(0.30)
@@ -633,8 +633,9 @@ func _test_r_thunder() -> void:
 	_kit_to(4.44)
 	_check(int(d_auto.get("total_damage")) == 1800, "and deals the full 1800 (got %d)" % int(d_auto.get("total_damage")))
 
-	# Shapes: slash 120 degrees / 175 px, thunder 120 px around a point 150 px ahead.
+	# Shapes: slash 120 degrees / 100 px, thunder 120 px around a point 150 px ahead.
 	_setup_warrior()
+	var past_slash := _spawn_dummy(_open_center + Vector2(130, 0))
 	var only_thunder := _spawn_dummy(_open_center + Vector2(230, 0))
 	var out := _spawn_dummy(_open_center + Vector2(290, 0))
 	var behind := _spawn_dummy(_open_center + Vector2(-60, 0))
@@ -643,6 +644,7 @@ func _test_r_thunder() -> void:
 	player.skill_hold_override = false
 	_kit_to(0.18)
 	_kit_to(0.6)
+	_check(int(past_slash.get("total_damage")) == 400, "130 px ahead is past the slash: thunder only (got %d)" % int(past_slash.get("total_damage")))
 	_check(int(only_thunder.get("total_damage")) == 400 and int(out.get("hits")) == 0 and int(behind.get("hits")) == 0, "230 px ahead: thunder only (400); 290 px ahead and behind: nothing (%s)" % str([only_thunder.get("total_damage"), out.get("hits"), behind.get("hits")]))
 	var wall := _find_wall_probe()
 	_check(not wall.is_empty(), "found a wall")

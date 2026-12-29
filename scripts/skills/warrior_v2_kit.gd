@@ -523,7 +523,7 @@ func _tick_r_charge(t: float) -> void:
 func _fire_r_slash() -> void:
 	var dir: Vector2 = _active["dir"]
 	var origin: Vector2 = player.global_position
-	var radius := float((_active["skill"] as Dictionary).get("range_px", 175.0))
+	var radius := _r_mech("slash_range_px", 100.0) # matches the arc drawn on the sword tip
 	var arc := _r_mech("slash_arc_degrees", 120.0)
 	for e: Node2D in _exec().enemies_in_arc(origin, dir, radius, arc, 12.0):
 		if _line_clear_of_walls(origin, e.global_position):
