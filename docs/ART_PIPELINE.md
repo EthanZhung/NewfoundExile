@@ -488,6 +488,74 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 |---|---|---|---|
 | A-265 | 潛能重鑄石 | 道具圖示，規格比照強化石，紫色系，與強化石一眼可分；貼圖鍵 `item_reforge_stone`，檔名 `assets/icons/v2/reforge_stone.png` | 已接入（LOG-129）。來源 `道具/潛能重鑄石.png`，256×256。實圖是暗紫灰八角石配橘銅色箭頭，縮小後以橘色為主，與藍紫色強化石可區分，待負責人確認 |
 
+### A-266｜男劍士皇室劍士新版走路與待機
+
+WAR-WALK-01 · REVIEW（LOG-124、DEC-393；避開 PR #70 已用之 A-265）。
+
+- 原始檔位於素材庫 `角色/職業角色/劍士/走路/{S_南,E_東,W_西,N_北}`（保留未動）；去背、北向白金披風校色、西向鏡像東向與 24 格單循環前處理結果存於 `角色/職業角色/劍士/走路/處理完成_2026-12-25/`（含四向 720×720 透明 PNG 序列、待機圖與預覽 GIF）。
+- 遊戲用圖集位於 `assets/characters/v2/warrior/male_sword_motions/{walk.png,idle.png,sprite_frames.tres}`（140×139 格、身高 72 px、腳底 y=108、頭部中心對齊、24 格 / 0.60 秒）。
+- 重製指令（僅需 Pillow 與素材庫）：
+
+    python tools/import_warrior_royal_walk.py
+
+- 待補／後續：女劍士新版走路與待機、劍士新版攻擊與技能動作（負責人指示後續另行調整）。
+
+### A-267｜男劍士皇室劍士紅金三段連斬
+
+WAR-ATK-01 · REVIEW（LOG-118、DEC-394）。
+
+- 原檔：`角色/職業角色/劍士/Gemini_Generated_Gif_74ad83b0d7bb61f9.gif`（30 格，640×360，保留未動）。
+- 前處理透明序列與預覽 GIF：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{E_東,W_西}/{combo1,combo2,combo3}/`（11／10／7 格，640×420 透明 PNG，西向鏡像東向）。
+- 遊戲圖集：`assets/characters/v2/warrior/male_sword_motions/combo.png`（240×139 格、1680×1112、56 格，身高 72 px、腳底 y=108，重製指令同 `python tools/import_warrior_royal_walk.py`）。
+- 待補：女劍士新版普攻與劍士 Q/W/E/R 新版技能動作。
+- 2026-12-25 備戰待機升級（LOG-120、DEC-396）：`角色/職業角色/劍士/走路/處理完成_2026-12-25/待機動畫/{S_南,E_東,W_西,N_北}/01..12.png` 與 `預覽/四向備戰待機總覽.gif` 已產出並打包至 `assets/characters/v2/warrior/male_sword_motions/idle.png`（1680×556，4 方向 × 12 格，10 fps 備戰微蹲呼吸循環）。
+
+### A-268｜男劍士皇室劍士 2× 原生高清圖集與立繪
+
+WAR-WALK-01、WAR-ATK-01 · REVIEW（LOG-123、DEC-400）。
+
+- **2× 原生高清圖集**：`assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`（200 張裁切精靈，對齊 `HD-CHAR-01`）。直接由 720×720 走路／待機母圖與 640×420 連斬母圖輸出 2×（280×278、480×278，身高 144 px），重製指令：
+
+    python tools/import_warrior_royal_walk.py --hd-out <專案外暫存資料夾>
+    Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾> --only=warrior/male_sword_motions
+
+- **新版男劍士立繪**：來源 `角色/職業角色/劍士/立繪.png`（2048×2048，原檔保留不動），清除 `alpha <= 8` 邊緣微塵後以 `1199×1312`（實景 `906×1230`、`bbox=(146, 46, 1052, 1276)`）匯入覆蓋 `assets/characters/v2/portraits/warrior/male.png`。
+- **仍缺（P2）**：皇室版跳躍／死亡／天空之城長椅坐姿／Q/W/E/R 技能本體、以及女劍士皇室版全套。
+
+### A-269｜男劍士四方向三段普攻
+
+WAR-ATK-01 · REVIEW（LOG-127、DEC-403）。取代 A-267 的圖，原檔保留。
+
+- 南、北向：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/{S_南,N_北}/{combo1,combo2,combo3}/`。
+- 東、西向：`角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-28_東西重畫/{E_東,W_西}/{combo1,combo2,combo3}/`，西向鏡像東向。
+- 規格：16／16／18 格，640×520 透明 PNG。各方向的 `meta.json` 記錄身高、腳底、命中格與每格時間比例。
+- 製作：以 agent-sprite-forge 經 Codex 生圖（東向 6 次），再去背、對齊與調色。提示詞、原圖與腳本在 `D:/dev/NewfoundExile/evidence/warrior_ns_combo_trial_v3/`。
+- 遊戲圖集：`combo.png`（240×139 格、200 格）與高清 `sprite_frames.res`（344 張）。重製指令同 A-268。
+- 未採用：`皇室劍士普攻_2026-12-28_東西清理/`（舊東、西向的清理版），保留備查。
+- 待補：東、西向待機圖已於 A-270 更換。南向第 1 刀部分格的劍鞘偏短。
+
+### A-270｜男劍士三刀、收劍與站姿
+
+WAR-ATK-01 · REVIEW（LOG-128、DEC-404）。取代 A-269 的動作與 A-268 的待機圖，原檔保留。
+
+- 素材：`角色/職業角色/劍士/動作/皇室劍士三刀_2026-12-28/{S_南,N_北,E_東,W_西}/`。`格/` 為攻擊用圖，`待機/` 為 12 格站姿，`meta.json` 記錄每段動作的格子順序、每格時間與命中格。
+- 動作：`combo1`、`combo2`、`combo3`、`combo1back`（第三刀後接第一刀）、`comboend`（收劍）。640×520 透明 PNG，西向鏡像東向。
+- 製作：以 agent-sprite-forge 經 Codex 生圖 5 次，其餘沿用 A-269。東向新火焰依既有火焰重新上色。提示詞、原圖與腳本在 `D:/dev/NewfoundExile/evidence/warrior_combo_flow_v4/`。
+- 遊戲圖集：`combo.png`（240×139 格、163 格）、`idle.png` 與高清 `sprite_frames.res`（307 張）。重製指令同 A-268。
+- 走路圖已於 A-271 重畫。
+
+### A-271｜男劍士全動作（第三刀收尾、走路、跳躍、死亡）
+
+WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270 的第三刀收勢，原檔保留。
+
+- **畫圖規則**：所有畫圖一律使用 `generate2dsprite`，包含它的去背、切格與檢查（DEC-421）。
+- **生圖來源**：先用已登入的 Codex CLI。Codex 回報額度用完時改用 Antigravity CLI，先出一張比對畫風，一致才繼續（DEC-421）。
+- 素材：`角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向/{S_南,N_北,E_東,W_西}/`。`格/` 為所有動作的圖，`meta.json` 記錄每段動作的格子順序、時間與命中格。640×520 透明 PNG，西向鏡像東向。
+- 動作：`idle`、`walk`、`combo1`、`combo2`、`combo3`、`combo1back`、`comboend`、`jump`、`die`。
+- 製作：Codex 生圖 23 次（14＋3＋6），三刀的提示詞、原圖與腳本在 `D:/dev/NewfoundExile/evidence/warrior_ew_redraw_v6/` 與 `warrior_sn_redraw_v7/`，其餘動作的提示詞、原圖、檢查結果與腳本在 `D:/dev/NewfoundExile/evidence/warrior_full_redraw_v5/`。
+- 遊戲圖集：`idle.png`、`walk.png`、`combo.png`、`action.png`（跳躍、死亡）與高清 `sprite_frames.res`（308 張）。匯入腳本 `tools/import_warrior_royal_walk.py`。
+- 待補（P2）：空手的站、走、跳仍為舊造型，需要沒有拿劍的皇室劍士圖。
+
 ## WILD-ANIM-09｜2026-12-28｜小熊與梅花鹿四組動作（A-043）
 
 來源是素材庫的 `怪物/monster_翡翠森境_受污染小熊` 與 `_受污染梅花鹿`（640×360，白底加灰色地面陰影）。匯入時自動去掉白底與陰影，再依身高縮小。這四組沒有生成新圖。重做：
