@@ -140,12 +140,12 @@ func _check_config() -> void:
 	_check(int(sh.get("max_layers", 0)) == FULL, "combat_config.json shield.max_layers = 3")
 	_check(is_equal_approx(float(sh.get("shockwave_radius_px", 0)), 120.0), "shield.shockwave_radius_px = 120")
 	_check(is_equal_approx(float(sh.get("shockwave_push_px", 0)), 160.0), "shield.shockwave_push_px = 160")
-	_check(is_equal_approx(float(sh.get("regen_after_break_sec", 0)), 10.0), "shield.regen_after_break_sec = 10")
+	_check(is_equal_approx(float(sh.get("regen_unhit_sec", 0)), 10.0), "shield.regen_unhit_sec = 10")
 	_check(not _cfg().is_using_fallback("combat"), "combat config with the shield block passes validation")
 	_check(_cfg()._validate_shield({"max_layers": 0}).size() > 0, "max_layers 0 is rejected")
 	_check(_cfg()._validate_shield({"shockwave_push_px": -1}).size() > 0, "negative push is rejected")
 	_check(_cfg()._validate_shield(null).is_empty(), "a missing shield block is allowed (defaults)")
-	var custom: RefCounted = BaseShield.new({"max_layers": 7, "regen_after_break_sec": 2.0})
+	var custom: RefCounted = BaseShield.new({"max_layers": 7, "regen_unhit_sec": 2.0})
 	_check(custom.max_layers == 7 and custom.layers == 7, "Layer count comes from config")
 
 func _check_counting_unit() -> void:
@@ -207,18 +207,15 @@ func _check_player_filters() -> void:
 	_shield().max_layers = FULL
 	_reset_player()
 
-## DEC-371: defaults, partial regen with config-driven timing, and
+## DEC-371: defaults, the DEC-413 refill clock with config-driven timing, and
 ## every behaviour switchable from the `shield` config.
 func _check_switches() -> void:
 	var sh: Dictionary = _cfg().get_section("combat").get("shield", {})
-	var delay := float(sh.get("partial_regen_delay_sec", -1.0))
-	var step := float(sh.get("partial_regen_interval_sec", -1.0))
+	var wait: float = _shield().regen_total()
 	_check(sh.get("absorbed_hit_grants_invuln") == true and sh.get("absorbed_hit_knockback") == false
-		and sh.get("absorbed_hit_hurt_flash") == false and sh.get("partial_regen") == true and delay >= 0.0 and step > 0.0,
-		"DEC-371 config: invuln on, no knockback, no red flash, partial regen on (delay %.1f s, every %.1f s)" % [delay, step])
-	_check(_cfg()._validate_shield({"partial_regen": "yes"}).size() > 0, "Non-boolean switch is rejected")
-	_check(_cfg()._validate_shield({"partial_regen_interval_sec": -2}).size() > 0, "Negative partial regen interval is rejected")
-	_check(_cfg()._validate_shield({"partial_regen_delay_sec": -1}).size() > 0, "Negative partial regen delay is rejected")
+		and sh.get("absorbed_hit_hurt_flash") == false, "DEC-371 config: invuln on, no knockback, no red flash")
+	_check(_cfg()._validate_shield({"absorbed_hit_knockback": "yes"}).size() > 0, "Non-boolean switch is rejected")
+	_check(_cfg()._validate_shield({"regen_unhit_sec": -1}).size() > 0, "A negative wait is rejected")
 	_check(sh.get("dot_takes_layer") == false and sh.get("shockwave_push_elite") == true and sh.get("shockwave_push_boss") == false,
 		"DEC-371 config: damage over time passes the shield, elites pushed, bosses not")
 	for key: String in ["dot_takes_layer", "shockwave_push_elite", "shockwave_push_boss"]:
@@ -231,36 +228,33 @@ func _check_switches() -> void:
 	_hit_player()
 	_check(player._invuln_timer > 0.7 and player._knock_vel == Vector2.ZERO and player._hurt_flash_timer <= 0.0,
 		"Default: blocked hit starts the short invulnerability, no knockback, no red flash")
-	# Partial regen, expectations from config: first layer `delay` after the last blocked hit,
-	# then one every `step`; a new blocked hit restarts the delay; stops at full.
-	_check(_shield().is_partial_regenerating() and is_equal_approx(_shield().partial_left, delay),
-		"Partial regen clock starts at the configured delay after a blocked hit")
-	_hit_player()
-	_hit_player() # 2 layers left
-	_shield().tick(delay - 0.05)
-	_check(_shield().layers == 2, "Partial regen: no layer before the delay")
+	# DEC-413: every hit restarts the wait, blocked or not; then the whole shield comes back at once.
+	_check(is_equal_approx(_shield().regen_left, wait), "A blocked hit starts the wait of %.0f s" % wait)
+	_shield().tick(wait - 0.05)
+	_check(_shield().layers == 4, "No layer comes back before the wait is over")
+	_hit_player() # 3 left
+	_shield().tick(wait - 0.05)
+	_check(_shield().layers == 3, "A new hit restarts the wait")
 	_shield().tick(0.1)
-	_check(_shield().layers == 3, "Partial regen: first layer back after the delay")
-	_check(is_equal_approx(_shield().partial_total, step), "Partial regen: then counts the interval")
-	_shield().tick(step - 0.1)
-	_check(_shield().layers == 3, "Partial regen: no second layer before the interval")
-	_shield().tick(0.15)
-	_check(_shield().layers == 4, "Partial regen: second layer after one interval")
-	_hit_player() # 3 left, clock restarts at the delay
-	_shield().tick(step + 0.05)
-	_check(_shield().layers == 3 and step + 0.05 < delay, "Partial regen: a new hit restarts the delay (not the interval)")
-	_shield().tick(delay - step - 0.05 + 0.01)
-	_check(_shield().layers == 4, "Partial regen: delay counted from the last hit")
-	_shield().tick(step + 0.01)
-	_check(_shield().layers == 5, "Partial regen: layer by layer up to full")
-	_shield().tick(60.0)
-	_check(_shield().layers == 5 and not _shield().is_partial_regenerating(), "Partial regen stops at full")
-	_hit_player()
-	_shield().tick(delay + 3.0 * step + 0.01)
-	_check(_shield().layers == 5, "A long tick carries over: delay + n intervals give n + 1 layers (capped at full)")
+	_check(_shield().layers == 5 and _shield().regen_left == 0.0, "Then every layer comes back at once")
 	_break_player_shield()
-	_shield().tick(_shield().regen_total() - 0.5) # longer than the 8 s delay, short of the full refill
-	_check(_shield().layers == 0 and _shield().regen_left > 0.0, "A broken shield does not regain layers one by one")
+	_shield().tick(wait - 1.0)
+	_hit_player()
+	_check(player.hp < player.max_hp and is_equal_approx(_shield().regen_left, wait), "Broken shield: a hit that reaches HP restarts the wait")
+	_shield().tick(wait - 1.0)
+	player._invuln_timer = 0.0
+	player.take_damage(9, Vector2.ZERO, null)
+	_check(is_equal_approx(_shield().regen_left, wait), "Broken shield: take_damage() restarts the wait too")
+	_shield().tick(4.0)
+	player.take_damage(7, Vector2.ZERO, null, true)
+	_hit_player(MISS)
+	player._invuln_timer = 0.0
+	player.grant_skill_invincible(1.0)
+	_hit_player()
+	player.skill_invincible_timer = 0.0
+	_check(is_equal_approx(_shield().regen_left, wait - 4.0), "Damage over time, MISS and invincible hits do not restart the wait")
+	_shield().tick(wait)
+	_check(_shield().layers == 5, "Broken shield: full again after the wait")
 	_reset_player()
 	# Every switch flipped (timings come from the edited config, no code change).
 	var original: Dictionary = _shield()._cfg
@@ -268,7 +262,6 @@ func _check_switches() -> void:
 	flipped["absorbed_hit_grants_invuln"] = false
 	flipped["absorbed_hit_knockback"] = true
 	flipped["absorbed_hit_hurt_flash"] = true
-	flipped["partial_regen"] = false
 	flipped["dot_takes_layer"] = true
 	_shield()._cfg = flipped
 	_reset_player()
@@ -284,20 +277,12 @@ func _check_switches() -> void:
 	_check(_shield().layers == 4 and player.hp == player.max_hp, "Switch: the hit is still blocked")
 	player.take_combat_hit({"level": 1, "attack": 40, "hit": 999999}, 1.0, Vector2.ZERO, null, HIT) # no invuln reset
 	_check(_shield().layers == 3, "Switch: without the invulnerability the next hit at once takes a layer")
-	_shield().tick(60.0)
-	_check(_shield().layers == 3, "Switch: partial regen off keeps the remaining layers")
-	flipped["partial_regen"] = true
-	flipped["partial_regen_delay_sec"] = 1.0
-	flipped["partial_regen_interval_sec"] = 4.0
+	flipped["regen_unhit_sec"] = 1.0
 	_hit_player()
 	_shield().tick(0.95)
-	_check(_shield().layers == 2, "Edited timing: no layer before the 1 s delay")
+	_check(_shield().layers == 2, "Edited timing: nothing before 1 s")
 	_shield().tick(0.1)
-	_check(_shield().layers == 3, "Edited timing: layer after the 1 s delay")
-	_shield().tick(3.9)
-	_check(_shield().layers == 3, "Edited timing: no layer before the 4 s interval")
-	_shield().tick(0.2)
-	_check(_shield().layers == 4, "Edited timing: layer after the 4 s interval")
+	_check(_shield().layers == 5, "Edited timing: full after 1 s")
 	_shield()._cfg = original
 	player._knock_vel = Vector2.ZERO
 	player._hurt_flash_timer = 0.0
@@ -359,19 +344,19 @@ func _check_hud() -> void:
 	_check(hud._shield_pips.size() == FULL and hud.get_shield_text() == "護盾 3/3", "HUD shows 3 shield pips and 護盾 3/3")
 	_hit_player()
 	_check(hud.get_shield_text().begins_with("護盾 2/3") and hud._shield_pips[2].color != hud._shield_pips[0].color, "HUD follows a lost layer")
-	var delay := float(_shield().partial_delay())
+	var delay := float(_shield().regen_total())
 	hud._process(0.0)
-	_check(hud.get_shield_text() == "護盾 2/3 · 回層 %.1f 秒" % delay, "HUD shows the time to the next layer (%s)" % hud.get_shield_text())
+	_check(hud.get_shield_text() == "護盾 2/3 · 補回 %.1f 秒" % delay, "HUD shows the time to the refill (%s)" % hud.get_shield_text())
 	await process_frame
 	await process_frame
 	_check(hud._goal_lbl.size.x == panel_width, "The countdown text does not widen the HUD panel (%.0f -> %.0f px)" % [panel_width, hud._goal_lbl.size.x])
-	_shield().partial_left = delay
+	_shield().regen_left = delay
 	_shield().tick(1.0)
 	hud._process(0.0)
-	_check(hud.get_shield_text() == "護盾 2/3 · 回層 %.1f 秒" % (delay - 1.0), "HUD layer countdown runs down (%s)" % hud.get_shield_text())
+	_check(hud.get_shield_text() == "護盾 2/3 · 補回 %.1f 秒" % (delay - 1.0), "HUD layer countdown runs down (%s)" % hud.get_shield_text())
 	_shield().tick(delay)
 	hud._process(0.0)
-	_check(hud.get_shield_text().begins_with("護盾 3/3"), "HUD shows the layer that came back (%s)" % hud.get_shield_text())
+	_check(hud.get_shield_text().begins_with("護盾 3/3"), "HUD shows the full shield again (%s)" % hud.get_shield_text())
 	_reset_player()
 	_break_player_shield()
 	hud._process(0.0)
@@ -451,7 +436,11 @@ func _check_boss_interrupt() -> void:
 	var b0: Vector2 = boss.global_position
 	var bhp: int = boss.hp
 	_break_player_shield()
-	_check(not boss.is_casting(), "Shockwave interrupts the boss's cast")
+	_check(boss.is_casting(), "BOSS-FIGHT-001: a shockwave does not interrupt an ultimate")
+	boss._charge_left = 0.0
+	boss._attack_time = 0.1
+	boss.receive_shield_shockwave(Vector2.RIGHT, 0.0)
+	_check(boss._attack_time < 0.0, "Shockwave interrupts the boss's basic attack")
 	_check(boss._knock_vel == Vector2.ZERO and boss.hp == bhp, "Boss is not pushed and takes no damage")
 	var king: CharacterBody2D = CharacterBody2D.new()
 	king.set_script(load("res://scripts/slime_king.gd"))
@@ -476,7 +465,8 @@ func _check_boss_interrupt() -> void:
 	var m0: Vector2 = mage.global_position
 	_check(mage.is_casting(), "Skeleton mage is charging its beam")
 	_break_player_shield()
-	_check(not mage.is_casting() and mage._knock_vel == Vector2.ZERO and mage.global_position == m0, "Shockwave interrupts the skeleton mage without pushing it")
+	_check(mage.is_casting() and mage._knock_vel == Vector2.ZERO and mage.global_position == m0, "Shockwave neither interrupts nor pushes the charging skeleton mage")
+	mage._cancel_actions()
 	var original: Dictionary = _shield()._cfg
 	var flipped := original.duplicate(true)
 	flipped["shockwave_push_boss"] = true
@@ -502,13 +492,13 @@ func _check_refill_timer() -> void:
 	for i in 6:
 		await physics_frame
 	_check(_shield().layers == FULL, "Player physics ticks refill the shield")
-	# Real physics ticks also drive the layer-by-layer regen.
+	# The same for a shield that is damaged but not broken.
 	_reset_player()
 	_hit_player()
-	_shield().partial_left = 0.05
+	_shield().regen_left = 0.05
 	for i in 6:
 		await physics_frame
-	_check(_shield().layers == FULL, "Player physics ticks give a layer back while not broken")
+	_check(_shield().layers == FULL, "Player physics ticks refill a damaged shield")
 	_reset_player()
 
 func _check_refill_on_death() -> void:
@@ -584,8 +574,10 @@ func _check_bot() -> void:
 	_check(absf(monster._knock_vel.length() - expected) < 0.01, "Adventurer's push uses the same 160 px knockback")
 	bot.take_damage(10, Vector2.ZERO, null)
 	_check(bot.hp == hp0 - 7, "Adventurer: the breaking hit also gives the invulnerability")
+	bs.tick(6.0)
 	_hit_bot(bot, 10)
 	_check(bot.hp == hp0 - 17, "Adventurer: with the shield broken a hit takes HP")
+	_check(is_equal_approx(bs.regen_left, 10.0), "Adventurer: that hit restarts the wait")
 	bs.tick(10.0)
 	_check(bs.layers == FULL, "Adventurer: refilled 10 s after breaking")
 	bot._knockback = Vector2.ZERO

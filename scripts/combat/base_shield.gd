@@ -8,15 +8,14 @@ extends RefCounted
 ##   monsters within `shockwave_radius_px` `shockwave_push_px` away (no damage). Elites are pushed
 ##   too (`shockwave_push_elite`); bosses are only interrupted (`shockwave_push_boss`). In the sky
 ##   cities it only reaches monsters on the same island.
-## - `regen_after_break_sec` after breaking, all layers come back. Death and changing maps refill
-##   at once. Never saved: a loaded character always starts with a full shield.
+## - DEC-413: a damaged or broken shield comes back whole after `regen_unhit_sec` without being hit.
+##   Every hit restarts that clock, blocked by the shield or not; nothing comes back in between.
+##   MISS, hits stopped by invincibility and damage over time do not restart it. Death and changing
+##   maps refill at once. Never saved: a loaded character always starts with a full shield.
 ## - Damage over time takes HP and no layer (`dot_takes_layer`).
 ## - All switchable: a blocked hit starts the player's short post-hit invulnerability
 ##   (`absorbed_hit_grants_invuln`, `absorbed_hit_invuln_sec`), does not knock back
-##   (`absorbed_hit_knockback`) or flash red (`absorbed_hit_hurt_flash`). A damaged shield that is
-##   not broken regains layers one by one (`partial_regen`): the first `partial_regen_delay_sec` after
-##   the last blocked hit, then one every `partial_regen_interval_sec`, up to full; every blocked hit
-##   restarts the clock. A broken shield only uses the 10 s full refill.
+##   (`absorbed_hit_knockback`) or flash red (`absorbed_hit_hurt_flash`).
 ## Values come from `shield` in combat_config.json; a missing key uses DEFAULTS.
 
 const VfxScript = preload("res://scripts/combat/base_shield_vfx.gd")
@@ -24,14 +23,11 @@ const VfxScript = preload("res://scripts/combat/base_shield_vfx.gd")
 const DEFAULTS := {
 	"enabled": true,
 	"max_layers": 3,
-	"regen_after_break_sec": 10.0,
+	"regen_unhit_sec": 10.0,
 	"absorbed_hit_grants_invuln": true,
 	"absorbed_hit_invuln_sec": 0.72,
 	"absorbed_hit_knockback": false,
 	"absorbed_hit_hurt_flash": false,
-	"partial_regen": true,
-	"partial_regen_delay_sec": 8.0,
-	"partial_regen_interval_sec": 3.0,
 	"shockwave_radius_px": 120.0,
 	"shockwave_push_px": 160.0,
 	"shockwave_push_elite": true,
@@ -47,12 +43,8 @@ signal changed(layers: int, max_layers: int, regen_left: float)
 
 var layers := 3
 var max_layers := 3
-## Seconds until the broken shield is full again; 0 while it still has layers.
+## Seconds without a hit until the shield is full again; 0 while it is full.
 var regen_left := 0.0
-## Seconds until the next layer comes back while damaged but not broken (`partial_regen`).
-var partial_left := 0.0
-## Length of the current partial step (delay after a hit, or the interval), for progress displays.
-var partial_total := 0.0
 var _cfg: Dictionary
 ## The character wearing the shield and its always-on layer indicator (set by attach()).
 var _owner: WeakRef
@@ -105,7 +97,7 @@ func is_broken() -> bool:
 	return layers <= 0
 
 func regen_total() -> float:
-	return maxf(0.0, float(_cfg.get("regen_after_break_sec", 10.0)))
+	return maxf(0.0, float(_cfg.get("regen_unhit_sec", 10.0)))
 
 ## Short post-hit invulnerability a blocked hit starts; 0 when `absorbed_hit_grants_invuln` is off.
 func absorbed_invuln_sec() -> float:
@@ -123,69 +115,36 @@ func shows_hurt_flash() -> bool:
 func dot_takes_layer() -> bool:
 	return bool(_cfg.get("dot_takes_layer", false))
 
-func partial_regen_enabled() -> bool:
-	return bool(_cfg.get("partial_regen", true)) and partial_interval() > 0.0
-
-func partial_delay() -> float:
-	return maxf(0.0, float(_cfg.get("partial_regen_delay_sec", 8.0)))
-
-func partial_interval() -> float:
-	return maxf(0.0, float(_cfg.get("partial_regen_interval_sec", 3.0)))
-
-## True while a damaged, unbroken shield is counting toward its next layer.
-func is_partial_regenerating() -> bool:
-	return layers > 0 and layers < max_layers and partial_regen_enabled() and partial_left > 0.0
-
 ## One real hit. Returns {"absorbed": bool, "broke": bool}; when absorbed the hit deals no HP damage.
 func absorb_hit() -> Dictionary:
 	if not is_enabled() or layers <= 0:
 		return {"absorbed": false, "broke": false}
 	layers -= 1
 	var broke := layers <= 0
-	partial_left = partial_delay() if partial_regen_enabled() and not broke else 0.0
-	partial_total = partial_left
-	if partial_left <= 0.0 and partial_regen_enabled() and not broke:
-		partial_left = 0.0001 # delay 0: the next tick starts giving layers back
-	if broke:
-		regen_left = regen_total()
-		if regen_left <= 0.0:
-			layers = max_layers
+	note_hit()
 	_sync_overlay()
 	return {"absorbed": true, "broke": broke}
+
+## The owner was hit: the wait for the refill starts over. absorb_hit() calls it; the owner calls it
+## for hits that reach its HP.
+func note_hit() -> void:
+	if layers < max_layers:
+		regen_left = maxf(regen_total(), 0.001)
 
 ## Empties the shield as if broken, without a shockwave or effects (tests that check HP loss).
 func drain() -> void:
 	layers = 0
-	partial_left = 0.0
-	partial_total = 0.0
-	regen_left = maxf(regen_total(), 0.001)
+	note_hit()
 	_sync_overlay()
 
 ## Advances the refill clock. Returns true when the layers changed.
 func tick(delta: float) -> bool:
-	if delta <= 0.0:
+	if delta <= 0.0 or layers >= max_layers:
 		return false
-	if layers > 0:
-		return _tick_partial(delta)
 	regen_left = maxf(0.0, regen_left - delta)
 	if regen_left > 0.0:
 		return false
 	refill()
-	return true
-
-## `partial_regen`: one layer back every interval while damaged but not broken.
-func _tick_partial(delta: float) -> bool:
-	if layers >= max_layers or not partial_regen_enabled():
-		partial_left = 0.0
-		return false
-	partial_left -= delta
-	if partial_left > 0.0:
-		return false
-	while partial_left <= 0.0 and layers < max_layers:
-		layers += 1
-		partial_left = partial_left + partial_interval() if layers < max_layers else 0.0
-	partial_total = partial_interval() if layers < max_layers else 0.0
-	_sync_overlay()
 	return true
 
 ## Back to full. The timed refill plays the refill effect; death, map change and load refill
@@ -194,8 +153,6 @@ func refill(play_fx: bool = true) -> bool:
 	var was_full := layers == max_layers and regen_left <= 0.0
 	layers = max_layers
 	regen_left = 0.0
-	partial_left = 0.0
-	partial_total = 0.0
 	if was_full:
 		return false
 	var o: Node2D = _owner.get_ref() as Node2D if _owner != null else null
