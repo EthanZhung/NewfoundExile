@@ -5,7 +5,7 @@ extends SceneTree
 ##   2. Input buffer (0.12 s) & Q1 -> Q2 recast boundary (CD starts at Q1, Q2 never resets CD, R cancels Q2)
 ##   3. W 8-dir wall safety (zero-space refund, no clipping, no hitting behind walls, world-space 3 slashes)
 ##   4. Exact damage math (Q 460%, W 390%, E 720%), E 40% slow & boss immunity, 3 combos (E->Q1, E->Q1->Q2, W->Q1)
-##   8. R 破軍反斬: tap / hold timing, block windows, front arc, walls, super-armor, shield, cancel, 30/60/120 FPS
+##   8. R 雷神劍: tap, three charge levels, auto release, turning, walls, shapes, super-armor, cancel, 30/60/120 FPS
 ##   5. Death / scene_change cleanup vs normal chaining survival
 ##   6. 30 / 60 / 120 FPS identical hit counts and total damage
 ##   7. Auto-battle safety (never wastes Q2 into empty air; never W-dashes outside anchor leash)
@@ -104,7 +104,7 @@ func _run() -> void:
 	await _test_interrupts()
 	await _test_fps_determinism()
 	await _test_auto_battle_v2()
-	await _test_r_counter()
+	await _test_r_thunder()
 
 	_cleanup()
 	await process_frame
@@ -228,8 +228,8 @@ func _test_presets_and_switch() -> void:
 	_check(str(SkillData.get_skill("SK-WAR-02")["name"]) == "炎龍斬", "v2 Q is 炎龍斬")
 	_check(str(SkillData.get_skill("SK-WAR-01")["name"]) == "次元裂斬", "v2 W is 次元裂斬")
 	_check(str(SkillData.get_skill("SK-WAR-03")["name"]) == "聖劍裁決", "v2 E is 聖劍裁決")
-	_check(str(SkillData.get_skill("SK-WAR-04")["name"]) == "破軍反斬", "v2 R is 破軍反斬")
-	for row: Array in [["SK-WAR-02", 5.0], ["SK-WAR-01", 7.0], ["SK-WAR-03", 12.0], ["SK-WAR-04", 32.0]]:
+	_check(str(SkillData.get_skill("SK-WAR-04")["name"]) == "雷神劍", "v2 R is 雷神劍")
+	for row: Array in [["SK-WAR-02", 5.0], ["SK-WAR-01", 7.0], ["SK-WAR-03", 12.0], ["SK-WAR-04", 30.0]]:
 		_check(is_equal_approx(float(SkillData.get_skill(row[0])["cooldown_sec"]), row[1]), "%s cooldown is %.0f s" % row)
 	for sid: String in ["SK-WAR-01", "SK-WAR-02", "SK-WAR-03", "SK-WAR-04"]:
 		_check(not SkillData.is_disabled(SkillData.get_skill(sid)) and SkillData.validate_skill(SkillData.get_skill(sid)).is_empty(), "%s is switched on and its data is valid" % sid)
@@ -447,7 +447,7 @@ func _test_exact_damage_and_combos() -> void:
 	_step_sec(0.30)
 	player.call("try_cast_engine_slot", "r")
 	_step_sec(3.2)
-	_check(int(d_er.get("total_damage")) == 720 + 800 and player.skill_executor.warrior_v2.combo_log.is_empty(), "E then R is 720 + 800 with no combo bonus (got %d)" % int(d_er.get("total_damage")))
+	_check(int(d_er.get("total_damage")) == 720 + 600 and player.skill_executor.warrior_v2.combo_log.is_empty(), "E then R is 720 + 600 with no combo bonus (got %d)" % int(d_er.get("total_damage")))
 	_check(player.skill_executor.warrior_v2.sfx_log.size() >= 3, "SFX hook records events cleanly (%d events)" % player.skill_executor.warrior_v2.sfx_log.size())
 	await process_frame
 
@@ -470,7 +470,7 @@ func _test_interrupts() -> void:
 	_step_sec(0.10) # stance held, slash pending
 	var hits_before_death := int(d.get("hits"))
 	player.base_shield.layers = 0
-	player.call("take_damage", 999999, Vector2(10, 0), d) # from behind: the stance does not catch it
+	player.call("take_damage", 999999, Vector2.ZERO, d)
 	_check(player.call("is_dead"), "player enters dead state")
 	_check(not player.call("is_super_armor"), "death clears super-armor")
 	_check(not player.skill_caster.has_recast("SK-WAR-02"), "death clears recast window")
@@ -576,191 +576,159 @@ func _test_auto_battle_v2() -> void:
 	await process_frame
 
 # ---------------------------------------------------------------------------------------------
-# 8. R 破軍反斬
+# 8. R 雷神劍
 # ---------------------------------------------------------------------------------------------
 
-## Casts R to the east and holds the key. Time is stepped in whole frames of `dt`.
-func _begin_r(aim: Vector2 = Vector2.RIGHT, held := true) -> void:
+## Casts R and holds the key. `_kit_to` moves the kit clock to `sec` after the press.
+func _begin_r(aim: Vector2 = Vector2.RIGHT) -> void:
 	player.skill_aim_override = player.global_position + aim * 100.0
-	player.skill_hold_override = held
+	player.skill_hold_override = true
 	if not bool(player.call("try_cast_engine_slot", "r")):
 		_check(false, "R casts")
-	if not held:
-		_kit_to(DT60) # the first frame sees that the key is already up
 
-func _hurt(from_dir: Vector2, source: Node = null, amount := 200) -> int:
-	player._invuln_timer = 0.0
-	player.base_shield.layers = 0
-	player.hp = player.max_hp
-	player.call("take_damage", amount, -from_dir * 300.0, source)
-	return player.max_hp - player.hp
-
-## Frame-exact: moves the kit clock to `sec` from the press.
 func _kit_to(sec: float) -> void:
 	var kit: RefCounted = player.skill_executor.warrior_v2
-	kit.physics_tick(sec - float(kit._active["t"]), false)
+	if kit.is_thunder_blade():
+		kit.physics_tick(sec - float(kit._active["t"]), false)
 
-func _test_r_counter() -> void:
-	print("[8] R 破軍反斬")
-	_setup_warrior()
-	player.max_hp = 5000
-	var full := _hurt(Vector2.RIGHT)
-	# Edges of the block windows, in ms from the press: [ms, share of damage taken, counter damage]
-	for row: Array in [[59, 1.0, 800], [60, 0.0, 1400], [180, 0.0, 1400], [239, 0.0, 1400], [240, 0.3, 1050], [599, 0.3, 1050], [600, 1.0, 800]]:
+func _test_r_thunder() -> void:
+	print("[8] R 雷神劍")
+	var kit: RefCounted = player.skill_executor.warrior_v2
+	# [released at, slash starts at, multiplier]
+	for row: Array in [[0.02, 0.16, 1.0], [0.599, 0.599, 1.0], [0.6, 0.6, 1.5], [1.199, 1.199, 1.5], [1.2, 1.2, 2.0], [1.799, 1.799, 2.0], [1.8, 1.8, 3.0], [3.7, 3.7, 3.0]]:
 		_setup_warrior()
-		player.max_hp = 5000
-		var d := _spawn_dummy(_open_center + Vector2(100, 0))
-		_begin_r()
-		_kit_to(row[0] / 1000.0)
-		var lost := _hurt(Vector2.RIGHT, d)
-		var kit: RefCounted = player.skill_executor.warrior_v2
-		var caught: bool = row[1] < 1.0
-		_check(lost == (0 if row[1] == 0.0 else roundi(full * row[1])), "a hit at %d ms costs %.0f%% (%d of %d)" % [row[0], row[1] * 100.0, lost, full])
-		if caught:
-			var at: float = row[0] / 1000.0
-			_check(player._knock_vel == Vector2.ZERO and player.call("is_super_armor"), "the block at %d ms does not stagger and starts the slash" % row[0])
-			_check(_hurt(Vector2.RIGHT, d) == full, "only one hit is caught (%d ms)" % row[0])
-			_kit_to(at + 0.139)
-			_check(int(d.get("hits")) == 0, "no counter before %d ms" % (row[0] + 140))
-			_kit_to(at + 0.14)
-			_check(int(d.get("total_damage")) == row[2] and int(d.get("hits")) == 1, "the counter lands at %d ms for %d (got %d)" % [row[0] + 140, row[2], int(d.get("total_damage"))])
-			_check(not player.call("is_super_armor") and kit.locks_movement(), "super-armor ends with the hit, movement is still locked")
-			_kit_to(at + 0.319)
-			_check(kit.locks_movement(), "locked until %d ms" % (row[0] + 320))
-			_kit_to(at + 0.32)
-			_check(not kit.locks_movement() and kit.is_countering(), "free to move at %d ms" % (row[0] + 320))
-			_kit_to(at + 0.50)
-			_check(not kit.is_countering(), "back to idle at %d ms" % (row[0] + 500))
-		else:
-			player.skill_hold_override = false
-			_step_sec(0.6)
-			_check(int(d.get("total_damage")) == row[2], "an uncaught hit at %d ms leaves the slash at %d" % [row[0], row[2]])
-
-	# Tap: slash 120, hit 260, move 440, idle 620. Full hold: 600 / 740 / 920.
-	for row: Array in [[false, 0.12], [true, 0.60]]:
-		_setup_warrior()
-		var d := _spawn_dummy(_open_center + Vector2(170, 0))
-		_begin_r(Vector2.RIGHT, row[0])
-		var kit: RefCounted = player.skill_executor.warrior_v2
-		var s: float = row[1]
-		_kit_to(s - 0.001)
-		_check(not player.call("is_super_armor"), "slash has not started before %d ms" % roundi(s * 1000))
-		_kit_to(s)
-		_check(player.call("is_super_armor"), "slash starts at %d ms" % roundi(s * 1000))
-		_kit_to(s + 0.139)
-		_check(int(d.get("hits")) == 0, "no hit yet")
-		_kit_to(s + 0.14)
-		_check(int(d.get("total_damage")) == 800, "hits at %d ms for 800" % roundi((s + 0.14) * 1000))
-		_kit_to(s + 0.32)
-		_check(not kit.locks_movement(), "moves at %d ms" % roundi((s + 0.32) * 1000))
-		_kit_to(s + 0.50)
-		_check(not kit.is_countering(), "idle at %d ms" % roundi((s + 0.5) * 1000))
-		_check(is_equal_approx(player.skill_caster.get_cooldown_total("SK-WAR-04"), 32.0), "cooldown 32 s from the press")
-
-	# Releasing and being hit in the same frame: the release counts first.
-	_setup_warrior()
-	player.max_hp = 5000
-	_begin_r()
-	_kit_to(0.15)
-	player.skill_hold_override = false
-	_check(_hurt(Vector2.RIGHT) == full, "a hit in the frame of the release is not caught")
-
-	# Front arc 120 degrees in all four directions, the back, a DoT tick and an unblockable attack.
-	for dir: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
-		for row: Array in [[0.0, true], [59.0, true], [-59.0, true], [61.0, false], [-61.0, false], [180.0, false]]:
-			_setup_warrior()
-			player.max_hp = 5000
-			_begin_r(dir.rotated(0.3))
-			_kit_to(0.1)
-			var got := _hurt(dir.rotated(deg_to_rad(row[0])))
-			if (got == 0) != bool(row[1]):
-				_check(false, "facing %s, a hit from %.0f degrees: caught should be %s" % [dir, row[0], row[1]])
-	_check(true, "blocks only the front 120 degrees, in all four directions")
-	_setup_warrior()
-	player.max_hp = 5000
-	_begin_r()
-	_kit_to(0.1)
-	player.hp = player.max_hp
-	player.base_shield.layers = 0
-	player._invuln_timer = 0.0
-	player.call("take_damage", 100, Vector2(-1, 0), null, true)
-	_check(player.hp < player.max_hp and str(player.skill_executor.warrior_v2._active["block"]) == "", "damage over time goes through and does not use the block")
-	var brute := _spawn_dummy(_open_center + Vector2(60, 0))
-	var brute_script := GDScript.new()
-	brute_script.source_code = DUMMY_SRC + "var attack_unblockable := true\n"
-	brute_script.reload()
-	brute.set_script(brute_script)
-	brute.set("fixed_level", player.level)
-	_check(_hurt(Vector2.RIGHT, brute) == full, "an unblockable attack goes through")
-
-	# Real monster hit path: a perfect block keeps every shield layer, a normal one costs one as usual.
-	for row: Array in [[0.10, 3], [0.40, 2]]:
-		_setup_warrior()
-		var d := _spawn_dummy(_open_center + Vector2(60, 0))
+		var d := _spawn_dummy(_open_center + Vector2(100, 0)) # slash and thunder
 		_begin_r()
 		_kit_to(row[0])
-		player._invuln_timer = 0.0
-		var hp0: int = player.hp
-		var res: Dictionary = player.call("take_combat_hit", {"level": 100, "attack": 500, "hit": 99999, "crit_rate": 0.0}, 1.0, Vector2(-260, 0), d, {"hit_roll": 0.0})
-		_check(bool(res.get("guarded", false)) and player.hp == hp0 and player.base_shield.layers == row[1], "a block at %d ms leaves %d shield layers" % [roundi(row[0] * 1000), player.base_shield.layers])
+		_check(float(kit._active["release_at"]) < 0.0 and player.skill_caster.get_cooldown_remaining("SK-WAR-04") <= 0.0, "held for %.3f s: still charging, no cooldown yet" % row[0])
+		player.skill_hold_override = false
+		if row[1] > row[0]:
+			_kit_to(row[1] - 0.001)
+			_check(float(kit._active["release_at"]) < 0.0, "a tap finishes drawing the sword first")
+		var s: float = row[1]
+		_kit_to(s + 0.0001) # the frame that sees the key up
+		s = kit._active["release_at"]
+		_check(absf(s - row[1]) < 0.001 and is_equal_approx(player.skill_caster.get_cooldown_total("SK-WAR-04"), 30.0), "the slash starts at the release and the 30 s cooldown with it")
+		_kit_to(s + 0.139)
+		_check(int(d.get("hits")) == 0, "no hit before the slash contact")
+		_kit_to(s + 0.14)
+		_check(int(d.get("total_damage")) == roundi(200 * row[2]), "slash at +140 ms for %d (got %d)" % [roundi(200 * row[2]), int(d.get("total_damage"))])
+		_check(player.call("is_super_armor"), "super-armor until the thunder")
+		_kit_to(s + 0.26)
+		_check(int(d.get("total_damage")) == roundi(600 * row[2]) and int(d.get("hits")) == 2, "with the thunder at +260 ms %d in all (got %d)" % [roundi(600 * row[2]), int(d.get("total_damage"))])
+		_check(not player.call("is_super_armor") and kit.locks_movement(), "then only the movement lock is left")
+		_kit_to(s + 0.48)
+		_check(not kit.locks_movement(), "free to move at +480 ms")
+		_kit_to(s + 0.64)
+		_check(not kit.is_thunder_blade(), "idle at +640 ms")
 
-	# Slash shape: 120 degrees, 175 px, never through a wall.
+	# Red held for two more seconds goes off by itself, key still down.
 	_setup_warrior()
-	var inside := _spawn_dummy(_open_center + Vector2.RIGHT.rotated(deg_to_rad(55)) * 120.0)
-	var outside := _spawn_dummy(_open_center + Vector2.RIGHT.rotated(deg_to_rad(70)) * 120.0)
-	var far := _spawn_dummy(_open_center + Vector2(200, 0))
-	var clear: bool = player.skill_executor.warrior_v2._line_clear_of_walls(_open_center, inside.global_position)
-	_begin_r(Vector2.RIGHT, false)
-	_kit_to(0.3)
-	_check((int(inside.get("hits")) == 1) == clear and int(outside.get("hits")) == 0 and int(far.get("hits")) == 0, "the slash covers 120 degrees and 175 px (%s)" % str([inside.get("hits"), clear, outside.get("hits"), far.get("hits")]))
+	var d_auto := _spawn_dummy(_open_center + Vector2(100, 0))
+	_begin_r()
+	_kit_to(3.799)
+	_check(float(kit._active["release_at"]) < 0.0, "still held at 3.799 s")
+	_kit_to(3.8)
+	_check(is_equal_approx(float(kit._active["release_at"]), 3.8), "releases by itself at 3.8 s")
+	_kit_to(4.44)
+	_check(int(d_auto.get("total_damage")) == 1800, "and deals the full 1800 (got %d)" % int(d_auto.get("total_damage")))
+
+	# Shapes: slash 120 degrees / 175 px, thunder 120 px around a point 150 px ahead.
+	_setup_warrior()
+	var only_thunder := _spawn_dummy(_open_center + Vector2(230, 0))
+	var out := _spawn_dummy(_open_center + Vector2(290, 0))
+	var behind := _spawn_dummy(_open_center + Vector2(-60, 0))
+	_begin_r()
+	_kit_to(0.17)
+	player.skill_hold_override = false
+	_kit_to(0.18)
+	_kit_to(0.6)
+	_check(int(only_thunder.get("total_damage")) == 400 and int(out.get("hits")) == 0 and int(behind.get("hits")) == 0, "230 px ahead: thunder only (400); 290 px ahead and behind: nothing (%s)" % str([only_thunder.get("total_damage"), out.get("hits"), behind.get("hits")]))
 	var wall := _find_wall_probe()
+	_check(not wall.is_empty(), "found a wall")
 	if not wall.is_empty():
 		_setup_warrior()
 		player.call("teleport_to", wall["adjacent_pos"])
 		var hidden := _spawn_dummy(wall["behind_pos"])
-		_begin_r(wall["dir"], false)
-		_kit_to(0.3)
-		_check(int(hidden.get("hits")) == 0, "the slash does not go through a wall")
+		_begin_r(wall["dir"])
+		_kit_to(0.17)
+		player.skill_hold_override = false
+		_kit_to(0.18)
+		_kit_to(0.6)
+		_check(kit._active.get("thunder_done", false) and int(hidden.get("hits")) == 0, "neither the slash nor the thunder reaches behind a wall")
 
-	# Locked in place and direction while holding; other skills wait; an opened window or death cancels without refund.
+	# While charging: rooted, turns to the cursor, takes damage without being pushed or slowed.
 	_setup_warrior()
 	_begin_r()
 	Input.action_press("move_down")
-	_step_sec(0.3)
+	_step_sec(0.4)
 	Input.action_release("move_down")
-	_check(player.global_position.distance_to(_open_center) < 0.5 and str(player._facing) == "e", "cannot move or turn in the stance")
-	_check(not bool(player.call("try_cast_engine_slot", "q")) and player.skill_input_buffer.has_entry(), "other skills wait in the input buffer")
-	var target := _spawn_dummy(_open_center + Vector2(80, 0))
-	player.set("ui_modal_open", true)
+	_check(player.global_position.distance_to(_open_center) < 0.5, "cannot walk while charging")
+	player.skill_aim_override = _open_center + Vector2(0, -100)
 	_step_exact(1)
-	player.set("ui_modal_open", false)
-	_check(not player.skill_executor.is_v2_countering() and not player.skill_input_buffer.has_entry() and player.skill_caster.get_cooldown_remaining("SK-WAR-04") > 30.0, "opening a window cancels R, clears the buffered key and keeps the cooldown")
-	_step_sec(1.0)
-	_check(int(target.get("hits")) == 0, "a cancelled R never slashes")
+	_check(str(player._facing) == "n" and (kit._active["dir"] as Vector2).is_equal_approx(Vector2.UP), "but can still turn to aim")
+	player.base_shield.layers = 0
+	player._invuln_timer = 0.0
+	var hp0: int = player.hp
+	player.call("take_damage", 15, Vector2(-300, 0), null)
+	player.call("apply_enemy_slow", 0.5, 3.0)
+	_check(player.hp < hp0 and player._knock_vel == Vector2.ZERO and player.enemy_slow_timer <= 0.0 and kit.is_thunder_blade(), "a hit hurts but does not push, slow or stop the charge")
+	_check(str((player.call("get_engine_slot_state", "r") as Dictionary)["state"]) == "charging", "the HUD shows R charging")
+	_check(not bool(player.call("try_cast_engine_slot", "q")), "no other skill during the charge")
 
-	# The real key: down holds the stance, up releases it.
+	# Cancelled before the release: nothing happens and nothing is spent.
+	for how: String in ["ui", "scene", "death"]:
+		_setup_warrior()
+		var target := _spawn_dummy(_open_center + Vector2(80, 0))
+		_begin_r()
+		_step_sec(0.7)
+		if how == "ui":
+			player.set("ui_modal_open", true)
+			_step_exact(1)
+			player.set("ui_modal_open", false)
+		elif how == "scene":
+			player.call("on_scene_changing")
+		else:
+			player.base_shield.layers = 0
+			player._invuln_timer = 0.0
+			player.call("take_damage", 999999, Vector2.ZERO, target)
+		_check(not kit.is_thunder_blade() and not player.skill_input_buffer.has_entry() and not player.skill_caster.has_active_timers(), "%s cancels the charge without cooldown" % how)
+		_step_sec(1.0)
+		_check(int(target.get("hits")) == 0, "a cancelled 雷神劍 never strikes (%s)" % how)
+		if how == "death":
+			player._respawn_at_core()
+
+	# The real key.
 	_setup_warrior()
 	player.skill_aim_override = _open_center + Vector2(100, 0)
 	Input.action_press("skill_r")
 	player.call("try_cast_engine_slot", "r")
-	_step_sec(0.3)
-	_check(bool(player.skill_executor.warrior_v2._active["held"]), "holding the R key keeps the stance")
+	_step_sec(0.7)
+	_check(int(kit._active["level"]) == 1 and float(kit._active["release_at"]) < 0.0, "holding the R key charges to blue")
 	Input.action_release("skill_r")
 	_step_exact(1)
-	_check(player.call("is_super_armor"), "letting go of the R key starts the slash")
+	_check(float(kit._active["release_at"]) > 0.0, "letting go of the R key strikes")
+
+	# Auto-battle: a tap on a normal monster, a full charge on a boss.
+	for boss: bool in [false, true]:
+		_setup_warrior()
+		var d := _spawn_dummy(_open_center + Vector2(100, 0), boss)
+		player.skill_aim_override = d.global_position
+		player.call("try_cast_engine_slot", "r", true)
+		player.skill_aim_override = Vector2.INF
+		_step_sec(2.6)
+		_check(int(d.get("total_damage")) == (1800 if boss else 600), "auto-battle on a %s: %d" % ["boss" if boss else "monster", int(d.get("total_damage"))])
 
 	# Same result at 30 / 60 / 120 FPS, ten times each.
 	var seen := {}
 	for fps: float in [30.0, 60.0, 120.0]:
 		for i in range(10):
 			_setup_warrior()
-			player.max_hp = 5000
 			var d := _spawn_dummy(_open_center + Vector2(100, 0))
 			_begin_r()
-			_step_exact(roundi(0.2 * fps), 1.0 / fps)
-			var lost := _hurt(Vector2.RIGHT, d)
-			_step_exact(roundi(0.6 * fps), 1.0 / fps)
-			seen["%d/%d/%d" % [lost, int(d.get("hits")), int(d.get("total_damage"))]] = true
-	_check(seen.keys() == ["0/1/1400"], "30 runs at 30/60/120 FPS all give the same perfect block and counter (%s)" % str(seen.keys()))
-	player.skill_hold_override = false
+			_step_exact(roundi(1.3 * fps), 1.0 / fps)
+			player.skill_hold_override = false
+			_step_exact(roundi(0.7 * fps), 1.0 / fps)
+			seen["%d/%d" % [int(d.get("hits")), int(d.get("total_damage"))]] = true
+	_check(seen.keys() == ["2/1200"], "30 runs at 30/60/120 FPS all give the same yellow hit (%s)" % str(seen.keys()))
 	await process_frame

@@ -44,8 +44,6 @@ var _atk_cd: float = 0.0
 ## Top edge of the name, relative to the monster: damage numbers stack above it.
 var nameplate_top := -36.0
 var _knock_vel: Vector2 = Vector2.ZERO
-## True while landing an attack that the 破軍反斬 stance cannot catch (a ground shock or blast).
-var attack_unblockable := false
 var _hop_time: float = 0.0
 var _health_bar: ProgressBar
 var _health_timer: float = 0.0

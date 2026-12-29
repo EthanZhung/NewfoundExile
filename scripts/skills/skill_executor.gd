@@ -341,13 +341,9 @@ func is_leaping() -> bool:
 func is_super_armor() -> bool:
 	return warrior_v2 != null and bool(warrior_v2.call("is_super_armor"))
 
-## 破軍反斬 is running (stance or slash): it locks the body and is cancelled by an opened UI.
-func is_v2_countering() -> bool:
-	return warrior_v2 != null and bool(warrior_v2.call("is_countering"))
-
-## Share of a direct hit that still reaches the player after the 破軍反斬 stance (1 = not caught).
-func intercept_hit(knockback: Vector2, source_enemy: Node) -> float:
-	return float(warrior_v2.call("intercept_hit", knockback, source_enemy)) if warrior_v2 != null else 1.0
+## 雷神劍 is running (charge or slash): it locks the body and is cancelled by an opened UI.
+func is_v2_thunder_blade() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_thunder_blade"))
 
 func is_v2_dashing() -> bool:
 	return warrior_v2 != null and bool(warrior_v2.call("is_dashing"))
@@ -682,7 +678,7 @@ func _run_behaviour(skill: Dictionary, aim_world: Vector2, automatic: bool) -> D
 			return _cast_root_zone(skill, aim_world, col)
 		"single_target_tri_element":
 			return _cast_tri_element(skill, aim_world, col)
-		"warrior_v2_flame_dragon", "warrior_v2_dim_slash", "warrior_v2_holy_array", "warrior_v2_guard_counter":
+		"warrior_v2_flame_dragon", "warrior_v2_dim_slash", "warrior_v2_holy_array", "warrior_v2_thunder_blade":
 			return warrior_v2.call("execute", skill, aim_world, automatic)
 	return {"ok": false, "reason": "unsupported", "message": "【%s】尚未支援" % str(skill.get("name", ""))}
 

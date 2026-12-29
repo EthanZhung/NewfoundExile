@@ -1,7 +1,7 @@
 extends SceneTree
 ## Hands-on playtest launcher for Royal Swordsman v2 skills (WAR-SK-V2 / DEC-422).
 ## Opens as Lv.100 4th-job Royal Swordsman in wild_red_rock_1 with warrior_kit_version = "v2".
-##   Q 炎龍斬 (2段) / W 次元裂斬 / E 聖劍裁決 / R 破軍反斬（可按住架劍）
+##   Q 炎龍斬 (2段) / W 次元裂斬 / E 聖劍裁決 / R 雷神劍（按住蓄力）
 ## Hotkeys:
 ##   F6 = spawn 7 trial monsters around player
 ##   F7 = toggle male / female
@@ -55,7 +55,7 @@ func _run() -> void:
 	var open: Vector2 = _player.global_position + Vector2(176, 0)
 	if not _scene.ends_with("_boss") and bool(_world.call("is_cell_walkable_for_bot", _world.call("world_to_tile", open))):
 		_player.call("teleport_to", open)
-	_say("劍士新版四技能：Q 炎龍斬(二段) W 次元裂斬 E 聖劍裁決 R 破軍反斬（可按住架劍）｜F6 刷怪 F9 清冷卻 F11 切舊版")
+	_say("劍士新版四技能：Q 炎龍斬(二段) W 次元裂斬 E 聖劍裁決 R 雷神劍（按住蓄力）｜F6 刷怪 F9 清冷卻 F11 切舊版")
 	print("PLAY_WARRIOR_V2 ready: kit=%s scene=%s" % [SkillData.get_warrior_kit_version(), _scene])
 
 func _give_skills() -> void:

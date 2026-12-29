@@ -1103,7 +1103,7 @@ func _tick_engine_skills(delta: float) -> void:
 	if ui_modal_open or transition_locked:
 		skill_input_buffer.clear()
 		skill_executor.interrupt_strike() # before the tick, so it cannot land under an opened UI
-		if skill_executor.is_spinning() or skill_executor.is_leaping() or skill_executor.is_v2_dashing() or skill_executor.is_v2_countering():
+		if skill_executor.is_spinning() or skill_executor.is_leaping() or skill_executor.is_v2_dashing() or skill_executor.is_v2_thunder_blade():
 			skill_executor.interrupt("ui")
 	var hold := false
 	var ch_slot := skill_executor.get_channel_slot()
@@ -3026,12 +3026,9 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null, is_
 	if has_skill_invincibility():
 		_float_message("無敵", Color("#fde68a"), 15)
 		return
-	var guard_share := _guard_against(knockback, source_enemy) if not is_dot else 1.0
-	if guard_share <= 0.0:
-		return
 	if not plain_dot and _absorb_with_shield(knockback, source_enemy):
 		return
-	var mitigated := maxi(1, roundi(float(maxi(1, amount - get_equipment_defense_bonus())) * guard_share))
+	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
 	var invuln_before := _invuln_timer
 	var knock_before := _knock_vel
 	_apply_hp_loss(mitigated, knockback, source_enemy)
@@ -3056,27 +3053,11 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	if bool(res.get("invincible_blocked", false)):
 		_float_message("無敵", Color("#38bdf8"), 15)
 		return res
-	var guard_share := _guard_against(knockback, source_enemy)
-	if guard_share < 1.0:
-		res["guarded"] = true
-		res["total_damage"] = maxi(1, roundi(float(res.get("total_damage", 1)) * guard_share)) if guard_share > 0.0 else 0
-	if guard_share <= 0.0:
-		return res
 	if _absorb_with_shield(knockback, source_enemy):
 		res["shield_absorbed"] = true
 		return res
 	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
 	return res
-
-## 破軍反斬 (SK-WAR-04) catches a landed direct hit before the base shield does, so a perfect block
-## costs no shield layer. A monster marks an attack nobody can block with `attack_unblockable`.
-func _guard_against(knockback: Vector2, source_enemy: Node) -> float:
-	if skill_executor == null or (is_instance_valid(source_enemy) and "attack_unblockable" in source_enemy and bool(source_enemy.get("attack_unblockable"))):
-		return 1.0
-	var share: float = skill_executor.intercept_hit(knockback, source_enemy)
-	if share < 1.0 and is_instance_valid(source_enemy):
-		last_attacker_enemy = weakref(source_enemy)
-	return share
 
 ## SHIELD-001: a real hit while the base shield has layers takes one layer and no HP. By default
 ## (DEC-371, switchable in `shield`) the short post-hit invulnerability still starts, so a crowd

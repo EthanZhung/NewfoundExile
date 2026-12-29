@@ -26,7 +26,7 @@ const SUPPORTED_BEHAVIOURS: Array[String] = [
 	"blink_strike", "line_pierce", "charged_single_target", "homing_tornado", "hold_channel_line", "hold_spin",
 	"ranged_projectile", "lob_aoe", "summon", "telegraph_barrage", "party_heal", "party_invincible",
 	"aoe_blast", "chain_lightning", "root_dot_aoe", "single_target_tri_element", "meteor_aoe",
-	"warrior_v2_flame_dragon", "warrior_v2_dim_slash", "warrior_v2_holy_array", "warrior_v2_guard_counter",
+	"warrior_v2_flame_dragon", "warrior_v2_dim_slash", "warrior_v2_holy_array", "warrior_v2_thunder_blade",
 ]
 ## Runtime / test override for Warrior kit version ("" = read skills_config.json runtime.warrior_kit_version).
 static var warrior_kit_override: String = ""

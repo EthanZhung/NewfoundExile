@@ -5,8 +5,8 @@ extends RefCounted
 ##   Q (SK-WAR-02) 炎龍斬: Q1 270-deg flame sweep (1.8x) -> 2 s recast -> Q2 piercing Flame Dragon (2.8x)
 ##   W (SK-WAR-01) 次元裂斬: wall-safe 210 px dash (1.5x) + 3 delayed world-space slashes (3 x 0.8x)
 ##   E (SK-WAR-03) 聖劍裁決: ground 112 px sword array (6 x 0.7x + 3.0x giant sword + 40% slow)
-##   R (SK-WAR-04) 破軍反斬: hold a guard up to 0.6 s, catch one direct frontal hit, answer with a 120-deg slash
-##     (8.0x, 10.5x after a normal block, 14.0x after a perfect one)
+##   R (SK-WAR-04) 雷神劍: tap, or hold to charge blue (x1.5) / yellow (x2) / red (x3); an upward slash (2.0x) and
+##     then a giant thunderbolt (4.0x). Red held for 2 s goes off by itself.
 ## Cross-skill combos:
 ##   E -> Q1 (聖炎裁決 +0.6x), E -> Q1 -> Q2 (聖焰炎龍 width 76->100), W -> Q1 (裂空炎斬). R takes no part in them.
 ## All damage flows through SkillExecutor.hit() so CombatResolver, crit, defense, shield & lifesteal match.
@@ -53,11 +53,11 @@ func _exec() -> RefCounted:
 func is_active() -> bool:
 	return not _active.is_empty()
 
-## From the start of the counter slash until its hit frame. The stance itself has none.
+## From the key press until the thunderbolt lands: hits still hurt, but do not push or slow.
 func is_super_armor() -> bool:
-	return is_countering() and float(_active["slash_at"]) >= 0.0 and not bool(_active["hit_done"])
+	return is_thunder_blade() and not bool(_active["thunder_done"])
 
-func is_countering() -> bool:
+func is_thunder_blade() -> bool:
 	return str(_active.get("kind", "")) == "r"
 
 func locks_movement() -> bool:
@@ -126,7 +126,7 @@ func _end_body_pose() -> void:
 # Dispatch
 # ---------------------------------------------------------------------------------------------
 
-func execute(skill: Dictionary, aim_world: Vector2, _automatic: bool = false) -> Dictionary:
+func execute(skill: Dictionary, aim_world: Vector2, automatic: bool = false) -> Dictionary:
 	var behaviour := SkillDataScript.get_behaviour(skill)
 	match behaviour:
 		"warrior_v2_flame_dragon":
@@ -135,8 +135,8 @@ func execute(skill: Dictionary, aim_world: Vector2, _automatic: bool = false) ->
 			return _cast_w(skill, aim_world)
 		"warrior_v2_holy_array":
 			return _cast_e(skill, aim_world)
-		"warrior_v2_guard_counter":
-			return _cast_r(skill, aim_world)
+		"warrior_v2_thunder_blade":
+			return _cast_r(skill, aim_world, automatic)
 	return {"ok": false, "reason": "unsupported", "message": ""}
 
 # ---------------------------------------------------------------------------------------------
@@ -405,124 +405,147 @@ func _detonate_array_fire_burst(arr: Dictionary) -> void:
 	_emit_sfx("war_v2_e_fire_burst", center)
 
 # ---------------------------------------------------------------------------------------------
-# R: 破軍反斬 (hold to guard, catch one frontal hit, answer with an upward slash)
+# R: 雷神劍 (draw, hold to charge three colours, upward slash, giant thunderbolt)
 # ---------------------------------------------------------------------------------------------
 
-func _cast_r(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+func _cast_r(skill: Dictionary, aim_world: Vector2, automatic: bool) -> Dictionary:
 	_clear_active()
 	caster.call("close_recast", "SK-WAR-02")
-	var dir: Vector2 = _snap_dir4(_exec().aim_direction(aim_world))
-	var col := Color("#60a5fa")
-	var hold_max := SkillDataScript.get_mech_float(skill, "hold_max_sec", 0.60)
+	var levels: Array = SkillDataScript.get_mech(skill, "charge_levels", []) as Array
+	var top := float((levels.back() as Dictionary)["at_sec"]) if not levels.is_empty() else 0.0
 	_active = {
 		"kind": "r",
 		"skill": skill,
-		"dir": dir,
+		"dir": _exec().aim_direction(aim_world),
 		"t": 0.0,
-		"held": true,
-		"block": "", # "" | "normal" | "perfect"
-		"slash_at": -1.0,
-		"hit_done": false,
-		"hold_max": hold_max,
-		"unlock_sec": INF, # set when the slash starts
+		"levels": levels,
+		"level": 0, # 0 = not charged, 1..n = charge_levels
+		"auto_release": top + SkillDataScript.get_mech_float(skill, "auto_release_after_max_sec", 2.0),
+		"release_at": -1.0, # when the slash starts
+		"slash_done": false,
+		"thunder_done": false,
+		"auto_target": null,
+		"auto_hold": 0.0,
+		"unlock_sec": INF, # set by the release
 		"dur_sec": INF,
 		"attack": _snap_attack(),
-		"col": col,
-		"preview": _make_guard_visual(dir),
+		"col": Color("#e0f2fe"),
+		"preview": null,
 	}
+	if automatic: # auto-battle taps on normal monsters and charges to the top on a boss
+		var target: Node2D = _exec().pick_target(aim_world, float(skill.get("range_px", 175.0)) + 60.0)
+		if target != null:
+			_active["auto_target"] = weakref(target)
+			_active["auto_hold"] = top if target.is_in_group("bosses") else 0.0
+	_active["automatic"] = automatic
 	if player.has_method("clear_mouse_move_target"):
 		player.call("clear_mouse_move_target")
-	_begin_body_pose(dir, "combo2", hold_max + 0.2, hold_max + 0.1, 5, true)
-	_emit_sfx("war_v2_r_stance", player.global_position)
-	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "架劍！")}
+	caster.call("begin_busy", str(skill.get("id", "")), "charging")
+	_show_r_charge_pose()
+	_emit_sfx("war_v2_r_draw", player.global_position)
+	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, _active["col"], "蓄力！")}
 
 func _r_mech(key: String, fallback: float) -> float:
 	return SkillDataScript.get_mech_float(_active["skill"], key, fallback)
 
-## The key went up: the slash starts now, but never before `min_slash_start_sec` (a tap).
-func _release_r(at: float) -> void:
-	_active["held"] = false
-	_active["slash_due"] = maxf(at, _r_mech("min_slash_start_sec", 0.12))
+func _r_mult() -> float:
+	var level := int(_active["level"])
+	return 1.0 if level == 0 else float((_active["levels"][level - 1] as Dictionary)["mult"])
 
-func _start_r_slash(at: float) -> void:
-	_active["slash_at"] = at
-	_active["unlock_sec"] = at + _r_mech("slash_unlock_sec", 0.32)
-	_active["dur_sec"] = at + _r_mech("slash_end_sec", 0.50)
-	_free_node(_active.get("preview"))
-	_active["preview"] = null
-	_begin_body_pose(_active["dir"], "combo1", _r_mech("slash_end_sec", 0.50), _r_mech("slash_hit_sec", 0.14), 5, true)
-	_emit_sfx("war_v2_r_slash", player.global_position)
+func _show_r_charge_pose() -> void:
+	# Borrowed clip until the 雷神劍 art is in: the wind-up of the second basic slash.
+	_begin_body_pose(_active["dir"], "combo2", 60.0, 59.0, 5, true)
+
+func _r_held(t: float) -> bool:
+	if bool(_active["automatic"]):
+		return t < float(_active["auto_hold"]) - TIME_EPS and _r_auto_target() != null
+	return bool(player.call("is_skill_slot_held", "r"))
+
+func _r_auto_target() -> Node2D:
+	var ref: Variant = _active["auto_target"]
+	var target: Variant = (ref as WeakRef).get_ref() if ref is WeakRef else null
+	return target as Node2D if _exec().is_valid_enemy(target) else null
 
 func _tick_r(t: float) -> void:
-	if float(_active["slash_at"]) < 0.0:
-		var hold_max := float(_active["hold_max"])
-		if bool(_active["held"]):
-			if t >= hold_max - TIME_EPS:
-				_release_r(hold_max)
-			elif not bool(player.call("is_skill_slot_held", "r")):
-				_release_r(t)
-		if not bool(_active["held"]) and t >= float(_active["slash_due"]) - TIME_EPS:
-			_start_r_slash(float(_active["slash_due"]))
-	var slash_at := float(_active["slash_at"])
-	if slash_at >= 0.0 and not bool(_active["hit_done"]) and t >= slash_at + _r_mech("slash_hit_sec", 0.14) - TIME_EPS:
-		_active["hit_done"] = true
+	if float(_active["release_at"]) < 0.0:
+		_tick_r_charge(t)
+	var at := float(_active["release_at"])
+	if at < 0.0:
+		return
+	if not bool(_active["slash_done"]) and t >= at + _r_mech("slash_hit_sec", 0.14) - TIME_EPS:
+		_active["slash_done"] = true
 		_fire_r_slash()
+	if not bool(_active["thunder_done"]) and t >= at + _r_mech("thunder_hit_sec", 0.26) - TIME_EPS:
+		_active["thunder_done"] = true
+		_fire_r_thunder()
 	if t >= float(_active["dur_sec"]) - TIME_EPS:
 		_clear_active()
 
+## The body stays where it is but keeps turning to the cursor until the release.
+func _tick_r_charge(t: float) -> void:
+	var auto_release := float(_active["auto_release"])
+	var charged := minf(t, auto_release)
+	var levels: Array = _active["levels"]
+	while int(_active["level"]) < levels.size() and charged >= float((levels[int(_active["level"])] as Dictionary)["at_sec"]) - TIME_EPS:
+		var info: Dictionary = levels[int(_active["level"])]
+		_active["level"] = int(_active["level"]) + 1
+		_active["col"] = Color(str(info["color"]))
+		_exec().flash_ring(player.global_position + Vector2(0, -20), 26.0 + 10.0 * int(_active["level"]), _active["col"], 0.22)
+		_record_combo("雷神劍・%s" % info["name"], _active["col"])
+		_emit_sfx("war_v2_r_charge_%d" % int(_active["level"]), player.global_position)
+		_free_node(_active["preview"])
+		_active["preview"] = _make_charge_visual(int(_active["level"]), _active["col"])
+	var target := _r_auto_target()
+	var aim: Vector2 = target.global_position if target != null else player.call("get_skill_aim_point")
+	if aim != Vector2.INF and aim.distance_to(player.global_position) >= 1.0:
+		var before := str(player.call("vec_to_dir4", _active["dir"]))
+		_active["dir"] = _exec().aim_direction(aim)
+		if str(player.call("vec_to_dir4", _active["dir"])) != before:
+			_show_r_charge_pose()
+	var release := -1.0
+	if t >= auto_release - TIME_EPS:
+		release = auto_release
+	elif not _r_held(t):
+		release = t
+	# A tap still finishes drawing the sword first.
+	if release < 0.0 or t < _r_mech("draw_sec", 0.16) - TIME_EPS:
+		return
+	_active["release_at"] = release
+	_active["unlock_sec"] = release + _r_mech("unlock_sec", 0.48)
+	_active["dur_sec"] = release + _r_mech("end_sec", 0.64)
+	caster.call("end_busy")
+	caster.call("resolve_pending", _active["skill"], "release")
+	_free_node(_active["preview"])
+	_active["preview"] = null
+	_begin_body_pose(_active["dir"], "combo1", _r_mech("end_sec", 0.64), _r_mech("slash_hit_sec", 0.14), 5, true)
+	_emit_sfx("war_v2_r_slash", player.global_position)
+
 func _fire_r_slash() -> void:
-	var skill: Dictionary = _active["skill"]
 	var dir: Vector2 = _active["dir"]
 	var origin: Vector2 = player.global_position
-	var radius := float(skill.get("radius_px", 175.0))
-	var arc := _r_mech("arc_degrees", 120.0)
-	var block := str(_active["block"])
-	var mult := _r_mech("slash_damage_mult", 8.0)
-	if block == "perfect":
-		mult = _r_mech("perfect_counter_mult", 14.0)
-	elif block == "normal":
-		mult = _r_mech("normal_counter_mult", 10.5)
-	var force := _r_mech("knockback_px", 260.0)
-	var landed := false
+	var radius := float((_active["skill"] as Dictionary).get("range_px", 175.0))
+	var arc := _r_mech("slash_arc_degrees", 120.0)
 	for e: Node2D in _exec().enemies_in_arc(origin, dir, radius, arc, 12.0):
-		if not _line_clear_of_walls(origin, e.global_position):
-			continue
-		var away := e.global_position - origin
-		landed = bool(_exec().hit(e, mult, _active["attack"], away.normalized() if away.length() > 1.0 else dir, force).get("hit", false)) or landed
-	var core := Color("#fde047") if block == "perfect" else Color("#ffffff")
-	_spawn_v2_arc_vfx(origin, dir, radius, arc, Color("#fbbf24") if block == "perfect" else Color("#60a5fa"), core, 0.26)
-	_emit_sfx("war_v2_r_hit", origin)
+		if _line_clear_of_walls(origin, e.global_position):
+			var away := e.global_position - origin
+			_exec().hit(e, _r_mech("slash_damage_mult", 2.0) * _r_mult(), _active["attack"], away.normalized() if away.length() > 1.0 else dir, _r_mech("slash_knockback_px", 160.0))
+	_spawn_v2_arc_vfx(origin, dir, radius, arc, _active["col"], Color("#ffffff"), 0.24)
+
+func _fire_r_thunder() -> void:
+	var origin: Vector2 = player.global_position
+	var center := origin + (_active["dir"] as Vector2) * _r_mech("thunder_offset_px", 150.0)
+	while center.distance_to(origin) > 8.0 and not (_exec().is_walkable_point(center) and _line_clear_of_walls(origin, center)):
+		center = center.move_toward(origin, 8.0) # never strikes behind a wall
+	var radius := float((_active["skill"] as Dictionary).get("radius_px", 120.0))
+	var landed := false
+	for e: Node2D in _exec().enemies_in_circle(center, radius):
+		if _line_clear_of_walls(center, e.global_position):
+			var res: Dictionary = _exec().hit(e, _r_mech("thunder_damage_mult", 4.0) * _r_mult(), _active["attack"], (e.global_position - center).normalized(), _r_mech("thunder_knockback_px", 260.0))
+			landed = bool(res.get("hit", false)) or landed
+	_spawn_thunder_vfx(center, radius, _active["col"], int(_active["level"]))
+	_emit_sfx("war_v2_r_thunder", center)
 	if landed:
-		_trigger_shake(3.0 if block == "perfect" else 2.0, 0.10, 30.0)
-
-## A direct hit has landed on the player. Returns the share of its damage that goes through:
-## 1 = the stance did not catch it, 0 = perfect block. The first caught hit starts the slash.
-## A key released before the hit counts as released, even when no player tick has seen it yet.
-func intercept_hit(knockback: Vector2, source_enemy: Node) -> float:
-	if not is_countering() or not bool(_active["held"]) or not bool(player.call("is_skill_slot_held", "r")):
-		return 1.0
-	var t := float(_active["t"])
-	if t < _r_mech("guard_start_sec", 0.06) - TIME_EPS or t >= float(_active["hold_max"]) - TIME_EPS:
-		return 1.0
-	var toward := -knockback # hits push away from where they come from
-	if toward.length() < 1.0 and source_enemy is Node2D and is_instance_valid(source_enemy):
-		toward = (source_enemy as Node2D).global_position - player.global_position
-	if toward.length() < 0.01 or toward.normalized().dot(_active["dir"]) < cos(deg_to_rad(_r_mech("guard_arc_degrees", 120.0) * 0.5)) - 0.0001:
-		return 1.0
-	var perfect := t < _r_mech("perfect_until_sec", 0.24) - TIME_EPS
-	_active["held"] = false
-	_active["block"] = "perfect" if perfect else "normal"
-	_start_r_slash(t)
-	var spark: Vector2 = player.global_position + (_active["dir"] as Vector2) * 22.0 + Vector2(0, -16)
-	_exec().flash_ring(spark, 34.0 if perfect else 22.0, Color("#fde047") if perfect else Color("#93c5fd"), 0.20)
-	_record_combo("完美格擋！" if perfect else "格擋！", Color("#fde047") if perfect else Color("#93c5fd"))
-	_emit_sfx("war_v2_r_perfect_block" if perfect else "war_v2_r_block", spark)
-	return 0.0 if perfect else clampf(_r_mech("normal_block_damage_ratio", 0.30), 0.0, 1.0)
-
-static func _snap_dir4(dir: Vector2) -> Vector2:
-	if absf(dir.x) >= absf(dir.y) - 0.00001:
-		return Vector2.RIGHT if dir.x >= 0.0 else Vector2.LEFT
-	return Vector2.DOWN if dir.y >= 0.0 else Vector2.UP
+		_trigger_shake(1.5 + 0.5 * int(_active["level"]), 0.12, 30.0)
 
 # ---------------------------------------------------------------------------------------------
 # Physics tick (deterministic across 30 / 60 / 120 FPS via while loops)
@@ -795,6 +818,8 @@ func _clear_active() -> void:
 ## death / scene_change / reset wipes everything including pending waves and recast windows.
 func interrupt(reason: String) -> void:
 	if not _active.is_empty():
+		if is_thunder_blade() and float(_active["release_at"]) < 0.0:
+			caster.call("cancel_charge", _active["skill"]) # like every charge: not fired, not spent
 		_free_node(_active.get("preview"))
 		_active = {}
 		_end_body_pose()
@@ -994,12 +1019,25 @@ func _update_array_visual(arr: Dictionary) -> void:
 	if fill != null:
 		fill.color = Color("#f97316", 0.22) if ignited else Color("#facc15", 0.14)
 
-func _make_guard_visual(dir: Vector2) -> Node2D:
-	var line := Line2D.new()
-	line.z_index = 7
-	line.width = 3.0
-	line.default_color = Color("#93c5fd", 0.85)
-	for k in range(9):
-		line.add_point(dir.rotated(deg_to_rad(-60.0 + 15.0 * float(k))) * 26.0 + Vector2(0, -16))
-	player.add_child(line)
-	return line
+## Placeholder for the sword aura: grows and changes colour with each charge level.
+func _make_charge_visual(level: int, col: Color) -> Node2D:
+	var root := Node2D.new()
+	root.z_index = 7
+	root.position = Vector2(0, -18)
+	var r := 14.0 + 7.0 * level
+	for k in range(3 + level):
+		var bolt := Line2D.new()
+		bolt.width = 1.5 + 0.8 * level
+		bolt.default_color = Color(col, 0.9)
+		var d := Vector2.RIGHT.rotated(TAU * float(k) / float(3 + level) + 0.4)
+		bolt.points = PackedVector2Array([d * r * 0.5, d * r * 0.8 + d.orthogonal() * 5.0, d * r, d * (r + 6.0) - d.orthogonal() * 4.0])
+		root.add_child(bolt)
+	player.add_child(root)
+	return root
+
+func _spawn_thunder_vfx(center: Vector2, radius: float, col: Color, level: int) -> void:
+	_exec().flash_ring(center, radius, col, 0.34)
+	if flash_enabled:
+		var w := (18.0 + 6.0 * level) * (0.55 if _reduced_vfx() else 1.0)
+		_exec().flash_line(center + Vector2(0, -260), center, col, w * 1.6, 0.24)
+		_exec().flash_line(center + Vector2(0, -260), center, Color("#ffffff"), w, 0.14)
