@@ -341,13 +341,13 @@ func _test_stat_panel_ui() -> void:
 	var required_label_keys: Array[String] = [
 		"max_hp", "attack", "defense", "hit", "evasion",
 		"crit_rate", "crit_damage", "crit_resist", "lifesteal",
-		"element_resists", "move_speed", "gold_drop_rate", "item_drop_rate",
+		"move_speed", "gold_drop_rate", "item_drop_rate",
 	]
 	var all_labels_present := true
 	for k: String in required_label_keys:
 		if str(labels.get(k, "")).is_empty():
 			all_labels_present = false
-	_check(all_labels_present, "StatPanel renders all 12 stat groups with non-empty labels")
+	_check(all_labels_present, "StatPanel renders all 12 stat rows with non-empty labels")
 	_check(int(shown["unspent_points"]) == player.unspent_stat_points
 		and int(shown["attack"]) == int(player.computed_stats["attack"])
 		and int(shown["defense"]) == int(player.computed_stats["defense"])

@@ -7,6 +7,7 @@ const _ItemDB = preload("res://scripts/item_db.gd")
 const _JobSystem = preload("res://scripts/core/job_system.gd")
 const _EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const _EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const _Appraisal = preload("res://scripts/equipment/appraisal.gd")
 
 const _SkyLayout = preload("res://scripts/sky_layout.gd")
 
@@ -390,7 +391,7 @@ static func _validate_character(ch: Dictionary, expected_slot: int, errors: Arra
 	if not (ch.get("bots", null) is Dictionary):
 		errors.append("%s.bots must be a dictionary" % prefix)
 
-static func _normalize_item_entry(entry: Dictionary) -> void:
+static func _normalize_item_entry(entry: Dictionary, retired_affixes: Dictionary) -> void:
 	if entry.is_empty():
 		return
 	for key: String in ["count", "level", "enhance_level", "affix_slots"]:
@@ -402,11 +403,13 @@ static func _normalize_item_entry(entry: Dictionary) -> void:
 		for stat_key: String in _EquipmentInstance.INT_STAT_KEYS:
 			if bsd.has(stat_key) and _is_whole_int(bsd[stat_key]):
 				bsd[stat_key] = int(bsd[stat_key])
+	_Appraisal.replace_retired(entry, retired_affixes)
 
 static func normalize_account(data: Dictionary) -> Dictionary:
 	data["account_version"] = int(data["account_version"])
 	data["active_slot"] = int(data["active_slot"])
 	data["sky_elite_regions"] = sky_elite_regions(data)
+	var retired_affixes := _Appraisal.retired_ids()
 	var chars: Array = data["characters"]
 	for i in range(chars.size()):
 		if chars[i] == null:
@@ -438,15 +441,15 @@ static func normalize_account(data: Dictionary) -> Dictionary:
 			for slot_key: String in EQUIPMENT_SLOTS:
 				var eq_entry: Variant = (eq as Dictionary).get(slot_key, null)
 				if eq_entry is Dictionary:
-					_normalize_item_entry(eq_entry as Dictionary)
+					_normalize_item_entry(eq_entry as Dictionary, retired_affixes)
 		var inv: Array = ch["inventory"]
 		for idx in range(inv.size()):
 			var slot_d: Dictionary = inv[idx]
-			_normalize_item_entry(slot_d)
+			_normalize_item_entry(slot_d, retired_affixes)
 	var stash: Array = data["shared_stash"]
 	for s in stash:
 		if s is Dictionary:
-			_normalize_item_entry(s as Dictionary)
+			_normalize_item_entry(s as Dictionary, retired_affixes)
 	return data
 
 static func is_valid_legacy_v1_v2(legacy: Variant) -> bool:

@@ -345,8 +345,8 @@ func _validate_equipment(data: Dictionary) -> Array[String]:
 		if not _is_whole_int(price) or int(price) < 1:
 			errors.append("equipment.appraisal.magnifier_shop_price must be a positive integer")
 	var affixes: Variant = data.get("potential_affixes", null)
-	if not (affixes is Array) or (affixes as Array).size() < 18:
-		errors.append("equipment.potential_affixes must be an array of at least 18 entries")
+	if not (affixes is Array) or (affixes as Array).is_empty():
+		errors.append("equipment.potential_affixes must be a non-empty array")
 	else:
 		var affix_arr := affixes as Array
 		for i in range(affix_arr.size()):
@@ -575,7 +575,7 @@ func _default_domain(domain: String) -> Dictionary:
 			}
 		"equipment":
 			var affixes: Array = []
-			for i in range(21):
+			for i in range(17):
 				affixes.append({"id": "affix_%02d" % (i + 1), "min": 1.0, "max": 10.0})
 			return {
 				"slots": {

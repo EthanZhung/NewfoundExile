@@ -192,6 +192,7 @@
     "allow_duplicate_affixes": true,
     "lock_costs": [1, 2, 6, 18, 54, 162]
   },
+  "retired_affixes": ["fire_resist_pct", "ice_resist_pct", "lightning_resist_pct", "poison_resist_pct"],
   "potential_affixes": [
     {
       "id": "hp_flat",
@@ -330,46 +331,6 @@
       "is_percent": true,
       "min": 0.05,
       "max": 0.10,
-      "scales_with_level": false,
-      "level_growth_rate": 0.0
-    },
-    {
-      "id": "fire_resist_pct",
-      "label": "火抗性 + #%",
-      "stat": "fire_resist",
-      "is_percent": true,
-      "min": 0.05,
-      "max": 0.20,
-      "scales_with_level": false,
-      "level_growth_rate": 0.0
-    },
-    {
-      "id": "ice_resist_pct",
-      "label": "冰抗性 + #%",
-      "stat": "ice_resist",
-      "is_percent": true,
-      "min": 0.05,
-      "max": 0.20,
-      "scales_with_level": false,
-      "level_growth_rate": 0.0
-    },
-    {
-      "id": "lightning_resist_pct",
-      "label": "電抗性 + #%",
-      "stat": "lightning_resist",
-      "is_percent": true,
-      "min": 0.05,
-      "max": 0.20,
-      "scales_with_level": false,
-      "level_growth_rate": 0.0
-    },
-    {
-      "id": "poison_resist_pct",
-      "label": "毒抗性 + #%",
-      "stat": "poison_resist",
-      "is_percent": true,
-      "min": 0.05,
-      "max": 0.20,
       "scales_with_level": false,
       "level_growth_rate": 0.0
     },
