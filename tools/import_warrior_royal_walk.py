@@ -1,7 +1,7 @@
 """Import the male Royal Swordsman walk, idle, 3-stage basic combo, jump, death and portrait art (WAR-WALK-01 / WAR-ATK-01).
 
 Sources (in the external art library):
-    角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29/{E_東,W_西,S_南,N_北}/格/NNN.png + meta.json
+    角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向/{E_東,W_西,S_南,N_北}/格/NNN.png + meta.json
     角色/職業角色/劍士/立繪.png
 Output:
     assets/characters/v2/warrior/male_sword_motions/walk.png
@@ -16,7 +16,7 @@ Every clip is drawn by generate2dsprite (agent-sprite-forge, Codex route) in one
 The three slashes run from his right to his left, back to his right, and in one wide sweep to his left
 and end with the sword at his own upper left. The meta.json beside each direction gives size, foot point
 and, for every clip, its pictures in order and the time share of each. The contact frames are in
-combat_config.json (basic_attack.male_combo_contact_frames), per direction: change both together.
+combat_config.json (basic_attack.male_combo_contact_frames), the same in all directions: change both together.
 
 Usage:
     python tools/import_warrior_royal_walk.py [--hd-out <folder outside the project>]
@@ -36,7 +36,7 @@ from art_paths import art_dir  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-COMBO_REL = "角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29"
+COMBO_REL = "角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向"
 COMBO_DIRS = (("e", "E_東"), ("w", "W_西"), ("s", "S_南"), ("n", "N_北"))
 PORTRAIT_DIR_REL = "角色/職業角色/劍士"
 OUT_DIR = REPO / "assets/characters/v2/warrior/male_sword_motions"

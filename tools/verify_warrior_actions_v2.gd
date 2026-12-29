@@ -14,9 +14,9 @@ const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd
 const Saves = preload("res://scripts/save_manager.gd")
 
 const DT := 1.0 / 60.0
-## Male slash art [combo1, combo2, combo3] (WAR-ATK-01): frames and contact frame of every direction.
-const MALE_FRAMES := {"e": [11, 10, 12], "w": [11, 10, 12], "n": [12, 15, 12], "s": [12, 15, 12]}
-const MALE_CONTACT := {"e": [5, 4, 5], "w": [5, 4, 5], "n": [5, 7, 5], "s": [5, 7, 5]}
+## Male slash art [combo1, combo2, combo3] (WAR-ATK-01): the same frames and contact frames in every direction.
+const MALE_FRAMES := [11, 10, 12]
+const MALE_CONTACT := [5, 4, 5]
 const DIRS4: Array[String] = ["e", "w", "n", "s"]
 const DIR_VEC := {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}
 const DUMMY_SRC := """extends CharacterBody2D
@@ -146,7 +146,7 @@ func _test_basic_combo() -> void:
 	var expected_clips := ["combo1", "combo2", "combo3"]
 	for g: String in ["male", "female"]:
 		for d: String in DIRS4:
-			var expected_hits: Array = MALE_CONTACT[d] if g == "male" else [2, 1, 3]
+			var expected_hits: Array = MALE_CONTACT if g == "male" else [2, 1, 3]
 			await _setup(g)
 			var dir_v: Vector2 = DIR_VEC[d]
 			var target := _dummy(dir_v * 40.0)
@@ -161,7 +161,7 @@ func _test_basic_combo() -> void:
 				ok = ok and _sprite().animation == "%s_%s" % [want_clip, d]
 				if g == "male":
 					ok = ok and arts.is_empty()
-					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == MALE_FRAMES[d][idx]
+					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == MALE_FRAMES[idx]
 				else:
 					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
 					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
@@ -200,17 +200,18 @@ func _test_basic_combo() -> void:
 	await _setup("male")
 	var d_pause := _dummy(Vector2.RIGHT * 40.0)
 	player.call("command_attack_target", d_pause)
-	# 3-hit combo lands at ~0.15s, ~0.58s, ~1.10s (heavier 0.24s wind-up on 3rd), then pauses (~1.05s)
+	# 3-hit combo lands at ~0.15s, ~0.58s, ~1.10s (heavier 0.24s wind-up on 3rd), then the next stage 1 starts ~0.3s after the 3rd hit
 	await _tick(76)
 	var hits_after_combo := int(d_pause.get("hits"))
 	var cd_after_combo := float(player.get("_action_cd"))
-	await _tick(24) # +0.40s: still in recovery beat, no 4th hit yet
+	await _tick(12) # the next stage 1 has started, no 4th hit yet
+	var next_started := _sprite().animation == &"combo1back_e"
 	var hits_mid_pause := int(d_pause.get("hits"))
-	await _tick(32) # after recovery beat ends, 4th hit (new stage 1) lands smoothly
+	await _tick(12) # 4th hit (new stage 1) lands
 	var hits_after_pause := int(d_pause.get("hits"))
 	player.call("clear_mouse_move_target")
-	_check(hits_after_combo == 3 and cd_after_combo > 0.55 and hits_mid_pause == 3 and hits_after_pause == 4,
-		"warrior 3-hit combo has heavy finisher pacing & recovery beat (hits=%d/%d/%d, cd=%.2f)" % [hits_after_combo, hits_mid_pause, hits_after_pause, cd_after_combo])
+	_check(hits_after_combo == 3 and cd_after_combo > 0.05 and cd_after_combo < 0.25 and next_started and hits_mid_pause == 3 and hits_after_pause == 4,
+		"warrior 3-hit combo starts over ~0.3 s after the heavy finisher lands (hits=%d/%d/%d, cd=%.2f)" % [hits_after_combo, hits_mid_pause, hits_after_pause, cd_after_combo])
 
 	# Verify 3rd stage deals ~1.6x base damage (compare non-crit ratio with 0% crit rate)
 	await _setup("male")
@@ -234,7 +235,7 @@ func _test_basic_combo() -> void:
 	await process_frame
 	_check(_arts().is_empty(), "jumping mid-combo frees pink combo VFX cleanly")
 
-	# Female warrior 3rd finisher also aligns swing_dur with finish_cd (no idle flash between 0.82s and 1.05s)
+	# Female warrior 3rd finisher also aligns swing_dur with finish_cd (no idle flash before the next slash)
 	await _setup("female")
 	var d_fem := _dummy(Vector2.RIGHT * 40.0)
 	for s in range(3):
@@ -242,8 +243,8 @@ func _test_basic_combo() -> void:
 		player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
 		if s < 2:
 			await _tick(10)
-	await _tick(54) # 0.90 s into 1.05 s finisher: must still hold combo3_e without flashing idle
-	_check(_sprite().animation == &"combo3_e", "female warrior holds combo3 recovery at 0.90 s without idle flash (anim=%s)" % _sprite().animation)
+	await _tick(32) # 0.53 s into the 0.54 s finisher: must still hold combo3_e without flashing idle
+	_check(_sprite().animation == &"combo3_e", "female warrior holds combo3 recovery at 0.53 s without idle flash (anim=%s)" % _sprite().animation)
 	await _tick(15)
 	_check(_arts().is_empty() and int(d_fem.get("hits")) == 3, "female warrior finishes combo3 cleanly after recovery beat")
 
@@ -280,7 +281,7 @@ func _test_basic_combo() -> void:
 		var before := bot_spr.frame
 		blow.call("tick", 0.01)
 		bot.call("_show_swing_frame")
-		_check(String(bot_spr.animation) == "combo1_" + d and landed[0] and before < MALE_CONTACT[d][0] and bot_spr.frame == MALE_CONTACT[d][0],
+		_check(String(bot_spr.animation) == "combo1_" + d and landed[0] and before < MALE_CONTACT[0] and bot_spr.frame == MALE_CONTACT[0],
 			"male warrior AI bot %s: blow lands on the contact frame (%d -> %d)" % [d, before, bot_spr.frame])
 	bot.set("_blow", null)
 	bot.free()
@@ -369,6 +370,8 @@ func _test_male_motion_art() -> void:
 		# left; seen from the side it leans back over the left shoulder.
 		var held := _picture(normal, "combo3_" + d, normal.get_frame_count("combo3_" + d) - 1)
 		var top := held.get_used_rect().position.y
+		while top < held.get_height() - 9 and _row_middle(held, top) < 0.0:
+			top += 1 # skip rows that are almost transparent
 		var tip := _row_middle(held, top)
 		var lean := tip - _row_middle(held, top + 8)
 		_check(top < 40 and ((lean > 2.0) if d in ["s", "w"] else (lean < -2.0)), "male third slash %s ends with the sword up at his left (tip %.0f,%d, leans %.1f)" % [d, tip, top, lean])
@@ -438,7 +441,7 @@ func _test_male_combo_flow() -> void:
 			if poses.is_empty() or poses[-1] != now:
 				poses.append(now)
 			await _tick_fast(i)
-		var last: int = MALE_FRAMES[d][2] - 1
+		var last: int = MALE_FRAMES[2] - 1
 		var held := poses.find("combo3_%s:%d" % [d, last])
 		var tail := poses.slice(held + 1).map(func(p: String) -> String: return p.get_slice("_", 0))
 		var lowered := tail.filter(func(p: String) -> bool: return p == "comboend").size()
@@ -472,7 +475,7 @@ func _fire_saturation(sf: SpriteFrames, d: String) -> float:
 	var total := 0.0
 	var count := 0
 	for stage in range(3):
-		var img := _picture(sf, "combo%d_%s" % [stage + 1, d], MALE_CONTACT[d][stage])
+		var img := _picture(sf, "combo%d_%s" % [stage + 1, d], MALE_CONTACT[stage])
 		for y in range(img.get_height()):
 			for x in range(img.get_width()):
 				var c := img.get_pixel(x, y)

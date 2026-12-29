@@ -55,7 +55,7 @@ func _run() -> void:
 			_player.set("_facing", d)
 			spr.play(anim_name)
 			spr.pause()
-			spr.set_frame_and_progress(DelayedHit.male_combo_contact_frame(stage, d), 0.0)
+			spr.set_frame_and_progress(DelayedHit.male_combo_contact_frame(stage), 0.0)
 			await _grab(anim_name + "_contact")
 	await _live_attacks(spr)
 	await _bot_attacks()

@@ -417,7 +417,7 @@ func _show_swing_frame() -> void:
 		var royal := "combo1_" + _dir4_from_facing()
 		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(royal):
 			anim = royal
-			contact = DelayedHit.male_combo_contact_frame(0, _dir4_from_facing())
+			contact = DelayedHit.male_combo_contact_frame(0)
 	if _sprite.animation != anim or _sprite.is_playing():
 		_sprite.play(anim)
 		_sprite.pause()
