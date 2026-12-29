@@ -38,7 +38,10 @@ signal appearance_changed(job_id: String, gender: String, display_name: String)
 const SPEED := 180.0
 const SPRINT_SPEED := 275.0
 const MAX_HP := 100
-const TOTAL_SLOTS := 32
+const BACKPACK_PAGES := 5
+const BACKPACK_PAGE_SIZE := 48
+## Size of the saved bag too: AccountSave.INVENTORY_SIZE must match.
+const TOTAL_SLOTS := BACKPACK_START + BACKPACK_PAGES * BACKPACK_PAGE_SIZE
 const BACKPACK_START := 8
 const MAX_LEVEL := 150
 const JOB_ADVANCE_LEVEL := 10
@@ -3644,6 +3647,38 @@ func sell_slot_item(idx: int, sell_all: bool = false) -> int:
 	status_message.emit("已出售 %s ×%d，獲得 %d G" % [display_name, sell_count, earned])
 	return earned
 
+## SHOP-001: sells the ticked entries in one step, all or nothing. Each request is {"slot", "id",
+## "count", "instance_id"} as the shop window showed it; when any of them no longer matches (sold
+## already, moved, used up) nothing is sold, so a repeated click cannot sell something else.
+func sell_entries(requests: Array) -> Dictionary:
+	var total := 0
+	var seen := {}
+	for r: Dictionary in requests:
+		var idx := int(r.get("slot", -1))
+		if not _movable(idx) or seen.has(idx) or slots[idx].is_empty() \
+				or str(slots[idx].get("id", "")) != str(r.get("id", "")) \
+				or int(slots[idx].get("count", 1)) != int(r.get("count", 0)) \
+				or str(slots[idx].get("instance_id", "")) != str(r.get("instance_id", "")):
+			return {"ok": false, "reason": "stale", "message": "背包內容已變更，請重新確認"}
+		if bool(slots[idx].get("locked", false)):
+			return {"ok": false, "reason": "locked", "message": "鎖定的裝備無法出售"}
+		var unit_price := ItemDB.get_sell_price_for_entry(slots[idx])
+		if unit_price <= 0:
+			return {"ok": false, "reason": "unsellable", "message": "勾選的物品裡有無法出售的東西"}
+		seen[idx] = true
+		total += unit_price * int(slots[idx].get("count", 1))
+	if seen.is_empty():
+		return {"ok": false, "reason": "no_selection", "message": "請先勾選要賣的物品"}
+	for idx: int in seen:
+		slots[idx] = {}
+	gold += total
+	_inventory_updated()
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+	_float_message("+%d G" % total, Color.GOLD, 14)
+	var msg := "已出售 %d 格物品，獲得 %d G" % [seen.size(), total]
+	status_message.emit(msg)
+	return {"ok": true, "reason": "", "message": msg, "count": seen.size(), "gold": total}
+
 func can_advance_job(target_job: String = "") -> bool:
 	if not target_job.is_empty():
 		return bool(get_job_advancement_check(target_job).get("ok", false))
@@ -3862,6 +3897,40 @@ func swap_or_merge_slots(a: int, b: int) -> bool:
 		slots[b] = temp
 	_inventory_updated()
 	return true
+
+## BAG-001: puts a slot's item on another bag page: onto a matching stack with room for all of it,
+## otherwise into the first empty slot there.
+func move_slot_to_page(idx: int, page: int) -> bool:
+	if not _movable(idx) or slots[idx].is_empty() or page < 0 or page >= BACKPACK_PAGES:
+		return false
+	var first := BACKPACK_START + page * BACKPACK_PAGE_SIZE
+	if idx >= first and idx < first + BACKPACK_PAGE_SIZE:
+		return false
+	var target := -1
+	var unique := _is_unique_entry(slots[idx])
+	var max_stack := int(ItemDB.get_item(str(slots[idx].get("id", ""))).get("max_stack", 1))
+	for i in range(first, first + BACKPACK_PAGE_SIZE):
+		if slots[i].is_empty():
+			if target < 0:
+				target = i
+		elif not unique and not _is_unique_entry(slots[i]) and str(slots[i].get("id", "")) == str(slots[idx].get("id", "")) \
+				and int(slots[i].get("count", 1)) + int(slots[idx].get("count", 1)) <= max_stack:
+			target = i
+			break
+	if target < 0:
+		status_message.emit("第 %d 頁已滿" % (page + 1))
+		return false
+	_transfer(idx, target)
+	_inventory_updated()
+	return true
+
+func get_page_used_count(page: int) -> int:
+	var used := 0
+	var first := BACKPACK_START + page * BACKPACK_PAGE_SIZE
+	for i in range(first, first + BACKPACK_PAGE_SIZE):
+		if not slots[i].is_empty():
+			used += 1
+	return used
 
 func quick_move_slot(idx: int) -> bool:
 	if not _movable(idx) or slots[idx].is_empty():
