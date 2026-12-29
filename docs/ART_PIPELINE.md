@@ -542,7 +542,19 @@ WAR-ATK-01 · REVIEW（LOG-128、DEC-404）。取代 A-269 的動作與 A-268 �
 - 動作：`combo1`、`combo2`、`combo3`、`combo1back`（第三刀後接第一刀）、`comboend`（收劍）。640×520 透明 PNG，西向鏡像東向。
 - 製作：以 agent-sprite-forge 經 Codex 生圖 5 次，其餘沿用 A-269。東向新火焰依既有火焰重新上色。提示詞、原圖與腳本在 `D:/dev/NewfoundExile/evidence/warrior_combo_flow_v4/`。
 - 遊戲圖集：`combo.png`（240×139 格、163 格）、`idle.png` 與高清 `sprite_frames.res`（307 張）。重製指令同 A-268。
-- 待補（P2）：走路圖與新站姿、攻擊圖不同畫風，建議四方向重畫，估計 6 至 9 次生圖。
+- 走路圖已於 A-271 重畫。
+
+### A-271｜男劍士全動作（第三刀收尾、走路、跳躍、死亡）
+
+WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270 的第三刀收勢，原檔保留。
+
+- **畫圖規則**：所有畫圖一律使用 `generate2dsprite`，包含它的去背、切格與檢查（DEC-421）。
+- **生圖來源**：先用已登入的 Codex CLI。Codex 回報額度用完時改用 Antigravity CLI，先出一張比對畫風，一致才繼續（DEC-421）。
+- 素材：`角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向/{S_南,N_北,E_東,W_西}/`。`格/` 為所有動作的圖，`meta.json` 記錄每段動作的格子順序、時間與命中格。640×520 透明 PNG，西向鏡像東向。
+- 動作：`idle`、`walk`、`combo1`、`combo2`、`combo3`、`combo1back`、`comboend`、`jump`、`die`。
+- 製作：Codex 生圖 23 次（14＋3＋6），三刀的提示詞、原圖與腳本在 `D:/dev/NewfoundExile/evidence/warrior_ew_redraw_v6/` 與 `warrior_sn_redraw_v7/`，其餘動作的提示詞、原圖、檢查結果與腳本在 `D:/dev/NewfoundExile/evidence/warrior_full_redraw_v5/`。
+- 遊戲圖集：`idle.png`、`walk.png`、`combo.png`、`action.png`（跳躍、死亡）與高清 `sprite_frames.res`（308 張）。匯入腳本 `tools/import_warrior_royal_walk.py`。
+- 待補（P2）：空手的站、走、跳仍為舊造型，需要沒有拿劍的皇室劍士圖。
 
 ## WILD-ANIM-09｜2026-12-28｜小熊與梅花鹿四組動作（A-043）
 
