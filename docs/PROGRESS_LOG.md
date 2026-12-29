@@ -1850,7 +1850,7 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **暫定數值**：旋轉半徑 105、每次 0.9 倍攻擊、走速、血量倍率等，見 DEC-420。
 - **修正**：試錄時發現旋轉打破玩家護盾後，護盾的衝擊會讓旋轉提早結束。改為吼叫可被破盾打斷，旋轉不會；冰凍仍可中斷兩者。
 - **生圖**：以 generate2dsprite、已登入的 Codex 生成，共 6 次，另沿用先前試作的待機圖。技能建議角色動作用影片或逐張關鍵畫格，這次沿用一張圖畫一組動作再切格的做法。
-- **測試**（Linux 雲端容器、Godot 4.7.2、存檔隔離）：`verify_wild_monsters`（新增吼叫、四次旋轉傷害、虛弱、走開可避開、冰凍與破盾）、`verify_hd_character`、`verify_wild_maps`、`verify_loot_and_auto`、`verify_core_config`、`verify_skeleton_mage`、`verify_asset_integration`、`verify_pixel_sharp`、`verify_atlas_dungeons` 共 9 支通過。沒有跑全套。
+- **測試**（Linux 雲端容器、Godot 4.7.2、存檔隔離）：`verify_wild_monsters`（新增吼叫、四次旋轉傷害、虛弱、走開可避開、冰凍與破盾）、`verify_hd_character`、`verify_wild_maps`、`verify_loot_and_auto`、`verify_core_config`、`verify_skeleton_mage`、`verify_asset_integration`、`verify_pixel_sharp`、`verify_atlas_dungeons` 共 9 支通過。另跑 59 支：57 支通過，`verify_skill_cooldowns` 因 BOSS 數量由 4 改為 5 而失敗，更新後通過；`verify_warrior_flame_sweep` 是已移出全套的既有失敗。
 - **畫面**：在營寨錄影檢查移動、攻擊、必殺、虛弱與倒下（OpenGL 相容模式）。
 - **已知小瑕疵**：走路時上半身幾乎不動；倒下後刀落在身體前方，略低於腳底線。
 - **未驗證**：Windows 實機、人工試玩、戰鬥難度、`run_all_checks.ps1`。外部日誌鏡像待同步。與 PR 83（BOSS 血量與必殺改版）尚未對接，該 PR 合併後要統一虛弱與必殺傷害的算法。
