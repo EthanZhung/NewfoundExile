@@ -12,6 +12,7 @@ const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const BossRewards = preload("res://scripts/enemies/boss_rewards.gd")
 const BossFight = preload("res://scripts/enemies/boss_fight.gd")
 const DropBonus = preload("res://scripts/equipment/drop_bonus.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 
 signal boss_hp_changed(boss_name: String, cur_hp: int, mx_hp: int, enraged: bool)
 signal boss_defeated(boss_name: String)
@@ -380,7 +381,7 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 		_damaged_by_player_side = _damaged_by_player_side or _is_player_side(attacker)
 	hp = maxi(0, hp - amount)
 	_knock_vel = knockback * 0.35
-	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS))
+	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS), attacker)
 
 	if not is_enraged and hp > 0 and hp * 2 <= max_hp:
 		_enter_enrage_phase()
@@ -427,6 +428,7 @@ func _summon_minions() -> void:
 
 func _die(killer: Node) -> void:
 	_is_dead = true
+	Sfx.play_at("boss_death", global_position)
 	var cfg := _config()
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		var gold_range: Array = cfg["gold"]

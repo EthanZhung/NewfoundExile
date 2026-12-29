@@ -9,6 +9,7 @@ const WindProjectileScript = preload("res://scripts/wind_projectile.gd")
 const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
 const WeaponHoldStyles = preload("res://scripts/equipment/weapon_hold_styles.gd")
 const BaseShieldScript = preload("res://scripts/combat/base_shield.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 const DIRS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const BOT_LAYER := 32
 const SOLID_MASK := 1 | 16
@@ -588,6 +589,7 @@ func take_damage(amount: int, knockback: Vector2, _source_enemy: Node = null, is
 		return
 	_cancel_blow()
 	_state = State.DOWNED
+	Sfx.play_at("death_female" if gender == "female" else "death_male", global_position)
 	base_shield.refill(false)
 	base_shield.set_hidden(true)
 	_revive_time = RESPAWN_DELAY

@@ -13,6 +13,7 @@ const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 const IdGen = preload("res://scripts/core/id_generator.gd")
 const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
 const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 
 static var pending_account_slot: int = -1
 
@@ -54,6 +55,7 @@ func _ready() -> void:
 				if saved_keybinds is Dictionary and not (saved_keybinds as Dictionary).is_empty():
 					InputCfg.import_keybinds(saved_keybinds as Dictionary)
 				initial_reduced_ancient_vfx = bool((settings as Dictionary).get("reduced_ancient_vfx", false))
+			Sfx.set_volume(Sfx.saved_volume(settings))
 	EquipmentInstance.reduced_ancient_vfx = initial_reduced_ancient_vfx
 	_adjust_window_to_screen()
 	_ensure_backdrop()
@@ -84,6 +86,7 @@ func _ready() -> void:
 		hud.scene_switch_requested.connect(toggle_scene)
 	hud.keybinds_changed.connect(_on_keybinds_changed)
 	hud.reduced_ancient_vfx_changed.connect(_on_reduced_ancient_vfx_changed)
+	hud.sfx_volume_changed.connect(_on_sfx_volume_changed)
 	hud.stash_deposit_requested.connect(deposit_item_to_stash)
 	hud.stash_withdraw_requested.connect(withdraw_item_from_stash)
 	hud.return_to_login_requested.connect(return_to_login_screen)
@@ -169,6 +172,7 @@ func load_account_slot(slot_index: int) -> bool:
 	EquipmentInstance.reduced_ancient_vfx = loaded_reduced
 	if is_instance_valid(hud) and hud.has_method("set_reduced_ancient_vfx"):
 		hud.set_reduced_ancient_vfx(loaded_reduced)
+	Sfx.set_volume(Sfx.saved_volume(loaded_settings))
 
 	var ws_raw: Variant = ch.get("world_state", {})
 	var ws: Dictionary = ws_raw as Dictionary if ws_raw is Dictionary else {}
@@ -375,6 +379,16 @@ func _on_reduced_ancient_vfx_changed(enabled: bool) -> void:
 	if not (account.get("settings", null) is Dictionary):
 		account["settings"] = {"keybinds": {}, "reduced_ancient_vfx": false}
 	account["settings"]["reduced_ancient_vfx"] = enabled
+	Saves.save_account(account)
+
+func _on_sfx_volume_changed(value: float) -> void:
+	var in_game := active_account_slot >= 0 and not _account_data.is_empty()
+	var account := _account_data if in_game else Saves.load_account()
+	if account.is_empty():
+		account = AccountSaveScript.create_empty_account()
+	if not (account.get("settings", null) is Dictionary):
+		account["settings"] = {"keybinds": {}, "reduced_ancient_vfx": false}
+	account["settings"]["sfx_volume"] = value
 	Saves.save_account(account)
 
 func _unhandled_input(event: InputEvent) -> void:
