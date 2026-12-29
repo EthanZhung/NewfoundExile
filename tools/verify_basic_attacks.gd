@@ -200,16 +200,16 @@ func _in_contact(sprite: AnimatedSprite2D) -> bool:
 	var anim := String(sprite.animation)
 	if anim.begins_with("attack_"):
 		return sprite.frame == CONTACT
-	if anim.begins_with("combo1_"):
+	if anim.begins_with("combo1_") or anim.begins_with("combo1back_"):
 		return sprite.frame == (5 if player.gender == "male" else 2)
 	if anim.begins_with("combo2_"):
-		return sprite.frame == (2 if player.gender == "male" else 1)
+		return sprite.frame == (7 if player.gender == "male" else 1)
 	if anim.begins_with("combo3_"):
-		return sprite.frame == (2 if player.gender == "male" else 3)
+		return sprite.frame == (5 if player.gender == "male" else 3)
 	return false
 
 static func _is_basic_attack_anim(anim: String) -> bool:
-	return anim.begins_with("attack_") or anim.begins_with("combo1_") or anim.begins_with("combo2_") or anim.begins_with("combo3_")
+	return anim.begins_with("attack_") or anim.begins_with("combo1_") or anim.begins_with("combo1back_") or anim.begins_with("combo2_") or anim.begins_with("combo3_")
 
 # -------------------------------------------------------------------------------------------
 # Timing
@@ -254,14 +254,33 @@ func _test_rate(job: String) -> void:
 		if now and not before:
 			contacts += 1
 		before = now
-	var period := 0
-	var cd := float(MELEE[job][0])
-	while cd > 0.0:
-		cd -= DT
-		period += 1
-	# The first swing starts on step 1 and lands `n` steps later.
-	var expected := int(float(steps - 1 - _ticks(MELEE[job][1])) / period) + 1
-	_check(d.get("hits") == expected, "%s: %d hits in 3 s, as many as before (%d)" % [job, d.get("hits"), expected])
+	var expected := 0
+	if job == "warrior":
+		# 3-hit combo: swings 1 & 2 use normal interval, swing 3 has heavier hit_sec and recovery beat.
+		var hit_ticks_12 := _ticks(MELEE[job][1])
+		var hit_ticks_3 := _ticks(DelayedHit.warrior_combo3_hit_sec(MELEE[job][1]))
+		var normal_cd := float(MELEE[job][0])
+		var finish_cd := maxf(normal_cd, DelayedHit.warrior_combo_finish_cd_sec())
+		var sim_cd := 0.0
+		var combo_idx := 0
+		for s in range(1, steps + 1):
+			if sim_cd > 0.0:
+				sim_cd -= DT
+			if sim_cd <= 0.0:
+				var ht := hit_ticks_3 if combo_idx == 2 else hit_ticks_12
+				if s + ht <= steps:
+					expected += 1
+				sim_cd = finish_cd if combo_idx == 2 else normal_cd
+				combo_idx = (combo_idx + 1) % 3
+	else:
+		var period := 0
+		var cd := float(MELEE[job][0])
+		while cd > 0.0:
+			cd -= DT
+			period += 1
+		# The first swing starts on step 1 and lands `n` steps later.
+		expected = int(float(steps - 1 - _ticks(MELEE[job][1])) / period) + 1
+	_check(d.get("hits") == expected, "%s: %d hits in 3 s, expected %d" % [job, d.get("hits"), expected])
 	_check(contacts == expected, "%s: every swing shows its contact pose (%d)" % [job, contacts])
 	player.call("clear_mouse_move_target")
 
@@ -337,7 +356,7 @@ func _test_hotbar_switch(job: String) -> void:
 			continue
 		_check(d.get("hits") == 1 and d.get("last_damage") == want, "%s: switching to %s before the contact keeps the damage (%d, expected %d)" % [job, what, d.get("last_damage"), want])
 		_check(ok and step > 8, "%s: switching to %s keeps the swing until it ends" % [job, what])
-		await _tick(2)
+		await _tick(20) # the male warrior first lowers his sword (combat_config.json basic_attack.combo_flow)
 		_check(String(_sprite().animation).begins_with("idle_") and bool(player.call("_is_using_default_weapon")) == (what == "an empty slot") \
 			and bool(player.get("_using_unarmed_frames")) == (what != "an empty slot"), "%s: the look of %s appears after the swing" % [job, what])
 	# The next attack may start before the swing has faded out and must use the new weapon.
