@@ -12,6 +12,7 @@ var _swing_poses_loaded: bool = false
 var _weapon_grips: Dictionary = {}
 var _weapon_grips_loaded: bool = false
 var _hd_set_keys: Array[String] = []
+var _motion_dup_seq: int = 0
 var hd_art: Dictionary = {} # data/config/hd_art.json once it is read
 
 const HdArt = preload("res://scripts/core/hd_art.gd")
@@ -126,6 +127,8 @@ const CHARACTER_JOBS: Dictionary = {
 		"dir": "res://assets/characters/v2/warrior/male",
 		"unarmed_dir": "res://assets/characters/v2/warrior/male",
 		"sprite_frames_path": "res://assets/characters/v2/warrior/%s/sprite_frames.tres",
+		"motion_frames_path": "res://assets/characters/v2/warrior/%s_sword_motions/sprite_frames.tres", # WAR-WALK-01: only the clips below; the others have the sword drawn in the hand
+		"motion_clips": "die_",
 		"has_gender": true,
 		"supports_gender": true,
 		"default_gender": "male",
@@ -669,7 +672,7 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 					_add_sprite_clips(loaded_sf, _load_frames(skill_path))
 				var motion_path := _sharpest_frames_path(str(meta.get("motion_frames_path", "")).replace("%s", norm_gender))
 				if motion_path != "" and ResourceLoader.exists(motion_path):
-					_add_sprite_clips(loaded_sf, _load_frames(motion_path), true)
+					_add_sprite_clips(loaded_sf, _load_frames(motion_path), true, str(meta.get("motion_clips", "")))
 				_char_frames_cache[sf_cache_key] = loaded_sf
 				_forget_old_hd_sets(sf_cache_key)
 				return loaded_sf
@@ -762,13 +765,16 @@ func get_character_sprite_frames(job_id: String = "swordsman", gender: String = 
 ## WP-004: armed animation set (weapon drawn into the body art). path_fmt takes
 ## the gender via %s. Returns null when the resource is missing. WP-008: the clips of
 ## skill_fmt (one skill's own body animation) are added when that art exists.
-func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmts: Variant = "") -> SpriteFrames:
+## WAR-WALK-01: motion_fmt replaces matching walk/idle clips on a duplicate without mutating the base resource.
+func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fmts: Variant = "", motion_fmt: String = "") -> SpriteFrames:
 	var norm_gender := "female" if gender == "female" else "male"
 	var path := _sharpest_frames_path(path_fmt % norm_gender if path_fmt.contains("%s") else path_fmt)
 	var skill_paths := PackedStringArray()
 	for fmt: Variant in (skill_fmts if skill_fmts is Array else [skill_fmts]):
 		skill_paths.append(_sharpest_frames_path(str(fmt) % norm_gender if str(fmt).contains("%s") else str(fmt)))
-	var key := "armed|%s|%s" % [path, ",".join(skill_paths)]
+	var raw_motion_path := motion_fmt % norm_gender if motion_fmt.contains("%s") else motion_fmt
+	var motion_path := _sharpest_frames_path(raw_motion_path) if raw_motion_path != "" else ""
+	var key := "armed|%s|%s|%s" % [path, ",".join(skill_paths), motion_path]
 	if _char_frames_cache.has(key):
 		return _char_frames_cache[key]
 	if not ResourceLoader.exists(path):
@@ -776,14 +782,22 @@ func get_armed_sprite_frames(path_fmt: String, gender: String = "male", skill_fm
 	var loaded := _load_frames(path)
 	if loaded == null:
 		return null
+	var out: SpriteFrames = (loaded.duplicate() as SpriteFrames) if motion_path != "" and ResourceLoader.exists(motion_path) else loaded
+	if out != loaded:
+		_motion_dup_seq += 1
+		out.resource_path = "%s#motion_%d" % [path, _motion_dup_seq]
 	for skill_path: String in skill_paths:
 		if skill_path != "" and ResourceLoader.exists(skill_path):
 			var extra := _load_frames(skill_path)
 			if extra != null:
-				_add_sprite_clips(loaded, extra)
-	_char_frames_cache[key] = loaded
+				_add_sprite_clips(out, extra)
+	if motion_path != "" and ResourceLoader.exists(motion_path):
+		var motion_sf := _load_frames(motion_path)
+		if motion_sf != null:
+			_add_sprite_clips(out, motion_sf, true)
+	_char_frames_cache[key] = out
 	_forget_old_hd_sets(key)
-	return loaded
+	return out
 
 ## The 2x sets are large: only the HD_SETS_KEPT newest stay loaded. An older one is freed once nobody
 ## shows it any more, and loaded again when it is needed.
@@ -810,26 +824,29 @@ func _sharpest_frames_path(path: String) -> String:
 	return hd_path if ResourceLoader.exists(hd_path) else path
 
 ## A 2x picture reports half its pixel size, so it covers the same place in the world as the normal
-## one. The file cannot store that; the mark stops a set that is asked for again from halving twice.
-## Each picture is cut to the figure and an AtlasTexture around it gives back the empty margin.
+## one. The file cannot store that; the mark stops a set that is asked for again from halving twice. Each
+## picture has its own mark too: a set that was dropped and loaded again gets the pictures still on screen back.
+## A picture is cut to the figure and an AtlasTexture around it gives back the empty margin.
 func _load_frames(path: String) -> SpriteFrames:
 	var frames := load(path) as SpriteFrames
 	if frames == null or not path.begins_with(HD_CHARACTERS_DIR) or frames.has_meta("world_size"):
 		return frames
 	frames.set_meta("world_size", true)
-	var done := {}
 	for anim: StringName in frames.get_animation_names():
 		for i in range(frames.get_frame_count(anim)):
 			var framed := frames.get_frame_texture(anim, i) as AtlasTexture
 			var tex: ImageTexture = framed.atlas if framed != null else null
-			if tex != null and not done.has(tex):
-				done[tex] = true
+			if tex != null and not tex.has_meta("world_size"):
+				tex.set_meta("world_size", true)
 				tex.set_size_override(Vector2i(tex.get_size() / 2.0))
 	return frames
 
 ## Adds every animation of `extra` that `out` does not have yet, or all of them with `replace` (in memory only).
-func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames, replace: bool = false) -> void:
+## `prefix`: only clips whose name begins with it.
+func _add_sprite_clips(out: SpriteFrames, extra: SpriteFrames, replace: bool = false, prefix: String = "") -> void:
 	for anim: StringName in extra.get_animation_names():
+		if not String(anim).begins_with(prefix):
+			continue
 		if out.has_animation(anim):
 			if not replace:
 				continue
