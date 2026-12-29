@@ -1929,3 +1929,20 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **測試**（Windows、Godot 4.7.2、存檔隔離）：全套 61 個測試全數通過（約 30 分鐘），其中劍士動作 77 項、普攻 209 項、握刀位置 2,496 個姿勢皆 0 失敗。
 - **畫面檢查**：走路、跳躍、死亡與新三刀都在遊戲內錄影逐格看過。三刀與連續追擊的錄影在 `D:/dev/NewfoundExile/evidence/warrior_sn_redraw_v7/film_pace/`。前一輪錄下四個方向的待機、走路、三刀、跳躍、死亡並逐格看過，存於 `D:/dev/NewfoundExile/evidence/warrior_full_redraw_v5/`（`全動作_四方向_正常速度.gif`、`全動作_四方向_慢動作.gif`、`全動作一覽.png`、`新舊對照.png`、`game_*.jpg`）。
 - **未驗證**：試玩版已開過，負責人對新節奏的回饋尚未收到。低階顯示卡的記憶體用量。存檔格式未改。狀態 REVIEW。
+
+
+### LOG-144｜2026-12-29｜ART-ITEM-HD-01｜11 項小道具 2× 高清手繪圖示正式換裝（DEC-422、A-272）
+
+- **任務範圍**：依負責人 2026-12-29 核准之 11 項小道具高清重製清單（含發光漿果枝葉縫隙完整去背），將 8 項既有道具圖示（`hp_potion`、`high_potion`、`berry`、`gold_coin`、`enhancement_stone`、`reforge_stone`、`appraisal_magnifier`、`dungeon_atlas`）升級為統一高清手繪風格，並補齊 3 項原 16×16 程式繪製材料（`slime_gel`、`slime_core`、`core_shard`）正式圖示與 2× 高清貼圖。未改動遊戲數值、存檔結構與既有外部素材庫。
+- **修改檔案**：
+  - `assets/icons/v2/{appraisal_magnifier,berry,core_shard,dungeon_atlas,enhancement_stone,gold_coin,high_potion,hp_potion,reforge_stone,slime_core,slime_gel}.png`（256×256 RGBA，2×2 Box 縮圖無暈邊）與對應 `.import` 檔
+  - `assets/hd/icons/v2/*.res`（11 份 512×512 RGBA，`density=2`，由 `tools/pack_hd_art.gd` 打包）
+  - `scripts/pixel_art.gd`（`PROP_ASSET_MAP` 新增 `item_slime_gel`、`item_slime_core`、`item_core_shard`，保留 `_build_tex` 缺圖備援）
+  - `tools/verify_asset_integration.gd`（靜態檢核擴充至 186 項並新增 `_verify_hd_item_icons` 驗證全部 11 項 512×512 像素／256×256 邏輯尺寸）
+  - `tools/verify_hd_character.gd`（`SMALL_PICTURES` 由 433 更新為 444）
+- **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
+  - 最終 Box 縮圖重匯與重打包後：`verify_asset_integration` **352/352 PASS**、`verify_hd_character` **1,536/1,536 PASS**（11 件新高清圖 `used_rect` 位移皆 `< 3 px`）。
+  - 同組 11 項圖示回歸：`verify_reforge_dismantle` **48/48 PASS**、`verify_enhancement` **62/62 PASS**、`verify_appraisal` **64/64 PASS**、`verify_loot_and_auto` **68/68 PASS**、`verify_base_regression` **148/148 PASS**、`verify_save_v3` **67/67 PASS**、`verify_art_paths` **141/141 PASS**、`verify_pixel_sharp` **48/48 PASS**。
+- **視覺證據（repo 外）**：`D:/dev/NewfoundExile/evidence/hd_item_icons_11/{items_4k_hd_comparison.png,items_4k_hd_lineup.png}`。
+- **回歸與存檔檢查**：存檔格式與物品 ID 均未變動，`verify_save_v3` 67/67 與 `verify_base_regression` 148/148 全數通過。
+- **未驗證／風險**：未執行其餘非道具相關的全套測試腳本，且尚未由負責人於實機畫面確認 40×40 背包／商店格實際呈現效果。狀態：`REVIEW`。

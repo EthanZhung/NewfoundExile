@@ -27,6 +27,7 @@ const V2_EQUIP_SLOT_ICONS: Array[String] = [
 ]
 const V2_BASE_ITEM_ICONS: Array[String] = [
 	"item_gold_coin", "item_hp_potion", "item_high_potion", "item_berry",
+	"item_reforge_stone", "item_slime_gel", "item_slime_core", "item_core_shard",
 ]
 const V2_SKILL_IDS: Array[String] = [
 	"SK-WAR-01", "SK-WAR-02", "SK-WAR-03", "SK-WAR-04",
@@ -122,6 +123,7 @@ func _run() -> void:
 		return
 
 	_verify_static_assets(pixel_art)
+	_verify_hd_item_icons(pixel_art)
 	_verify_instructor_alpha()
 	_verify_novice_and_portraits(pixel_art)
 	_verify_skills_and_summons(pixel_art)
@@ -134,7 +136,7 @@ func _run() -> void:
 
 func _verify_static_assets(pixel_art: Node) -> void:
 	var assets := _expected_assets()
-	_check(assets.size() == 182, "Expected 182 static assets including V2 Batch 1 & 2 (got %d)" % assets.size())
+	_check(assets.size() == 186, "Expected 186 static assets including V2 Batch 1 & 2 and HD item icons (got %d)" % assets.size())
 	for key: String in assets:
 		var expected_size: Vector2i = assets[key]
 		var has_key: bool = pixel_art.call("has_asset_key", key)
@@ -142,6 +144,26 @@ func _verify_static_assets(pixel_art: Node) -> void:
 		var img := tex.get_image() if tex != null else null
 		_check(has_key and tex != null and img != null and img.get_size() == expected_size and _has_visible_pixels(img),
 			"Asset %s loads with size %s and visible pixels" % [key, expected_size])
+
+## ART-ITEM-HD-01 (DEC-422, A-272): all 11 small item icons ship 2x 512x512 HD textures in
+## assets/hd/icons/v2/*.res that report 256x256 logical size when hd_art.maps is on.
+func _verify_hd_item_icons(pixel_art: Node) -> void:
+	var prev_hd: Dictionary = pixel_art.hd_art.duplicate()
+	pixel_art.hd_art = {"characters": false, "monsters": false, "maps": true, "effects": false}
+	pixel_art._sharp_cache.clear()
+	var hd_keys: Array[String] = [
+		"item_enhancement_stone", "item_reforge_stone", "item_appraisal_magnifier",
+		"item_dungeon_atlas", "item_gold_coin", "item_hp_potion", "item_high_potion",
+		"item_berry", "item_slime_gel", "item_slime_core", "item_core_shard",
+	]
+	for key: String in hd_keys:
+		var tex := pixel_art.call("get_tex", key) as Texture2D
+		var img := tex.get_image() if tex != null else null
+		_check(tex != null and img != null and tex.get_size() == Vector2(256, 256)
+			and img.get_size() == Vector2i(512, 512) and _has_visible_pixels(img),
+			"HD item icon %s loads 512x512 pixels at 256x256 logical size" % key)
+	pixel_art.hd_art = prev_hd
+	pixel_art._sharp_cache.clear()
 
 # DEC-352: instructors are hard-edged (alpha 0 or 255 only) and stand on the same foot line (bottom edge y=54).
 func _verify_instructor_alpha() -> void:
