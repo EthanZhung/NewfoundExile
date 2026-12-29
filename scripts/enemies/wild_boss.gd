@@ -138,6 +138,7 @@ func _release_ultimate() -> void:
 	elif _ult_type == "slam":
 		_ult_center = global_position
 	var radius := ultimate_radius()
+	attack_unblockable = bool(_ult.get("unblockable", false))
 	for actor: Node2D in hostile_actors():
 		var offset := actor.global_position - _ult_center
 		if offset.length() > radius:
@@ -148,6 +149,7 @@ func _release_ultimate() -> void:
 		else:
 			var push := offset.normalized() if offset.length() > 1.0 else Vector2(_facing_x, 0)
 			strike(actor, float(_ult.get("damage_mult", 2.0)), push * float(_ult.get("knockback", 300.0)))
+	attack_unblockable = false
 	if _ult_type == "roar":
 		_frenzy_left = float(_spec.get("frenzy_sec", 3.0)) + _release_left
 		is_enraged = true

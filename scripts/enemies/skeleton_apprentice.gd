@@ -45,6 +45,7 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 func explode(mult: float, knockback: float) -> void:
+	attack_unblockable = true # a blast
 	for actor: Node2D in hostile_actors():
 		var offset := actor.global_position - global_position
 		if offset.length() <= _blast_radius:

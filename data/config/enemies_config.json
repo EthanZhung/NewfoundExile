@@ -48,7 +48,7 @@
   "bosses": {
     "boss_gorilla": {"speed": 74.0, "hp_mult": 1.0, "attack_mult": 1.0, "attack_range": 66.0, "windup_sec": 0.5, "recover_sec": 0.4,
       "body_radius": 20.0, "aura": "#f97316",
-      "ultimate": {"type": "slam", "damage_mult": 2.4, "knockback": 420.0, "start_range": 150.0, "release_sec": 0.7}},
+      "ultimate": {"type": "slam", "unblockable": true, "damage_mult": 2.4, "knockback": 420.0, "start_range": 150.0, "release_sec": 0.7}},
     "boss_corrupted_bear": {"speed": 80.0, "hp_mult": 1.1, "attack_mult": 1.0, "attack_range": 66.0, "windup_sec": 0.45, "recover_sec": 0.35,
       "body_radius": 20.0, "aura": "#a855f7",
       "ultimate": {"type": "roar", "damage_mult": 0.0, "knockback": 0.0, "start_range": 190.0, "radius_px": 220.0, "release_sec": 0.6}},

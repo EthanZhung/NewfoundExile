@@ -43,6 +43,7 @@ var _checks := 0
 var _failures := 0
 
 func _initialize() -> void:
+	preload("res://scripts/skills/skill_data.gd").warrior_kit_override = "legacy" # covers the old kit; the shipped one has verify_warrior_skills_v2.gd
 	_run.call_deferred()
 	create_timer(120.0).timeout.connect(func():
 		printerr("[FAIL] verify_warrior_actions_v2 timed out")

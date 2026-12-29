@@ -16,6 +16,9 @@ const DOT_COLORS := {
 
 var root_left: float = 0.0
 var freeze_left: float = 0.0
+var slow_left: float = 0.0
+var slow_ratio: float = 0.0
+var slow_boss_immune: bool = true
 ## Each: {"kind", "ticks_left", "interval", "timer", "mult", "caster": WeakRef, "skill_id"}
 var dots: Array[Dictionary] = []
 var _pulse: float = 0.0
@@ -47,6 +50,14 @@ static func is_frozen(enemy: Node) -> bool:
 	var st := get_status(enemy)
 	return st != null and float(st.get("freeze_left")) > 0.0
 
+static func get_speed_mult(enemy: Node) -> float:
+	var st := get_status(enemy)
+	if st == null or float(st.get("slow_left")) <= 0.0:
+		return 1.0
+	if bool(st.get("slow_boss_immune")) and enemy.is_in_group("bosses"):
+		return 1.0
+	return clampf(1.0 - float(st.get("slow_ratio")), 0.15, 1.0)
+
 ## Longest remaining duration wins (re-applying never shortens a status).
 func add_root(sec: float) -> void:
 	if sec > 0.0 and is_finite(sec):
@@ -57,6 +68,21 @@ func add_freeze(sec: float) -> void:
 	if sec > 0.0 and is_finite(sec):
 		freeze_left = maxf(freeze_left, sec)
 		queue_redraw()
+
+func add_slow(ratio: float, sec: float, boss_immune: bool = true) -> void:
+	if sec <= 0.0 or not is_finite(sec) or ratio <= 0.0 or not is_finite(ratio):
+		return
+	var clamped := clampf(ratio, 0.0, 0.85)
+	if slow_left <= 0.0 or clamped >= slow_ratio:
+		slow_ratio = clamped
+		slow_boss_immune = boss_immune
+	slow_left = maxf(slow_left, sec)
+	queue_redraw()
+
+func clear_slow() -> void:
+	slow_left = 0.0
+	slow_ratio = 0.0
+	queue_redraw()
 
 ## Independent DoT instance: two casts (or burn + poison) never merge or reset each other.
 func add_dot(kind: String, ticks: int, interval: float, mult: float, caster: Node, skill_id: String) -> void:
@@ -79,6 +105,9 @@ func _physics_process(delta: float) -> void:
 		return
 	root_left = maxf(0.0, root_left - delta)
 	freeze_left = maxf(0.0, freeze_left - delta)
+	slow_left = maxf(0.0, slow_left - delta)
+	if slow_left <= 0.0:
+		slow_ratio = 0.0
 	var i := 0
 	while i < dots.size():
 		var d: Dictionary = dots[i]
@@ -101,7 +130,7 @@ func _physics_process(delta: float) -> void:
 			i += 1
 	_pulse += delta
 	queue_redraw()
-	if root_left <= 0.0 and freeze_left <= 0.0 and dots.is_empty():
+	if root_left <= 0.0 and freeze_left <= 0.0 and slow_left <= 0.0 and dots.is_empty():
 		queue_free()
 
 func _draw() -> void:

@@ -806,6 +806,17 @@ func _refresh_engine_q_panel() -> void:
 		ratio = 0.0
 	else:
 		match str(st.get("state", "ready")):
+			"recast":
+				var rname := str(st.get("recast_name", ""))
+				if rname != "":
+					name_text = rname
+				var rrem := float(st.get("recast_remaining", 0.0))
+				var rtot := maxf(0.1, float(st.get("recast_total", 2.0)))
+				status_text = "追擊 %.1fs（按 %s）" % [rrem, key_label]
+				status_col = Color("#fdba74")
+				border = Color("#fb923c")
+				bg = Color(0.18, 0.09, 0.05, 0.96)
+				ratio = clampf(rrem / rtot, 0.0, 1.0)
 			"cooldown":
 				var rem := float(st.get("cd_remaining", 0.0))
 				status_text = "冷卻中 %.1fs" % rem
@@ -862,6 +873,15 @@ func _refresh_engine_skill_slots() -> void:
 			shade_ratio = 1.0
 		else:
 			match str(st.get("state", "ready")):
+				"recast":
+					var rname := str(st.get("recast_name", ""))
+					if rname != "":
+						name_text = rname
+					var rrem := float(st.get("recast_remaining", 0.0))
+					status_text = "追擊 %.1fs" % rrem
+					status_col = Color("#fdba74")
+					border = Color("#fb923c")
+					shade_ratio = 0.0
 				"cooldown":
 					var rem := float(st.get("cd_remaining", 0.0))
 					status_text = "冷卻 %.1fs" % rem

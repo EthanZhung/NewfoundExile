@@ -1,0 +1,1005 @@
+class_name WarriorV2Kit
+extends RefCounted
+
+## WAR-SK-V2 (DEC-422): New 4-skill kit for the Royal Swordsman:
+##   Q (SK-WAR-02) 炎龍斬: Q1 270-deg flame sweep (1.8x) -> 2 s recast -> Q2 piercing Flame Dragon (2.8x)
+##   W (SK-WAR-01) 次元裂斬: wall-safe 210 px dash (1.5x) + 3 delayed world-space slashes (3 x 0.8x)
+##   E (SK-WAR-03) 聖劍裁決: ground 112 px sword array (6 x 0.7x + 3.0x giant sword + 40% slow)
+##   R (SK-WAR-04) 破軍反斬: hold a guard up to 0.6 s, catch one direct frontal hit, answer with a 120-deg slash
+##     (8.0x, 10.5x after a normal block, 14.0x after a perfect one)
+## Cross-skill combos:
+##   E -> Q1 (聖炎裁決 +0.6x), E -> Q1 -> Q2 (聖焰炎龍 width 76->100), W -> Q1 (裂空炎斬). R takes no part in them.
+## All damage flows through SkillExecutor.hit() so CombatResolver, crit, defense, shield & lifesteal match.
+
+const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const EnemyStatusScript = preload("res://scripts/skills/enemy_skill_status.gd")
+const EquipmentInstanceScript = preload("res://scripts/equipment/equipment_instance.gd")
+
+const TIME_EPS := 0.0001
+const DEFAULT_SHAKING_ENABLED := true
+
+var _executor_ref: WeakRef
+var player: Node2D
+var caster: RefCounted
+
+## Active cast occupying the warrior's body ("q1", "q2", "w", "e", "r", or "").
+var _active: Dictionary = {}
+## Remaining combo chain window after W stops (0.30 s for W->Q1).
+var _w_combo_window: float = 0.0
+## World-space independent actors that outlive the body cast (cleared on death/scene_change/reset).
+var _dragons: Array[Dictionary] = []
+var _rifts: Array[Dictionary] = []
+var _arrays: Array[Dictionary] = []
+## Recorded SFX events for automated tests and future AudioStreamPlayer hookup.
+var sfx_log: Array[Dictionary] = []
+## Recorded combo trigger names for HUD feedback and automated tests.
+var combo_log: Array[String] = []
+## Independent readability toggles (PDF page 7).
+var shake_enabled: bool = DEFAULT_SHAKING_ENABLED
+var flash_enabled: bool = true
+
+func _init(p_executor: RefCounted) -> void:
+	_executor_ref = weakref(p_executor)
+	player = p_executor.player
+	caster = p_executor.caster
+
+func _exec() -> RefCounted:
+	return _executor_ref.get_ref() as RefCounted if _executor_ref != null else null
+
+# ---------------------------------------------------------------------------------------------
+# Queries
+# ---------------------------------------------------------------------------------------------
+
+func is_active() -> bool:
+	return not _active.is_empty()
+
+## From the start of the counter slash until its hit frame. The stance itself has none.
+func is_super_armor() -> bool:
+	return is_countering() and float(_active["slash_at"]) >= 0.0 and not bool(_active["hit_done"])
+
+func is_countering() -> bool:
+	return str(_active.get("kind", "")) == "r"
+
+func locks_movement() -> bool:
+	if _active.is_empty():
+		return false
+	return float(_active.get("t", 0.0)) < float(_active.get("unlock_sec", 0.0)) - TIME_EPS
+
+func locks_actions() -> bool:
+	return locks_movement()
+
+func is_dashing() -> bool:
+	return not _active.is_empty() and str(_active.get("kind", "")) == "w"
+
+func get_active_arrays() -> Array[Dictionary]:
+	return _arrays
+
+func has_q2_recast() -> bool:
+	return caster != null and bool(caster.call("has_recast", "SK-WAR-02"))
+
+func _emit_sfx(event_id: String, world_pos: Vector2) -> void:
+	sfx_log.append({"id": event_id, "pos": world_pos, "t": Time.get_ticks_msec() / 1000.0})
+	if is_instance_valid(player) and player.has_signal("skill_sfx_event"):
+		player.emit_signal("skill_sfx_event", event_id, world_pos)
+
+func _record_combo(label: String, col: Color) -> void:
+	combo_log.append(label)
+	if is_instance_valid(player) and player.has_method("_float_message"):
+		player.call("_float_message", label, col, 17)
+
+func _reduced_vfx() -> bool:
+	return EquipmentInstanceScript.reduced_ancient_vfx
+
+func _trigger_shake(amp: float, dur: float, hz: float = 28.0) -> void:
+	if not shake_enabled or _reduced_vfx():
+		return
+	if is_instance_valid(player) and player.has_method("shake_camera"):
+		player.call("shake_camera", minf(3.0, amp), dur, hz)
+
+func _snap_attack() -> Dictionary:
+	return player.call("snapshot_attack") if is_instance_valid(player) and player.has_method("snapshot_attack") else {}
+
+func _begin_body_pose(dir: Vector2, clip: String, dur: float, hit_sec: float, hit_frame: int, four_dir: bool = true) -> void:
+	if not is_instance_valid(player):
+		return
+	if player.has_method("_face_dir"):
+		player.call("_face_dir", dir)
+	if player.has_method("play_skill_swing"):
+		var cur_facing := str(player.get("_facing"))
+		var dir_key := str(player.call("vec_to_dir4", dir, cur_facing)) if four_dir and player.has_method("vec_to_dir4") else ""
+		var use_clip := clip if clip != "" and bool(player.call("has_skill_clip", clip, dir_key)) else ""
+		var hf := hit_frame
+		if dir_key in ["s", "n"]:
+			if use_clip == "combo1":
+				hf = 9
+			elif use_clip == "combo2":
+				hf = 7
+			elif use_clip == "combo3":
+				hf = 5
+		player.call("play_skill_swing", dir, hit_sec, dur, 3, use_clip, hf, 0.0, null, four_dir)
+
+func _end_body_pose() -> void:
+	if is_instance_valid(player) and player.has_method("stop_skill_swing"):
+		player.call("stop_skill_swing")
+
+# ---------------------------------------------------------------------------------------------
+# Dispatch
+# ---------------------------------------------------------------------------------------------
+
+func execute(skill: Dictionary, aim_world: Vector2, _automatic: bool = false) -> Dictionary:
+	var behaviour := SkillDataScript.get_behaviour(skill)
+	match behaviour:
+		"warrior_v2_flame_dragon":
+			return _cast_q(skill, aim_world)
+		"warrior_v2_dim_slash":
+			return _cast_w(skill, aim_world)
+		"warrior_v2_holy_array":
+			return _cast_e(skill, aim_world)
+		"warrior_v2_guard_counter":
+			return _cast_r(skill, aim_world)
+	return {"ok": false, "reason": "unsupported", "message": ""}
+
+# ---------------------------------------------------------------------------------------------
+# Q: 炎龍斬 (Q1 270-deg flame sweep -> 2 s recast -> Q2 piercing flame dragon)
+# ---------------------------------------------------------------------------------------------
+
+func _cast_q(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+	var sid := str(skill.get("id", "SK-WAR-02"))
+	var dir: Vector2 = _exec().aim_direction(aim_world)
+	var col := Color("#f97316")
+	if caster.call("has_recast", sid):
+		return _cast_q2(skill, dir, col)
+	_clear_active()
+	var combo_w_q1 := _w_combo_window > 0.0
+	if combo_w_q1:
+		_w_combo_window = 0.0
+		_record_combo("裂空炎斬！", Color("#fb7185"))
+		_exec().flash_line(player.global_position + Vector2(0, -14), player.global_position + dir * 95.0 + Vector2(0, -14), Color("#f43f5e"), 14.0, 0.22)
+	var hit_sec := SkillDataScript.get_mech_float(skill, "q1_hit_sec", 0.36)
+	var unlock_sec := SkillDataScript.get_mech_float(skill, "q1_unlock_sec", 0.52)
+	var dur_sec := SkillDataScript.get_mech_float(skill, "q1_dur_sec", 0.80)
+	var recast_win := SkillDataScript.get_mech_float(skill, "recast_window_sec", 2.0)
+	_active = {
+		"kind": "q1",
+		"skill": skill,
+		"dir": dir,
+		"t": 0.0,
+		"hit_sec": hit_sec,
+		"unlock_sec": unlock_sec,
+		"dur_sec": dur_sec,
+		"hit_done": false,
+		"combo_w_q1": combo_w_q1,
+		"attack": _snap_attack(),
+		"col": col,
+	}
+	caster.call("open_recast", sid, recast_win, "炎龍追擊", "SK-WAR-02-Q2")
+	_begin_body_pose(dir, "combo3", dur_sec, hit_sec, 2, true)
+	_emit_sfx("war_v2_q1_windup", player.global_position)
+	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "火焰橫掃！")}
+
+func _cast_q2(skill: Dictionary, dir: Vector2, col: Color) -> Dictionary:
+	_clear_active()
+	var hit_sec := SkillDataScript.get_mech_float(skill, "q2_hit_sec", 0.14)
+	var unlock_sec := SkillDataScript.get_mech_float(skill, "q2_unlock_sec", 0.24)
+	var dur_sec := SkillDataScript.get_mech_float(skill, "q2_dur_sec", 0.44)
+	_active = {
+		"kind": "q2",
+		"skill": skill,
+		"dir": dir,
+		"t": 0.0,
+		"hit_sec": hit_sec,
+		"unlock_sec": unlock_sec,
+		"dur_sec": dur_sec,
+		"hit_done": false,
+		"attack": _snap_attack(),
+		"col": Color("#fb923c"),
+	}
+	_begin_body_pose(dir, "combo1", dur_sec, hit_sec, 5, true)
+	_emit_sfx("war_v2_q2_windup", player.global_position)
+	return {"ok": true, "is_recast": true, "message": _exec()._announce(skill, col, "炎龍竄出！")}
+
+func _fire_q1_hit(st: Dictionary) -> void:
+	var skill: Dictionary = st["skill"]
+	var dir: Vector2 = st["dir"]
+	var origin: Vector2 = player.global_position
+	var radius := float(skill.get("radius_px", 145.0))
+	var arc_deg := SkillDataScript.get_mech_float(skill, "arc_degrees", 270.0)
+	var mult := SkillDataScript.get_mech_float(skill, "q1_damage_mult", 1.8)
+	var extra: Dictionary = st["attack"]
+	var victims: Array[Node2D] = _exec().enemies_in_arc(origin, dir, radius, arc_deg, 12.0)
+	for e: Node2D in victims:
+		var away := e.global_position - origin
+		_exec().hit(e, mult, extra, away.normalized() if away.length() > 1.0 else dir, 220.0)
+	_emit_sfx("war_v2_q1_slash", origin)
+	_spawn_v2_arc_vfx(origin, dir, radius, arc_deg, Color("#f97316"), Color("#fef08a"), 0.28)
+	# Combo E -> Q1: 聖炎裁決 (ignite any own active sword array overlapping Q1 sweep)
+	var cos_half := cos(deg_to_rad(arc_deg * 0.5))
+	for arr: Dictionary in _arrays:
+		if bool(arr.get("ignited", false)):
+			continue
+		var to_arr: Vector2 = (arr["center"] as Vector2) - origin
+		var dist := to_arr.length()
+		var max_touch := radius + float(arr["radius"])
+		var angle_ok := dist <= float(arr["radius"]) + 12.0 or to_arr.normalized().dot(dir) >= cos_half - 0.15
+		if dist <= max_touch and angle_ok:
+			arr["ignited"] = true
+			arr["fire_burst_pending"] = true
+			_record_combo("聖炎裁決！", Color("#fb923c"))
+			_emit_sfx("war_v2_combo_e_q1", arr["center"] as Vector2)
+			if bool(arr.get("giant_landed", false)):
+				_detonate_array_fire_burst(arr)
+
+func _spawn_q2_dragon(st: Dictionary) -> void:
+	var skill: Dictionary = st["skill"]
+	var dir: Vector2 = st["dir"]
+	var origin: Vector2 = player.global_position + dir * 18.0
+	var speed := SkillDataScript.get_mech_float(skill, "q2_speed_px_s", 800.0)
+	var max_dist := SkillDataScript.get_mech_float(skill, "q2_range_px", 320.0)
+	var width := SkillDataScript.get_mech_float(skill, "q2_width_px", 76.0)
+	var emp_width := SkillDataScript.get_mech_float(skill, "q2_empowered_width_px", 100.0)
+	var mult := SkillDataScript.get_mech_float(skill, "q2_damage_mult", 2.8)
+	var dragon := {
+		"pos": origin,
+		"prev_pos": origin,
+		"dir": dir,
+		"speed": speed,
+		"traveled": 0.0,
+		"max_dist": max_dist,
+		"width": width,
+		"empowered_width": emp_width,
+		"empowered": false,
+		"mult": mult,
+		"attack": st["attack"],
+		"hit_ids": {},
+		"visual": _make_dragon_visual(origin, dir, width),
+	}
+	_dragons.append(dragon)
+	_emit_sfx("war_v2_q2_roar", origin)
+
+# ---------------------------------------------------------------------------------------------
+# W: 次元裂斬 (210 px wall-safe dash + 3 delayed world-space slashes)
+# ---------------------------------------------------------------------------------------------
+
+func _cast_w(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+	var dir: Vector2 = _exec().aim_direction(aim_world)
+	var max_dist := SkillDataScript.get_mech_float(skill, "dash_dist_px", 210.0)
+	var min_dist := SkillDataScript.get_mech_float(skill, "min_dash_px", 16.0)
+	var plan: Dictionary = _exec().plan_dash(dir, max_dist, false, min_dist)
+	var dist := float(plan.get("dist", 0.0))
+	if dist < min_dist:
+		return {"ok": false, "reason": "blocked", "message": "【次元裂斬】前方沒有足夠的突進空間"}
+	_clear_active()
+	var origin := player.global_position
+	var dest := origin + dir * dist
+	var windup := SkillDataScript.get_mech_float(skill, "windup_sec", 0.06)
+	var full_dash_dur := SkillDataScript.get_mech_float(skill, "dash_dur_sec", 0.14)
+	var dash_dur := clampf(full_dash_dur * (dist / maxf(1.0, max_dist)), 0.04, full_dash_dur)
+	var col := Color("#a855f7")
+	_active = {
+		"kind": "w",
+		"skill": skill,
+		"dir": dir,
+		"from": origin,
+		"to": dest,
+		"actual_to": origin,
+		"t": 0.0,
+		"windup_sec": windup,
+		"dash_end_sec": windup + dash_dur,
+		"unlock_sec": windup + dash_dur,
+		"dur_sec": windup + dash_dur,
+		"dash_started": false,
+		"mid_ghost": false,
+		"width": SkillDataScript.get_mech_float(skill, "path_width_px", 54.0),
+		"dash_mult": SkillDataScript.get_mech_float(skill, "dash_damage_mult", 1.5),
+		"slash_mult": SkillDataScript.get_mech_float(skill, "slash_damage_mult", 0.8),
+		"hit_ids": {},
+		"attack": _snap_attack(),
+		"col": col,
+	}
+	if player.has_method("clear_mouse_move_target"):
+		player.call("clear_mouse_move_target")
+	_begin_body_pose(dir, "combo2", windup + dash_dur, windup, 2, true)
+	_emit_sfx("war_v2_w_windup", origin)
+	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "次元裂斬！")}
+
+func _finish_w_dash(st: Dictionary) -> void:
+	var from: Vector2 = st["from"]
+	var actual_to: Vector2 = player.global_position
+	var skill: Dictionary = st["skill"]
+	var delays: Array = SkillDataScript.get_mech(skill, "slash_delays_sec", [0.06, 0.14, 0.22]) as Array
+	var clean_delays: Array[float] = []
+	for d: Variant in delays:
+		clean_delays.append(maxf(0.01, float(d)))
+	var glow_sec := SkillDataScript.get_mech_float(skill, "glow_clear_after_stop_sec", 0.38)
+	var rift := {
+		"from": from,
+		"to": actual_to,
+		"width": float(st["width"]),
+		"mult": float(st["slash_mult"]),
+		"attack": st["attack"],
+		"t": 0.0,
+		"delays": clean_delays,
+		"next_idx": 0,
+		"dur_sec": maxf(glow_sec, clean_delays.back() + 0.14 if not clean_delays.is_empty() else 0.38),
+		"visual": _make_rift_visual(from, actual_to, float(st["width"])),
+	}
+	_rifts.append(rift)
+	_w_combo_window = SkillDataScript.get_mech_float(skill, "combo_window_sec", 0.30)
+	_emit_sfx("war_v2_w_stop", actual_to)
+
+# ---------------------------------------------------------------------------------------------
+# E: 聖劍裁決 (ground 112 px sword array, 6 waves + giant sword + 40% slow + combos)
+# ---------------------------------------------------------------------------------------------
+
+func _cast_e(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+	var max_range := float(skill.get("range_px", 280.0))
+	var point: Vector2 = _exec().clamp_point(aim_world, max_range)
+	if not _exec().is_walkable_point(point):
+		return {"ok": false, "reason": "invalid_point", "message": "【聖劍裁決】選定位置無法建立劍陣"}
+	_clear_active()
+	var dir: Vector2 = _exec().aim_direction(point)
+	var establish_sec := SkillDataScript.get_mech_float(skill, "establish_sec", 0.18)
+	var unlock_sec := SkillDataScript.get_mech_float(skill, "unlock_sec", 0.26)
+	var col := Color("#facc15")
+	_active = {
+		"kind": "e",
+		"skill": skill,
+		"dir": dir,
+		"point": point,
+		"t": 0.0,
+		"establish_sec": establish_sec,
+		"unlock_sec": unlock_sec,
+		"dur_sec": unlock_sec,
+		"established": false,
+		"attack": _snap_attack(),
+		"col": col,
+		"preview": _make_e_preview(point, float(skill.get("radius_px", 112.0))),
+	}
+	_begin_body_pose(dir, "combo1", unlock_sec, establish_sec, 5, true)
+	_emit_sfx("war_v2_e_cast", player.global_position)
+	return {"ok": true, "is_recast": false, "point": point, "message": _exec()._announce(skill, col, "聖劍裁決！")}
+
+func _establish_e_array(st: Dictionary) -> void:
+	var skill: Dictionary = st["skill"]
+	var point: Vector2 = st["point"]
+	var radius := float(skill.get("radius_px", 112.0))
+	var active_dur := float(skill.get("duration_sec", 3.0))
+	var wave_count := maxi(1, int(SkillDataScript.get_mech_float(skill, "wave_count", 6.0)))
+	var first_wave := SkillDataScript.get_mech_float(skill, "first_wave_after_establish_sec", 0.30)
+	var wave_interval := SkillDataScript.get_mech_float(skill, "wave_interval_sec", 0.30)
+	var giant_at := SkillDataScript.get_mech_float(skill, "giant_sword_after_establish_sec", 2.22)
+	var wave_times: Array[float] = []
+	for i in range(wave_count):
+		wave_times.append(first_wave + wave_interval * float(i))
+	var arr := {
+		"center": point,
+		"radius": radius,
+		"t": 0.0,
+		"dur_sec": active_dur,
+		"wave_times": wave_times,
+		"next_wave": 0,
+		"wave_mult": SkillDataScript.get_mech_float(skill, "wave_damage_mult", 0.7),
+		"giant_at": giant_at,
+		"giant_mult": SkillDataScript.get_mech_float(skill, "giant_damage_mult", 3.0),
+		"giant_landed": false,
+		"slow_ratio": SkillDataScript.get_mech_float(skill, "slow_ratio", 0.40),
+		"fire_burst_mult": SkillDataScript.get_mech_float(skill, "fire_burst_mult", 0.60),
+		"ignited": false,
+		"fire_burst_pending": false,
+		"slowed_enemies": {},
+		"attack": st["attack"],
+		"visual": _make_array_visual(point, radius),
+	}
+	_arrays.append(arr)
+	_emit_sfx("war_v2_e_establish", point)
+
+func _detonate_array_fire_burst(arr: Dictionary) -> void:
+	arr["fire_burst_pending"] = false
+	var center: Vector2 = arr["center"]
+	var radius := float(arr["radius"])
+	var mult := float(arr["fire_burst_mult"])
+	var extra: Dictionary = arr["attack"]
+	for e: Node2D in _exec().enemies_in_circle(center, radius):
+		_exec().hit(e, mult, extra, (e.global_position - center).normalized(), 120.0)
+	_exec().flash_ring(center, radius, Color("#f97316"), 0.30)
+	_emit_sfx("war_v2_e_fire_burst", center)
+
+# ---------------------------------------------------------------------------------------------
+# R: 破軍反斬 (hold to guard, catch one frontal hit, answer with an upward slash)
+# ---------------------------------------------------------------------------------------------
+
+func _cast_r(skill: Dictionary, aim_world: Vector2) -> Dictionary:
+	_clear_active()
+	caster.call("close_recast", "SK-WAR-02")
+	var dir: Vector2 = _snap_dir4(_exec().aim_direction(aim_world))
+	var col := Color("#60a5fa")
+	var hold_max := SkillDataScript.get_mech_float(skill, "hold_max_sec", 0.60)
+	_active = {
+		"kind": "r",
+		"skill": skill,
+		"dir": dir,
+		"t": 0.0,
+		"held": true,
+		"block": "", # "" | "normal" | "perfect"
+		"slash_at": -1.0,
+		"hit_done": false,
+		"hold_max": hold_max,
+		"unlock_sec": INF, # set when the slash starts
+		"dur_sec": INF,
+		"attack": _snap_attack(),
+		"col": col,
+		"preview": _make_guard_visual(dir),
+	}
+	if player.has_method("clear_mouse_move_target"):
+		player.call("clear_mouse_move_target")
+	_begin_body_pose(dir, "combo2", hold_max + 0.2, hold_max + 0.1, 5, true)
+	_emit_sfx("war_v2_r_stance", player.global_position)
+	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "架劍！")}
+
+func _r_mech(key: String, fallback: float) -> float:
+	return SkillDataScript.get_mech_float(_active["skill"], key, fallback)
+
+## The key went up: the slash starts now, but never before `min_slash_start_sec` (a tap).
+func _release_r(at: float) -> void:
+	_active["held"] = false
+	_active["slash_due"] = maxf(at, _r_mech("min_slash_start_sec", 0.12))
+
+func _start_r_slash(at: float) -> void:
+	_active["slash_at"] = at
+	_active["unlock_sec"] = at + _r_mech("slash_unlock_sec", 0.32)
+	_active["dur_sec"] = at + _r_mech("slash_end_sec", 0.50)
+	_free_node(_active.get("preview"))
+	_active["preview"] = null
+	_begin_body_pose(_active["dir"], "combo1", _r_mech("slash_end_sec", 0.50), _r_mech("slash_hit_sec", 0.14), 5, true)
+	_emit_sfx("war_v2_r_slash", player.global_position)
+
+func _tick_r(t: float) -> void:
+	if float(_active["slash_at"]) < 0.0:
+		var hold_max := float(_active["hold_max"])
+		if bool(_active["held"]):
+			if t >= hold_max - TIME_EPS:
+				_release_r(hold_max)
+			elif not bool(player.call("is_skill_slot_held", "r")):
+				_release_r(t)
+		if not bool(_active["held"]) and t >= float(_active["slash_due"]) - TIME_EPS:
+			_start_r_slash(float(_active["slash_due"]))
+	var slash_at := float(_active["slash_at"])
+	if slash_at >= 0.0 and not bool(_active["hit_done"]) and t >= slash_at + _r_mech("slash_hit_sec", 0.14) - TIME_EPS:
+		_active["hit_done"] = true
+		_fire_r_slash()
+	if t >= float(_active["dur_sec"]) - TIME_EPS:
+		_clear_active()
+
+func _fire_r_slash() -> void:
+	var skill: Dictionary = _active["skill"]
+	var dir: Vector2 = _active["dir"]
+	var origin: Vector2 = player.global_position
+	var radius := float(skill.get("radius_px", 175.0))
+	var arc := _r_mech("arc_degrees", 120.0)
+	var block := str(_active["block"])
+	var mult := _r_mech("slash_damage_mult", 8.0)
+	if block == "perfect":
+		mult = _r_mech("perfect_counter_mult", 14.0)
+	elif block == "normal":
+		mult = _r_mech("normal_counter_mult", 10.5)
+	var force := _r_mech("knockback_px", 260.0)
+	var landed := false
+	for e: Node2D in _exec().enemies_in_arc(origin, dir, radius, arc, 12.0):
+		if not _line_clear_of_walls(origin, e.global_position):
+			continue
+		var away := e.global_position - origin
+		landed = bool(_exec().hit(e, mult, _active["attack"], away.normalized() if away.length() > 1.0 else dir, force).get("hit", false)) or landed
+	var core := Color("#fde047") if block == "perfect" else Color("#ffffff")
+	_spawn_v2_arc_vfx(origin, dir, radius, arc, Color("#fbbf24") if block == "perfect" else Color("#60a5fa"), core, 0.26)
+	_emit_sfx("war_v2_r_hit", origin)
+	if landed:
+		_trigger_shake(3.0 if block == "perfect" else 2.0, 0.10, 30.0)
+
+## A direct hit has landed on the player. Returns the share of its damage that goes through:
+## 1 = the stance did not catch it, 0 = perfect block. The first caught hit starts the slash.
+## A key released before the hit counts as released, even when no player tick has seen it yet.
+func intercept_hit(knockback: Vector2, source_enemy: Node) -> float:
+	if not is_countering() or not bool(_active["held"]) or not bool(player.call("is_skill_slot_held", "r")):
+		return 1.0
+	var t := float(_active["t"])
+	if t < _r_mech("guard_start_sec", 0.06) - TIME_EPS or t >= float(_active["hold_max"]) - TIME_EPS:
+		return 1.0
+	var toward := -knockback # hits push away from where they come from
+	if toward.length() < 1.0 and source_enemy is Node2D and is_instance_valid(source_enemy):
+		toward = (source_enemy as Node2D).global_position - player.global_position
+	if toward.length() < 0.01 or toward.normalized().dot(_active["dir"]) < cos(deg_to_rad(_r_mech("guard_arc_degrees", 120.0) * 0.5)) - 0.0001:
+		return 1.0
+	var perfect := t < _r_mech("perfect_until_sec", 0.24) - TIME_EPS
+	_active["held"] = false
+	_active["block"] = "perfect" if perfect else "normal"
+	_start_r_slash(t)
+	var spark: Vector2 = player.global_position + (_active["dir"] as Vector2) * 22.0 + Vector2(0, -16)
+	_exec().flash_ring(spark, 34.0 if perfect else 22.0, Color("#fde047") if perfect else Color("#93c5fd"), 0.20)
+	_record_combo("完美格擋！" if perfect else "格擋！", Color("#fde047") if perfect else Color("#93c5fd"))
+	_emit_sfx("war_v2_r_perfect_block" if perfect else "war_v2_r_block", spark)
+	return 0.0 if perfect else clampf(_r_mech("normal_block_damage_ratio", 0.30), 0.0, 1.0)
+
+static func _snap_dir4(dir: Vector2) -> Vector2:
+	if absf(dir.x) >= absf(dir.y) - 0.00001:
+		return Vector2.RIGHT if dir.x >= 0.0 else Vector2.LEFT
+	return Vector2.DOWN if dir.y >= 0.0 else Vector2.UP
+
+# ---------------------------------------------------------------------------------------------
+# Physics tick (deterministic across 30 / 60 / 120 FPS via while loops)
+# ---------------------------------------------------------------------------------------------
+
+func physics_tick(delta: float, move_pressed: bool = false) -> void:
+	if delta <= 0.0 or not is_finite(delta):
+		return
+	if _w_combo_window > 0.0:
+		_w_combo_window = maxf(0.0, _w_combo_window - delta)
+	_tick_active(delta, move_pressed)
+	_tick_dragons(delta)
+	_tick_rifts(delta)
+	_tick_arrays(delta)
+
+func _tick_active(delta: float, move_pressed: bool) -> void:
+	if _active.is_empty():
+		return
+	var kind := str(_active["kind"])
+	var prev_t := float(_active["t"])
+	var t := prev_t + delta
+	_active["t"] = t
+	match kind:
+		"q1":
+			if not bool(_active["hit_done"]) and t >= float(_active["hit_sec"]) - TIME_EPS:
+				_active["hit_done"] = true
+				_fire_q1_hit(_active)
+			if t >= float(_active["unlock_sec"]) - TIME_EPS and move_pressed:
+				_clear_active()
+				return
+			if t >= float(_active["dur_sec"]) - TIME_EPS:
+				_clear_active()
+		"q2":
+			if not bool(_active["hit_done"]) and t >= float(_active["hit_sec"]) - TIME_EPS:
+				_active["hit_done"] = true
+				_spawn_q2_dragon(_active)
+			if t >= float(_active["unlock_sec"]) - TIME_EPS and move_pressed:
+				_clear_active()
+				return
+			if t >= float(_active["dur_sec"]) - TIME_EPS:
+				_clear_active()
+		"w":
+			var windup := float(_active["windup_sec"])
+			var end_t := float(_active["dash_end_sec"])
+			if t >= windup - TIME_EPS:
+				if not bool(_active["dash_started"]):
+					_active["dash_started"] = true
+					_spawn_afterimage(player.global_position, Color("#c084fc", 0.55))
+					_emit_sfx("war_v2_w_dash", player.global_position)
+				var span := maxf(0.001, end_t - windup)
+				var frac := clampf((t - windup) / span, 0.0, 1.0)
+				if frac >= 0.5 and not bool(_active["mid_ghost"]):
+					_active["mid_ghost"] = true
+					_spawn_afterimage(player.global_position, Color("#a855f7", 0.45))
+				var prev_pos := player.global_position
+				var target_pos := (_active["from"] as Vector2).lerp(_active["to"] as Vector2, frac)
+				var safe_pos := _step_walkable_along(prev_pos, target_pos)
+				player.global_position = safe_pos
+				_active["actual_to"] = safe_pos
+				_sweep_segment_damage(prev_pos, safe_pos, float(_active["width"]), float(_active["dash_mult"]), _active["attack"], _active["hit_ids"], _active["dir"], 110.0, true)
+				var blocked_early := safe_pos.distance_to(target_pos) > 3.0
+				if frac >= 1.0 - TIME_EPS or blocked_early:
+					var finished := _active
+					_active = {}
+					_end_body_pose()
+					_finish_w_dash(finished)
+		"e":
+			if not bool(_active["established"]) and t >= float(_active["establish_sec"]) - TIME_EPS:
+				_active["established"] = true
+				_free_node(_active.get("preview"))
+				_active["preview"] = null
+				_establish_e_array(_active)
+			if t >= float(_active["unlock_sec"]) - TIME_EPS:
+				_clear_active()
+		"r":
+			_tick_r(t)
+
+func _tick_dragons(delta: float) -> void:
+	var i := 0
+	while i < _dragons.size():
+		var d: Dictionary = _dragons[i]
+		var step := float(d["speed"]) * delta
+		var remain := float(d["max_dist"]) - float(d["traveled"])
+		var move_dist := minf(step, maxf(0.0, remain))
+		var prev_pos: Vector2 = d["pos"]
+		var next_pos := prev_pos + (d["dir"] as Vector2) * move_dist
+		d["prev_pos"] = prev_pos
+		d["pos"] = next_pos
+		d["traveled"] = float(d["traveled"]) + move_dist
+		# Combo E -> Q1 -> Q2: 聖焰炎龍 (enters an ignited sword array -> width 76 -> 100 px & golden)
+		if not bool(d["empowered"]):
+			for arr: Dictionary in _arrays:
+				if bool(arr.get("ignited", false)) and _segment_touches_circle(prev_pos, next_pos, arr["center"] as Vector2, float(arr["radius"])):
+					d["empowered"] = true
+					d["width"] = float(d["empowered_width"])
+					_record_combo("聖焰炎龍！", Color("#fde047"))
+					_emit_sfx("war_v2_combo_e_q1_q2", next_pos)
+					break
+		_sweep_segment_damage(prev_pos, next_pos, float(d["width"]), float(d["mult"]), d["attack"], d["hit_ids"], d["dir"], 180.0)
+		_update_dragon_visual(d)
+		if float(d["traveled"]) >= float(d["max_dist"]) - TIME_EPS:
+			_free_node(d.get("visual"))
+			_dragons.remove_at(i)
+		else:
+			i += 1
+
+func _tick_rifts(delta: float) -> void:
+	var i := 0
+	while i < _rifts.size():
+		var r: Dictionary = _rifts[i]
+		var t := float(r["t"]) + delta
+		r["t"] = t
+		var delays: Array = r["delays"]
+		var idx := int(r["next_idx"])
+		while idx < delays.size() and t >= float(delays[idx]) - TIME_EPS:
+			var from: Vector2 = r["from"]
+			var to: Vector2 = r["to"]
+			var dir := (to - from).normalized() if to.distance_to(from) > 0.1 else Vector2.RIGHT
+			var hit_ids := {}
+			_sweep_segment_damage(from, to, float(r["width"]), float(r["mult"]), r["attack"], hit_ids, dir, 60.0, true)
+			_exec().flash_line(from + Vector2(0, -14 + float(idx - 1) * 7.0), to + Vector2(0, -14 + float(idx - 1) * 7.0), Color("#e879f9") if idx < 2 else Color("#f0abfc"), 9.0 if idx < 2 else 14.0, 0.16)
+			_emit_sfx("war_v2_w_shatter" if idx == delays.size() - 1 else "war_v2_w_cut", from.lerp(to, 0.5))
+			idx += 1
+			r["next_idx"] = idx
+		if t >= float(r["dur_sec"]) - TIME_EPS:
+			_free_node(r.get("visual"))
+			_rifts.remove_at(i)
+		else:
+			i += 1
+
+func _tick_arrays(delta: float) -> void:
+	var i := 0
+	while i < _arrays.size():
+		var arr: Dictionary = _arrays[i]
+		var t := float(arr["t"]) + delta
+		arr["t"] = t
+		var center: Vector2 = arr["center"]
+		var radius := float(arr["radius"])
+		var extra: Dictionary = arr["attack"]
+		# Refresh 40% slow on enemies inside; clear immediately for enemies that left
+		var inside_now := {}
+		for e: Node2D in _exec().enemies_in_circle(center, radius):
+			var eid := e.get_instance_id()
+			inside_now[eid] = e
+			var st := EnemyStatusScript.get_or_create(e)
+			if st != null:
+				st.call("add_slow", float(arr["slow_ratio"]), maxf(0.08, delta * 2.0), true)
+		var prev_slowed: Dictionary = arr["slowed_enemies"]
+		for eid: Variant in prev_slowed.keys():
+			if not inside_now.has(eid):
+				var ref: Variant = prev_slowed[eid]
+				if ref is WeakRef:
+					var left_e: Variant = (ref as WeakRef).get_ref()
+					var st2 := EnemyStatusScript.get_status(left_e)
+					if st2 != null:
+						st2.call("clear_slow")
+		prev_slowed.clear()
+		for eid: Variant in inside_now.keys():
+			prev_slowed[eid] = weakref(inside_now[eid])
+
+		var wave_times: Array = arr["wave_times"]
+		var widx := int(arr["next_wave"])
+		while widx < wave_times.size() and t >= float(wave_times[widx]) - TIME_EPS:
+			var wmult := float(arr["wave_mult"])
+			for e: Node2D in _exec().enemies_in_circle(center, radius):
+				_exec().hit(e, wmult, extra, Vector2.ZERO, 0.0)
+			_exec().flash_ring(center, radius, Color("#fb923c") if bool(arr["ignited"]) else Color("#fde047"), 0.22)
+			_emit_sfx("war_v2_e_sword_drop", center)
+			if bool(arr["fire_burst_pending"]):
+				_detonate_array_fire_burst(arr)
+			widx += 1
+			arr["next_wave"] = widx
+
+		if not bool(arr["giant_landed"]) and t >= float(arr["giant_at"]) - TIME_EPS:
+			arr["giant_landed"] = true
+			var gmult := float(arr["giant_mult"])
+			for e: Node2D in _exec().enemies_in_circle(center, radius):
+				_exec().hit(e, gmult, extra, (e.global_position - center).normalized(), 180.0)
+			_exec().flash_ring(center, radius * 1.08, Color("#facc15"), 0.35)
+			_emit_sfx("war_v2_e_giant_bell", center)
+			if bool(arr["fire_burst_pending"]):
+				_detonate_array_fire_burst(arr)
+
+		_update_array_visual(arr)
+		if t >= float(arr["dur_sec"]) - TIME_EPS:
+			_clear_array_slows(arr)
+			_free_node(arr.get("visual"))
+			_arrays.remove_at(i)
+		else:
+			i += 1
+
+func _clear_array_slows(arr: Dictionary) -> void:
+	var slowed: Dictionary = arr.get("slowed_enemies", {})
+	for ref: Variant in slowed.values():
+		if ref is WeakRef:
+			var e: Variant = (ref as WeakRef).get_ref()
+			var st := EnemyStatusScript.get_status(e)
+			if st != null:
+				st.call("clear_slow")
+	slowed.clear()
+
+# ---------------------------------------------------------------------------------------------
+# Geometry helpers
+# ---------------------------------------------------------------------------------------------
+
+func _step_walkable_along(from: Vector2, to: Vector2) -> Vector2:
+	var delta := to - from
+	var dist := delta.length()
+	if dist <= 0.5:
+		return to if _exec().body_fits(to) else from
+	var steps := maxi(1, int(ceil(dist / 4.0)))
+	var last_ok := from
+	for s in range(1, steps + 1):
+		var p := from.lerp(to, float(s) / float(steps))
+		if _exec().body_fits(p):
+			last_ok = p
+		else:
+			break
+	return last_ok
+
+func _sweep_segment_damage(a: Vector2, b: Vector2, width: float, mult: float, extra: Dictionary, hit_ids: Dictionary, kb_dir: Vector2, kb_force: float, check_wall: bool = false) -> void:
+	var half_w := width * 0.5 + 12.0
+	for e: Node2D in _exec().get_enemies():
+		var eid := e.get_instance_id()
+		if hit_ids.has(eid):
+			continue
+		var closest := _closest_point_on_segment(e.global_position, a, b)
+		if e.global_position.distance_to(closest) <= half_w:
+			if check_wall and not _line_clear_of_walls(closest, e.global_position):
+				continue
+			hit_ids[eid] = true
+			_exec().hit(e, mult, extra, kb_dir, kb_force)
+
+func _line_clear_of_walls(from: Vector2, to: Vector2) -> bool:
+	var dist := from.distance_to(to)
+	if dist <= 4.0:
+		return true
+	var steps := maxi(2, int(ceil(dist / 8.0)))
+	for s in range(1, steps):
+		var p := from.lerp(to, float(s) / float(steps))
+		if not _exec().is_walkable_point(p):
+			return false
+	return true
+
+static func _closest_point_on_segment(p: Vector2, a: Vector2, b: Vector2) -> Vector2:
+	var ab := b - a
+	var len_sq := ab.length_squared()
+	if len_sq < 0.0001:
+		return a
+	var t := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
+	return a + ab * t
+
+static func _point_to_segment_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	return p.distance_to(_closest_point_on_segment(p, a, b))
+
+static func _segment_touches_circle(a: Vector2, b: Vector2, center: Vector2, radius: float) -> bool:
+	return _point_to_segment_dist(center, a, b) <= radius
+
+# ---------------------------------------------------------------------------------------------
+# Interruption & cleanup
+# ---------------------------------------------------------------------------------------------
+
+func _clear_active() -> void:
+	if not _active.is_empty():
+		_free_node(_active.get("preview"))
+	_active = {}
+	_end_body_pose()
+
+## Chaining into a new skill keeps independent dragons, rifts, and sword arrays alive;
+## death / scene_change / reset wipes everything including pending waves and recast windows.
+func interrupt(reason: String) -> void:
+	if not _active.is_empty():
+		_free_node(_active.get("preview"))
+		_active = {}
+		_end_body_pose()
+	if reason in ["death", "scene_change", "reset"]:
+		_w_combo_window = 0.0
+		if caster != null:
+			caster.call("clear_all_recasts")
+		for d: Dictionary in _dragons:
+			_free_node(d.get("visual"))
+		_dragons.clear()
+		for r: Dictionary in _rifts:
+			_free_node(r.get("visual"))
+		_rifts.clear()
+		for arr: Dictionary in _arrays:
+			_clear_array_slows(arr)
+			_free_node(arr.get("visual"))
+		_arrays.clear()
+
+func reset() -> void:
+	interrupt("reset")
+	sfx_log.clear()
+	combo_log.clear()
+
+# ---------------------------------------------------------------------------------------------
+# Greybox / Layered Procedural VFX (Phase 1 readable geometry, replaced by Phase 3 art later)
+# ---------------------------------------------------------------------------------------------
+
+func _vfx_parent() -> Node:
+	var w: Variant = player.get("world_ref") if is_instance_valid(player) else null
+	if w is Node and is_instance_valid(w):
+		var c: Variant = (w as Node).get("projectile_container")
+		if c is Node and is_instance_valid(c):
+			return c as Node
+	return player.get_parent() if is_instance_valid(player) else null
+
+func _free_node(n: Variant) -> void:
+	if n is Node and is_instance_valid(n):
+		(n as Node).queue_free()
+
+func _spawn_v2_arc_vfx(origin: Vector2, dir: Vector2, radius: float, arc_deg: float, outer_col: Color, core_col: Color, dur: float) -> void:
+	_exec().spawn_effect("flash", origin, {
+		"radius": radius,
+		"color": outer_col,
+		"duration": dur,
+		"flash_shape": "arc",
+		"dir": dir,
+		"arc_degrees": arc_deg,
+		"strength": 0.9,
+	})
+	if flash_enabled:
+		_exec().flash_line(origin + Vector2(0, -12), origin + dir * (radius * 0.85) + Vector2(0, -12), core_col, 4.0, 0.10)
+
+func _spawn_afterimage(pos: Vector2, tint: Color) -> void:
+	if _reduced_vfx():
+		return
+	var parent := _vfx_parent()
+	if parent == null or not is_instance_valid(player):
+		return
+	var spr: Variant = player.get("_sprite")
+	if not (spr is AnimatedSprite2D):
+		return
+	var aspr := spr as AnimatedSprite2D
+	if aspr.sprite_frames == null or not aspr.sprite_frames.has_animation(aspr.animation):
+		return
+	var tex := aspr.sprite_frames.get_frame_texture(aspr.animation, aspr.frame)
+	if tex == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = tex
+	g.global_position = pos + aspr.position
+	g.scale = aspr.scale
+	g.z_index = 3
+	g.modulate = tint
+	g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	parent.add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(g.queue_free)
+
+func _make_dragon_visual(pos: Vector2, dir: Vector2, width: float) -> Node2D:
+	var parent := _vfx_parent()
+	if parent == null:
+		return null
+	var n := Node2D.new()
+	n.global_position = pos + Vector2(0, -14)
+	n.rotation = dir.angle()
+	n.z_index = 7
+	n.set_meta("width", width)
+	n.set_meta("empowered", false)
+	var head := Polygon2D.new()
+	head.name = "Head"
+	var hw := width * 0.42
+	head.polygon = PackedVector2Array([Vector2(28, 0), Vector2(-12, -hw), Vector2(-4, 0), Vector2(-12, hw)])
+	head.color = Color("#fb923c", 0.88)
+	n.add_child(head)
+	var tail := Polygon2D.new()
+	tail.name = "Tail"
+	tail.polygon = PackedVector2Array([Vector2(-8, -hw * 0.55), Vector2(-62, 0), Vector2(-8, hw * 0.55)])
+	tail.color = Color("#ef4444", 0.50)
+	n.add_child(tail)
+	parent.add_child(n)
+	return n
+
+func _update_dragon_visual(d: Dictionary) -> void:
+	var n: Variant = d.get("visual")
+	if not (n is Node2D) or not is_instance_valid(n):
+		return
+	var node := n as Node2D
+	node.global_position = (d["pos"] as Vector2) + Vector2(0, -14)
+	if bool(d["empowered"]) and not bool(node.get_meta("empowered", false)):
+		node.set_meta("empowered", true)
+		var head := node.get_node_or_null("Head") as Polygon2D
+		var tail := node.get_node_or_null("Tail") as Polygon2D
+		var hw := float(d["width"]) * 0.44
+		if head != null:
+			head.polygon = PackedVector2Array([Vector2(34, 0), Vector2(-14, -hw), Vector2(-4, 0), Vector2(-14, hw)])
+			head.color = Color("#fde047", 0.94)
+		if tail != null:
+			tail.polygon = PackedVector2Array([Vector2(-8, -hw * 0.6), Vector2(-74, 0), Vector2(-8, hw * 0.6)])
+			tail.color = Color("#f97316", 0.62)
+
+func _make_rift_visual(from: Vector2, to: Vector2, width: float) -> Node2D:
+	var parent := _vfx_parent()
+	if parent == null:
+		return null
+	var line := Line2D.new()
+	line.z_index = 2
+	line.width = width * 0.28
+	line.default_color = Color("#a855f7", 0.65)
+	line.points = PackedVector2Array([from + Vector2(0, -8), to + Vector2(0, -8)])
+	parent.add_child(line)
+	return line
+
+func _make_e_preview(center: Vector2, radius: float) -> Node2D:
+	var parent := _vfx_parent()
+	if parent == null:
+		return null
+	var ring := Line2D.new()
+	ring.z_index = 1
+	ring.width = 2.0
+	ring.default_color = Color("#fde047", 0.55)
+	ring.closed = true
+	var pts := PackedVector2Array()
+	for k in range(28):
+		var a := TAU * float(k) / 28.0
+		pts.append(center + Vector2(cos(a) * radius, sin(a) * radius * 0.72))
+	ring.points = pts
+	parent.add_child(ring)
+	return ring
+
+func _make_array_visual(center: Vector2, radius: float) -> Node2D:
+	var parent := _vfx_parent()
+	if parent == null:
+		return null
+	var root := Node2D.new()
+	root.global_position = center
+	root.z_index = 1
+	var fill := Polygon2D.new()
+	fill.name = "Fill"
+	fill.color = Color("#facc15", 0.14)
+	var ring := Line2D.new()
+	ring.name = "Ring"
+	ring.width = 3.0
+	ring.default_color = Color("#facc15", 0.88)
+	ring.closed = true
+	var pts := PackedVector2Array()
+	for k in range(36):
+		var a := TAU * float(k) / 36.0
+		pts.append(Vector2(cos(a) * radius, sin(a) * radius * 0.72))
+	ring.points = pts
+	fill.polygon = pts
+	root.add_child(fill)
+	root.add_child(ring)
+	# 6 perimeter floating sword silhouettes for immediate readability
+	for k in range(6):
+		var ang := TAU * float(k) / 6.0
+		var sp := Vector2(cos(ang) * radius * 0.72, sin(ang) * radius * 0.52)
+		var sword := Polygon2D.new()
+		sword.name = "Sword_%d" % k
+		sword.position = sp
+		sword.z_index = 4
+		sword.polygon = PackedVector2Array([Vector2(0, 6), Vector2(-4, -22), Vector2(0, -30), Vector2(4, -22)])
+		sword.color = Color("#fef08a", 0.90)
+		root.add_child(sword)
+	parent.add_child(root)
+	return root
+
+func _update_array_visual(arr: Dictionary) -> void:
+	var n: Variant = arr.get("visual")
+	if not (n is Node2D) or not is_instance_valid(n):
+		return
+	var ignited := bool(arr["ignited"])
+	var ring := (n as Node2D).get_node_or_null("Ring") as Line2D
+	if ring != null:
+		ring.default_color = Color("#f97316", 0.95) if ignited else Color("#facc15", 0.88)
+	var fill := (n as Node2D).get_node_or_null("Fill") as Polygon2D
+	if fill != null:
+		fill.color = Color("#f97316", 0.22) if ignited else Color("#facc15", 0.14)
+
+func _make_guard_visual(dir: Vector2) -> Node2D:
+	var line := Line2D.new()
+	line.z_index = 7
+	line.width = 3.0
+	line.default_color = Color("#93c5fd", 0.85)
+	for k in range(9):
+		line.add_point(dir.rotated(deg_to_rad(-60.0 + 15.0 * float(k))) * 26.0 + Vector2(0, -16))
+	player.add_child(line)
+	return line

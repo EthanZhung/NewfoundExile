@@ -1929,3 +1929,12 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **測試**（Windows、Godot 4.7.2、存檔隔離）：全套 61 個測試全數通過（約 30 分鐘），其中劍士動作 77 項、普攻 209 項、握刀位置 2,496 個姿勢皆 0 失敗。
 - **畫面檢查**：走路、跳躍、死亡與新三刀都在遊戲內錄影逐格看過。三刀與連續追擊的錄影在 `D:/dev/NewfoundExile/evidence/warrior_sn_redraw_v7/film_pace/`。前一輪錄下四個方向的待機、走路、三刀、跳躍、死亡並逐格看過，存於 `D:/dev/NewfoundExile/evidence/warrior_full_redraw_v5/`（`全動作_四方向_正常速度.gif`、`全動作_四方向_慢動作.gif`、`全動作一覽.png`、`新舊對照.png`、`game_*.jpg`）。
 - **未驗證**：試玩版已開過，負責人對新節奏的回饋尚未收到。低階顯示卡的記憶體用量。存檔格式未改。狀態 REVIEW。
+### LOG-126｜2026-12-28｜WAR-ATK-01、WAR-SK-V2｜皇室男劍士四向完整普攻（2× HD 300 張）與新版四技能引擎（DEC-402、A-269）
+
+- 任務範圍：Phase 0 補齊皇室男劍士四向三段普攻（合併 12/28 清理版 `E_東`/`W_西` 與新交付 `S_南`/`N_北` 16/16/18 格、`240×180` 畫布 / 2× HD `480×360`、300 張精靈）＋ Phase 1 依核准之《劍士技能完整規劃書 v2.0》建置新版四技能機制、輸入緩衝、二段施法、五組連招、HUD 追擊顯示、自動掛機防呆與雙版本切換開關（預設 `legacy` 保既有回歸零破壞）。
+- 異動檔案：`tools/import_warrior_royal_walk.py`、`assets/characters/v2/warrior/male_sword_motions/{combo.png,sprite_frames.tres}`、`assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`、`data/config/skills_config.json`、`scripts/skills/{skill_input_buffer.gd,warrior_v2_kit.gd,skill_caster.gd,skill_data.gd,skill_executor.gd,enemy_skill_status.gd}`、`scripts/enemies/wild_enemy.gd`、`scripts/{slime.gd,slime_king.gd,player.gd,hud.gd}`、`scripts/combat/auto_battle_controller.gd`、`tools/{verify_warrior_skills_v2.gd,verify_warrior_actions_v2.gd,play_warrior_v2.cmd,play_warrior_v2.gd,capture_warrior_skills_v2.gd,run_all_checks.ps1}` 與對應 `.uid` 檔。
+- 測試證據（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
+  - 新版專屬驗證 `verify_warrior_skills_v2.gd` **80/80 PASS**（含 4 招精準傷害 460/390/720/1760% = 3330%、5 組連招 `E→Q1` +60% / `E→Q1→Q2` 100 px 寬度 / `W→Q1` / `E→R` +100% / `W→R`、0.12 s 輸入緩衝、Q2 不重置冷卻、W 八向貼牆安全與不穿牆傷敵、E 40% 緩速與 BOSS 免疫、R 霸體與落雷去重、死亡／切圖中斷清理、30/60/120 FPS 完全一致、掛機防呆）。
+  - 全套 20 支回歸腳本 **20/20 PASS**（0 失敗、0 ObjectDB 洩漏；含 `verify_hd_character` 1514/1514、`verify_warrior_actions_v2` 31/31、`verify_basic_attacks` 209/209、`verify_warrior_flame_sweep` 60/60、`verify_skill_motion` 133/133、`verify_core_config` 67/67、`verify_save_v3` 67/67）；無頭 `--quit` Exit 0。
+  - Forward+ 視覺驗證：`tools/run_all_checks.ps1 -Only capture_warrior_skills_v2` 產出 8 張實機截圖於 `D:/dev/NewfoundExile/evidence/warrior_skills_v2/20261228_151525/`，目視確認南／北向 2× HD 揮劍無裁切、四招皇室身形、Q 追擊倒數 HUD 與連招特效皆清晰正常。
+- 存檔相容：存檔格式未變（沿用既有 `SK-WAR-01..04` 解鎖 ID）。未驗證：完整全套 62 支腳本、效能基準與人工長時間試玩（附 `tools/play_warrior_v2.cmd` 供試玩，F9 切冷卻檔位、F11 切新舊版）。狀態 REVIEW。

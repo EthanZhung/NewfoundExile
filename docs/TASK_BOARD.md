@@ -470,3 +470,8 @@ IN_PROGRESS → REVIEW。驗收唯讀不寫入、指定修改不自選題、自�
 ### WILD-ANIM-09｜2026-12-28｜REVIEW｜小熊、梅花鹿動作與重鑄石圖示
 
 兩隻的待機、走路、攻擊、受擊、死亡與高清圖已接入，A-265 圖示已接入。待負責人試玩。見 LOG-129。
+- 2026-12-28 追加（LOG-126、DEC-402、A-269）：補齊皇室男劍士南向（`S_南`）與北向（`N_北`）專屬三段連斬（各 16/16/18 格、`frame_weights` 與 `[9, 7, 5]` 命中格）並合併 12/28 清理版東／西向；畫布升級為 `240×180`（2× HD `480×360`、156 格、300 張精靈，零裁邊），`verify_hd_character`（1514/1514）與 `verify_warrior_actions_v2`（31/31）全過，Forward+ 四向截圖目視通過。
+
+### WAR-SK-V2｜2026-12-28｜REVIEW｜劍士新版四技能系統、輸入緩衝與五組跨技連招（Phase 1 機制與雙版本開關）
+
+依負責人核准之《劍士技能完整規劃書 v2.0》（`DEC-402`、LOG-126）完成 Phase 1 實作：新增 `SkillInputBuffer`（0.12 s）、`SkillCaster` 二段追擊狀態 `recast`、`EnemySkillStatus` 40% 緩速（BOSS 免疫）與 `WarriorV2Kit`（Q 炎龍斬二段 460%、W 次元裂斬 390% 貼牆安全、E 聖劍裁決 720%+緩速、R 萬劍天罰 1760%+霸體+落雷去重，含 5 組連招與音效事件掛點）；`skills_config.json` 保留預設 `"legacy"`（既有測試零回歸）並支援 `"v2"` 與 `fast`／`proposal` 冷卻檔位切換；附 `tools/play_warrior_v2.cmd` 試玩腳本。20 支測試（含 `verify_warrior_skills_v2` 80/80）全數 PASS，Forward+ 實機截圖目視通過，待負責人試玩確認並決定是否切換預設值或後續補齊 v2.2 R 技提案與 Phase 2 正式美術。
