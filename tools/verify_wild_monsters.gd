@@ -538,7 +538,7 @@ func _test_bandit() -> void:
 	_clear()
 
 func _missiles() -> Array:
-	return world.projectile_container.get_children().filter(func(n: Node) -> bool: return n is MechMissile and not n.is_queued_for_deletion())
+	return world.projectile_container.get_children().filter(func(n: Node) -> bool: return n.has_method("_land") and not n.is_queued_for_deletion())
 
 ## 機群與飛彈齊射: hatches open, five robots, ten missiles on their own circles, then steam.
 func _test_titan() -> void:

@@ -1,4 +1,3 @@
-class_name MechMissile
 extends Node2D
 
 ## One missile of the big robot. Its red circle is on the ground from the start; the missile itself

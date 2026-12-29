@@ -9,6 +9,7 @@ extends "res://scripts/enemies/wild_boss.gd"
 
 const ID := "boss_mech_titan"
 const DroneScript = preload("res://scripts/enemies/mech_drone.gd")
+const MissileScript = preload("res://scripts/enemies/mech_missile.gd")
 const SALVO_FPS := 10.0
 
 var _to_launch := 0
@@ -91,7 +92,7 @@ func _launch() -> void:
 	var index := int(_spec.get("missile_count", 10)) - _to_launch
 	if index % 3 != 0:
 		center += Vector2.RIGHT.rotated(randf() * TAU) * randf_range(0.35, 1.0) * float(_ult.get("missile_spread_px", 170.0))
-	var missile := MechMissile.new()
+	var missile := MissileScript.new()
 	missile.setup(self, center, float(_spec.get("telegraph_sec", 1.2)), float(_spec.get("missile_radius_px", 76.0)),
 		float(_ult.get("damage_mult", 1.0)), float(_ult.get("knockback", 180.0)))
 	world_ref.projectile_container.add_child(missile)
