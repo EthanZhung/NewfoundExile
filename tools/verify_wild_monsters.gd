@@ -61,6 +61,7 @@ func _run() -> void:
 	await _test_bear()
 	await _test_samurai()
 	await _test_bandit()
+	await _test_titan()
 	await _test_every_species()
 	game.free()
 	Saves.delete_save()
@@ -73,7 +74,7 @@ func _run() -> void:
 func _test_data() -> void:
 	var gc := root.get_node("GameConfig")
 	_check(not gc.is_using_fallback("enemies"), "enemies_config.json loads and validates")
-	_check(EnemyDataScript.monsters().size() == 11 and EnemyDataScript.bosses().size() == 5, "11 monsters and 5 bosses are defined")
+	_check(EnemyDataScript.monsters().size() == 11 and EnemyDataScript.bosses().size() == 6, "11 monsters and 6 bosses are defined")
 	var names := {}
 	for region: Dictionary in gc.get_section("world")["regions"]:
 		for n: String in region["normal_monsters"]:
@@ -534,6 +535,59 @@ func _test_bandit() -> void:
 	EnemyStatus.get_or_create(b).add_freeze(1.0)
 	await _simulate(b, 0.1)
 	_check(not b.is_casting() and not b.is_exhausted() and _telegraphs(b) == 0, "freezing him ends the spin")
+	_clear()
+
+func _missiles() -> Array:
+	return world.projectile_container.get_children().filter(func(n: Node) -> bool: return n is MechMissile and not n.is_queued_for_deletion())
+
+## 機群與飛彈齊射: hatches open, five robots, ten missiles on their own circles, then steam.
+func _test_titan() -> void:
+	_clear()
+	var b := _boss("boss_mech_titan", Vector2(150, 0))
+	_force_hit_stats(b)
+	b._atk_cd = 0.0
+	await _simulate(b, 0.6)
+	_check(world.projectile_container.get_child_count() == 1 and not _hits(1000000), "the basic attack is a bullet that has to fly")
+	_clear()
+	b = _boss("boss_mech_titan", Vector2(150, 0))
+	_force_hit_stats(b)
+	await _cast(b)
+	_check(b.is_casting() and b.drones().is_empty() and _telegraphs(b) == 5, "five markers show where the robots will come")
+	await _simulate(b, 1.25)
+	_check(b.drones().size() == 5 and b.is_launching(), "five robots come (%d) and the salvo starts" % b.drones().size())
+	for d in b.drones():
+		d.set_physics_process(false)
+	b.receive_shield_shockwave(Vector2.RIGHT, 0.0)
+	_check(b.is_launching(), "a breaking shield does not stop the salvo")
+	var fired := {}
+	var first: Vector2 = _missiles()[0].position
+	_check(first.distance_to(player.global_position) < 1.0 and not _hits(1000000), "the first missile goes for the player's spot, with a warning")
+	for i in range(30):
+		await _simulate(b, 0.1)
+		for m in _missiles():
+			fired[m.get_instance_id()] = m.position.distance_to(home)
+	_check(fired.size() == 10 and fired.values().max() < 171.0, "ten missiles near the player (%d)" % fired.size())
+	_check(not b.is_launching(), "the salvo ends")
+	for i in range(90):
+		await physics_frame
+	_check(_missiles().is_empty() and _hits(1000000), "they land and hurt")
+	await _simulate(b, 1.0)
+	b._ult_cd = 0.0
+	b._atk_cd = 99.0
+	b.drones()[0]._die(null)
+	await _simulate(b, 1.4)
+	_check(b.drones().size() == 5, "the next cast only replaces the missing robot (%d)" % b.drones().size())
+	EnemyStatus.get_or_create(b).add_freeze(1.0)
+	await _simulate(b, 0.1)
+	_check(not b.is_casting(), "freezing him ends the salvo")
+	var exp_before: int = player.exp
+	var robots: Array = b.drones().duplicate()
+	robots[0]._die(player)
+	_check(player.exp == exp_before, "a called robot gives no EXP")
+	b.take_damage(b.hp + 1, Vector2.ZERO, false, player)
+	for i in range(3):
+		await physics_frame
+	_check(robots.all(func(d: Variant) -> bool: return not is_instance_valid(d) or d.is_queued_for_deletion()) and _missiles().is_empty(), "robots and missiles go with him")
 	_clear()
 
 ## Every monster runs its whole behaviour without script errors and can hurt the player.

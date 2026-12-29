@@ -64,7 +64,12 @@
         "explosion_mult": 1.0, "explosion_knockback": 220.0}},
     "boss_bandit_chief": {"speed": 84.0, "hp_mult": 1.05, "attack_mult": 1.05, "attack_range": 84.0, "windup_sec": 0.6, "recover_sec": 0.45,
       "body_radius": 18.0, "aura": "#34d399",
-      "ultimate": {"type": "spin", "damage_mult": 0.9, "knockback": 160.0, "start_range": 170.0, "radius_px": 105.0, "release_sec": 0.4}}
+      "ultimate": {"type": "spin", "damage_mult": 0.9, "knockback": 160.0, "start_range": 170.0, "radius_px": 105.0, "release_sec": 0.4}},
+    "boss_mech_titan": {"speed": 52.0, "hp_mult": 1.15, "attack_mult": 1.0, "behavior": "ranged", "attack_range": 240.0, "windup_sec": 0.5, "recover_sec": 0.4,
+      "body_radius": 22.0, "aura": "#f59e0b",
+      "projectile": {"speed": 230.0, "radius": 7.0, "color": "#fbbf24", "damage_mult": 1.0},
+      "ultimate": {"type": "barrage", "damage_mult": 1.0, "knockback": 180.0, "start_range": 320.0, "release_sec": 0.9, "monster": "rogue_robot", "ring_px": 95.0,
+        "marker_px": 16.0, "marker_color": "#fb923c", "missile_interval_sec": 0.25, "missile_spread_px": 170.0}}
   },
   "summons": {
     "apprentice_skeleton": {"name": "學徒小骷髏", "region": "starlight_peaks", "behavior": "ranged", "motion": "walk",
@@ -231,6 +236,15 @@
       "count_per_zone": 4,
       "spawn_min_tiles_from_player": 4
     },
-    "wild_gear_boss": {"min_player_level": 1, "level_min": 86, "level_max": 105, "monsters": [], "bosses": []}
+    "wild_gear_boss": {
+      "min_player_level": 1,
+      "level_min": 86,
+      "level_max": 105,
+      "level_spread": 0,
+      "monsters": [],
+      "bosses": ["boss_mech_titan"],
+      "boss_respawn_sec": 120,
+      "spawn_min_tiles_from_player": 11
+    }
   }
 }

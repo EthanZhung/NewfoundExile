@@ -462,7 +462,7 @@
         "lantern_energy": 0.25,
         "decor": ["crate", "pot"],
         "monsters": ["rogue_robot"],
-        "bosses": ["boss_gorilla"]
+        "bosses": ["boss_mech_titan"]
       }
     ]
   }
