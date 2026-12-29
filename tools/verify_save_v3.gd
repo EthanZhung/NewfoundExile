@@ -89,7 +89,7 @@ func _test_schema_and_validation() -> void:
 	_check(AccountSaveScript.validate_account(acc).is_empty(), "Populated 3-character v3 account validates cleanly")
 	_check((c0["equipment"] as Dictionary).size() == 7 and c0["equipment"]["weapon"] != null and c0["equipment"]["armor"] == null,
 		"Character has all 7 equipment slots with starter weapon assigned")
-	_check((c0["inventory"] as Array).size() == 32, "Character has 32 inventory slots")
+	_check((c0["inventory"] as Array).size() == 248, "Character has 248 inventory slots")
 
 	var bad_ver := acc.duplicate(true)
 	bad_ver["account_version"] = 2
@@ -291,7 +291,7 @@ func _test_idempotent_stash_transactions() -> void:
 		and (acc["shared_stash"] as Array).size() == 1,
 		"Retrying deposit with same tx_id is idempotent with zero duplication")
 
-	for i in range(1, 32):
+	for i in range(1, AccountSaveScript.INVENTORY_SIZE):
 		ch["inventory"][i] = {"id": "berry", "count": 1}
 	var tx_wd := IdGen.next_tx_id()
 	var w_full := AccountSaveScript.withdraw_from_stash(acc, 0, 0, tx_wd)
@@ -390,9 +390,9 @@ func _test_perf_roundtrip() -> void:
 		ch["gold"] = 1234567
 		for slot_key: String in AccountSaveScript.EQUIPMENT_SLOTS:
 			ch["equipment"][slot_key] = _make_equipment_snapshot(slot_key, s)
-		for i in range(32):
+		for i in range(AccountSaveScript.INVENTORY_SIZE):
 			if i % 2 == 0:
-				ch["inventory"][i] = _make_equipment_snapshot("ring", s * 32 + i)
+				ch["inventory"][i] = _make_equipment_snapshot("ring", s * AccountSaveScript.INVENTORY_SIZE + i)
 			else:
 				ch["inventory"][i] = {"id": "hp_potion" if i % 4 == 1 else "slime_gel", "count": 10 + (i % 10)}
 		acc["characters"][s] = ch
