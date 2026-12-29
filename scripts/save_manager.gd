@@ -6,6 +6,8 @@ const AccountSaveScript = preload("res://scripts/core/account_save.gd")
 
 static var save_path := "user://savegame.json"
 static var account_path := "user://account_save_v3.json"
+## BAG-001: copy of the last account file with the old 32-slot bag, made before it is converted.
+const OLD_BAG_BACKUP_SUFFIX := ".bag32.bak"
 
 static func has_save() -> bool:
 	return FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak")
@@ -44,7 +46,8 @@ static func _read(path: String) -> Dictionary:
 	if level < 1 or level > 150 or (str(parsed["job_id"]) != "novice" and level < 10):
 		return {}
 	var raw_slots: Array = parsed["slots"]
-	if raw_slots.size() != 32 or not (parsed.get("core_is_active") is bool):
+	AccountSaveScript.grow_old_slots(raw_slots)
+	if raw_slots.size() != AccountSaveScript.INVENTORY_SIZE or not (parsed.get("core_is_active") is bool):
 		return {}
 	parsed["level"] = level
 	parsed["selected_slot"] = clampi(int(parsed["selected_slot"]), 0, 7)
@@ -59,7 +62,7 @@ static func _read(path: String) -> Dictionary:
 	for stat_key: String in AccountSaveScript.ALLOCATED_STAT_KEYS:
 		alloc_out[stat_key] = maxi(0, int(alloc_dict.get(stat_key, 0)))
 	parsed["allocated_stats"] = alloc_out
-	for i in range(1, 32):
+	for i in range(1, raw_slots.size()):
 		var slot: Variant = raw_slots[i]
 		if not (slot is Dictionary):
 			return {}
@@ -172,7 +175,7 @@ static func has_account_save() -> bool:
 	return FileAccess.file_exists(account_path) or FileAccess.file_exists(account_path + ".bak")
 
 static func delete_account_save() -> void:
-	for path in [account_path, account_path + ".bak", account_path + ".tmp"]:
+	for path in [account_path, account_path + ".bak", account_path + ".tmp", account_path + OLD_BAG_BACKUP_SUFFIX]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
@@ -197,9 +200,20 @@ static func read_account_file(path: String) -> Dictionary:
 	var parsed: Variant = _parse_json_file(path)
 	if not (parsed is Dictionary):
 		return {}
+	var grown := AccountSaveScript.grow_old_inventories(parsed)
 	if not AccountSaveScript.validate_account(parsed).is_empty():
 		return {}
+	if grown:
+		_keep_old_bag_copy(path)
 	return AccountSaveScript.normalize_account(parsed as Dictionary)
+
+static func _keep_old_bag_copy(path: String) -> void:
+	var from_bak := path.ends_with(".bak")
+	var copy := path.trim_suffix(".bak") + OLD_BAG_BACKUP_SUFFIX
+	if from_bak and FileAccess.file_exists(copy):
+		return
+	if DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(copy)) != OK:
+		push_warning("[SaveManager] could not back up %s before growing the bag" % path)
 
 static func save_account(account: Dictionary, target_path: String = "") -> bool:
 	var path := account_path if target_path.is_empty() else target_path
@@ -227,6 +241,7 @@ static func save_account(account: Dictionary, target_path: String = "") -> bool:
 	var current_valid := false
 	if FileAccess.file_exists(path):
 		var current_raw: Variant = _parse_json_file(path)
+		AccountSaveScript.grow_old_inventories(current_raw)
 		current_valid = current_raw is Dictionary and AccountSaveScript.validate_account(current_raw).is_empty()
 	if current_valid:
 		if FileAccess.file_exists(path + ".bak"):

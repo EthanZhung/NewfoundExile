@@ -110,7 +110,7 @@ func _test_fight() -> void:
 		node.free()
 	player.set_physics_process(false)
 	for row: Array in [["wild", "enemy_death"], ["slime", "slime_death"], ["boss", "boss_death"], ["slime_king", "boss_death"],
-			["masked_assassin", "enemy_death", "death_male"], ["masked_swordsman", "enemy_death", "death_male"], ["boss_cursed_samurai", "boss_death", "death_male"]]:
+			["masked_assassin", "enemy_death", "death_male"], ["masked_swordsman", "enemy_death", "death_male"], ["boss_cursed_samurai", "boss_death", "death_male"], ["boss_bandit_chief", "boss_death", "death_male"]]:
 		await _wait(0.6)
 		var enemy := _spawn(row[0])
 		heard.clear()

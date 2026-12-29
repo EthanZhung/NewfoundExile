@@ -407,7 +407,7 @@ func _test_eq002_and_eq003_live_snapshot_equip_combat_and_persistence() -> void:
 	)
 
 	var guard := 0
-	while guard < 40 and player.pickup_item("novice_club", 1):
+	while guard < 300 and player.pickup_item("novice_club", 1):
 		guard += 1
 	var unequip_full: Dictionary = player.unequip_slot("ring")
 	_check(

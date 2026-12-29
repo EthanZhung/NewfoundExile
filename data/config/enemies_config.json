@@ -62,7 +62,7 @@
         "knockback": 300.0, "release_sec": 0.32, "show_sec": 0.28, "color": "#67e8f9"},
       "ultimate": {"type": "summon", "start_range": 340.0, "release_sec": 0.6, "monster": "apprentice_skeleton", "ring_px": 78.0, "marker_px": 16.0, "marker_color": "#a78bfa",
         "explosion_mult": 1.0, "explosion_knockback": 220.0}},
-    "boss_bandit_chief": {"speed": 84.0, "hp_mult": 1.05, "attack_mult": 1.05, "attack_range": 84.0, "windup_sec": 0.6, "recover_sec": 0.45,
+    "boss_bandit_chief": {"death_voice": "death_male", "speed": 84.0, "hp_mult": 1.05, "attack_mult": 1.05, "attack_range": 84.0, "windup_sec": 0.6, "recover_sec": 0.45,
       "body_radius": 18.0, "aura": "#34d399",
       "ultimate": {"type": "spin", "damage_mult": 0.9, "knockback": 160.0, "start_range": 170.0, "radius_px": 105.0, "release_sec": 0.4}}
   },
