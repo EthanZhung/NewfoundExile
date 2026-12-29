@@ -276,13 +276,13 @@ func _test_shared_stash_transfer_and_full_bag(login: Control) -> void:
 	_track_node(full_c3)
 	var p3_full: CharacterBody2D = full_c3.get_node("Player")
 	var fill_guard := 0
-	while fill_guard < 40 and bool(p3_full.call("pickup_item", "novice_club", 1)):
+	while fill_guard < 300 and bool(p3_full.call("pickup_item", "novice_club", 1)):
 		fill_guard += 1
 	var occupied_bag := 0
 	for i in range(1, p3_full.TOTAL_SLOTS):
 		if not (p3_full.slots[i] as Dictionary).is_empty():
 			occupied_bag += 1
-	_check(occupied_bag == 31, "Char 3 bag filled to all 31 movable slots")
+	_check(occupied_bag == 247, "Char 3 bag filled to all 247 movable slots")
 	var wd_full: Dictionary = full_c3.call("withdraw_item_from_stash", 0)
 	var stash_still: Array = full_c3.call("get_shared_stash")
 	_check(not bool(wd_full.get("ok", true)) and str(wd_full.get("reason", "")) == "inventory_full"
