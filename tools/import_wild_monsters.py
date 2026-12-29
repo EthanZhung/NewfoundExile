@@ -62,6 +62,7 @@ MONSTERS = {
     "boss_gorilla": ("sheet", "BOSS動畫序列圖/boss_赤岩高原_巨大肌肉黑猩猩_動畫4x4.png", 112, False),
     "boss_corrupted_bear": ("sheet", "BOSS動畫序列圖/boss_翡翠森境_受污染的狂暴巨熊_動畫4x4.png", 100, False),
     "boss_cursed_samurai": ("sheet", "BOSS動畫序列圖/boss_幽影林地_持妖刀的蒙面刀客_動畫4x4.png", 92, False),
+    "boss_bandit_chief": ("rows", "monster_蒼風草原_可怕的山賊頭目/總圖.png", 108, False),
 }
 # Milliseconds per frame from the artist's delivery notes. The third attack frame is the moment of the
 # hit, so the first two have to add up to windup_sec in enemies_config.json.
@@ -93,6 +94,8 @@ FALL_DIRS = {
     "apprentice_skeleton": "monster_星輝群峰_學徒小骷髏",
 }
 FALL_MS = [90, 110, 120, 180, 260, 550]
+FRAME_MS["boss_bandit_chief"] = {"idle": [220] * 4, "move": [120] * 6, "attack": [350, 250, 100, 200], "spin": [70] * 4,
+                                 "weak": [620, 480], "die": FALL_MS}
 # A round of the walk takes one second, as with the ten-frame walks these replace.
 KEYED_MS = {"corrupted_deer": {"idle": 100, "move": 60}, "corrupted_cub": {"idle": 100, "move": 45}}
 # Glowing muzzle, palm or crystal at the moment of the shot: source pixels of the third attack frame.
@@ -103,6 +106,12 @@ MUZZLES = {
     "angry_sprite": {"attack": (392, 174)},
     "boss_skeleton_mage": {"attack": (392, 369), "beam": (387, 371)},
 }
+# One row of 768 px cells per delivery, feet at (384, 704): (row, first column, frames). The fall opens with the flinch.
+ROW_CELL, ROW_FEET = 768, (384, 704)
+ROW_ANIMS = {"idle": (0, 0, 4), "move": (1, 0, 6), "attack": (2, 0, 4), "ultimate": (3, 0, 2), "spin": (3, 2, 4),
+             "weak": (3, 6, 2), "hit": (4, 0, 1), "die": (4, 0, 6)}
+# He was drawn at a different size in each delivery (measured on the width of his hat): times this to match the idle.
+ROW_SCALE = {"boss_bandit_chief": {"move": 1.29, "attack": 1.15, "ultimate": 1.09, "spin": 1.09, "weak": 1.09, "hit": 1.1, "die": 1.1}}
 CASTER_ANIMS = [("idle", "待機與移動", 4), ("move", "待機與移動", 4), ("attack", "空手魔法彈", 4), ("beam", "法杖魔力束", 4),
                 ("ultimate", "亡靈召喚", 4), ("hit", "受擊", 1), ("die", "倒下", 3)]
 MOVE_STRIPS = {
@@ -166,6 +175,13 @@ def load_sheet(path: Path) -> dict[str, list[Frame]]:
             part = np.where((owner_map == row * 4 + col)[..., None], a, 0)
             cells[(row, col)] = (part, col * cell + cell // 2, bottom(part))
     return {anim: [cells[rc] for rc in rcs] for anim, rcs in SHEET_ANIMS.items()}
+
+
+def load_rows(path: Path) -> dict[str, list[Frame]]:
+    a = load(path)
+    c = ROW_CELL
+    return {anim: [(a[row * c : (row + 1) * c, i * c : (i + 1) * c], *ROW_FEET) for i in range(first, first + n)]
+            for anim, (row, first, n) in ROW_ANIMS.items()}
 
 
 def load_single(path: Path) -> dict[str, list[Frame]]:
@@ -257,6 +273,7 @@ def load_fall(folder: Path, mid: str) -> list[Frame]:
 
 
 def action_scale(mid: str, anim: str, scale: float) -> float:
+    scale *= ROW_SCALE.get(mid, {}).get(anim, 1.0)
     return scale / KEYED_FALL[mid][0] if anim == "die" and mid in KEYED_FALL else scale
 
 
@@ -353,7 +370,7 @@ def load_motion(folder: Path, mid: str) -> dict[str, list[Frame]]:
     return frames
 
 
-LOADERS = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single}
+LOADERS = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single, "rows": load_rows}
 
 
 def main() -> None:

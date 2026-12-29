@@ -60,6 +60,7 @@ func _run() -> void:
 	await _test_gorilla()
 	await _test_bear()
 	await _test_samurai()
+	await _test_bandit()
 	await _test_every_species()
 	game.free()
 	Saves.delete_save()
@@ -72,7 +73,7 @@ func _run() -> void:
 func _test_data() -> void:
 	var gc := root.get_node("GameConfig")
 	_check(not gc.is_using_fallback("enemies"), "enemies_config.json loads and validates")
-	_check(EnemyDataScript.monsters().size() == 11 and EnemyDataScript.bosses().size() == 4, "11 monsters and 4 bosses are defined")
+	_check(EnemyDataScript.monsters().size() == 11 and EnemyDataScript.bosses().size() == 5, "11 monsters and 5 bosses are defined")
 	var names := {}
 	for region: Dictionary in gc.get_section("world")["regions"]:
 		for n: String in region["normal_monsters"]:
@@ -485,6 +486,55 @@ func _test_samurai() -> void:
 	await _cast(b)
 	await _simulate(b, 2.1)
 	_check(_hits(1000000), "standing still gets hit")
+
+## 狂風陀螺斬: roar 2 s, four hits in 4 s of spinning, then 2 s of weakness.
+func _test_bandit() -> void:
+	_clear()
+	var b := _boss("boss_bandit_chief", Vector2(60, 0))
+	_force_hit_stats(b)
+	var attack: int = b.contact_dmg
+	var speed: float = b.move_speed
+	var defense: int = b.get_combat_stats()["defense"]
+	await _cast(b)
+	_check(b.is_casting() and not b.is_spinning() and _telegraphs(b) == 1, "狂風陀螺斬 starts with a roar and a warning circle")
+	_check(b.contact_dmg == roundi(attack * 1.3) and is_equal_approx(b.move_speed, speed * 0.7), "the roar gives attack +30 %% and speed -30 %%")
+	await _simulate(b, 1.85)
+	_check(not _hits(1000000), "the roar itself does not hurt")
+	await _simulate(b, 0.3)
+	_check(b.is_spinning(), "he spins 2 s after the roar")
+	var hits := 0
+	var hp: int = player.hp
+	for i in range(41):
+		# The player does not run here, so the 0.72 s of safety after a hit have to be ended by hand.
+		player._invuln_timer = 0.0
+		_force_hit_stats(b)
+		await _simulate(b, 0.1)
+		if player.hp < hp:
+			hits += 1
+		hp = player.hp
+	_check(hits == 4, "the spin hits once a second for 4 s (%d hits)" % hits)
+	_check(b.is_exhausted() and not b.is_casting() and _telegraphs(b) == 0, "then he is weak and the ring is gone")
+	_check(b.get_combat_stats()["defense"] == roundi(defense * 0.7), "weak: defense -30 %%")
+	var at := b.global_position
+	await _simulate(b, 1.6)
+	_check(b.is_exhausted() and b.global_position.distance_to(at) < 1.0, "he gasps on the spot")
+	await _simulate(b, 0.6)
+	_check(not b.is_exhausted() and b.contact_dmg == attack and is_equal_approx(b.move_speed, speed) \
+		and b.get_combat_stats()["defense"] == defense, "after that he is back to normal")
+	_clear()
+	b = _boss("boss_bandit_chief", Vector2(60, 0))
+	_force_hit_stats(b)
+	await _cast(b)
+	await _simulate(b, 2.2)
+	player.global_position = b.global_position + Vector2(-400, 0)
+	await _simulate(b, 1.0)
+	_check(b.is_spinning() and not _hits(1000000), "running away from the spin avoids it")
+	b.receive_shield_shockwave(Vector2.RIGHT, 0.0)
+	_check(b.is_spinning() and _telegraphs(b) == 1, "a breaking shield does not stop the spin")
+	EnemyStatus.get_or_create(b).add_freeze(1.0)
+	await _simulate(b, 0.1)
+	_check(not b.is_casting() and not b.is_exhausted() and _telegraphs(b) == 0, "freezing him ends the spin")
+	_clear()
 
 ## Every monster runs its whole behaviour without script errors and can hurt the player.
 func _test_every_species() -> void:
