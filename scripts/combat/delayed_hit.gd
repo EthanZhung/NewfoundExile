@@ -7,7 +7,7 @@ extends RefCounted
 const TIME_EPS := 0.0001
 const DEFAULT_HIT_SEC := 0.1
 const DEFAULT_CONTACT_FRAME := 3
-const DEFAULT_MALE_COMBO_CONTACT := [5, 7, 5]
+const DEFAULT_MALE_COMBO_CONTACT := {"e": [5, 4, 5], "w": [5, 4, 5], "n": [5, 7, 5], "s": [5, 7, 5]}
 const DEFAULT_COMBO_FLOW := {"rest_hold_sec": 0.12, "rest_end_sec": 0.14, "chase_hold_px": 60.0, "chase_hold_sec": 0.4}
 
 var hit_sec := 0.0
@@ -50,12 +50,14 @@ static func warrior_combo_damage_mult(stage_idx: int) -> float:
 		return maxf(0.1, float((mults as Array)[stage_idx]))
 	return 1.6 if stage_idx == 2 else 1.0
 
-## Frame of the male warrior's slash `stage_idx` (0..2) that touches the enemy, in every direction.
-static func male_combo_contact_frame(stage_idx: int) -> int:
-	var frames: Variant = _basic_config().get("male_combo_contact_frames")
-	if not frames is Array or (frames as Array).size() != DEFAULT_MALE_COMBO_CONTACT.size():
-		frames = DEFAULT_MALE_COMBO_CONTACT
-	return int((frames as Array)[clampi(stage_idx, 0, DEFAULT_MALE_COMBO_CONTACT.size() - 1)])
+## Frame of the male warrior's slash `stage_idx` (0..2) in direction `dir4` (e, w, n, s) that touches the enemy.
+static func male_combo_contact_frame(stage_idx: int, dir4: String) -> int:
+	var fallback: Array = DEFAULT_MALE_COMBO_CONTACT.get(dir4, DEFAULT_MALE_COMBO_CONTACT["s"])
+	var per_dir: Variant = _basic_config().get("male_combo_contact_frames")
+	var frames: Variant = (per_dir as Dictionary).get(dir4) if per_dir is Dictionary else null
+	if not frames is Array or (frames as Array).size() != fallback.size():
+		frames = fallback
+	return int((frames as Array)[clampi(stage_idx, 0, fallback.size() - 1)])
 
 ## How the warrior's slashes join (see combat_config.json basic_attack.combo_flow).
 static func combo_flow_value(key: String) -> float:

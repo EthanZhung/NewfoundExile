@@ -2593,7 +2593,7 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var blow: DelayedHit = skill_executor.begin_basic_hit(hit_sec, land)
 	if use_combo:
 		var c_spec: Dictionary = BASIC_COMBO_SPECS[combo_step]
-		var contact := DelayedHit.male_combo_contact_frame(combo_step) if baked_slash else int(c_spec["hit_frame"])
+		var contact := DelayedHit.male_combo_contact_frame(combo_step, dir4) if baked_slash else int(c_spec["hit_frame"])
 		_basic_combo_step = (combo_step + 1) % BASIC_COMBO_SPECS.size()
 		_basic_combo_reset_timer = MALE_COMBO_WINDOW_SEC if gender == "male" else BASIC_COMBO_WINDOW_SEC
 		if finished_combo:

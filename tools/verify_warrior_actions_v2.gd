@@ -14,9 +14,9 @@ const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd
 const Saves = preload("res://scripts/save_manager.gd")
 
 const DT := 1.0 / 60.0
-## Male slash art [combo1, combo2, combo3] (WAR-ATK-01): the contact frame is the same in every direction.
-const MALE_FRAMES := {"e": [13, 14, 12], "w": [13, 14, 12], "n": [12, 15, 12], "s": [12, 15, 12]}
-const MALE_CONTACT := [5, 7, 5]
+## Male slash art [combo1, combo2, combo3] (WAR-ATK-01): frames and contact frame of every direction.
+const MALE_FRAMES := {"e": [11, 10, 12], "w": [11, 10, 12], "n": [12, 15, 12], "s": [12, 15, 12]}
+const MALE_CONTACT := {"e": [5, 4, 5], "w": [5, 4, 5], "n": [5, 7, 5], "s": [5, 7, 5]}
 const DIRS4: Array[String] = ["e", "w", "n", "s"]
 const DIR_VEC := {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}
 const DUMMY_SRC := """extends CharacterBody2D
@@ -146,7 +146,7 @@ func _test_basic_combo() -> void:
 	var expected_clips := ["combo1", "combo2", "combo3"]
 	for g: String in ["male", "female"]:
 		for d: String in DIRS4:
-			var expected_hits: Array = MALE_CONTACT if g == "male" else [2, 1, 3]
+			var expected_hits: Array = MALE_CONTACT[d] if g == "male" else [2, 1, 3]
 			await _setup(g)
 			var dir_v: Vector2 = DIR_VEC[d]
 			var target := _dummy(dir_v * 40.0)
@@ -280,7 +280,7 @@ func _test_basic_combo() -> void:
 		var before := bot_spr.frame
 		blow.call("tick", 0.01)
 		bot.call("_show_swing_frame")
-		_check(String(bot_spr.animation) == "combo1_" + d and landed[0] and before < MALE_CONTACT[0] and bot_spr.frame == MALE_CONTACT[0],
+		_check(String(bot_spr.animation) == "combo1_" + d and landed[0] and before < MALE_CONTACT[d][0] and bot_spr.frame == MALE_CONTACT[d][0],
 			"male warrior AI bot %s: blow lands on the contact frame (%d -> %d)" % [d, before, bot_spr.frame])
 	bot.set("_blow", null)
 	bot.free()
@@ -365,14 +365,20 @@ func _test_male_motion_art() -> void:
 		_check(foot.call(0) >= 106 and foot.call(last) >= 106 and foot.call(4) <= 100, "male jump %s: starts and lands on the ground, the middle is in the air (%d %d %d)" % [d, foot.call(0), foot.call(4), foot.call(last)])
 		var lying := _picture(normal, "die_" + d, 8).get_used_rect()
 		_check(lying.size.x > lying.size.y * 2 and lying.end.y >= 107, "male death %s: ends lying on the ground %s" % [d, lying])
-		# The highest drawn pixel of the held third slash is the tip of the sword: over his head, at his own left.
+		# The highest drawn rows of the held third slash are the sword, above his head. Its blade leans to his own
+		# left; seen from the side it leans back over the left shoulder.
 		var held := _picture(normal, "combo3_" + d, normal.get_frame_count("combo3_" + d) - 1)
 		var top := held.get_used_rect().position.y
-		var tip := 0
-		for x in range(held.get_width()):
-			if held.get_pixel(x, top).a > 0.0:
-				tip = x
-		_check(top < 36 and ((tip > 124) if d in ["s", "e"] else (tip < 116)), "male third slash %s ends with the sword up at his left (tip %d,%d)" % [d, tip, top])
+		var tip := _row_middle(held, top)
+		var lean := tip - _row_middle(held, top + 8)
+		_check(top < 40 and ((lean > 2.0) if d in ["s", "w"] else (lean < -2.0)), "male third slash %s ends with the sword up at his left (tip %.0f,%d, leans %.1f)" % [d, tip, top, lean])
+
+func _row_middle(img: Image, y: int) -> float:
+	var xs: Array[int] = []
+	for x in range(img.get_width()):
+		if img.get_pixel(x, y).a > 0.3:
+			xs.append(x)
+	return (xs.min() + xs.max()) / 2.0 if not xs.is_empty() else -1.0
 
 ## One step of the player's own clock; the engine only runs every sixth one, which keeps the long checks short.
 func _tick_fast(i: int) -> void:
@@ -466,7 +472,7 @@ func _fire_saturation(sf: SpriteFrames, d: String) -> float:
 	var total := 0.0
 	var count := 0
 	for stage in range(3):
-		var img := _picture(sf, "combo%d_%s" % [stage + 1, d], MALE_CONTACT[stage])
+		var img := _picture(sf, "combo%d_%s" % [stage + 1, d], MALE_CONTACT[d][stage])
 		for y in range(img.get_height()):
 			for x in range(img.get_width()):
 				var c := img.get_pixel(x, y)
