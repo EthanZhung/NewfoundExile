@@ -10,7 +10,7 @@ const HD := "res://assets/characters/v2_hd/"
 const HdArt = preload("res://scripts/core/hd_art.gd")
 const SkillVfx = preload("res://scripts/skills/skill_vfx.gd")
 const PAINTED_SCENES: Array[String] = ["star_ring_city", "star_ring_origin", "village_warrior", "village_ninja", "village_lancer", "village_mechanist", "village_mage", "village_druid"]
-const SETS := 62
+const SETS := 63
 const SMALL_PICTURES := 433
 
 var _checks := 0
@@ -75,7 +75,7 @@ func _check_characters(art: Node) -> void:
 			continue
 		for entry: Dictionary in styles[job]:
 			for gender: String in ["male", "female"]:
-				var sf: SpriteFrames = art.get_armed_sprite_frames(str(entry["frames"]), gender, entry.get("skill_frames", ""))
+				var sf: SpriteFrames = art.get_armed_sprite_frames(str(entry["frames"]), gender, entry.get("skill_frames", ""), str(entry.get("motion_frames", "")))
 				var normal_pictures := 0
 				for anim: StringName in sf.get_animation_names():
 					for i in range(sf.get_frame_count(anim)):
