@@ -13,6 +13,7 @@ signal stash_deposit_requested(inv_index: int)
 signal stash_withdraw_requested(stash_index: int)
 signal return_to_login_requested
 signal reduced_ancient_vfx_changed(enabled: bool)
+signal sfx_volume_changed(value: float)
 
 const SlotButton = preload("res://scripts/inventory_slot_button.gd")
 const Player = preload("res://scripts/player.gd")
@@ -32,6 +33,7 @@ const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 const TUTORIAL_KEYS := {
 	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
@@ -426,6 +428,43 @@ func set_reduced_ancient_vfx(enabled: bool) -> void:
 	if _backpack_panel != null and _backpack_panel.visible:
 		_refresh_all()
 		_apply_ancient_colors()
+
+func _build_sfx_volume_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "PauseSfxVolumeRow"
+	row.add_theme_constant_override("separation", 12)
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", 18)
+	label.custom_minimum_size.x = 150.0
+	var slider := HSlider.new()
+	slider.name = "SfxVolumeSlider"
+	slider.max_value = 100.0
+	slider.step = 5.0
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.scrollable = false
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var track := StyleBoxFlat.new() # the default track cannot be seen on this dark panel
+	track.bg_color = Color("#334155")
+	track.content_margin_top = 4.0
+	track.content_margin_bottom = 4.0
+	slider.add_theme_stylebox_override("slider", track)
+	var show_value := func() -> void:
+		slider.set_value_no_signal(Sfx.get_volume() * 100.0)
+		label.text = "音效音量：%d%%" % roundi(Sfx.get_volume() * 100.0)
+	slider.value_changed.connect(func(value: float):
+		Sfx.set_volume(value / 100.0)
+		show_value.call()
+	)
+	slider.drag_ended.connect(func(_changed: bool): # once per drag: a sample to judge by, then save
+		Sfx.play("hit")
+		sfx_volume_changed.emit(Sfx.get_volume())
+	)
+	row.visibility_changed.connect(show_value) # the volume of the loaded account
+	show_value.call()
+	row.add_child(label)
+	row.add_child(slider)
+	return row
 
 func toggle_reduced_ancient_vfx() -> void:
 	set_reduced_ancient_vfx(not reduced_ancient_vfx)
@@ -1455,6 +1494,7 @@ func _build_ui() -> void:
 	_pause_ancient_vfx_btn.add_theme_font_size_override("font_size", 18)
 	_pause_ancient_vfx_btn.pressed.connect(toggle_reduced_ancient_vfx)
 	p_vb.add_child(_pause_ancient_vfx_btn)
+	p_vb.add_child(_build_sfx_volume_row())
 
 	var btn_login := Button.new()
 	btn_login.name = "PauseReturnLoginBtn"

@@ -21,6 +21,7 @@ UiFont="*res://scripts/core/ui_font.gd"
 GameConfig="*res://scripts/core/game_config.gd"
 PixelArt="*res://scripts/pixel_art.gd"
 ItemDB="*res://scripts/item_db.gd"
+SfxPlayer="*res://scripts/core/sfx.gd"
 MCPRuntimeProbe="*uid://bsg12huaf1u5i"
 
 [display]

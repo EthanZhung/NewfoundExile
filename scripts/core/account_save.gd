@@ -250,6 +250,9 @@ static func validate_account(data: Variant) -> Array[String]:
 			errors.append("settings.keybinds must be a dictionary")
 		if sd.has("reduced_ancient_vfx") and not (sd["reduced_ancient_vfx"] is bool):
 			errors.append("settings.reduced_ancient_vfx must be a bool")
+		var sfx_volume: Variant = sd.get("sfx_volume", 1.0)
+		if not (sfx_volume is int or sfx_volume is float) or not (float(sfx_volume) >= 0.0 and float(sfx_volume) <= 1.0):
+			errors.append("settings.sfx_volume must be a number in [0, 1]")
 
 	var tx_ids: Variant = d.get("processed_tx_ids", null)
 	if not (tx_ids is Array):
