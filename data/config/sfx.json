@@ -1,0 +1,33 @@
+{
+	"default_volume": 0.8,
+	"voices": 16,
+	"max_distance_px": 700,
+	"attenuation": 1.0,
+	"events": {
+		"hit": {"variants": 2, "volume_db": -6.0, "pitch_random": 0.08, "min_interval_sec": 0.05},
+		"hit_crit": {"variants": 2, "volume_db": -3.0, "pitch_random": 0.05, "min_interval_sec": 0.06},
+		"hit_shot": {"variants": 1, "volume_db": -6.0, "pitch_random": 0.08, "min_interval_sec": 0.05},
+		"hit_shot_crit": {"variants": 1, "volume_db": -3.0, "pitch_random": 0.05, "min_interval_sec": 0.06},
+		"hurt": {"variants": 5, "volume_db": -4.0, "pitch_random": 0.05, "min_interval_sec": 0.1},
+		"shield_block": {"variants": 5, "volume_db": -10.0, "pitch_random": 0.05, "min_interval_sec": 0.1},
+		"footstep_grass": {"variants": 5, "volume_db": -16.0, "pitch_random": 0.08, "min_interval_sec": 0.12},
+		"footstep_stone": {"variants": 5, "volume_db": -14.0, "pitch_random": 0.08, "min_interval_sec": 0.12},
+		"enemy_death": {"variants": 5, "volume_db": -5.0, "pitch_random": 0.08, "min_interval_sec": 0.06},
+		"slime_death": {"variants": 1, "volume_db": -9.0, "pitch_random": 0.12, "min_interval_sec": 0.06},
+		"boss_death": {"variants": 1, "volume_db": -1.0, "pitch_random": 0.0, "min_interval_sec": 0.5},
+		"death_male": {"variants": 1, "volume_db": -5.0, "pitch_random": 0.05, "min_interval_sec": 0.12},
+		"death_female": {"variants": 1, "volume_db": -5.0, "pitch_random": 0.05, "min_interval_sec": 0.12},
+		"level_up": {"variants": 1, "volume_db": -4.0, "pitch_random": 0.0, "min_interval_sec": 0.5}
+	},
+	"hit_by_job": {"mechanist": "hit_shot", "druid": "hit_shot", "mage": "hit_shot"},
+	"footstep": {
+		"steps_per_cycle": 2,
+		"min_move_px": 0.5,
+		"default": "footstep_grass",
+		"stone_scenes": [
+			"dungeon", "atlas_dungeon", "star_ring_city", "sky_city", "sky_city_2",
+			"village_mechanist", "wild_gear_1", "wild_gear_2", "wild_gear_boss",
+			"wild_starlight_2", "wild_starlight_boss", "wild_shadow_2", "wild_shadow_boss"
+		]
+	}
+}

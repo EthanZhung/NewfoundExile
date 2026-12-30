@@ -60,7 +60,7 @@ func _land(boss: CharacterBody2D) -> void:
 	for actor: Node2D in boss.hostile_actors():
 		var offset := actor.global_position - global_position
 		if offset.length() <= _radius:
-			boss.strike(actor, _damage_mult, offset.normalized() * _knockback)
+			boss._strike_ultimate(actor, boss._ultimate_share(), _damage_mult, offset.normalized() * _knockback)
 	var flash := Sprite2D.new()
 	flash.texture = PixelArt.get_light_texture()
 	flash.modulate = Color(1.0, 0.6, 0.3, 0.95)

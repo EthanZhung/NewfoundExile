@@ -84,6 +84,7 @@ $unitScripts = @(
     'tools/verify_enhancement.gd',
     'tools/verify_appraisal.gd',
     'tools/verify_reforge_dismantle.gd',
+    'tools/verify_bag_and_shop.gd',
     'tools/verify_forge_mid_cast.gd',
     'tools/verify_camera_portal_scale.gd',
     'tools/verify_pixel_sharp.gd',
@@ -96,7 +97,10 @@ $unitScripts = @(
     'tools/verify_sky_training.gd',
     'tools/verify_skill_motion.gd',
     'tools/verify_motion_grip.gd',
-    'tools/verify_base_shield.gd'
+    'tools/verify_base_shield.gd',
+    'tools/verify_sfx.gd',
+    'tools/verify_leveling_rewards.gd',
+    'tools/verify_boss_fight.gd'
 )
 $benchScripts = @(
     'tools/bench_baseline.gd'

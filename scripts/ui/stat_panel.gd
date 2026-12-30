@@ -17,7 +17,6 @@ const COMBAT_ROWS := [
 	{"key": "crit_damage", "label": "暴擊傷害"},
 	{"key": "crit_resist", "label": "暴擊抵抗"},
 	{"key": "lifesteal", "label": "傷害吸血"},
-	{"key": "element_resists", "label": "火／冰／電／毒抗性"},
 	{"key": "move_speed", "label": "移動速度"},
 	{"key": "gold_drop_rate", "label": "金幣掉落率"},
 	{"key": "item_drop_rate", "label": "物品掉落率"},
@@ -257,10 +256,6 @@ func refresh_view(player_title: String, level: int, max_level: int, hp: int, sta
 	var crit_mult := float(stats.get("crit_multiplier", 1.5 + crit_dmg))
 	var crit_res := float(stats.get("crit_resist", 0.01))
 	var lifesteal := float(stats.get("lifesteal", 0.0))
-	var fire_r := float(stats.get("fire_resist", 0.0))
-	var ice_r := float(stats.get("ice_resist", 0.0))
-	var light_r := float(stats.get("lightning_resist", 0.0))
-	var poison_r := float(stats.get("poison_resist", 0.0))
 	var move_spd := float(stats.get("move_speed", 100.0))
 	var move_mult := float(stats.get("move_speed_mult", 1.0))
 	var gold_rate := float(stats.get("gold_drop_rate", 1.0))
@@ -270,9 +265,6 @@ func refresh_view(player_title: String, level: int, max_level: int, hp: int, sta
 	(_combat_value_labels["crit_damage"] as Label).text = "+%.1f%% (×%.2f)" % [crit_dmg * 100.0, crit_mult]
 	(_combat_value_labels["crit_resist"] as Label).text = "%.1f%%" % (crit_res * 100.0)
 	(_combat_value_labels["lifesteal"] as Label).text = "%.1f%%" % (lifesteal * 100.0)
-	(_combat_value_labels["element_resists"] as Label).text = "火%d%% 冰%d%% 電%d%% 毒%d%%" % [
-		roundi(fire_r * 100.0), roundi(ice_r * 100.0), roundi(light_r * 100.0), roundi(poison_r * 100.0)
-	]
 	(_combat_value_labels["move_speed"] as Label).text = "%d (%d%% / 上限160%%)" % [roundi(move_spd), roundi(move_mult * 100.0)]
 	(_combat_value_labels["gold_drop_rate"] as Label).text = "%.1f%%" % (gold_rate * 100.0)
 	(_combat_value_labels["item_drop_rate"] as Label).text = "%.1f%%" % (item_rate * 100.0)
@@ -297,10 +289,6 @@ func refresh_view(player_title: String, level: int, max_level: int, hp: int, sta
 		"crit_multiplier": crit_mult,
 		"crit_resist": crit_res,
 		"lifesteal": lifesteal,
-		"fire_resist": fire_r,
-		"ice_resist": ice_r,
-		"lightning_resist": light_r,
-		"poison_resist": poison_r,
 		"move_speed": move_spd,
 		"move_speed_mult": move_mult,
 		"gold_drop_rate": gold_rate,
@@ -315,7 +303,6 @@ func refresh_view(player_title: String, level: int, max_level: int, hp: int, sta
 			"crit_damage": (_combat_value_labels["crit_damage"] as Label).text,
 			"crit_resist": (_combat_value_labels["crit_resist"] as Label).text,
 			"lifesteal": (_combat_value_labels["lifesteal"] as Label).text,
-			"element_resists": (_combat_value_labels["element_resists"] as Label).text,
 			"move_speed": (_combat_value_labels["move_speed"] as Label).text,
 			"gold_drop_rate": (_combat_value_labels["gold_drop_rate"] as Label).text,
 			"item_drop_rate": (_combat_value_labels["item_drop_rate"] as Label).text,

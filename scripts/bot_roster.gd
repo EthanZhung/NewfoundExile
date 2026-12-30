@@ -83,7 +83,7 @@ func get_bot_record(bot_id: String) -> Dictionary:
 	return result
 
 static func exp_to_next(level: int) -> int:
-	return 60 + (level - 1) * 35
+	return ExpCurve.to_next(level)
 
 func apply_bot_exp(bot_id: String, amount: int) -> Dictionary:
 	if amount <= 0 or not roster.has(bot_id):

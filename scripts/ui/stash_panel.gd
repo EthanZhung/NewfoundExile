@@ -10,6 +10,7 @@ signal close_requested
 var _status_lbl: Label
 var _stash_list: VBoxContainer
 var _bag_list: VBoxContainer
+var _shown_hash := 0 # contents the rows were built from
 
 func _init() -> void:
 	name = "StashPanel"
@@ -111,6 +112,11 @@ func _clear_container(box: VBoxContainer) -> void:
 		child.queue_free()
 
 func refresh_view(stash_items: Array, player_slots: Array) -> void:
+	# One deposit asks for several refreshes; hundreds of rows are only rebuilt on a real change.
+	var contents := [stash_items, player_slots].hash()
+	if contents == _shown_hash and _bag_list.get_child_count() > 0:
+		return
+	_shown_hash = contents
 	_clear_container(_stash_list)
 	_clear_container(_bag_list)
 

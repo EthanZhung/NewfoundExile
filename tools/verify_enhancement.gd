@@ -67,6 +67,7 @@ func _run() -> void:
 	_test_transaction()
 	_test_cost_steps_in_game()
 	_test_huge_level()
+	_test_item_level_cap()
 	await _test_save_roundtrip()
 	await _test_forge_panel()
 
@@ -226,7 +227,7 @@ func _test_kill_drops() -> void:
 		b.set_physics_process(false)
 		b.take_damage(b.max_hp, Vector2.ZERO, false, player)
 		await process_frame
-		_check(_stones_on_ground().size() == 1, "a field boss drops stones too")
+		_check(_stones_on_ground().size() == 2, "a field boss drops its guaranteed stones plus the random pile (DEC-409)")
 	else:
 		_check(false, "could not spawn a field boss")
 
@@ -374,11 +375,36 @@ func _test_huge_level() -> void:
 	player.pickup_item(Enhancement.ITEM_ID, 999)
 	player.gold = 999999999
 	var res: Dictionary = player.enhance_equipment("equipped", "weapon", huge)
-	_check(not bool(res["ok"]) and str(res["reason"]) == "cost_capped" and player.gold == 999999999
-		and player.get_item_count(Enhancement.ITEM_ID) == 999, "at +1,000,000,000,000 the capped cost refuses safely")
-	var pv := Enhancement.preview(w, 999, 999999999)
+	_check(not bool(res["ok"]) and str(res["reason"]) == "item_level_cap" and player.gold == 999999999
+		and player.get_item_count(Enhancement.ITEM_ID) == 999, "at +1,000,000,000,000 the item level limit refuses safely")
+	var no_cap: Dictionary = EquipmentInstance.get_equipment_config().duplicate(true)
+	no_cap["enhancement"]["max_per_item_level"] = 0
+	var pv := Enhancement.preview(w, 999, 999999999, no_cap)
+	_check(str(pv["reason"]) == "cost_capped", "without the item level limit the capped cost refuses")
 	var stats: Dictionary = pv.get("next_stats", {})
 	_check(stats.has("attack") and int(stats["attack"]) > 0 and int(stats["attack"]) <= SafeMath.MAX_SAFE_INT, "huge-level stats stay in the safe integer range")
+
+## DEC-412: an item can be enhanced up to its own level.
+func _test_item_level_cap() -> void:
+	_check(is_equal_approx(float(Enhancement.enhancement_config()["max_per_item_level"]), 1.0), "the limit comes from equipment_config.json")
+	var last := _step(29)
+	_check(bool(last["ok"]) and int(last["level"]) == 30, "a Lv.30 weapon reaches +30")
+	var over := _step(30)
+	_check(not bool(over["ok"]) and int(over["level"]) == 30 and int(over["stones"]) == 0 and int(over["gold"]) == 0, "+31 is refused and spends nothing")
+	# Gear from before the rule: it keeps its level and its stats.
+	_reset_bag()
+	var old := _equip_weapon(64)
+	var atk := int(old["base_stats"]["attack"])
+	player.pickup_item(Enhancement.ITEM_ID, 999)
+	player.gold = 999999
+	var res: Dictionary = player.enhance_equipment("equipped", "weapon", 64)
+	player.call("recalculate_stats")
+	var kept: Dictionary = player.get_equipped_item("weapon")
+	_check(str(res["reason"]) == "item_level_cap" and int(kept["enhance_level"]) == 64 and int(kept["base_stats"]["attack"]) == atk
+		and player.gold == 999999 and player.get_item_count(Enhancement.ITEM_ID) == 999, "an old +64 item on Lv.30 gear stays as it is")
+	_check(EquipmentInstance.validate_instance(kept).is_empty(), "it still validates")
+	var starter := EquipmentGenerator.create_starter_weapon("starter_warrior")
+	_check(str(Enhancement.preview(starter, 99, 9999)["message"]) == "新手裝備無法強化", "a Lv.0 starter weapon cannot be enhanced")
 
 func _test_save_roundtrip() -> void:
 	# The real game saves through Account Save v3 (one of three character slots).

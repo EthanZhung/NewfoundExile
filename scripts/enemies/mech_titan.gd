@@ -4,13 +4,16 @@ extends "res://scripts/enemies/wild_boss.gd"
 ##   open    the hatches open; markers show where the robots will stand
 ##   salvo   robots come (never more than `summon_count` alive) and missiles go up one after another;
 ##           each comes down on its own red circle near the target
-##   vent    he closes the hatches and lets off steam
+##   vent    he closes the hatches and lets off steam: the weak time of every boss
 ## Freezing him stops the missiles that are not in the air yet. His robots fall together with him.
+## Every missile costs its share of the maximum HP past the shield; standing still takes about as much
+## as one ultimate of the other bosses (DEC-414).
 
 const ID := "boss_mech_titan"
 const DroneScript = preload("res://scripts/enemies/mech_drone.gd")
 const MissileScript = preload("res://scripts/enemies/mech_missile.gd")
 const SALVO_FPS := 10.0
+const VENT_FPS := 2.5
 
 var _to_launch := 0
 var _launch_cd := 0.0
@@ -71,10 +74,10 @@ func _release_ultimate() -> void:
 	_to_launch = int(_spec.get("missile_count", 10))
 	_launch_cd = 0.0
 
+## The cooldown waits for the end of the salvo, or the last phase would have no pause between two.
 func _think(delta: float) -> Vector2:
 	if not is_launching():
 		return super._think(delta)
-	_ult_cd = maxf(0.0, _ult_cd - delta)
 	_launch_cd -= delta
 	if _launch_cd <= 0.0:
 		_launch_cd += float(_ult.get("missile_interval_sec", 0.25))
@@ -83,6 +86,7 @@ func _think(delta: float) -> Vector2:
 		if _to_launch <= 0:
 			_release_left = float(_ult.get("release_sec", 0.9))
 			_atk_cd = maxf(_atk_cd, _release_left)
+			_weak_pending = true
 	return Vector2.ZERO
 
 ## The first missile and every third one go for the spot where the target stands, the others land around it.
@@ -97,11 +101,6 @@ func _launch() -> void:
 		float(_ult.get("damage_mult", 1.0)), float(_ult.get("knockback", 180.0)))
 	world_ref.projectile_container.add_child(missile)
 
-## His own missiles break the shield, so that must not end the salvo.
-func receive_shield_shockwave(dir: Vector2, distance: float) -> void:
-	if not is_launching():
-		super.receive_shield_shockwave(dir, distance)
-
 func _cancel_actions() -> void:
 	super._cancel_actions()
 	_to_launch = 0
@@ -112,7 +111,9 @@ func _animate(delta: float) -> void:
 	if is_launching():
 		_set_loop_frame("salvo", SALVO_FPS)
 	elif _release_left > 0.0:
-		_set_frame("vent", 0 if _release_left > float(_ult.get("release_sec", 0.9)) * 0.5 else 1)
+		_set_frame("vent", 0)
+	elif is_weak():
+		_set_loop_frame("vent", VENT_FPS)
 
 func _die(killer: Node) -> void:
 	for d in drones():

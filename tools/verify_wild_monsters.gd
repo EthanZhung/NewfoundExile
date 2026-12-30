@@ -451,7 +451,7 @@ func _test_bear() -> void:
 	_force_hit_stats(b)
 	await _cast(b)
 	await _simulate(b, 2.1)
-	_check(player.enemy_slow_timer > 4.5 and is_equal_approx(player.enemy_slow_ratio, 0.5) and not _hits(1000000), "狂暴威嚇 slows by 50%% for 5 s without damage (timer %.2f, ratio %.2f, hp loss %d)" % [player.enemy_slow_timer, player.enemy_slow_ratio, 1000000 - player.hp])
+	_check(player.enemy_slow_timer > 4.5 and is_equal_approx(player.enemy_slow_ratio, 0.5) and 1000000 - player.hp == 500000, "狂暴威嚇 slows by 50%% for 5 s and costs half of the maximum HP (timer %.2f, ratio %.2f, hp loss %d)" % [player.enemy_slow_timer, player.enemy_slow_ratio, 1000000 - player.hp])
 	_check(b.is_enraged, "the bear enters its frenzy")
 	b._atk_cd = 0.0
 	await _simulate(b, 0.6)
@@ -488,7 +488,7 @@ func _test_samurai() -> void:
 	await _simulate(b, 2.1)
 	_check(_hits(1000000), "standing still gets hit")
 
-## 狂風陀螺斬: roar 2 s, four hits in 4 s of spinning, then 2 s of weakness.
+## 狂風陀螺斬: roar 2 s, four hits in 4 s of spinning, then 3 s of weakness.
 func _test_bandit() -> void:
 	_clear()
 	var b := _boss("boss_bandit_chief", Vector2(60, 0))
@@ -514,13 +514,13 @@ func _test_bandit() -> void:
 			hits += 1
 		hp = player.hp
 	_check(hits == 4, "the spin hits once a second for 4 s (%d hits)" % hits)
-	_check(b.is_exhausted() and not b.is_casting() and _telegraphs(b) == 0, "then he is weak and the ring is gone")
+	_check(b.is_weak() and not b.is_casting() and _telegraphs(b) == 0, "then he is weak and the ring is gone")
 	_check(b.get_combat_stats()["defense"] == roundi(defense * 0.7), "weak: defense -30 %%")
 	var at := b.global_position
-	await _simulate(b, 1.6)
-	_check(b.is_exhausted() and b.global_position.distance_to(at) < 1.0, "he gasps on the spot")
+	await _simulate(b, 2.6)
+	_check(b.is_weak() and b.global_position.distance_to(at) < 1.0, "he gasps on the spot")
 	await _simulate(b, 0.6)
-	_check(not b.is_exhausted() and b.contact_dmg == attack and is_equal_approx(b.move_speed, speed) \
+	_check(not b.is_weak() and b.contact_dmg == attack and is_equal_approx(b.move_speed, speed) \
 		and b.get_combat_stats()["defense"] == defense, "after that he is back to normal")
 	_clear()
 	b = _boss("boss_bandit_chief", Vector2(60, 0))
@@ -534,7 +534,7 @@ func _test_bandit() -> void:
 	_check(b.is_spinning() and _telegraphs(b) == 1, "a breaking shield does not stop the spin")
 	EnemyStatus.get_or_create(b).add_freeze(1.0)
 	await _simulate(b, 0.1)
-	_check(not b.is_casting() and not b.is_exhausted() and _telegraphs(b) == 0, "freezing him ends the spin")
+	_check(not b.is_casting() and not b.is_weak() and _telegraphs(b) == 0, "freezing him ends the spin")
 	_clear()
 
 func _missiles() -> Array:
@@ -567,11 +567,12 @@ func _test_titan() -> void:
 		for m in _missiles():
 			fired[m.get_instance_id()] = m.position.distance_to(home)
 	_check(fired.size() == 10 and fired.values().max() < 171.0, "ten missiles near the player (%d)" % fired.size())
-	_check(not b.is_launching(), "the salvo ends")
+	_check(not b.is_launching() and b.is_weak(), "the salvo ends and he lets off steam, open to attack")
 	for i in range(90):
 		await physics_frame
 	_check(_missiles().is_empty() and _hits(1000000), "they land and hurt")
-	await _simulate(b, 1.0)
+	await _simulate(b, 3.5)
+	_check(not b.is_weak(), "the weakness ends")
 	b._ult_cd = 0.0
 	b._atk_cd = 99.0
 	b.drones()[0]._die(null)
