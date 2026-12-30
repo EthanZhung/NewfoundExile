@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of the four new warrior skills in the running game (WAR-V2-ART, DEC-425): one strip per skill
+## Pictures of the four new warrior skills in the running game (WAR-V2-ART, DEC-426): one strip per skill
 ## and direction, a picture every few frames. Saved outside the repo in evidence/warrior_skills_v2/<time>/.
 ##
 ## godot --fixed-fps 50 --path . --script res://tools/capture_warrior_skills_v2.gd -- [--only=r_red_s,w_e] [--gender=female]

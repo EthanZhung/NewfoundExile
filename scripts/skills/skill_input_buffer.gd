@@ -1,7 +1,7 @@
 class_name SkillInputBuffer
 extends RefCounted
 
-## Single-slot 0.12 s input buffer for skill and basic-attack presses (DEC-425).
+## Single-slot 0.12 s input buffer for skill and basic-attack presses (DEC-426).
 ## Keeps only the most recent press along with its aim point and direction at press time;
 ## consumed at most once on the first cancel/unlock tick, and cleared on expiry or interrupt.
 

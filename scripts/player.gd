@@ -75,7 +75,7 @@ signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: f
 signal skill_slot_triggered(slot_id: String)
 ## SK-CORE-01: emitted after a W/E/R job skill actually fired (cooldown committed or charge started).
 signal engine_skill_cast(slot_id: String, skill_id: String)
-## WAR-SK-V2 (DEC-425): emitted for skill SFX hooks so future audio playback plugs in directly.
+## WAR-SK-V2 (DEC-426): emitted for skill SFX hooks so future audio playback plugs in directly.
 signal skill_sfx_event(event_id: String, world_pos: Vector2)
 signal stats_changed(stats: Dictionary, unspent_points: int, allocated: Dictionary)
 signal stat_allocated(stat_key: String, points: int)

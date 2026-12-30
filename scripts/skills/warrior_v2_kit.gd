@@ -1,7 +1,7 @@
 class_name WarriorV2Kit
 extends RefCounted
 
-## WAR-SK-V2 (DEC-425): New 4-skill kit for the Royal Swordsman:
+## WAR-SK-V2 (DEC-426): New 4-skill kit for the Royal Swordsman:
 ##   Q (SK-WAR-02) 炎龍斬: Q1 270-deg flame sweep (1.8x) -> 2 s recast -> Q2 piercing Flame Dragon (2.8x)
 ##   W (SK-WAR-01) 次元裂斬: wall-safe 210 px dash (1.5x) + 3 delayed world-space slashes (3 x 0.8x)
 ##   E (SK-WAR-03) 聖劍裁決: ground 112 px sword array (6 x 0.7x + 3.0x giant sword + 40% slow)

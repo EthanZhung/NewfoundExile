@@ -42,7 +42,7 @@ var player: Node2D
 var caster: RefCounted
 ## Body motion of the current skill (MOTION-1).
 var motion: RefCounted
-## WAR-SK-V2 (DEC-425): new 4-skill warrior kit runtime.
+## WAR-SK-V2 (DEC-426): new 4-skill warrior kit runtime.
 var warrior_v2: RefCounted
 
 ## Multi-frame actions. Empty dictionary = inactive.
