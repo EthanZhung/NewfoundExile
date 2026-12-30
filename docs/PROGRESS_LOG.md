@@ -2150,5 +2150,5 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **工具**：`art_paths.py` 新增 `art_item()`、`art_in_use()`；`import_warrior_royal_walk.py`、`import_warrior_v2_skills.py`、`import_druid_skills.py`、`import_ninja_v78.py` 用編號查路徑。新增 `check_art_index.py`（檢查索引、更新 README）與 `build_art_overview.py`（產生總覽圖）。
 - **男德魯伊走路**：素材庫的南、北向與遊戲不同，負責人決定保留遊戲的圖。只有索引明確標為現用時才會寫 `walk.png`，缺索引也不會覆寫；2 倍圖無法重做，工具在寫檔前就停止。
 - **驗證**：四支工具都從素材庫重跑，寫出的圖片逐像素、文字檔逐字（不計換行）與已提交的檔案相同。索引查詢規則（沒有索引、沒有這筆、未採用、檔案不存在）逐項試過。遊戲程式與 `assets/` 沒有改動，沒有跑遊戲測試。
-- **程式碼審查**：Codex 審查提出三項，都已修正：缺索引時走路圖仍會被覆寫、README 標記順序顛倒會寫壞內容、2 倍圖停止前已寫入技能圖。
+- **程式碼審查**：Codex 審查提出三項，都已修正：缺索引時走路圖仍會被覆寫、README 標記順序顛倒會寫壞內容、2 倍圖停止前已寫入技能圖。複查確認三項已修好，另指出德魯伊總覽圖多列一張遊戲沒用的技能圖示，已改為只列 `pixel_art.gd` 指定的圖示。
 - **未處理**：`import_armed_sets.py`、`import_v2_jobs.py`、`import_hd_character.py` 仍讀整個職業資料夾，搬動資料夾時再改。`import_layered_vfx.py`、`import_armed_sets.py`、`import_hit_sparks.py` 所指的 6 個來源路徑在這次之前就不在素材庫。

@@ -92,12 +92,21 @@ def ninja(figure: str, key: str, count: int) -> list[Image.Image]:
     return spread([sheet.crop((i * 110, NINJA_ROWS * 99, (i + 1) * 110, (NINJA_ROWS + 1) * 99)) for i in range(count)])
 
 
+def skill_icons(prefix: str) -> list[Path]:
+    """The icons the game shows, in skill order; the folder also holds ones it no longer uses."""
+    script = (ASSETS.parent / "scripts/pixel_art.gd").read_text(encoding="utf-8")
+    found = [ASSETS / rel for rel in re.findall(rf'"skill_sk_{prefix}_\d+": "res://assets/([^"]+)"', script)]
+    if not found:
+        raise SystemExit(f"No skill icons for {prefix} in scripts/pixel_art.gd")
+    return found
+
+
 def overview(job: str) -> Image.Image:
     title, icon, rows = JOBS[job]
     loaded: dict[str, dict[str, list[Image.Image]]] = {}
     cw, ch, label, head, face = 110 * ZOOM, 116 * ZOOM, 170, 100, 420
     half = cw * FRAMES
-    icons = sorted((ASSETS / "icons/skills").glob(f"sk_{icon}_*.png")) if icon else []
+    icons = skill_icons(icon) if icon else []
     height = head + face + ch * len(rows) + (170 if icons else 20)
     sheet = Image.new("RGB", (label + half * 2, height), BACK)
     draw = ImageDraw.Draw(sheet)
