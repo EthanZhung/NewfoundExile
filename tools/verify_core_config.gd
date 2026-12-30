@@ -156,7 +156,7 @@ func _test_game_config() -> void:
 		var affixes: Variant = eq_sec.get("potential_affixes", [])
 		_check(slots_map.size() == 7, "equipment_config defines 7 slots")
 		_check(rarities is Array and (rarities as Array).size() == 7, "equipment_config defines 7 rarities")
-		_check(affixes is Array and (affixes as Array).size() == 21, "equipment_config defines 21 expanded potential affixes (18 spec rows incl. 4 elemental resists)")
+		_check(affixes is Array and (affixes as Array).size() == 17, "equipment_config defines the 17 potential affixes (DEC-408: no elemental resists)")
 
 		var skills_sec: Dictionary = game_config.get_section("skills")
 		var skills_map: Dictionary = skills_sec.get("skills", {})

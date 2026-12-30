@@ -80,6 +80,9 @@ func _rebuild_base_combat_stats() -> void:
 
 func _ready() -> void:
 	add_to_group("enemies")
+	# Seen from above there is no floor: grounded, a monster north of the player rode along on them (AUTO-007).
+	motion_mode = MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
 	collision_layer = 4
 	collision_mask = 1 | 2 | 4 | 32
 	var col := CollisionShape2D.new()
@@ -396,8 +399,14 @@ func _animate(delta: float) -> void:
 
 # --- Death ---------------------------------------------------------------------------------------
 
+func _death_sound() -> String:
+	return "enemy_death"
+
 func _die(killer: Node) -> void:
 	_is_dead = true
+	Sfx.play_at(_death_sound(), global_position)
+	if definition.has("death_voice"): # people cry out, animals and things do not
+		Sfx.play_at(str(definition["death_voice"]), global_position)
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		_drop_loot()
 	_award_exp(_exp_reward(), killer)

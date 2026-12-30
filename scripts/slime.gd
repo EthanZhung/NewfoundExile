@@ -9,6 +9,7 @@ const Enhancement = preload("res://scripts/equipment/enhancement.gd")
 const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
 const DropBonus = preload("res://scripts/equipment/drop_bonus.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 
 const TIERS := {
 	"green": {"level": 2, "hp": 38, "damage": 10, "speed": 66.0, "exp": 55, "gold": [4, 8],
@@ -107,6 +108,9 @@ func get_combat_stats(player_level: int = -1) -> Dictionary:
 
 func _ready() -> void:
 	add_to_group("enemies")
+	# Seen from above there is no floor: grounded, a monster north of the player rode along on them (AUTO-007).
+	motion_mode = MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
 	collision_layer = 4 # Enemy
 	collision_mask = 1 | 2 | 4 | 32
 
@@ -265,7 +269,7 @@ func take_damage(amount: int, knockback: Vector2, is_crit: bool = false, attacke
 	if is_instance_valid(_health_bar):
 		_health_bar.value = hp
 		_health_bar.show()
-	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS))
+	HitFeedback.show_hit(self, _sprite, world_ref, amount, is_crit, _is_player_side(attacker) or _player_within(EFFECT_RADIUS), attacker)
 	_knock_vel = knockback
 	if hp <= 0:
 		_die(attacker)
@@ -299,6 +303,7 @@ func _get_equipment_drop_chance() -> float:
 
 func _die(killer: Node) -> void:
 	_is_dead = true
+	Sfx.play_at("slime_death", global_position)
 	var tier: Dictionary = TIERS[kind]
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		world_ref.spawn_loot("slime_gel", randi_range(1, 2), global_position)

@@ -308,6 +308,24 @@ func _check_leave_early() -> void:
 func _check_death() -> void:
 	_check(game.open_atlas_dungeon(21) == "", "Opens for the death check")
 	await _wait_trip()
+	# DEC-414: two falls start again at the entrance; what happened to the boss stays.
+	var inst: RefCounted = world.atlas_instance
+	_check(inst.revives_left == 2, "A dungeon starts with two revivals")
+	var boss: CharacterBody2D = world.boss_container.get_child(0)
+	@warning_ignore("integer_division")
+	boss.hp = boss.max_hp / 3
+	var boss_hp: int = boss.hp
+	for left in [1, 0]:
+		player._invuln_timer = 0.0
+		player._apply_hp_loss(player.max_hp * 5, Vector2.ZERO, null)
+		for i in range(600):
+			await process_frame
+			if not player.is_dead():
+				break
+		await process_frame
+		_check(world.current_scene == Registry.SCENE_ATLAS and world.atlas_instance == inst and inst.revives_left == left and not game._is_transitioning
+			and player.hp == player.max_hp and hud._toast_lbl.text.contains("還能復活 %d 次" % left), "A fall uses one revival, %d left" % left)
+		_check(player.global_position.distance_to(world.get_spawn_world_pos()) < 40.0 and boss.hp == boss_hp, "It starts again at the entrance and the boss keeps its HP")
 	player._invuln_timer = 0.0
 	player._apply_hp_loss(player.max_hp * 5, Vector2.ZERO, null)
 	_check(player.is_dead(), "The player falls")
@@ -316,7 +334,7 @@ func _check_death() -> void:
 		if world.current_scene == Registry.SCENE_HUB and not game._is_transitioning:
 			break
 	_check(world.current_scene == Registry.SCENE_HUB and world.atlas_instance == null and not player.is_dead() and player.hp == player.max_hp,
-		"Falling closes the dungeon and brings the player to the city")
+		"The third fall closes the dungeon and brings the player to the city")
 	_check(_held() == 0 and not player.transition_locked, "Nothing extra is spent and the player can move")
 
 func _check_save_inside() -> void:

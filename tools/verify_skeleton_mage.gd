@@ -90,10 +90,11 @@ func _idle_boss() -> void:
 	boss._ult_cd = 99.0
 	boss._beam_cd = 99.0
 	boss._atk_cd = 99.0
+	boss._weak_left = 0.0 # the weak time after an ultimate has its own test (verify_boss_fight.gd)
+	boss._weak_pending = false
 
 func _test_bolt_and_beam() -> void:
 	var one := _expected(1.0)
-	var heavy := _expected(2.2)
 	_idle_boss()
 	boss._atk_cd = 0.0
 	await _simulate(0.4)
@@ -108,7 +109,7 @@ func _test_bolt_and_beam() -> void:
 	await _simulate(0.9)
 	_check(boss.is_casting() and boss._telegraph != null and boss._telegraph.line.length() > 150.0 and _loss() == 0, "the beam charges and shows its lane")
 	await _simulate(0.2)
-	_check(_near(_loss(), heavy) and heavy > one * 2, "the beam deals 2.2x (%d, expected %d)" % [_loss(), heavy])
+	_check(_near(_loss(), roundi(player.max_hp * 0.35)), "the beam costs 35 %% of the maximum HP (%d)" % _loss())
 	await _simulate(0.5)
 	_stand(Vector2(150, 0))
 	_idle_boss()
@@ -136,7 +137,7 @@ func _test_summon() -> void:
 	var first: CharacterBody2D = boss.apprentices()[0]
 	var stats: Dictionary = first.get_combat_stats()
 	var own: Dictionary = boss.get_combat_stats()
-	_check(first.max_hp == roundi(boss.max_hp * 0.5) and stats["attack"] == roundi(own["attack"] * 0.5) and stats["defense"] == roundi(own["defense"] * 0.5), "apprentices have half of the mage's HP, attack and defense")
+	_check(first.max_hp == roundi(load("res://scripts/enemies/enemy_data.gd").compute_hp(boss.boss_id, boss.level) * 0.5) and stats["attack"] == roundi(own["attack"] * 0.5) and stats["defense"] == roundi(own["defense"] * 0.5), "apprentices have half of the mage's attack and defense and of its HP without the fight length factor")
 	first.hp -= 1
 	first._shoot(Vector2(50, 0))
 	_check(get_nodes_in_group("projectiles").size() == 1, "apprentices shoot bolts")

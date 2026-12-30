@@ -97,7 +97,7 @@ func _test_lv1_to_lv10_and_lv150_cap() -> void:
 	var exp_1_to_10 := 0
 	for lv in range(1, 10):
 		exp_1_to_10 += player.get_exp_to_next(lv)
-	_check(exp_1_to_10 == 1800, "Total EXP from Lv.1 to Lv.10 remains 1800 (got %d)" % exp_1_to_10)
+	_check(exp_1_to_10 > 1800, "Lv.1 to Lv.10 takes more than the old 1800 EXP (PROG-001, got %d)" % exp_1_to_10)
 
 	player.gain_exp(exp_1_to_10)
 	_check(player.level == 10 and player.exp == 0 and player.unspent_stat_points == 45,
@@ -341,13 +341,13 @@ func _test_stat_panel_ui() -> void:
 	var required_label_keys: Array[String] = [
 		"max_hp", "attack", "defense", "hit", "evasion",
 		"crit_rate", "crit_damage", "crit_resist", "lifesteal",
-		"element_resists", "move_speed", "gold_drop_rate", "item_drop_rate",
+		"move_speed", "gold_drop_rate", "item_drop_rate",
 	]
 	var all_labels_present := true
 	for k: String in required_label_keys:
 		if str(labels.get(k, "")).is_empty():
 			all_labels_present = false
-	_check(all_labels_present, "StatPanel renders all 12 stat groups with non-empty labels")
+	_check(all_labels_present, "StatPanel renders all 12 stat rows with non-empty labels")
 	_check(int(shown["unspent_points"]) == player.unspent_stat_points
 		and int(shown["attack"]) == int(player.computed_stats["attack"])
 		and int(shown["defense"]) == int(player.computed_stats["defense"])
