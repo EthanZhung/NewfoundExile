@@ -1,5 +1,5 @@
 {
-	"_doc": "WAR-V2-ART (DEC-425): written by tools/import_warrior_v2_skills.py from the art pack manifest; do not edit. Times are ms from ref, sizes world px, pictures [x, y, w, h, left, top] in sheet px (2 per world px) from the anchor.",
+	"_doc": "WAR-V2-ART (DEC-426): written by tools/import_warrior_v2_skills.py from the art pack manifest; do not edit. Times are ms from ref, sizes world px, pictures [x, y, w, h, left, top] in sheet px (2 per world px) from the anchor.",
 	"effects": [
 		
 	]
