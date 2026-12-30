@@ -118,13 +118,13 @@ def place_cell(
     return cell
 
 
-def build_tres(gender: str, anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, float]], float]]) -> str:
+def build_tres(folder: str, anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, float]], float]]) -> str:
     sheets: list[str] = []
     subs: list[str] = []
     blocks: list[str] = []
     n = 0
     for clip_file, name, loop, regions, fps in anims:
-        path = f"res://assets/characters/v2/warrior/{gender}_sword_motions/{clip_file}"
+        path = f"res://assets/characters/v2/warrior/{folder}/{clip_file}"
         if path not in sheets:
             sheets.append(path)
         sid = sheets.index(path) + 1
@@ -284,7 +284,7 @@ def build_sheets(gender: str, root: Path, out_dir: Path, res_mult: int = 1, writ
     import_combo(root, anims, out_dir, res_mult=res_mult)
 
     if write_tres and anims is not None:
-        (out_dir / "sprite_frames.tres").write_text(build_tres(gender, anims), encoding="utf-8", newline="\n")
+        (out_dir / "sprite_frames.tres").write_text(build_tres(f"{gender}_sword_motions", anims), encoding="utf-8", newline="\n")
     print(f"Wrote {out_dir / 'walk.png'} ({walk_sheet.size}), idle.png ({idle_sheet.size}), action.png ({action_sheet.size}), combo.png ({res_mult}x)")
 
 

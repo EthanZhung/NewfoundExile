@@ -824,13 +824,20 @@ func _test_art() -> void:
 	_step_sec(0.3)
 	_check(not player.call("is_skill_swinging"), "W ends its body motion by itself")
 
-	# The female warrior has no such pictures yet: same skills, borrowed slashes, no sword aura beside the hand.
-	_setup_warrior()
-	player.call("set_character", "warrior", "female")
-	player.skill_aim_override = _open_center + Vector2(100, 0)
-	_check(bool(player.call("try_cast_engine_slot", "q")), "the female warrior casts Q")
-	_step_sec(0.4)
-	_check(player.call("is_skill_swinging") and _shown("q1", "e") == -1, "the female warrior borrows a slash")
+	# The female warrior has her own body pictures, picture for picture on the same clock.
+	var his: SpriteFrames = load("res://assets/characters/v2/warrior/male_sword_skills/sprite_frames.tres")
+	var hers: SpriteFrames = load("res://assets/characters/v2/warrior/female_sword_skills/sprite_frames.tres") if ResourceLoader.exists("res://assets/characters/v2/warrior/female_sword_skills/sprite_frames.tres") else null
+	_check(hers != null, "the female warrior has skill pictures")
+	if hers != null:
+		for clip in his.get_animation_names():
+			_check(hers.has_animation(clip) and hers.get_frame_count(clip) == his.get_frame_count(clip), "female %s has as many pictures as the male one" % clip)
+	for cast: Array in [["q", "q1"], ["w", "w"], ["e", "e"], ["r", "r"]]:
+		_setup_warrior()
+		player.call("set_character", "warrior", "female")
+		player.skill_aim_override = _open_center + Vector2(100, 0)
+		_check(bool(player.call("try_cast_engine_slot", cast[0])), "the female warrior casts %s" % cast[0])
+		_step_sec(0.1)
+		_check(player.call("is_skill_swinging") and _shown(cast[1], "e") >= 0, "the female warrior shows her own %s pictures" % cast[1])
 	player.call("set_character", "warrior", "male")
 	_setup_warrior()
 	await process_frame

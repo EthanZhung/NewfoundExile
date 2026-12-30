@@ -81,7 +81,7 @@ def import_body(src: Path, hd_out: Path | None, gender: str) -> None:
             folder.mkdir(parents=True, exist_ok=True)
             sheet.save(folder / f"{clip}.png", optimize=True)
         print(f"{clip}: {n} pictures x {len(DIRS)} directions")
-    tres = build_tres(anims).replace("male_sword_motions", f"{gender}_sword_skills")
+    tres = build_tres(f"{gender}_sword_skills", anims)
     (body_out / "sprite_frames.tres").write_text(tres, encoding="utf-8", newline="\n")
 
 
