@@ -101,7 +101,7 @@ func _physics_process(delta: float) -> void:
 	_puffs = _puffs.filter(func(p: Dictionary) -> bool: return float(p["age"]) < PUFF_SEC)
 	queue_redraw()
 	if _gone >= total:
-		_explode(is_instance_valid(_shooter.get_ref()))
+		_explode(_shooter_lives())
 
 ## Height above the ground: straight out of the muzzle, a climb of `arc_px`, then a dive to the target's feet.
 func _place() -> void:
@@ -129,6 +129,11 @@ func _draw() -> void:
 		var q := float(puff["age"]) / PUFF_SEC
 		var at: Vector2 = puff["at"] - global_position + Vector2(0, -8.0 * q)
 		draw_circle(at, float(puff["size"]) * (1.0 + 1.6 * q), Color(0.95, 0.72, 0.45).lerp(Color(0.55, 0.55, 0.58), minf(1.0, q * 3.0)) * Color(1, 1, 1, 0.55 * (1.0 - q)))
+
+## A fallen shooter stays in the tree until the end of the frame.
+func _shooter_lives() -> bool:
+	var shooter: Node2D = _shooter.get_ref()
+	return is_instance_valid(shooter) and not shooter.is_queued_for_deletion() and shooter.hp > 0
 
 func _walled_off(spot: Vector2) -> bool:
 	return not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, spot, WALL_MASK)).is_empty()

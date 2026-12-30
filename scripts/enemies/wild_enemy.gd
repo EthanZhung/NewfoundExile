@@ -264,7 +264,7 @@ func _shoot(offset: Vector2) -> void:
 	var muzzle := muzzle_offset("attack" if _has_anim("attack") else "idle")
 	if str(spec.get("type", "")) == "rocket":
 		var rocket := EnemyRocket.new()
-		rocket.setup(self, global_position, global_position + offset.limit_length(_reach * 1.4), spec, world_ref, muzzle)
+		rocket.setup(self, global_position, global_position + offset, spec, world_ref, muzzle)
 		world_ref.projectile_container.add_child(rocket)
 		return
 	var shot := EnemyProjectile.new()

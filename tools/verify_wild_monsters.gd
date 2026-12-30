@@ -9,6 +9,14 @@ const EnemyStatus = preload("res://scripts/skills/enemy_skill_status.gd")
 const Saves = preload("res://scripts/save_manager.gd")
 const STEP := 1.0 / 60.0
 
+## Stands somewhere and counts the hits it takes.
+class HitCounter extends Node2D:
+	var hp := 100
+	var level := 40
+	var hits := 0
+	func take_combat_hit(_stats: Dictionary, _mult: float, _push: Vector2, _source: Node = null) -> void:
+		hits += 1
+
 # Loaded at run time: these scripts use autoloads, which do not exist yet when this file compiles.
 var WildSpawner: GDScript
 var WildEnemyScript: GDScript
@@ -218,6 +226,13 @@ func _hits(before: int) -> bool:
 func _force_hit_stats(e: CharacterBody2D) -> void:
 	e._base_combat_stats["hit"] = 100000000
 
+func _hit_counter(at: Vector2) -> HitCounter:
+	var c := HitCounter.new()
+	c.add_to_group("player_summons")
+	world.add_child(c)
+	c.global_position = at
+	return c
+
 func _test_melee() -> void:
 	_clear()
 	var e := _monster("masked_swordsman", Vector2(40, 0))
@@ -246,6 +261,9 @@ func _test_ranged() -> void:
 	var shots := get_nodes_in_group("projectiles")
 	_check(shots.size() == 1 and not _hits(1000000), "a ranged monster fires a visible shot")
 	_check(e.global_position.distance_to(home) > 100.0, "it keeps its distance")
+	if shots.is_empty():
+		_clear()
+		return
 	_check(shots[0].target_spot().distance_to(home) < 1.0 and _telegraphs(e) == 1, "its rocket is meant for the player's spot, which is marked")
 	for i in range(110):
 		await physics_frame
@@ -280,11 +298,42 @@ func _test_ranged() -> void:
 	await physics_frame
 	await physics_frame
 	e._shoot(home - e.global_position)
-	var stopped: Vector2 = get_nodes_in_group("projectiles")[0].target_spot()
+	shots = get_nodes_in_group("projectiles")
+	var stopped: Vector2 = shots[0].target_spot() if not shots.is_empty() else Vector2.ZERO
 	for i in range(110):
 		await physics_frame
 	_check(stopped.x > home.x + 20.0 and not _hits(1000000), "a wall stops the rocket and shelters whoever stands behind it")
 	wall.free()
+	_clear()
+	e = _monster("rogue_robot", Vector2(120, 0))
+	var counters: Array[HitCounter] = [_hit_counter(home), _hit_counter(home + Vector2(0, 20)), _hit_counter(home + Vector2(0, 45))]
+	e._shoot(home - e.global_position)
+	for i in range(110):
+		await physics_frame
+	_check(counters.map(func(c: HitCounter) -> int: return c.hits) == [1, 1, 0], "one rocket hits everyone in its circle exactly once")
+	for fall: String in ["_die", "vanish"]:
+		_clear()
+		e = _monster("rogue_robot", Vector2(120, 0)) if fall == "_die" else _called_robot(Vector2(120, 0))
+		e._shoot(home - e.global_position)
+		shots = get_nodes_in_group("projectiles")
+		_check(shots.size() == 1, "it fires (%s)" % fall)
+		counters[0].hits = 0
+		if fall == "_die":
+			e._die(null)
+		else:
+			e.vanish()
+		for shot in shots:
+			shot._gone = 9999.0
+			shot._physics_process(STEP)
+		_check(counters[0].hits == 0, "a rocket landing in the frame its robot falls hurts nobody (%s)" % fall)
+	_clear()
+	e = _monster("rogue_robot", Vector2(120, 0))
+	e._shoot(Vector2(-320, 0))
+	shots = get_nodes_in_group("projectiles")
+	_check(shots.size() == 1 and shots[0].target_spot().distance_to(e.global_position + Vector2(-320, 0)) < 1.0, "it flies to where the target stood, also when that is far")
+	for c in counters:
+		c.free()
+	_clear()
 
 ## The bear's walk strip has its own speed: all ten frames are shown, no hop.
 func _test_walk_frames() -> void:
@@ -573,6 +622,15 @@ func _test_bandit() -> void:
 	_check(not b.is_casting() and not b.is_weak() and _telegraphs(b) == 0, "freezing him ends the spin")
 	_clear()
 
+func _called_robot(offset: Vector2) -> CharacterBody2D:
+	var b := _boss("boss_mech_titan", Vector2(200, 0))
+	b._spots = [home + offset] as Array[Vector2]
+	b._release_ultimate()
+	b._to_launch = 0
+	var d: CharacterBody2D = b.drones()[0]
+	d.set_physics_process(false)
+	return d
+
 func _missiles() -> Array:
 	return world.projectile_container.get_children().filter(func(n: Node) -> bool: return n.has_method("_land") and not n.is_queued_for_deletion())
 
@@ -599,7 +657,7 @@ func _test_titan() -> void:
 	b.receive_shield_shockwave(Vector2.RIGHT, 0.0)
 	_check(b.is_launching(), "a breaking shield does not stop the salvo")
 	var fired := {}
-	var first: Vector2 = _missiles()[0].position
+	var first: Vector2 = _missiles()[0].position if not _missiles().is_empty() else Vector2.INF
 	_check(first.distance_to(player.global_position) < 1.0 and not _hits(1000000), "the first missile goes for the player's spot, with a warning")
 	for i in range(30):
 		await _simulate(b, 0.1)
@@ -614,7 +672,8 @@ func _test_titan() -> void:
 	_check(not b.is_weak(), "the weakness ends")
 	b._ult_cd = 0.0
 	b._atk_cd = 99.0
-	b.drones()[0]._die(null)
+	for d in b.drones().slice(0, 1):
+		d._die(null)
 	await _simulate(b, 1.4)
 	_check(b.drones().size() == 5, "the next cast only replaces the missing robot (%d)" % b.drones().size())
 	EnemyStatus.get_or_create(b).add_freeze(1.0)
@@ -622,12 +681,22 @@ func _test_titan() -> void:
 	_check(not b.is_casting(), "freezing him ends the salvo")
 	var exp_before: int = player.exp
 	var robots: Array = b.drones().duplicate()
-	robots[0]._die(player)
-	_check(player.exp == exp_before, "a called robot gives no EXP")
+	for d in robots.slice(0, 1):
+		d._die(player)
+	_check(robots.size() == 5 and player.exp == exp_before, "a called robot gives no EXP")
 	b.take_damage(b.hp + 1, Vector2.ZERO, false, player)
 	for i in range(3):
 		await physics_frame
 	_check(robots.all(func(d: Variant) -> bool: return not is_instance_valid(d) or d.is_queued_for_deletion()) and _missiles().is_empty(), "robots and missiles go with him")
+	_clear()
+	b = _boss("boss_mech_titan", Vector2(150, 0))
+	for i in range(4):
+		var missile: Node2D = load("res://scripts/enemies/mech_missile.gd").new()
+		missile.setup(b, home, 0.05 * (i + 1), 76.0, 1.0, 0.0)
+		world.projectile_container.add_child(missile)
+	for i in range(30):
+		await physics_frame
+	_check(player.hp == 1000000 - 4 * roundi(player.max_hp * 0.125), "each of four missiles takes an eighth of the maximum HP (%d)" % player.hp)
 	_clear()
 
 ## Every monster runs its whole behaviour without script errors and can hurt the player.
