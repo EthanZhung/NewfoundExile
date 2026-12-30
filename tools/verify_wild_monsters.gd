@@ -246,9 +246,45 @@ func _test_ranged() -> void:
 	var shots := get_nodes_in_group("projectiles")
 	_check(shots.size() == 1 and not _hits(1000000), "a ranged monster fires a visible shot")
 	_check(e.global_position.distance_to(home) > 100.0, "it keeps its distance")
-	for i in range(60):
+	_check(shots[0].target_spot().distance_to(home) < 1.0 and _telegraphs(e) == 1, "its rocket is meant for the player's spot, which is marked")
+	for i in range(110):
 		await physics_frame
-	_check(_hits(1000000) and get_nodes_in_group("projectiles").is_empty(), "the shot hits once and disappears")
+	_check(_hits(1000000) and get_nodes_in_group("projectiles").is_empty() and _telegraphs(e) == 0, "the rocket explodes once and disappears")
+	_clear()
+	e = _monster("rogue_robot", Vector2(120, 0))
+	_force_hit_stats(e)
+	await _simulate(e, 0.6)
+	player.global_position = home + Vector2(0, 60)
+	for i in range(110):
+		await physics_frame
+	_check(not _hits(1000000), "walking away from the marked spot avoids the rocket")
+	_clear()
+	e = _monster("rogue_robot", Vector2(120, 0))
+	_force_hit_stats(e)
+	await _simulate(e, 0.6)
+	e._die(null)
+	for i in range(110):
+		await physics_frame
+	_check(not _hits(1000000) and get_nodes_in_group("projectiles").is_empty(), "a rocket whose robot fell only leaves the picture of a blast")
+	_clear()
+	var wall := StaticBody2D.new()
+	wall.collision_layer = 1
+	var box := CollisionShape2D.new()
+	box.shape = RectangleShape2D.new()
+	box.shape.size = Vector2(6, 120)
+	wall.add_child(box)
+	wall.position = home + Vector2(18, 0)
+	world.add_child(wall)
+	e = _monster("rogue_robot", Vector2(120, 0))
+	_force_hit_stats(e)
+	await physics_frame
+	await physics_frame
+	e._shoot(home - e.global_position)
+	var stopped: Vector2 = get_nodes_in_group("projectiles")[0].target_spot()
+	for i in range(110):
+		await physics_frame
+	_check(stopped.x > home.x + 20.0 and not _hits(1000000), "a wall stops the rocket and shelters whoever stands behind it")
+	wall.free()
 
 ## The bear's walk strip has its own speed: all ten frames are shown, no hop.
 func _test_walk_frames() -> void:
@@ -547,7 +583,10 @@ func _test_titan() -> void:
 	_force_hit_stats(b)
 	b._atk_cd = 0.0
 	await _simulate(b, 0.6)
-	_check(world.projectile_container.get_child_count() == 1 and not _hits(1000000), "the basic attack is a bullet that has to fly")
+	_check(world.projectile_container.get_child_count() == 1 and not _hits(1000000), "the basic attack is a rocket that has to fly")
+	for i in range(110):
+		await physics_frame
+	_check(_hits(1000000) and world.projectile_container.get_child_count() == 0, "it explodes at the player's spot")
 	_clear()
 	b = _boss("boss_mech_titan", Vector2(150, 0))
 	_force_hit_stats(b)

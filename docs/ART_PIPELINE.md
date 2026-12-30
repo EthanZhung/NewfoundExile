@@ -591,3 +591,7 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 ## BOSS-MECH-01｜2026-12-30｜不受控的多功能大型機器人
 
 原圖在 `怪物/monster_齒輪荒原_不受控的多功能大型機器人/總圖.png`，格子與列的排法和山賊頭目相同，必殺 8 格為開艙 2、連射 4、散熱 2。飛彈在同資料夾的 `飛彈/`，匯入時一併產生 `assets/enemies/effects/mech_missile.png`。重做方式同 BOSS-BANDIT-01，把 ID 換成 `boss_mech_titan`。
+
+## BOSS-MECH-02｜2026-12-30｜機器人普攻的飛彈與爆炸
+
+原圖在 `怪物/monster_齒輪荒原_不受控的多功能大型機器人/普攻飛彈/普攻飛彈總圖.png`，每格 384 px，三列為大型飛彈 2 格、小型飛彈 2 格、爆炸 6 格。執行 `python tools/import_rocket_fx.py` 產生 `assets/enemies/effects/rocket_{big,small,blast}.png`。彈體必須在格子正中央，爆心在格子寬 0.5、高 0.625 處。
