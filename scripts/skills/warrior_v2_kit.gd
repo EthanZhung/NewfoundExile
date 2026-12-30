@@ -14,9 +14,13 @@ extends RefCounted
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const EnemyStatusScript = preload("res://scripts/skills/enemy_skill_status.gd")
 const EquipmentInstanceScript = preload("res://scripts/equipment/equipment_instance.gd")
+const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
+const ART_PATH := "res://data/config/warrior_v2_art.json"
 
 const TIME_EPS := 0.0001
 const DEFAULT_SHAKING_ENABLED := true
+
+static var _art: Dictionary = {}
 
 var _executor_ref: WeakRef
 var player: Node2D
@@ -37,6 +41,10 @@ var combo_log: Array[String] = []
 ## Independent readability toggles (PDF page 7).
 var shake_enabled: bool = DEFAULT_SHAKING_ENABLED
 var flash_enabled: bool = true
+## Clock of the skill's own body pictures (null while the borrowed slashes show).
+var _body_clock: DelayedHit = null
+## True once the skill itself is over and only its last body pictures still play.
+var _body_tail := false
 
 func _init(p_executor: RefCounted) -> void:
 	_executor_ref = weakref(p_executor)
@@ -118,7 +126,59 @@ func _begin_body_pose(dir: Vector2, clip: String, dur: float, hit_sec: float, hi
 				hf = 5
 		player.call("play_skill_swing", dir, hit_sec, dur, 3, use_clip, hf, 0.0, null, four_dir)
 
+## Times and sizes of the skill pictures (data/config/warrior_v2_art.json).
+static func art_config() -> Dictionary:
+	if _art.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ART_PATH))
+		_art = parsed if parsed is Dictionary else {"body": {}}
+	return _art
+
+static func _picture_keys(part: String, first: int = 0) -> Array:
+	var keys: Array = []
+	for at: Variant in (art_config().get("body", {}) as Dictionary).get(part, []) as Array:
+		keys.append([float(at), first + keys.size()])
+	return keys
+
+func _dir4(dir: Vector2) -> String:
+	return str(player.call("vec_to_dir4", dir, str(player.get("_facing"))))
+
+## Shows the skill's own body clip `art_<clip>` toward `dir`, `from` seconds in, until `end_sec`.
+## False when this body has no such pictures (the female warrior): the caller then borrows a slash.
+func _begin_art_pose(clip: String, dir: Vector2, keys: Array, end_sec: float, hit_sec: float, from: float = 0.0) -> bool:
+	_body_clock = null
+	_body_tail = false
+	if not is_instance_valid(player) or not player.has_method("play_skill_frames") or keys.is_empty():
+		return false
+	if not bool(player.call("has_skill_clip", "art_" + clip, _dir4(dir))):
+		return false
+	_body_clock = DelayedHit.start(hit_sec, Callable())
+	_body_clock.t = from
+	player.call("play_skill_frames", dir, end_sec, keys, _body_clock, "art_" + clip, keys, true)
+	player.set("_swing_timer", end_sec + 1.0) # the clock ends the clip, not the player's own timer
+	return true
+
+func _tick_body_clock(delta: float, move_pressed: bool) -> void:
+	if _body_clock == null:
+		return
+	if not is_instance_valid(player) or player.get("_swing_blow") != _body_clock:
+		_body_clock = null # another motion took the body over
+		_body_tail = false
+		return
+	_body_clock.t += delta
+	if _body_tail and move_pressed:
+		_end_body_pose()
+
+## The skill is over, but its last pictures play on until the player does something else.
+func _let_body_finish(at: float) -> void:
+	if _body_clock == null:
+		_end_body_pose()
+		return
+	_body_clock.t = at
+	_body_tail = true
+
 func _end_body_pose() -> void:
+	_body_clock = null
+	_body_tail = false
 	if is_instance_valid(player) and player.has_method("stop_skill_swing"):
 		player.call("stop_skill_swing")
 
@@ -173,7 +233,8 @@ func _cast_q(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		"col": col,
 	}
 	caster.call("open_recast", sid, recast_win, "炎龍追擊", "SK-WAR-02-Q2")
-	_begin_body_pose(dir, "combo3", dur_sec, hit_sec, 2, true)
+	if not _begin_art_pose("q1", dir, _picture_keys("q1"), dur_sec, hit_sec):
+		_begin_body_pose(dir, "combo3", dur_sec, hit_sec, 2, true)
 	_emit_sfx("war_v2_q1_windup", player.global_position)
 	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "火焰橫掃！")}
 
@@ -194,7 +255,8 @@ func _cast_q2(skill: Dictionary, dir: Vector2, col: Color) -> Dictionary:
 		"attack": _snap_attack(),
 		"col": Color("#fb923c"),
 	}
-	_begin_body_pose(dir, "combo1", dur_sec, hit_sec, 5, true)
+	if not _begin_art_pose("q2", dir, _picture_keys("q2"), dur_sec, hit_sec):
+		_begin_body_pose(dir, "combo1", dur_sec, hit_sec, 5, true)
 	_emit_sfx("war_v2_q2_windup", player.global_position)
 	return {"ok": true, "is_recast": true, "message": _exec()._announce(skill, col, "炎龍竄出！")}
 
@@ -298,7 +360,8 @@ func _cast_w(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 	}
 	if player.has_method("clear_mouse_move_target"):
 		player.call("clear_mouse_move_target")
-	_begin_body_pose(dir, "combo2", windup + dash_dur, windup, 2, true)
+	if not _begin_art_pose("w", dir, _picture_keys("w"), float(art_config().get("w_end_sec", 0.38)), windup):
+		_begin_body_pose(dir, "combo2", windup + dash_dur, windup, 2, true)
 	_emit_sfx("war_v2_w_windup", origin)
 	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "次元裂斬！")}
 
@@ -355,7 +418,8 @@ func _cast_e(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		"col": col,
 		"preview": _make_e_preview(point, float(skill.get("radius_px", 112.0))),
 	}
-	_begin_body_pose(dir, "combo1", unlock_sec, establish_sec, 5, true)
+	if not _begin_art_pose("e", dir, _picture_keys("e"), float(art_config().get("e_end_sec", 0.32)), establish_sec):
+		_begin_body_pose(dir, "combo1", unlock_sec, establish_sec, 5, true)
 	_emit_sfx("war_v2_e_cast", player.global_position)
 	return {"ok": true, "is_recast": false, "point": point, "message": _exec()._announce(skill, col, "聖劍裁決！")}
 
@@ -453,7 +517,16 @@ func _r_mult() -> float:
 	return 1.0 if level == 0 else float((_active["levels"][level - 1] as Dictionary)["mult"])
 
 func _show_r_charge_pose() -> void:
-	# Borrowed clip until the 雷神劍 art is in: the wind-up of the second basic slash.
+	var art := art_config()
+	var keys := _picture_keys("r_draw")
+	var hold_from := float(art.get("r_hold_from_sec", 0.16))
+	var step := maxf(0.02, float(art.get("r_hold_step_sec", 0.12)))
+	var first := keys.size()
+	var hold_frames := maxi(1, int(art.get("r_hold_frames", 4)))
+	for i in range(int(ceilf((float(_active["auto_release"]) - hold_from) / step)) + 1):
+		keys.append([hold_from + step * i, first + i % hold_frames])
+	if first > 0 and _begin_art_pose("r", _active["dir"], keys, 60.0, 59.0, float(_active["t"])):
+		return
 	_begin_body_pose(_active["dir"], "combo2", 60.0, 59.0, 5, true)
 
 func _r_held(t: float) -> bool:
@@ -517,7 +590,10 @@ func _tick_r_charge(t: float) -> void:
 	caster.call("resolve_pending", _active["skill"], "release")
 	_free_node(_active["preview"])
 	_active["preview"] = null
-	_begin_body_pose(_active["dir"], "combo1", _r_mech("end_sec", 0.64), _r_mech("slash_hit_sec", 0.14), 5, true)
+	var art := art_config()
+	var first := _picture_keys("r_draw").size() + int(art.get("r_hold_frames", 4))
+	if not _begin_art_pose("r", _active["dir"], _picture_keys("r_release", first), _r_mech("end_sec", 0.64), _r_mech("slash_hit_sec", 0.14), t - release):
+		_begin_body_pose(_active["dir"], "combo1", _r_mech("end_sec", 0.64), _r_mech("slash_hit_sec", 0.14), 5, true)
 	_emit_sfx("war_v2_r_slash", player.global_position)
 
 func _fire_r_slash() -> void:
@@ -556,6 +632,7 @@ func physics_tick(delta: float, move_pressed: bool = false) -> void:
 		return
 	if _w_combo_window > 0.0:
 		_w_combo_window = maxf(0.0, _w_combo_window - delta)
+	_tick_body_clock(delta, move_pressed)
 	_tick_active(delta, move_pressed)
 	_tick_dragons(delta)
 	_tick_rifts(delta)
@@ -610,7 +687,7 @@ func _tick_active(delta: float, move_pressed: bool) -> void:
 				if frac >= 1.0 - TIME_EPS or blocked_early:
 					var finished := _active
 					_active = {}
-					_end_body_pose()
+					_let_body_finish(float(art_config().get("w_stop_sec", 0.2)))
 					_finish_w_dash(finished)
 		"e":
 			if not bool(_active["established"]) and t >= float(_active["establish_sec"]) - TIME_EPS:
@@ -619,7 +696,9 @@ func _tick_active(delta: float, move_pressed: bool) -> void:
 				_active["preview"] = null
 				_establish_e_array(_active)
 			if t >= float(_active["unlock_sec"]) - TIME_EPS:
-				_clear_active()
+				_free_node(_active.get("preview"))
+				_active = {}
+				_let_body_finish(t)
 		"r":
 			_tick_r(t)
 

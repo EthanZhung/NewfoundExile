@@ -1,0 +1,17 @@
+{
+	"_doc": "WAR-V2-ART (DEC-425): when each picture of the four new warrior skills shows, in seconds from the key press (r_release: from the release). Body clips are <clip>_<e|w|n|s> in assets/characters/v2/warrior/male_sword_skills (tools/import_warrior_v2_skills.py). r = 5 draw + 4 hold + 13 release pictures. w_stop_sec: the picture time the body jumps to when the dash ends, however short it was.",
+	"body": {
+		"q1": [0.0, 0.06, 0.12, 0.16, 0.20, 0.24, 0.28, 0.30, 0.32, 0.34, 0.36, 0.40, 0.46, 0.52, 0.62, 0.72],
+		"q2": [0.0, 0.04, 0.08, 0.11, 0.14, 0.20, 0.28, 0.36],
+		"w": [0.0, 0.02, 0.04, 0.06, 0.13, 0.20, 0.26, 0.32],
+		"e": [0.0, 0.02, 0.045, 0.07, 0.10, 0.13, 0.20, 0.26],
+		"r_draw": [0.0, 0.03, 0.06, 0.09, 0.125],
+		"r_release": [0.0, 0.05, 0.095, 0.14, 0.19, 0.22, 0.24, 0.27, 0.36, 0.46, 0.51, 0.555, 0.60]
+	},
+	"r_hold_from_sec": 0.16,
+	"r_hold_step_sec": 0.12,
+	"r_hold_frames": 4,
+	"w_stop_sec": 0.20,
+	"w_end_sec": 0.38,
+	"e_end_sec": 0.32
+}
