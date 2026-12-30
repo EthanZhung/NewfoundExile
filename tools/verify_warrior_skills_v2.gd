@@ -919,6 +919,20 @@ func _test_art() -> void:
 	if hers != null:
 		for clip in his.get_animation_names():
 			_check(hers.has_animation(clip) and hers.get_frame_count(clip) == his.get_frame_count(clip), "female %s has as many pictures as the male one" % clip)
+	# Her effects are his, only the glow on the blade follows her own sword tip.
+	for ask: Array in [["r", "press", "red"], ["r", "release", "red"], ["q2", "press", ""]]:
+		var of_him: Array = Vfx.effects_for(ask[0], ask[1], ask[2], "male")
+		var of_her: Array = Vfx.effects_for(ask[0], ask[1], ask[2], "female")
+		_check(not of_him.is_empty() and of_her.size() == of_him.size(), "female %s has as many effects as the male one (%d, %d)" % [ask, of_her.size(), of_him.size()])
+		var moved := 0
+		for e: Dictionary in of_her:
+			var twin: Array = of_him.filter(func(o: Dictionary) -> bool: return o["id"] == e["id"] and o["dirs"] == e["dirs"])
+			_check(twin.size() == 1 and (twin[0]["pictures"] as Array).size() == (e["pictures"] as Array).size() and _bad_pictures(e) == 0, "female effect %s matches the male one" % e["id"])
+			for i in range((e["pictures"] as Array).size() if twin.size() == 1 else 0):
+				var by := Vector2(e["pictures"][i][4] - twin[0]["pictures"][i][4], e["pictures"][i][5] - twin[0]["pictures"][i][5]) * 0.5
+				moved += 1 if by.length() > 0.0 else 0
+				_check(by.length() < 15.0, "female effect %s picture %d stays near his place (%s)" % [e["id"], i, by])
+		_check(moved > 0, "female %s follows her blade" % [ask])
 	for cast: Array in [["q", "q1"], ["w", "w"], ["e", "e"], ["r", "r"]]:
 		_setup_warrior()
 		player.call("set_character", "warrior", "female")
