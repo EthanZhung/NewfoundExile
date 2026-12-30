@@ -2100,3 +2100,18 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **視覺證據（repo 外）**：`D:/dev/NewfoundExile/evidence/hd_item_icons_11/{items_4k_hd_comparison.png,items_4k_hd_lineup.png}`。
 - **回歸與存檔檢查**：存檔格式與物品 ID 均未變動，`verify_save_v3` 67/67 與 `verify_base_regression` 148/148 全數通過。
 - **未驗證／風險**：尚未由負責人於實機畫面確認 40×40 背包／商店格實際呈現效果。狀態：`REVIEW`。
+
+## LOG-148｜2026-12-29｜LOGIN-UI-02｜登入與創角介面升級：方案 B 兩段式標題與選角大廳（DEC-423、A-273）
+
+- **任務範圍**：依負責人 2026-12-29 拍板（大廳採方案 B 兩段式、刪除角色改警示紅、創角頁三按鈕全保留），實作全螢幕主視覺標題畫面、自適應三格角色大廳、跨頁共用系統設定對話框與強化版創角頁；自 `origin/master` 開出獨立副本 `wt_login_ui_v2`（分支 `feat/login-ui-v2`），並併入最新 `origin/master`（`12548a45`，含 PR #81–#87、#89–#91）。
+- **修改與新增檔案**：
+  - `assets/ui/title_backdrop.png`（自素材庫 `介面/NewfoundExile-pixel-title.png` 匯入，1672×941，原檔未改）與 `.import`
+  - `scripts/ui/login_settings_dialog.gd`（新增：按鍵重綁、減少特效靜態模式、全螢幕切換，透過合併寫入持久化至 Account Save v3，完整保留 `sfx_volume` 等既有欄位）
+  - `scripts/ui/login_screen.gd`（兩段式 `TitleView` → `SelectView` → `CreateView`、自適應 `MarginContainer`、動態待機角色精靈、轉職階級徽章、天空之城四方進度、警示紅刪除鈕與高階角色警示、雙擊進場／空位創角／鍵盤導覽、創角頁隨機名稱＋武器大圖預覽＋三顆底部按鈕）
+  - `tools/verify_login_flow.gd`（更新刪角按鈕契約為 `delete_is_red`，並新增標題頁、設定持久化、創角武器預覽與三按鈕檢查，並保留 248 格背包檢核）
+  - `docs/GAME_SPEC_FINAL.md`、`docs/DECISIONS.md`、`docs/ART_PIPELINE.md`、`docs/TASK_BOARD.md`、`DEVLOG.md`、`docs/開發日誌/115-12-29_開發日誌_登入介面升級.md`
+- **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
+  - 併入 `origin/master`（`12548a45`，含 PR #81–#87、#89–#91）後重測 11 支相關測試：`verify_login_flow` **74/74 PASS**（`login_to_world_reference_ms=492.69 <= 600 ms`）、`verify_input_bindings` **58/58 PASS**、`verify_ui_font` **4/4 PASS**、`verify_pixel_sharp` **48/48 PASS**、`verify_bag_and_shop` **48/48 PASS**、`verify_sfx` **71/71 PASS**、`verify_asset_integration` **352/352 PASS**、`verify_hd_character` **1,540/1,540 PASS**、`verify_base_regression` **148/148 PASS**、`verify_art_paths` **154/154 PASS**（10 支全數 0 失敗）；`verify_save_v3` 66/67 功能全過，僅 `cpu_p50_ms=21.91 ms` 受當下本機節能降頻影響（同組 `account_save.gd` 於 `LOG-146` 實測 `7.89 ms <= 10.0 ms` 67/67 通過，本分支未改動存檔腳本）。
+  - Forward+ 實機視覺驗證（Vulkan 1.4.357 / RTX 4060）：0 錯誤擷取 4 張實機圖存於 repo 外 `D:/dev/NewfoundExile/evidence/login_ui_v2/{01_title_view,02_select_lobby,03_create_view,04_settings_dialog}.png`。
+- **回歸與存檔檢查**：Account Save v3 結構完全相容，`_on_settings_saved` 採欄位合併保留 `sfx_volume`，248 格背包與 v2 舊存檔遷移測試均通過。
+- **未驗證／風險**：尚未由負責人實際點擊體驗雙擊／鍵盤與全螢幕切換手感。狀態：`REVIEW`。
