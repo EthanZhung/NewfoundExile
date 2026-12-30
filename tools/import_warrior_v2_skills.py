@@ -33,6 +33,9 @@ REPO = Path(__file__).resolve().parent.parent
 SRC_REL = "角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30"
 CELL = (240, 139)
 COLS = 8
+FOOT = (240, 216)  # on the 2x body picture
+GHOST_PICTURE = {"w_ghost1": 3, "w_ghost2": 4}  # the dash pictures the two after-images of W show
+GHOST_TINT, GHOST_BLEND = (163, 91, 224), 0.68  # measured from his after-images
 DIRS = ("e", "w", "n", "s")
 CLIPS = {"q1": ("q1",), "q2": ("q2",), "w": ("w",), "e": ("e",), "r": ("r_draw", "r_hold", "r_release")}
 SHEET_W = 2048
@@ -128,6 +131,22 @@ def moved_to_her_blade(manifest: dict) -> list[dict]:
     return out
 
 
+def her_ghosts(src: Path) -> tuple[list[dict], dict[str, Image.Image]]:
+    """The violet after-images of W, coloured from her own dash pictures the way his were from his."""
+    effects, made = [], {}
+    for e in json.loads((REPO / "data/config/skill_vfx_warrior_v2_clips.json").read_text(encoding="utf-8"))["effects"]:
+        if not e["id"].startswith("w_ghost"):
+            continue
+        name = f"body/w/{e['dirs'][0]}/{GHOST_PICTURE[e['id'][:8]]:02d}.png"
+        body = Image.open(src / name).convert("RGBA")
+        ghost = Image.blend(body.convert("RGB"), Image.new("RGB", body.size, GHOST_TINT), GHOST_BLEND)
+        ghost.putalpha(body.getchannel("A"))
+        made[name] = ghost
+        x0, y0, x1, y1 = ghost.getbbox()
+        effects.append({**e, "anchor": FOOT, "files": [name], "world_size": [(x1 - x0) / 2, (y1 - y0) / 2]})
+    return effects, made
+
+
 def import_effects(src: Path, figure: str) -> None:
     folder = "warrior_v2" if figure == "male" else f"warrior_v2_{figure}"
     fx_out = REPO / "assets/vfx/skills" / folder
@@ -135,13 +154,17 @@ def import_effects(src: Path, figure: str) -> None:
     manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
     wanted: dict[str, dict[str, Image.Image]] = {}
     boxes: dict[str, tuple[int, int, int, int]] = {}
-    redrawn = manifest.get("effects", [])
+    redrawn, made = manifest.get("effects", []), {}
+    if figure != "male":
+        listed = {e["id"] for e in redrawn}
+        ghosts, made = her_ghosts(src)
+        redrawn = redrawn + [e for e in ghosts if e["id"] not in listed]
     for e in redrawn:
         for f in e["files"]:
             pics = wanted.setdefault(sheet_of(e), {})
             if f in pics:
                 continue
-            im = Image.open(src / f).convert("RGBA")
+            im = made[f] if f in made else Image.open(src / f).convert("RGBA")
             im.putalpha(im.getchannel("A").point(lambda v: 0 if v < 4 else v))
             boxes[f] = im.getbbox() or (0, 0, 1, 1)
             pics[f] = im.crop(boxes[f])

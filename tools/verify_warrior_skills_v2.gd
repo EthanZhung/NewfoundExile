@@ -932,7 +932,14 @@ func _test_art() -> void:
 				var by := Vector2(e["pictures"][i][4] - twin[0]["pictures"][i][4], e["pictures"][i][5] - twin[0]["pictures"][i][5]) * 0.5
 				moved += 1 if by.length() > 0.0 else 0
 				_check(by.length() < 15.0, "female effect %s picture %d stays near his place (%s)" % [e["id"], i, by])
+				if e["sheet"] == twin[0]["sheet"]: # his sheet was packed again without running her import after it
+					_check((e["pictures"][i] as Array).slice(0, 4) == (twin[0]["pictures"][i] as Array).slice(0, 4), "female effect %s picture %d is cut from the same place on the shared sheet" % [e["id"], i])
 		_check(moved > 0, "female %s follows her blade" % [ask])
+	# The after-images of W show her own figure.
+	var ghosts: Array = Vfx.effects_for("w", "press", "", "female").filter(func(e: Dictionary) -> bool: return str(e["id"]).begins_with("w_ghost"))
+	_check(ghosts.size() == 6, "the female W has its six after-images (%d)" % ghosts.size())
+	for e: Dictionary in ghosts:
+		_check(str(e["sheet"]).begins_with("warrior_v2_female/") and _bad_pictures(e) == 0, "female after-image %s is her own figure" % e["id"])
 	for cast: Array in [["q", "q1"], ["w", "w"], ["e", "e"], ["r", "r"]]:
 		_setup_warrior()
 		player.call("set_character", "warrior", "female")

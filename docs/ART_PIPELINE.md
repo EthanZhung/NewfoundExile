@@ -631,4 +631,4 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 3. `godot --headless --path . --import`
 4. `tools/pack_hd_character.gd` 各跑一次：`--only=warrior/female_sword_motions`、`--only=warrior/female_sword_skills`
 
-`manifest.json` 的 `blade_tips_all` 記錄男女每一格的劍尖，第 2 步用它移動劍上的特效，結果寫入 `data/config/skill_vfx_warrior_v2_female_clips.json`。男劍士的特效設定重新匯入後，要再跑一次第 2 步。
+`manifest.json` 的 `blade_tips_all` 記錄男女每一格的劍尖，第 2 步用它移動劍上的特效，結果寫入 `data/config/skill_vfx_warrior_v2_female_clips.json`。同一步也用她的次元裂斬第 3、4 格上色，做成她自己的紫色殘影（`assets/vfx/skills/warrior_v2_female/w.webp`）。男劍士的特效設定重新匯入後，要再跑一次第 2 步。
