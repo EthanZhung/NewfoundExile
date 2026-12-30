@@ -86,6 +86,7 @@ func _process(_delta: float) -> bool:
 		var next_v := "legacy" if SkillData.is_warrior_v2_active() else "v2"
 		SkillData.warrior_kit_override = next_v
 		_player.call("_reset_engine_skills")
+		_player.skill_caster.reset_all() # last: a held spin starts its cooldown when it is stopped
 		_say("技能版本：%s" % ("新版四技能 (v2)" if next_v == "v2" else "舊版技能 (legacy)"))
 	return false
 

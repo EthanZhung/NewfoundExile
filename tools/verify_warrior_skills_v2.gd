@@ -314,13 +314,15 @@ func _test_review_fixes() -> void:
 	player.call("try_cast_engine_slot", "q")
 	_step_exact(26)
 	player.call("try_cast_engine_slot", "q")
-	player.call("_do_primary_action", d.global_position, false)
+	player.call("command_attack_target", d)
+	player.set("_action_cd", 0.0)
+	_step_exact(2) # the locked target asks for its attack every tick
 	_check(str((player.skill_input_buffer.peek() as Dictionary).get("slot", "")) == "q", "a locked target does not overwrite the buffered Q")
 	player.call("_do_primary_action", d.global_position)
 	_check(str((player.skill_input_buffer.peek() as Dictionary).get("kind", "")) == "basic", "a real click still does")
 
 	# Menus: nothing may land after they open, even with no tick between open and close (pause menu).
-	for row: Array in [["q", 0.35], ["q2", 0.13], ["e", 0.15]]:
+	for row: Array in [["q", 0.35], ["q2", 0.13], ["e", 0.16]]:
 		_setup_warrior()
 		var hurt := _spawn_dummy(_open_center + Vector2(60, 0))
 		player.skill_aim_override = _open_center + Vector2(60, 0)
@@ -367,8 +369,16 @@ func _test_review_fixes() -> void:
 
 	# Other jobs do not get the buffer.
 	player.call("set_character", "mage", "male")
-	player.call("_do_primary_action", _open_center + Vector2(50, 0))
-	_check(not bool(player.call("_is_warrior_v2")), "the input buffer is the warrior's alone")
+	player.level = 100
+	player.job_tier = 4
+	player.unlocked_skill_ids = JobSystem.expected_unlocked_skills("mage", 4)
+	player.call("recalculate_stats")
+	_spawn_dummy(_open_center + Vector2(60, 0))
+	player.skill_aim_override = _open_center + Vector2(60, 0)
+	var mage_q := bool(player.call("try_cast_engine_slot", "q"))
+	_step_exact(1)
+	var mage_w := bool(player.call("try_cast_engine_slot", "w"))
+	_check(mage_q and not mage_w and not player.skill_input_buffer.has_entry(), "the input buffer is the warrior's alone")
 	_setup_warrior()
 	var kit: RefCounted = player.skill_executor.warrior_v2
 	for i in 200:
