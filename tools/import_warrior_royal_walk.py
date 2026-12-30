@@ -193,9 +193,9 @@ def import_combo(
                 anims.append(("combo.png", f"{stage}_{d}", False, stage_ranges[(stage, d)], 100.0))
 
 
-def import_portrait(gender: str) -> None:
-    src = art_root() / SOURCES[gender][1]
-    out = CHARACTERS / f"portraits/warrior/{gender}.png"
+def import_portrait(figure: str) -> None:
+    src = art_root() / SOURCES[figure][1]
+    out = CHARACTERS / f"portraits/warrior/{figure}.png"
     if not src.is_file():
         raise SystemExit(f"Missing portrait art: {src}")
     im = Image.open(src).convert("RGBA")
@@ -225,7 +225,7 @@ def import_portrait(gender: str) -> None:
     print(f"Wrote {out} ({canvas.size}, fig={dst_w}x{dst_h}, bbox={canvas.getchannel('A').getbbox()})")
 
 
-def build_sheets(gender: str, root: Path, out_dir: Path, res_mult: int = 1, write_tres: bool = True) -> None:
+def build_sheets(figure: str, root: Path, out_dir: Path, res_mult: int = 1, write_tres: bool = True) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     cw, ch = CELL_W * res_mult, CELL_H * res_mult
 
@@ -283,24 +283,24 @@ def build_sheets(gender: str, root: Path, out_dir: Path, res_mult: int = 1, writ
     import_combo(root, anims, out_dir, res_mult=res_mult)
 
     if write_tres and anims is not None:
-        (out_dir / "sprite_frames.tres").write_text(build_tres(f"{gender}_sword_motions", anims), encoding="utf-8", newline="\n")
+        (out_dir / "sprite_frames.tres").write_text(build_tres(f"{figure}_sword_motions", anims), encoding="utf-8", newline="\n")
     print(f"Wrote {out_dir / 'walk.png'} ({walk_sheet.size}), idle.png ({idle_sheet.size}), action.png ({action_sheet.size}), combo.png ({res_mult}x)")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Import Royal Swordsman motions, combo, and portrait.")
-    ap.add_argument("--gender", choices=sorted(SOURCES), default="male")
-    ap.add_argument("--hd-out", type=Path, default=None, help="Also write 2x sheets under <dir>/warrior/<gender>_sword_motions/ for pack_hd_character.gd")
+    ap.add_argument("--gender", dest="figure", choices=sorted(SOURCES), default="male")
+    ap.add_argument("--hd-out", type=Path, default=None, help="Also write 2x sheets under <dir>/warrior/<figure>_sword_motions/ for pack_hd_character.gd")
     ap.add_argument("--skip-portrait", action="store_true", help="Skip updating the portrait")
     args = ap.parse_args()
 
-    root = art_dir(SOURCES[args.gender][0])
-    folder = f"warrior/{args.gender}_sword_motions"
-    build_sheets(args.gender, root, CHARACTERS / folder, res_mult=1, write_tres=True)
+    root = art_dir(SOURCES[args.figure][0])
+    folder = f"warrior/{args.figure}_sword_motions"
+    build_sheets(args.figure, root, CHARACTERS / folder, res_mult=1, write_tres=True)
     if args.hd_out is not None:
-        build_sheets(args.gender, root, args.hd_out / folder, res_mult=2, write_tres=False)
+        build_sheets(args.figure, root, args.hd_out / folder, res_mult=2, write_tres=False)
     if not args.skip_portrait:
-        import_portrait(args.gender)
+        import_portrait(args.figure)
 
 
 if __name__ == "__main__":
