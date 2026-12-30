@@ -138,6 +138,15 @@ var tutorial_completed := false
 
 ## Tall parts of a painted scene; each is shown only while the player stands behind it.
 var _tall_parts: Array[Dictionary] = []
+## Bounded LRU caches for painted scene textures and recent monster sheets so stepping
+## back and forth across village/wild portals avoids re-decoding 4K WebP / HD .res sheets
+## from disk on every scene transition. Cleared in _exit_tree() to avoid exit leaks.
+const _PAINTING_CACHE_MAX := 4
+const _SHEET_CACHE_MAX := 4
+var _painting_cache: Dictionary = {} # resolved path -> Texture2D
+var _painting_cache_order: Array[String] = []
+var _sheet_cache: Dictionary = {} # resource_path -> Texture2D
+var _sheet_cache_order: Array[String] = []
 
 var backdrop_container: Node2D
 var barrier_layer: TileMapLayer
@@ -722,9 +731,41 @@ func _add_scene_backdrop(scene_id: String, layout: Dictionary) -> void:
 	_add_painting(props_container, "SceneTrim", textures["trim"]) # first prop: above tiles and edges, below the rest
 	_add_tall_parts(layout, textures["front"])
 
+func _exit_tree() -> void:
+	_painting_cache.clear()
+	_painting_cache_order.clear()
+	_sheet_cache.clear()
+	_sheet_cache_order.clear()
+
+func cache_recent_texture(tex: Texture2D) -> void:
+	if tex == null or tex.resource_path.is_empty():
+		return
+	var key := tex.resource_path
+	if _sheet_cache.has(key):
+		_sheet_cache_order.erase(key)
+		_sheet_cache_order.append(key)
+		return
+	_sheet_cache[key] = tex
+	_sheet_cache_order.append(key)
+	while _sheet_cache_order.size() > _SHEET_CACHE_MAX:
+		var evicted: String = _sheet_cache_order.pop_front()
+		_sheet_cache.erase(evicted)
+
 ## The 2x painting where there is one (DEC-387), else the normal one.
 func _painting(path: String, hd_path: String) -> Texture2D:
-	return load(hd_path if HdArt.enabled("maps") and ResourceLoader.exists(hd_path) else path)
+	var chosen := hd_path if HdArt.enabled("maps") and ResourceLoader.exists(hd_path) else path
+	if _painting_cache.has(chosen):
+		_painting_cache_order.erase(chosen)
+		_painting_cache_order.append(chosen)
+		return _painting_cache[chosen] as Texture2D
+	var tex: Texture2D = load(chosen)
+	if tex != null:
+		_painting_cache[chosen] = tex
+		_painting_cache_order.append(chosen)
+		while _painting_cache_order.size() > _PAINTING_CACHE_MAX:
+			var evicted: String = _painting_cache_order.pop_front()
+			_painting_cache.erase(evicted)
+	return tex
 
 func _add_painting(parent: Node2D, node_name: String, tex: Texture2D) -> Sprite2D:
 	var spr := Sprite2D.new()
@@ -1531,10 +1572,17 @@ func rebuild_navigation() -> void:
 	_nav_grid.offset = _nav_grid.cell_size * 0.5
 	_nav_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_nav_grid.update()
-	for y in range(MAP_H):
-		for x in range(MAP_W):
-			var cell := Vector2i(x, y)
-			_nav_grid.set_point_solid(cell, not is_cell_walkable_for_bot(cell))
+	_nav_grid.fill_solid_region(_nav_grid.region, true)
+	if not _tileset_built:
+		return
+	if not sky_regions.is_empty():
+		for cell: Vector2i in sky_walkable_cells.keys():
+			if is_cell_walkable_for_bot(cell):
+				_nav_grid.set_point_solid(cell, false)
+	else:
+		for cell: Vector2i in floor_layer.get_used_cells():
+			if is_cell_walkable_for_bot(cell):
+				_nav_grid.set_point_solid(cell, false)
 
 func is_cell_walkable_for_bot(cell: Vector2i) -> bool:
 	if not _tileset_built or not Rect2i(0, 0, MAP_W, MAP_H).has_point(cell):

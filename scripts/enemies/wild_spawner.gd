@@ -11,6 +11,7 @@ const WildEnemyScript = preload("res://scripts/enemies/wild_enemy.gd")
 const WildBossScript = preload("res://scripts/enemies/wild_boss.gd")
 const SkeletonMageScript = preload("res://scripts/enemies/skeleton_mage.gd")
 const BanditChiefScript = preload("res://scripts/enemies/bandit_chief.gd")
+const MechTitanScript = preload("res://scripts/enemies/mech_titan.gd")
 
 static func active_encounter(scene_id: String, player_level: int) -> Dictionary:
 	var enc := EnemyDataScript.encounter(scene_id)
@@ -30,6 +31,7 @@ static func _boss_script(id: String) -> GDScript:
 	match id:
 		SkeletonMageScript.ID: return SkeletonMageScript
 		BanditChiefScript.ID: return BanditChiefScript
+		MechTitanScript.ID: return MechTitanScript
 	return WildBossScript
 
 static func spawn_boss(world: Node2D, id: String, level: int, pos: Vector2) -> CharacterBody2D:

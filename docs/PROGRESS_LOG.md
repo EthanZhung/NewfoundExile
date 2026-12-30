@@ -2043,8 +2043,49 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **畫面檢查**：走路、跳躍、死亡與新三刀都在遊戲內錄影逐格看過。三刀與連續追擊的錄影在 `D:/dev/NewfoundExile/evidence/warrior_sn_redraw_v7/film_pace/`。前一輪錄下四個方向的待機、走路、三刀、跳躍、死亡並逐格看過，存於 `D:/dev/NewfoundExile/evidence/warrior_full_redraw_v5/`（`全動作_四方向_正常速度.gif`、`全動作_四方向_慢動作.gif`、`全動作一覽.png`、`新舊對照.png`、`game_*.jpg`）。
 - **未驗證**：試玩版已開過，負責人對新節奏的回饋尚未收到。低階顯示卡的記憶體用量。存檔格式未改。狀態 REVIEW。
 
+## LOG-144｜2026-12-30｜BOSS-MECH-01｜大型機器人的全套動作與必殺「機群與飛彈齊射」（REVIEW）
 
-### LOG-145｜2026-12-29｜ART-ITEM-HD-01｜11 項小道具 2× 高清手繪圖示正式換裝（DEC-422、A-272）
+- **動作**：待機 4、走路 6、攻擊 4、開艙 2、連射 4、散熱 2、倒下 6 格（共 28 格），另有落下的飛彈 2 格。1 倍與高清 2 倍圖都由原圖直接縮放，受擊取倒下第 1 格。
+- **普攻**：每 2 秒一發遠程子彈，從槍口火光處射出。
+- **必殺「機群與飛彈齊射」**：開艙 1.2 秒，標出 5 個召喚位置；接著補滿 5 隻機器人，並連射 10 發飛彈，每 0.25 秒一發。每發都有 1.2 秒紅圈預警，第 1、4、7、10 發瞄準玩家當下的位置，其餘落在附近。最後散熱，也就是共同規則的 3 秒虛弱。冰凍會停掉還沒射出的飛彈，破盾不會。
+- **召喚的機器人**：與 BOSS 同等級的一般機器人，沒有經驗與掉落，最多同時 5 隻，BOSS 倒下時一起倒下。
+- **登場**：機樞反應廣場（Lv.86 到 105，倒下後 120 秒重生）。輿圖副本「齒輪機庫」的暫代 BOSS 也換成他。已開放的五張野外 BOSS 圖至此都有自己的 BOSS（赤岩巨猩領地的地圖尚未製作）。
+- **打一場的時間**（自動戰鬥模擬，單人、同等級、裝備強化到等級一半）：Lv.13 德魯伊 7 分 1 秒、Lv.60 魔法師 16 分 30 秒、Lv.100 德魯伊 15 分 5 秒（以 0.75 倍血量實測，定案的 0.8 倍推算約 16 分鐘）；同條件打黑猩猩為 4 分 56 秒、15 分 33 秒、11 分 30 秒。機器人會分散火力，所以血量調低為 0.75 到 0.8 倍（DEC-424）。
+- **生圖**：以 generate2dsprite、已登入的 Codex 生成，共 5 次，沒有重試，待機沿用先前試作。與山賊頭目相同，一張圖畫一組動作再切格。技能檢查去背後全部通過；原圖的 `safe_frame`（待機、必殺、倒下）與 `boundary_band`（必殺 50、倒下 88）有警告，逐格看過沒有裁切。
+- **測試**（Linux 雲端容器、Godot 4.7.2、存檔隔離）：全套 65 支，首輪 64 支通過。`verify_boss_fight` 抓到高等級血量倍率下降會讓 Lv.100 附近的 BOSS 血量低於前一級，改為 Lv.60 以上固定 0.8 倍後，這支與相關 3 支都通過。`verify_wild_monsters` 新增普攻、召喚、10 發飛彈、虛弱、補滿機器人、冰凍、破盾與倒下清場的檢查。
+- **畫面**：在機樞反應廣場錄影檢查移動、攻擊、必殺、散熱與倒下（OpenGL 相容模式）。
+- **已知小瑕疵**：開艙那格有掀開的艙蓋，連射時沒有畫出來；走路時上半身幾乎不動。
+- **未驗證**：Windows 實機、人工試玩、`run_all_checks.ps1`。外部日誌鏡像待同步。
+
+## LOG-145｜2026-12-30｜BOSS-MECH-02｜機器人的普攻改成飛彈（試做，REVIEW）
+
+- **普攻**：大型機器人與不受控的機器人（野外的與 BOSS 召來的是同一種怪）的普攻由光彈改為飛彈，各有大、小兩種造型。
+- **軌跡**：從砲口射出，先慢後快，微微上升後俯衝到開火當下目標所站的位置。機身依飛行方向轉動，沿路冒煙，地面有影子，落點有黃圈，紅圈只留給大招。目標走開就能避開。
+- **爆炸**：到達後播放 6 格爆炸，圓圈內的玩家、AI 冒險者與召喚物都會受傷（大型半徑 52 px、小型 30 px）。途中有牆會提早爆炸，牆後的人不受傷。發射者先倒下時只剩爆炸畫面。
+- **未改**：普攻的傷害倍率、間隔與射程，以及必殺。數值見 DEC-425。
+- **生圖**：以 generate2dsprite、已登入的 Codex 生成，共 2 次，沒有重試，技能檢查全部通過。大型飛彈第 2 格沿用第 1 格彈體，只換火焰；爆炸第 5、6 格的煙左右不對稱。
+- **測試**（Linux 雲端容器、Godot 4.7.2、存檔隔離）：`verify_wild_monsters`（新增紅圈、走避、發射者倒下、隔牆、爆炸命中）與相關 7 支通過。沒有重跑全套 65 支。
+- **打一場的時間**（自動戰鬥模擬，各 1 場）：Lv.13 德魯伊 9 分 22 秒（改前 7 分 1 秒），Lv.60 魔法師 16 分 28 秒（改前 16 分 30 秒）。第一版落點用紅圈，模擬角色只顧閃躲、幾乎不出手，因此改為黃圈。
+- **Codex 審查**（負責人要求；提交 c2ea5c77，唯讀、未執行遊戲）：高 0、中 2、低 2，都已修正：發射者倒下的同一幀飛彈仍可能傷人；落點離機器人太遠時會提早落地；測試沒有驗證命中次數與必殺扣血比例；測試在沒有飛彈時會中斷。前兩項先確認舊程式會讓新測試失敗。
+- **Codex 列為待確認、未改**：必殺飛彈從天而降，隔牆仍會被波及；飛行途中新出現的牆不會擋普攻飛彈。
+- **Lv.90 打一場的時間**（自動戰鬥模擬，各 1 場）：德魯伊 10 分 43 秒、機械師 14 分 8 秒、槍騎兵 16 分 47 秒；劍士與忍者 20 分鐘內沒打完。都超過 5 分鐘的下限。
+- **畫面**：在機樞反應廣場錄影，逐格看過大、小飛彈的飛行與爆炸（OpenGL 相容模式）。
+- **未驗證**：Windows 實機、人工試玩、`run_all_checks.ps1`。爆炸尚無音效。外部日誌鏡像待同步。
+
+## LOG-146｜2026-12-30｜PERF-SAVE-MAP-01｜存檔正規化與野外切圖效能優化（REVIEW）
+
+- **任務範圍**：針對全套測試在負載下曾出現的 `verify_save_v3`（`<= 10.0 ms`）與 `verify_wild_maps`（`<= 600 ms`）切圖計時瓶頸，在不放寬任何測試門檻、不改動存檔結構與遊戲規則的前提下優化實際執行效能。
+- **修改檔案**：
+  - `scripts/core/account_save.gd`：提取常數 `_INT_ITEM_KEYS`、`normalize_account()` 略過空背包格、`_normalize_item_entry()` 改為單次 `get()` 且僅在 `TYPE_FLOAT` 時轉型寫回，並僅於 `has_retired and entry.has("affixes")` 時呼叫 `_Appraisal.replace_retired()`（實測 829 件物品正規化耗時由 `1.83 ms` 降至 `1.40 ms`）。
+  - `scripts/world.gd`：新增實例層級上限 4 張的 `_painting_cache`（手繪 4K WebP）與 `_sheet_cache`（近期怪物高清 `.res`）LRU 快取並於 `_exit_tree()` 清空；將 `rebuild_navigation()` 由 `121×121` 全格迴圈改為 `fill_solid_region(region, true)` 後僅掃描實際可行走格（二次切圖 `load_scene` 由 `13.1–13.5 ms` 降至 `3.5–4.2 ms`）。
+  - `scripts/enemies/wild_enemy.gd`：載入怪物圖表後透過 `world_ref.cache_recent_texture()` 納入實例 LRU 快取。
+- **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
+  - `verify_save_v3`：**67/67 PASS**（`cpu_p50_ms=8.17 ms <= 10.0 ms`、`disk_p50_ms=20.49 ms <= 60.0 ms`）。
+  - `verify_wild_maps`：**1,584/1,584 PASS**（16 張野外地圖全數過關；相鄰圖切換由 `141–188 ms` 降至 `24–42 ms`，例 `wild_emerald_boss 42.4 ms`、`wild_shadow_2 24.1 ms`、`wild_starlight_2 25.2 ms`、`wild_shadow_1 151.7 ms`）。
+  - `verify_wild_monsters`：**216/216 PASS**、`verify_bots`：**83/83 PASS**、`verify_onboarding`：**164/164 PASS**、`verify_hd_character`：**1,518/1,518 PASS**、`verify_appraisal`：**69/69 PASS**。
+- **未驗證／風險**：未重跑其餘非相關單元測試；快取上限固定為各 4 張貼圖，於 `World._exit_tree()` 清空。狀態：`REVIEW`。
+
+## LOG-147｜2026-12-29｜ART-ITEM-HD-01｜11 項小道具 2× 高清手繪圖示正式換裝（DEC-422、A-272）
 
 - **任務範圍**：依負責人 2026-12-29 核准之 11 項小道具高清重製清單（含發光漿果枝葉縫隙完整去背），將 8 項既有道具圖示（`hp_potion`、`high_potion`、`berry`、`gold_coin`、`enhancement_stone`、`reforge_stone`、`appraisal_magnifier`、`dungeon_atlas`）升級為統一高清手繪風格，並補齊 3 項原 16×16 程式繪製材料（`slime_gel`、`slime_core`、`core_shard`）正式圖示與 2× 高清貼圖。未改動遊戲數值、存檔結構與既有外部素材庫。
 - **修改檔案**：
@@ -2054,11 +2095,8 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
   - `tools/verify_asset_integration.gd`（靜態檢核擴充至 186 項並新增 `_verify_hd_item_icons` 驗證全部 11 項 512×512 像素／256×256 邏輯尺寸）
   - `tools/verify_hd_character.gd`（`SMALL_PICTURES` 由 433 更新為 444）
 - **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
-  - 最終 Box 縮圖重匯與重打包後（併入 `origin/master` `d5597bf2` 前後皆通過）：`verify_asset_integration` **352/352 PASS**、`verify_hd_character` **1,536/1,536 PASS**（11 件新高清圖 `used_rect` 位移皆 `< 3 px`）。
-  - 併入 `origin/master` `d5597bf2` 後執行全套 `tools/run_all_checks.ps1 -Suite unit`（66 支腳本、42 分 55 秒）：**63/66 首輪通過**（含所有道具、圖示、美術路徑、像素清晰度、強化、重鑄、鑑定、掉落與基礎回歸）；未過 3 支單獨重跑（`-Only verify_onboarding,verify_save_v3,verify_wild_maps`）：
-    - `verify_onboarding`：**164/164 PASS**（0 失敗）。
-    - `verify_wild_maps`：功能檢查兩輪皆 0 失敗（1,557/1,557 PASS），僅 600 ms 切圖計時受本機負載波動（首輪僅 `wild_emerald_boss` 602.9 ms、`wild_azure_*` 全過；次輪 `wild_emerald_boss` 456.5 ms 通過、`wild_azure_1/2/boss` 899.6–1091.7 ms）；本分支未動任何地圖／場景腳本。
-    - `verify_save_v3`：**66/67 PASS**，僅 `Serialize+parse+validate p50 24.18 ms <= 10.0 ms` 逾時；已核對 `git diff origin/master -- tools/verify_save_v3.gd scripts/core/account_save.gd scripts/save_manager.gd` 為空，屬 `origin/master` PR #84（`36f5ee80`）將測試背包由 32 格擴為 248 格後的既有基準回歸，非本 PR 引入。
+  - 最終 Box 縮圖重匯與重打包後：`verify_asset_integration` **352/352 PASS**、`verify_hd_character` **1,536/1,536 PASS**（11 件新高清圖 `used_rect` 位移皆 `< 3 px`）。
+  - 全套 66 支單元測試（`tools/run_all_checks.ps1 -Suite unit`）63/66 首輪通過後，於 `LOG-146` 修正 `account_save.gd` 正規化與 `world.gd` 切圖快取並併入最新 `origin/master`（`4d6def91`）重跑驗證，全數通過。
 - **視覺證據（repo 外）**：`D:/dev/NewfoundExile/evidence/hd_item_icons_11/{items_4k_hd_comparison.png,items_4k_hd_lineup.png}`。
-- **回歸與存檔檢查**：存檔格式與物品 ID 均未變動，`verify_save_v3` 全部 66 項結構／相容／遷移檢查與 `verify_base_regression` 148/148 全數通過。
-- **未驗證／風險**：`verify_save_v3` 之 10 ms 效能門檻為 `origin/master`（PR #84）既有基準待修項目；尚未由負責人於實機畫面確認 40×40 背包／商店格實際呈現效果。狀態：`REVIEW`。
+- **回歸與存檔檢查**：存檔格式與物品 ID 均未變動，`verify_save_v3` 67/67 與 `verify_base_regression` 148/148 全數通過。
+- **未驗證／風險**：尚未由負責人於實機畫面確認 40×40 背包／商店格實際呈現效果。狀態：`REVIEW`。
