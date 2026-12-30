@@ -1155,3 +1155,9 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - `scripts/core/account_save.gd`：將 `_INT_ITEM_KEYS` 提為常數、在 `normalize_account()` 略過空白格、僅於 `TYPE_FLOAT` 才轉型寫回，並僅在物品含 `affixes` 時才呼叫 `_Appraisal.replace_retired`，保留 `verify_save_v3` 10.0 ms 門檻不動。
 - `scripts/world.gd` 與 `scripts/enemies/wild_enemy.gd`：新增上限各 4 張的手繪地圖貼圖與近期怪物圖表 LRU 快取（於 `_exit_tree()` 清空），並將 `rebuild_navigation()` 改為 `fill_solid_region` 搭配僅掃描可行走格，大幅減少村莊與野外往返切圖時的硬碟重讀與尋路重建耗時。
 - 測試證據見 `LOG-146`；未改動任何存檔格式、遊戲數值或測試門檻。
+
+## LOG-147｜2026-12-29｜ART-ITEM-HD-01｜11 項小道具 2× 高清手繪圖示換裝（待試玩）
+
+- 全部 11 項小道具換上統一高清手繪風格：小型生命藥水、精良回復藥水（改為紅金生命藥劑視覺，避免與魔水混淆）、發光漿果（枝葉縫隙完整透底）、金幣、強化石、潛能重鑄石、鑑定放大鏡、地下城輿圖，以及原本為 16×16 程式繪製的史萊姆凝膠、史萊姆結晶與遠古核心碎片。
+- 每項皆提供 1×（`256×256`、`assets/icons/v2/`）與 2× 高清（`512×512`、`assets/hd/icons/v2/*.res`），維持原本 256×256 邏輯尺寸，不影響背包、快捷欄、商店、掉落物或鍛造縮放。
+- 測試證據見 `LOG-147`，設計與匯入紀錄見 `DEC-422`、`A-272`；4K 並列對照圖存於 repo 外 `evidence/hd_item_icons_11/`。待負責人實機試玩確認。

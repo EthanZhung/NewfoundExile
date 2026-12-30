@@ -2084,3 +2084,19 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
   - `verify_wild_maps`：**1,584/1,584 PASS**（16 張野外地圖全數過關；相鄰圖切換由 `141–188 ms` 降至 `24–42 ms`，例 `wild_emerald_boss 42.4 ms`、`wild_shadow_2 24.1 ms`、`wild_starlight_2 25.2 ms`、`wild_shadow_1 151.7 ms`）。
   - `verify_wild_monsters`：**216/216 PASS**、`verify_bots`：**83/83 PASS**、`verify_onboarding`：**164/164 PASS**、`verify_hd_character`：**1,518/1,518 PASS**、`verify_appraisal`：**69/69 PASS**。
 - **未驗證／風險**：未重跑其餘非相關單元測試；快取上限固定為各 4 張貼圖，於 `World._exit_tree()` 清空。狀態：`REVIEW`。
+
+## LOG-147｜2026-12-29｜ART-ITEM-HD-01｜11 項小道具 2× 高清手繪圖示正式換裝（DEC-422、A-272）
+
+- **任務範圍**：依負責人 2026-12-29 核准之 11 項小道具高清重製清單（含發光漿果枝葉縫隙完整去背），將 8 項既有道具圖示（`hp_potion`、`high_potion`、`berry`、`gold_coin`、`enhancement_stone`、`reforge_stone`、`appraisal_magnifier`、`dungeon_atlas`）升級為統一高清手繪風格，並補齊 3 項原 16×16 程式繪製材料（`slime_gel`、`slime_core`、`core_shard`）正式圖示與 2× 高清貼圖。未改動遊戲數值、存檔結構與既有外部素材庫。
+- **修改檔案**：
+  - `assets/icons/v2/{appraisal_magnifier,berry,core_shard,dungeon_atlas,enhancement_stone,gold_coin,high_potion,hp_potion,reforge_stone,slime_core,slime_gel}.png`（256×256 RGBA，2×2 Box 縮圖無暈邊）與對應 `.import` 檔
+  - `assets/hd/icons/v2/*.res`（11 份 512×512 RGBA，`density=2`，由 `tools/pack_hd_art.gd` 打包）
+  - `scripts/pixel_art.gd`（`PROP_ASSET_MAP` 新增 `item_slime_gel`、`item_slime_core`、`item_core_shard`，保留 `_build_tex` 缺圖備援）
+  - `tools/verify_asset_integration.gd`（靜態檢核擴充至 186 項並新增 `_verify_hd_item_icons` 驗證全部 11 項 512×512 像素／256×256 邏輯尺寸）
+  - `tools/verify_hd_character.gd`（`SMALL_PICTURES` 由 433 更新為 444）
+- **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
+  - 最終 Box 縮圖重匯與重打包後：`verify_asset_integration` **352/352 PASS**、`verify_hd_character` **1,536/1,536 PASS**（11 件新高清圖 `used_rect` 位移皆 `< 3 px`）。
+  - 全套 66 支單元測試（`tools/run_all_checks.ps1 -Suite unit`）63/66 首輪通過後，於 `LOG-146` 修正 `account_save.gd` 正規化與 `world.gd` 切圖快取並併入最新 `origin/master`（`4d6def91`）重跑驗證，全數通過。
+- **視覺證據（repo 外）**：`D:/dev/NewfoundExile/evidence/hd_item_icons_11/{items_4k_hd_comparison.png,items_4k_hd_lineup.png}`。
+- **回歸與存檔檢查**：存檔格式與物品 ID 均未變動，`verify_save_v3` 67/67 與 `verify_base_regression` 148/148 全數通過。
+- **未驗證／風險**：尚未由負責人於實機畫面確認 40×40 背包／商店格實際呈現效果。狀態：`REVIEW`。
