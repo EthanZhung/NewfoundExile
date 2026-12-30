@@ -2071,3 +2071,16 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - **Lv.90 打一場的時間**（自動戰鬥模擬，各 1 場）：德魯伊 10 分 43 秒、機械師 14 分 8 秒、槍騎兵 16 分 47 秒；劍士與忍者 20 分鐘內沒打完。都超過 5 分鐘的下限。
 - **畫面**：在機樞反應廣場錄影，逐格看過大、小飛彈的飛行與爆炸（OpenGL 相容模式）。
 - **未驗證**：Windows 實機、人工試玩、`run_all_checks.ps1`。爆炸尚無音效。外部日誌鏡像待同步。
+
+## LOG-146｜2026-12-30｜PERF-SAVE-MAP-01｜存檔正規化與野外切圖效能優化（REVIEW）
+
+- **任務範圍**：針對全套測試在負載下曾出現的 `verify_save_v3`（`<= 10.0 ms`）與 `verify_wild_maps`（`<= 600 ms`）切圖計時瓶頸，在不放寬任何測試門檻、不改動存檔結構與遊戲規則的前提下優化實際執行效能。
+- **修改檔案**：
+  - `scripts/core/account_save.gd`：提取常數 `_INT_ITEM_KEYS`、`normalize_account()` 略過空背包格、`_normalize_item_entry()` 改為單次 `get()` 且僅在 `TYPE_FLOAT` 時轉型寫回，並僅於 `has_retired and entry.has("affixes")` 時呼叫 `_Appraisal.replace_retired()`（實測 829 件物品正規化耗時由 `1.83 ms` 降至 `1.40 ms`）。
+  - `scripts/world.gd`：新增實例層級上限 4 張的 `_painting_cache`（手繪 4K WebP）與 `_sheet_cache`（近期怪物高清 `.res`）LRU 快取並於 `_exit_tree()` 清空；將 `rebuild_navigation()` 由 `121×121` 全格迴圈改為 `fill_solid_region(region, true)` 後僅掃描實際可行走格（二次切圖 `load_scene` 由 `13.1–13.5 ms` 降至 `3.5–4.2 ms`）。
+  - `scripts/enemies/wild_enemy.gd`：載入怪物圖表後透過 `world_ref.cache_recent_texture()` 納入實例 LRU 快取。
+- **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
+  - `verify_save_v3`：**67/67 PASS**（`cpu_p50_ms=8.17 ms <= 10.0 ms`、`disk_p50_ms=20.49 ms <= 60.0 ms`）。
+  - `verify_wild_maps`：**1,584/1,584 PASS**（16 張野外地圖全數過關；相鄰圖切換由 `141–188 ms` 降至 `24–42 ms`，例 `wild_emerald_boss 42.4 ms`、`wild_shadow_2 24.1 ms`、`wild_starlight_2 25.2 ms`、`wild_shadow_1 151.7 ms`）。
+  - `verify_wild_monsters`：**216/216 PASS**、`verify_bots`：**83/83 PASS**、`verify_onboarding`：**164/164 PASS**、`verify_hd_character`：**1,518/1,518 PASS**、`verify_appraisal`：**69/69 PASS**。
+- **未驗證／風險**：未重跑其餘非相關單元測試；快取上限固定為各 4 張貼圖，於 `World._exit_tree()` 清空。狀態：`REVIEW`。
