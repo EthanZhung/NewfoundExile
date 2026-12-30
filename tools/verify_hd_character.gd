@@ -10,7 +10,7 @@ const HD := "res://assets/characters/v2_hd/"
 const HdArt = preload("res://scripts/core/hd_art.gd")
 const SkillVfx = preload("res://scripts/skills/skill_vfx.gd")
 const PAINTED_SCENES: Array[String] = ["star_ring_city", "star_ring_origin", "village_warrior", "village_ninja", "village_lancer", "village_mechanist", "village_mage", "village_druid"]
-const SETS := 65
+const SETS := 66
 const SMALL_PICTURES := 433
 
 var _checks := 0

@@ -50,7 +50,7 @@ static func warrior_combo_damage_mult(stage_idx: int) -> float:
 		return maxf(0.1, float((mults as Array)[stage_idx]))
 	return 1.6 if stage_idx == 2 else 1.0
 
-## Frame of the male warrior's slash `stage_idx` (0..2) that touches the enemy, in every direction.
+## Frame of the Royal warrior's slash `stage_idx` (0..2, both genders) that touches the enemy, in every direction.
 static func male_combo_contact_frame(stage_idx: int) -> int:
 	var frames: Variant = _basic_config().get("male_combo_contact_frames")
 	if not frames is Array or (frames as Array).size() != DEFAULT_MALE_COMBO_CONTACT.size():
