@@ -13,6 +13,8 @@ import os
 from pathlib import Path
 
 CONFIG_PATH = Path(__file__).resolve().parent / "art_library.json"
+INDEX_NAME = "素材索引.json"  # at the library root: which art the game uses and where it lies (DEC-428)
+IN_USE, NOT_USED = "現用", "遊戲未採用"
 
 
 def art_root() -> Path:
@@ -30,3 +32,28 @@ def art_dir(path: str | Path = "") -> Path:
             f"Set NEWFOUND_ART_ROOT to the 遊戲素材 folder, or edit {CONFIG_PATH}"
         )
     return folder
+
+
+def art_index() -> dict[str, dict]:
+    """The entries of the library's index by id; empty when this library has no index yet."""
+    path = art_root() / INDEX_NAME
+    if not path.is_file():
+        return {}
+    return {e["id"]: e for e in json.loads(path.read_text(encoding="utf-8-sig"))["items"]}
+
+
+def art_item(item_id: str, before_index: str) -> Path:
+    """The file or folder the index gives for this id, or before_index (relative to the library root)
+    when the index does not list it. Stops the script when it is missing or not the art the game uses."""
+    entry = art_index().get(item_id, {"path": before_index, "status": IN_USE})
+    if entry["status"] != IN_USE:
+        raise SystemExit(f"{item_id} is marked {entry['status']} in {INDEX_NAME}: {entry.get('note', '')}")
+    path = art_root() / entry["path"]
+    if not path.exists():
+        raise SystemExit(f"Art not found: {path}\nCorrect the path of {item_id} in {art_root() / INDEX_NAME}")
+    return path
+
+
+def art_in_use(item_id: str) -> bool:
+    """True only when the index lists this art as the one in the game; no index or no entry is a no."""
+    return art_index().get(item_id, {}).get("status") == IN_USE

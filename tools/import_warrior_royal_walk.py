@@ -33,11 +33,11 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from art_paths import art_dir, art_root  # noqa: E402
+from art_paths import art_item  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-SOURCES = {
+SOURCES = {  # where the art lay before the library had an index, see art_item()
     "male": ("角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向", "角色/職業角色/劍士/立繪.png"),
     "female": ("角色/職業角色/劍士/動作/皇室女劍士全動作_2026-12-30_四方向", "素材盤點/2026-12-29_七職業立繪/portraits/劍士_女.png"),
 }
@@ -194,7 +194,7 @@ def import_combo(
 
 
 def import_portrait(figure: str) -> None:
-    src = art_root() / SOURCES[figure][1]
+    src = art_item(f"warrior.{figure}.portrait", SOURCES[figure][1])
     out = CHARACTERS / f"portraits/warrior/{figure}.png"
     if not src.is_file():
         raise SystemExit(f"Missing portrait art: {src}")
@@ -294,7 +294,7 @@ def main() -> None:
     ap.add_argument("--skip-portrait", action="store_true", help="Skip updating the portrait")
     args = ap.parse_args()
 
-    root = art_dir(SOURCES[args.figure][0])
+    root = art_item(f"warrior.{args.figure}.motions", SOURCES[args.figure][0])
     folder = f"warrior/{args.figure}_sword_motions"
     build_sheets(args.figure, root, CHARACTERS / folder, res_mult=1, write_tres=True)
     if args.hd_out is not None:

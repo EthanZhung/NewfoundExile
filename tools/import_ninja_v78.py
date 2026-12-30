@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from art_paths import art_dir
+from art_paths import art_item
 from import_v2_jobs import OUT_W, OUT_H, resize_clean
 
 OUT = Path(__file__).resolve().parents[1] / "assets/ninja_v78"
@@ -22,7 +22,7 @@ GENDER = {"男": "male", "女": "female"}
 
 
 def pack():
-    src = art_dir("角色/職業角色/忍者")
+    src = art_item("ninja.v78", "角色/職業角色/忍者")
     index = json.loads((src / "忍者_素材索引_v78.json").read_text(encoding="utf-8-sig"))
     OUT.mkdir(parents=True, exist_ok=True)
     sheets = {}

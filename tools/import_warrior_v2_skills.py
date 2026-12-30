@@ -26,7 +26,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from art_paths import art_dir  # noqa: E402
+from art_paths import art_item  # noqa: E402
 from import_warrior_royal_walk import build_tres  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -220,7 +220,7 @@ def main() -> None:
         src = args.src
         if src is None:
             src = Path(tmp)
-            for z in sorted(art_dir(SRC_REL).glob("*.zip")):
+            for z in sorted(art_item("warrior.male.skills", SRC_REL).glob("*.zip")):
                 with zipfile.ZipFile(z) as pack:
                     pack.extractall(src)
         import_body(src, args.hd_out / f"warrior/{args.figure}_sword_skills" if args.hd_out else None, args.figure)
