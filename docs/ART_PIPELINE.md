@@ -621,3 +621,14 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 女劍士用同一格式的素材包，加 `--gender female --src <解開的素材包>`。她的 `manifest.json` 只列和男劍士不同的效果，以 `id` 取代，其餘共用。
 
 已知小瑕疵：頭部比例檢查沒過；炎龍斬第一段南向第 9、15 格披風會閃；雷神劍南向第 13 到 15 格手臂擋臉。
+
+### A-275｜2026-12-30｜女劍士皇室全動作與四招
+
+以 generate2dsprite、已登入的 Codex 生成，共 39 次。來源在素材庫 `角色/職業角色/劍士/動作/`：`皇室女劍士全動作_2026-12-30_四方向`（格式同男劍士，三刀已合成火焰）與 `遊戲素材包_女劍士四招_2026-12-30`（`body_*.zip`、`manifest.json`）。立繪為 `素材盤點/2026-12-29_七職業立繪/portraits/劍士_女.png`。重做：
+
+1. `python tools/import_warrior_royal_walk.py --gender female --hd-out <專案外的輸出資料夾>`
+2. `python tools/import_warrior_v2_skills.py --gender female --src <解開的素材包> --hd-out <同一個資料夾>`
+3. `godot --headless --path . --import`
+4. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<輸出資料夾> --only=warrior/female_sword_motions`，再以 `--only=warrior/female_sword_skills` 跑一次
+
+`manifest.json` 的 `blade_tips_all` 記錄男女每一格的劍尖，第 2 步用它移動劍上的特效，結果寫入 `data/config/skill_vfx_warrior_v2_female_clips.json`。同一步也用她的次元裂斬第 3、4 格上色，做成她自己的紫色殘影（`assets/vfx/skills/warrior_v2_female/w.webp`）。男劍士的特效設定重新匯入後，要再跑一次第 2 步。

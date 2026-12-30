@@ -912,13 +912,41 @@ func _test_art() -> void:
 	_step_sec(0.3)
 	_check(not player.call("is_skill_swinging"), "W ends its body motion by itself")
 
-	# The female warrior has no such pictures yet: same skills, borrowed slashes, no sword aura beside the hand.
-	_setup_warrior()
-	player.call("set_character", "warrior", "female")
-	player.skill_aim_override = _open_center + Vector2(100, 0)
-	_check(bool(player.call("try_cast_engine_slot", "q")), "the female warrior casts Q")
-	_step_sec(0.4)
-	_check(player.call("is_skill_swinging") and _shown("q1", "e") == -1, "the female warrior borrows a slash")
+	# The female warrior has her own body pictures, picture for picture on the same clock.
+	var his: SpriteFrames = load("res://assets/characters/v2/warrior/male_sword_skills/sprite_frames.tres")
+	var hers: SpriteFrames = load("res://assets/characters/v2/warrior/female_sword_skills/sprite_frames.tres") if ResourceLoader.exists("res://assets/characters/v2/warrior/female_sword_skills/sprite_frames.tres") else null
+	_check(hers != null, "the female warrior has skill pictures")
+	if hers != null:
+		for clip in his.get_animation_names():
+			_check(hers.has_animation(clip) and hers.get_frame_count(clip) == his.get_frame_count(clip), "female %s has as many pictures as the male one" % clip)
+	# Her effects are his, only the glow on the blade follows her own sword tip.
+	for ask: Array in [["r", "press", "blue"], ["r", "press", "yellow"], ["r", "press", "red"], ["r", "release", "blue"], ["r", "release", "yellow"], ["r", "release", "red"], ["q2", "press", ""]]:
+		var of_him: Array = Vfx.effects_for(ask[0], ask[1], ask[2], "male")
+		var of_her: Array = Vfx.effects_for(ask[0], ask[1], ask[2], "female")
+		_check(not of_him.is_empty() and of_her.size() == of_him.size(), "female %s has as many effects as the male one (%d, %d)" % [ask, of_her.size(), of_him.size()])
+		var moved := 0
+		for e: Dictionary in of_her:
+			var twin: Array = of_him.filter(func(o: Dictionary) -> bool: return o["id"] == e["id"] and o["dirs"] == e["dirs"])
+			_check(twin.size() == 1 and (twin[0]["pictures"] as Array).size() == (e["pictures"] as Array).size() and _bad_pictures(e) == 0, "female effect %s matches the male one" % e["id"])
+			for i in range((e["pictures"] as Array).size() if twin.size() == 1 else 0):
+				var by := Vector2(e["pictures"][i][4] - twin[0]["pictures"][i][4], e["pictures"][i][5] - twin[0]["pictures"][i][5]) * 0.5
+				moved += 1 if by.length() > 0.0 else 0
+				_check(by.length() < 15.0, "female effect %s picture %d stays near his place (%s)" % [e["id"], i, by])
+				if e["sheet"] == twin[0]["sheet"]: # his sheet was packed again without running her import after it
+					_check((e["pictures"][i] as Array).slice(0, 4) == (twin[0]["pictures"][i] as Array).slice(0, 4), "female effect %s picture %d is cut from the same place on the shared sheet" % [e["id"], i])
+		_check(moved > 0, "female %s follows her blade" % [ask])
+	# The after-images of W show her own figure.
+	var ghosts: Array = Vfx.effects_for("w", "press", "", "female").filter(func(e: Dictionary) -> bool: return str(e["id"]).begins_with("w_ghost"))
+	_check(ghosts.size() == 6, "the female W has its six after-images (%d)" % ghosts.size())
+	for e: Dictionary in ghosts:
+		_check(str(e["sheet"]).begins_with("warrior_v2_female/") and _bad_pictures(e) == 0, "female after-image %s is her own figure" % e["id"])
+	for cast: Array in [["q", "q1"], ["w", "w"], ["e", "e"], ["r", "r"]]:
+		_setup_warrior()
+		player.call("set_character", "warrior", "female")
+		player.skill_aim_override = _open_center + Vector2(100, 0)
+		_check(bool(player.call("try_cast_engine_slot", cast[0])), "the female warrior casts %s" % cast[0])
+		_step_sec(0.1)
+		_check(player.call("is_skill_swinging") and _shown(cast[1], "e") >= 0, "the female warrior shows her own %s pictures" % cast[1])
 	player.call("set_character", "warrior", "male")
 	_setup_warrior()
 	await process_frame

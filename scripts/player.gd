@@ -168,7 +168,7 @@ var _skill_swing_keys: Array = []
 var _skill_swing_clip_keys: Array = []
 var _skill_swing_clip_hold: float = 0.0
 const BASIC_COMBO_WINDOW_SEC := 1.5
-const MALE_COMBO_WINDOW_SEC := 1.2
+const ROYAL_COMBO_WINDOW_SEC := 1.2
 const BASIC_COMBO_SPECS := [
 	{"clip": "combo1", "hit_frame": 2, "dur": 0.48, "vfx_offset": 0},
 	{"clip": "combo2", "hit_frame": 1, "dur": 0.44, "vfx_offset": 12},
@@ -2661,7 +2661,8 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 	var use_combo := job_id == "warrior" and not _armed_set.is_empty() and has_skill_clip("combo1", dir4)
 	var combo_entry := "back" if dir4 == "n" else "front"
 	var combo_clip := "%s_%s" % [combo_entry, dir4]
-	var baked_slash := use_combo and gender == "male"
+	# Royal Swordsman art: the fire is drawn into the slashes, and only that set can lower the sword (comboend).
+	var baked_slash := use_combo and has_skill_clip("comboend", dir4)
 	var has_combo_vfx := use_combo and not baked_slash and SkillVfxScript.has_entry("SK-WAR-BASIC", combo_entry, combo_clip)
 	if baked_slash or has_combo_vfx:
 		arc = {}
@@ -2682,12 +2683,12 @@ func _start_melee_attack(aim_dir: Vector2, item_id: String, info: Dictionary, sp
 		var c_spec: Dictionary = BASIC_COMBO_SPECS[combo_step]
 		var contact := DelayedHit.male_combo_contact_frame(combo_step) if baked_slash else int(c_spec["hit_frame"])
 		_basic_combo_step = (combo_step + 1) % BASIC_COMBO_SPECS.size()
-		_basic_combo_reset_timer = MALE_COMBO_WINDOW_SEC if gender == "male" else BASIC_COMBO_WINDOW_SEC
+		_basic_combo_reset_timer = ROYAL_COMBO_WINDOW_SEC if baked_slash else BASIC_COMBO_WINDOW_SEC
 		if finished_combo:
 			_action_cd = maxf(_action_cd, DelayedHit.warrior_combo_finish_cd_sec())
 		var swing_dur := _action_cd if finished_combo else float(c_spec["dur"])
 		if finished_combo and not baked_slash:
-			swing_dur += 0.05 # she has no resting pose: hold the last one until the next slash replaces it
+			swing_dur += 0.05 # the older art has no resting pose: hold the last one until the next slash replaces it
 		_begin_timed_swing(aim_dir, hit_sec, swing_dur, DelayedHit.basic_contact_frame(), "combo1back" if from_finisher else str(c_spec["clip"]), contact, blow, [], true)
 		if has_combo_vfx:
 			_basic_combo_vfx = skill_executor.play_body_art("SK-WAR-BASIC", combo_entry, combo_clip, global_position + _sprite.position, {"follow": self, "offset": _sprite.position})

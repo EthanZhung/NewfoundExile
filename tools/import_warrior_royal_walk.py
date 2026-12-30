@@ -1,4 +1,4 @@
-"""Import the male Royal Swordsman walk, idle, 3-stage basic combo, jump, death and portrait art (WAR-WALK-01 / WAR-ATK-01).
+"""Import the Royal Swordsman (male or, with --gender female, female) walk, idle, 3-stage basic combo, jump, death and portrait art (WAR-WALK-01 / WAR-ATK-01).
 
 Sources (in the external art library):
     角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向/{E_東,W_西,S_南,N_北}/格/NNN.png + meta.json
@@ -19,8 +19,9 @@ and, for every clip, its pictures in order and the time share of each. The conta
 combat_config.json (basic_attack.male_combo_contact_frames), the same in all directions: change both together.
 
 Usage:
-    python tools/import_warrior_royal_walk.py [--hd-out <folder outside the project>]
+    python tools/import_warrior_royal_walk.py [--gender female] [--hd-out <folder outside the project>]
     godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<folder> --only=warrior/male_sword_motions
+(for her: --only=warrior/female_sword_motions)
 """
 
 from __future__ import annotations
@@ -32,15 +33,16 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from art_paths import art_dir  # noqa: E402
+from art_paths import art_dir, art_root  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-COMBO_REL = "角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向"
+SOURCES = {
+    "male": ("角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向", "角色/職業角色/劍士/立繪.png"),
+    "female": ("角色/職業角色/劍士/動作/皇室女劍士全動作_2026-12-30_四方向", "素材盤點/2026-12-29_七職業立繪/portraits/劍士_女.png"),
+}
 COMBO_DIRS = (("e", "E_東"), ("w", "W_西"), ("s", "S_南"), ("n", "N_北"))
-PORTRAIT_DIR_REL = "角色/職業角色/劍士"
-OUT_DIR = REPO / "assets/characters/v2/warrior/male_sword_motions"
-PORTRAIT_OUT = REPO / "assets/characters/v2/portraits/warrior/male.png"
+CHARACTERS = REPO / "assets/characters/v2"
 PORTRAIT_SIZE = (1199, 1312)
 PORTRAIT_MAX_CONTENT = (1110, 1230)
 
@@ -115,13 +117,13 @@ def place_cell(
     return cell
 
 
-def build_tres(anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, float]], float]]) -> str:
+def build_tres(folder: str, anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, float]], float]]) -> str:
     sheets: list[str] = []
     subs: list[str] = []
     blocks: list[str] = []
     n = 0
     for clip_file, name, loop, regions, fps in anims:
-        path = f"res://assets/characters/v2/warrior/male_sword_motions/{clip_file}"
+        path = f"res://assets/characters/v2/warrior/{folder}/{clip_file}"
         if path not in sheets:
             sheets.append(path)
         sid = sheets.index(path) + 1
@@ -148,6 +150,7 @@ def build_tres(anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, 
 
 
 def import_combo(
+    root: Path,
     anims: list[tuple[str, str, bool, list[tuple[int, int, int, int, float]], float]] | None,
     out_dir: Path,
     res_mult: int = 1,
@@ -158,7 +161,7 @@ def import_combo(
     stage_ranges: dict[tuple[str, str], list[tuple[int, int, int, int, float]]] = {}
 
     for d, folder_cn in COMBO_DIRS:
-        dir_root = art_dir(COMBO_REL) / folder_cn
+        dir_root = root / folder_cn
         meta = json.loads((dir_root / "meta.json").read_text(encoding="utf-8"))
         scale = (BODY_HEIGHT * res_mult) / float(meta["stand_h"])
         at: dict[str, tuple[int, int]] = {}  # each picture is stored once, clips may share it
@@ -190,8 +193,9 @@ def import_combo(
                 anims.append(("combo.png", f"{stage}_{d}", False, stage_ranges[(stage, d)], 100.0))
 
 
-def import_portrait() -> None:
-    src = art_dir(PORTRAIT_DIR_REL) / "立繪.png"
+def import_portrait(figure: str) -> None:
+    src = art_root() / SOURCES[figure][1]
+    out = CHARACTERS / f"portraits/warrior/{figure}.png"
     if not src.is_file():
         raise SystemExit(f"Missing portrait art: {src}")
     im = Image.open(src).convert("RGBA")
@@ -216,16 +220,15 @@ def import_portrait() -> None:
     ox = (PORTRAIT_SIZE[0] - dst_w) // 2
     oy = PORTRAIT_SIZE[1] - dst_h - 36
     canvas.paste(final_fig, (ox, oy))
-    PORTRAIT_OUT.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(PORTRAIT_OUT, optimize=True)
-    print(f"Wrote {PORTRAIT_OUT} ({canvas.size}, fig={dst_w}x{dst_h}, bbox={canvas.getchannel('A').getbbox()})")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out, optimize=True)
+    print(f"Wrote {out} ({canvas.size}, fig={dst_w}x{dst_h}, bbox={canvas.getchannel('A').getbbox()})")
 
 
-def build_sheets(out_dir: Path, res_mult: int = 1, write_tres: bool = True) -> None:
+def build_sheets(figure: str, root: Path, out_dir: Path, res_mult: int = 1, write_tres: bool = True) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     cw, ch = CELL_W * res_mult, CELL_H * res_mult
 
-    root = art_dir(COMBO_REL)
     walk_cells = {d: clip_cells(root / folder, "walk", f"walk_{d}", res_mult)[0] for d, folder in DIRS}
     idle_cells = {d: clip_cells(root / folder, "idle", f"idle_{d}", res_mult)[0] for d, folder in DIRS}
 
@@ -277,24 +280,27 @@ def build_sheets(out_dir: Path, res_mult: int = 1, write_tres: bool = True) -> N
                 anims.append(("action.png", f"{clip}_{alias}", False, regions, sum(weights) / ACTION_SEC[clip]))
     action_sheet.save(out_dir / "action.png", optimize=True)
 
-    import_combo(anims, out_dir, res_mult=res_mult)
+    import_combo(root, anims, out_dir, res_mult=res_mult)
 
     if write_tres and anims is not None:
-        (out_dir / "sprite_frames.tres").write_text(build_tres(anims), encoding="utf-8", newline="\n")
+        (out_dir / "sprite_frames.tres").write_text(build_tres(f"{figure}_sword_motions", anims), encoding="utf-8", newline="\n")
     print(f"Wrote {out_dir / 'walk.png'} ({walk_sheet.size}), idle.png ({idle_sheet.size}), action.png ({action_sheet.size}), combo.png ({res_mult}x)")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Import male Royal Swordsman motions, combo, and portrait.")
-    ap.add_argument("--hd-out", type=Path, default=None, help="Also write 2x sheets under <dir>/warrior/male_sword_motions/ for pack_hd_character.gd")
-    ap.add_argument("--skip-portrait", action="store_true", help="Skip updating warrior/male portrait")
+    ap = argparse.ArgumentParser(description="Import Royal Swordsman motions, combo, and portrait.")
+    ap.add_argument("--gender", dest="figure", choices=sorted(SOURCES), default="male")
+    ap.add_argument("--hd-out", type=Path, default=None, help="Also write 2x sheets under <dir>/warrior/<figure>_sword_motions/ for pack_hd_character.gd")
+    ap.add_argument("--skip-portrait", action="store_true", help="Skip updating the portrait")
     args = ap.parse_args()
 
-    build_sheets(OUT_DIR, res_mult=1, write_tres=True)
+    root = art_dir(SOURCES[args.figure][0])
+    folder = f"warrior/{args.figure}_sword_motions"
+    build_sheets(args.figure, root, CHARACTERS / folder, res_mult=1, write_tres=True)
     if args.hd_out is not None:
-        build_sheets(args.hd_out / "warrior/male_sword_motions", res_mult=2, write_tres=False)
+        build_sheets(args.figure, root, args.hd_out / folder, res_mult=2, write_tres=False)
     if not args.skip_portrait:
-        import_portrait()
+        import_portrait(args.figure)
 
 
 if __name__ == "__main__":

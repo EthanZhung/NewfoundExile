@@ -197,7 +197,7 @@ func _dir4(dir: Vector2) -> String:
 	return str(player.call("vec_to_dir4", dir, str(player.get("_facing"))))
 
 ## Shows the skill's own body clip `art_<clip>` toward `dir`, `from` seconds in, until `end_sec`.
-## False when this body has no such pictures (the female warrior): the caller then borrows a slash.
+## False when this body has no such pictures: the caller then borrows a slash.
 func _begin_art_pose(clip: String, dir: Vector2, keys: Array, end_sec: float, hit_sec: float, from: float = 0.0) -> bool:
 	_body_clock = null
 	_body_tail = false

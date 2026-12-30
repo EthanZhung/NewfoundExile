@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Verification for the swordsman repaired action pack (劍士動作修正版_v2):
-## 1. Warrior 3-stage pink basic combo (combo1/2/3 + SK-WAR-BASIC front/back VFX, 4 dirs x 2 genders)
+## 1. Warrior 3-stage basic combo with the fire drawn into the body art (combo1/2/3, 4 dirs x 2 genders)
 ## 2. Q sweep 33-frame blue-white VFX + 6-pose body sync (4 dirs x 2 genders)
 ## 3. W golden whirlwind 12-angle body + 24-frame gold_back/gold_front VFX (2 genders)
 ## 4. Monster hit 12-frame slash spark (normal/crit x default/flipped alternation + reduced frame 3)
@@ -14,9 +14,10 @@ const EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd
 const Saves = preload("res://scripts/save_manager.gd")
 
 const DT := 1.0 / 60.0
-## Male slash art [combo1, combo2, combo3] (WAR-ATK-01): the same frames and contact frames in every direction.
-const MALE_FRAMES := [11, 10, 12]
-const MALE_CONTACT := [5, 4, 5]
+## Slash art [combo1, combo2, combo3] of both genders (WAR-ATK-01, WAR-FEM-01): the same frames and contact frames in every direction.
+const GENDERS: Array[String] = ["male", "female"]
+const SLASH_FRAMES := [11, 10, 12]
+const SLASH_CONTACT := [5, 4, 5]
 const DIRS4: Array[String] = ["e", "w", "n", "s"]
 const DIR_VEC := {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}
 const DUMMY_SRC := """extends CharacterBody2D
@@ -143,11 +144,9 @@ func _sprite() -> AnimatedSprite2D:
 	return player.get("_sprite")
 
 func _test_basic_combo() -> void:
-	var expected_offsets := [0, 12, 20]
 	var expected_clips := ["combo1", "combo2", "combo3"]
 	for g: String in ["male", "female"]:
 		for d: String in DIRS4:
-			var expected_hits: Array = MALE_CONTACT if g == "male" else [2, 1, 3]
 			await _setup(g)
 			var dir_v: Vector2 = DIR_VEC[d]
 			var target := _dummy(dir_v * 40.0)
@@ -157,30 +156,24 @@ func _test_basic_combo() -> void:
 				player.set("_action_cd", 0.0)
 				player.call("_do_primary_action", player.global_position + dir_v * 50.0)
 				var arts := _arts()
-				var want_z := 3 if d == "n" else 6
-				var want_clip: String = "combo1back" if g == "male" and stage == 3 else expected_clips[idx] # straight after the 3rd slash the sword comes back first
+				var want_clip: String = "combo1back" if stage == 3 else expected_clips[idx] # straight after the 3rd slash the sword comes back first
 				ok = ok and _sprite().animation == "%s_%s" % [want_clip, d]
-				if g == "male":
-					ok = ok and arts.is_empty()
-					ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == MALE_FRAMES[idx]
-				else:
-					ok = ok and arts.size() == 1 and (arts[0] as Node2D).z_index == want_z
-					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + _sprite().frame
+				ok = ok and arts.is_empty()
+				ok = ok and _sprite().sprite_frames.get_frame_count(_sprite().animation) == SLASH_FRAMES[idx]
 				var contact_ticks := 15 if idx == 2 else 9
 				await _tick(contact_ticks - 1)
-				ok = ok and _sprite().frame < expected_hits[idx] and int(target.get("hits")) == stage
+				ok = ok and _sprite().frame < SLASH_CONTACT[idx] and int(target.get("hits")) == stage
 				await _tick()
-				ok = ok and _sprite().frame == expected_hits[idx]
-				if g == "female":
-					ok = ok and int(arts[0].call("get_frame")) == expected_offsets[idx] + expected_hits[idx]
+				ok = ok and _sprite().frame == SLASH_CONTACT[idx]
 				ok = ok and int(target.get("hits")) == stage + 1
 			await _tick(65)
 			ok = ok and _arts().is_empty()
 			_check(ok, "%s %s: 3-stage combo cycles 1->2->3->1 with heavy 3rd hit and cleans up" % [g, d])
 
-	_test_male_combo_art()
-	_test_male_motion_art()
-	await _test_male_combo_flow()
+	for g: String in GENDERS:
+		_test_slash_art(g)
+		_test_motion_art(g)
+		await _test_combo_flow(g)
 
 	for g: String in ["male", "female"]:
 		await _setup(g)
@@ -188,7 +181,7 @@ func _test_basic_combo() -> void:
 		await _tick(78)
 		player.set("_action_cd", 0.0)
 		player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
-		_check(_sprite().animation == (&"combo1_e" if g == "male" else &"combo2_e"), "%s combo at 1.3 s" % g)
+		_check(_sprite().animation == &"combo1_e", "%s combo starts over after 1.3 s" % g)
 
 	await _setup("female")
 	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
@@ -236,21 +229,12 @@ func _test_basic_combo() -> void:
 	await process_frame
 	_check(_arts().is_empty(), "jumping mid-combo frees pink combo VFX cleanly")
 
-	# Female warrior 3rd finisher also aligns swing_dur with finish_cd (no idle flash before the next slash)
-	await _setup("female")
-	var d_fem := _dummy(Vector2.RIGHT * 40.0)
-	for s in range(3):
-		player.set("_action_cd", 0.0)
-		player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
-		if s < 2:
-			await _tick(10)
-	await _tick(32) # 0.53 s into the 0.54 s finisher: must still hold combo3_e without flashing idle
-	_check(_sprite().animation == &"combo3_e", "female warrior holds combo3 recovery at 0.53 s without idle flash (anim=%s)" % _sprite().animation)
-	await _tick(15)
-	_check(_arts().is_empty() and int(d_fem.get("hits")) == 3, "female warrior finishes combo3 cleanly after recovery beat")
+	# AI warriors use the Royal Swordsman combo1 instead of reverting to the old attack_ clip
+	for g: String in GENDERS:
+		await _test_bot_slash(g)
 
-	# Male warrior AI adventurer uses Royal Swordsman combo1 instead of reverting to old attack_ clip
-	await _setup("male")
+func _test_bot_slash(g: String) -> void:
+	await _setup(g)
 	var bot: CharacterBody2D = (load("res://scripts/bot_adventurer.gd") as GDScript).new()
 	var roster: RefCounted = game.get("bot_roster")
 	var bot_id: String = (roster.get("active_by_scene") as Dictionary).values().filter(func(ids: Variant) -> bool: return not (ids as Array).is_empty())[0][0]
@@ -258,7 +242,7 @@ func _test_basic_combo() -> void:
 	(world.get("bot_container") as Node).add_child(bot)
 	bot.set_physics_process(false)
 	bot.set("job_id", "warrior")
-	bot.set("gender", "male")
+	bot.set("gender", g)
 	bot.call("_update_stats")
 	# The 2x sets are dropped from the cache when many are in use, then loaded again for the next one who
 	# needs them: the pictures the player still shows must keep their size (they were halved twice).
@@ -271,7 +255,7 @@ func _test_basic_combo() -> void:
 	var d_bot := _dummy(Vector2(40, 30))
 	bot.call("_attack", d_bot)
 	var bot_spr: AnimatedSprite2D = bot.get("_sprite")
-	_check(String(bot_spr.animation) == "combo1_e", "male warrior AI bot uses Royal combo1_e on attack (got %s)" % bot_spr.animation)
+	_check(String(bot_spr.animation) == "combo1_e", "%s warrior AI bot uses Royal combo1_e on attack (got %s)" % [g, bot_spr.animation])
 	for d: String in DIRS4:
 		bot.set("_facing", d)
 		var landed := [false]
@@ -282,16 +266,16 @@ func _test_basic_combo() -> void:
 		var before := bot_spr.frame
 		blow.call("tick", 0.01)
 		bot.call("_show_swing_frame")
-		_check(String(bot_spr.animation) == "combo1_" + d and landed[0] and before < MALE_CONTACT[0] and bot_spr.frame == MALE_CONTACT[0],
-			"male warrior AI bot %s: blow lands on the contact frame (%d -> %d)" % [d, before, bot_spr.frame])
+		_check(String(bot_spr.animation) == "combo1_" + d and landed[0] and before < SLASH_CONTACT[0] and bot_spr.frame == SLASH_CONTACT[0],
+			"%s warrior AI bot %s: blow lands on the contact frame (%d -> %d)" % [g, d, before, bot_spr.frame])
 	bot.set("_blow", null)
 	bot.free()
 
 ## Normal and 2x art of the male slashes: own pictures for every direction, one after another, and the
 ## drawing of south and north is not the east one. The fire has the same strength of colour in all of them
 ## (the first east art was much paler than south and north).
-func _test_male_combo_art() -> void:
-	var base := "res://assets/characters/%s/warrior/male_sword_motions/sprite_frames.%s"
+func _test_slash_art(g: String) -> void:
+	var base := "res://assets/characters/%s/warrior/" + g + "_sword_motions/sprite_frames.%s"
 	for pack: Array in [["v2", "tres"], ["v2_hd", "res"]]:
 		var sf := load(base % pack) as SpriteFrames
 		var pictures := {}
@@ -312,7 +296,7 @@ func _test_male_combo_art() -> void:
 				for i in range(1, pictures[anim].size()):
 					moving = moving and pictures[anim][i] != pictures[anim][i - 1]
 			own = own and pictures["combo%d_s" % (stage + 1)] != pictures["combo%d_n" % (stage + 1)]
-		_check(own, "%s: south and north slashes have their own art, not the east one" % pack[0])
+		_check(own, "%s %s: south and north slashes have their own art, not the east one" % [g, pack[0]])
 		var fire := {}
 		for d: String in DIRS4:
 			fire[d] = _fire_saturation(sf, d)
@@ -327,19 +311,19 @@ func _test_male_combo_art() -> void:
 				bottoms[int(sf.get_frame_texture("idle_" + d, i).get_size().y) if pack[0] == "v2" else pic.get_used_rect().size.y >= 140] = true
 				kinds[hash(pic.get_data())] = true
 			stands = stands and sf.get_frame_count("idle_" + d) == 12 and kinds.size() >= 6 and bottoms.size() == 1
-		_check(stands, "%s: standing has 12 breathing frames in every direction" % pack[0])
-		_check(fire.values().max() - fire.values().min() < 0.05, "%s: the fire is equally strong in every direction %s" % [pack[0], fire])
-		_check(moving, "%s: no frame of the south and north slashes repeats the one before" % pack[0])
+		_check(stands, "%s %s: standing has 12 breathing frames in every direction" % [g, pack[0]])
+		_check(fire.values().max() - fire.values().min() < 0.05, "%s %s: the fire is equally strong in every direction %s" % [g, pack[0], fire])
+		_check(moving, "%s %s: no frame of the south and north slashes repeats the one before" % [g, pack[0]])
 
 ## Walk, jump and death are drawn like the slashes (generate2dsprite). The player and the AI adventurers use them with
 ## the sword in hand; without a weapon in hand only the death is taken over, as the others show the sword.
-func _test_male_motion_art() -> void:
+func _test_motion_art(g: String) -> void:
 	var fmt := "res://assets/characters/v2/warrior/%s_sword"
 	var art := root.get_node("PixelArt")
-	var armed: SpriteFrames = art.get_armed_sprite_frames(fmt + "/sprite_frames.tres", "male", "", fmt + "_motions/sprite_frames.tres")
-	var bare: SpriteFrames = art.get_character_sprite_frames("warrior", "male", true)
-	var normal := load("res://assets/characters/v2/warrior/male_sword_motions/sprite_frames.tres") as SpriteFrames
-	var hd := load("res://assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res") as SpriteFrames
+	var armed: SpriteFrames = art.get_armed_sprite_frames(fmt + "/sprite_frames.tres", g, "", fmt + "_motions/sprite_frames.tres")
+	var bare: SpriteFrames = art.get_character_sprite_frames("warrior", g, true)
+	var normal := load("res://assets/characters/v2/warrior/%s_sword_motions/sprite_frames.tres" % g) as SpriteFrames
+	var hd := load("res://assets/characters/v2_hd/warrior/%s_sword_motions/sprite_frames.res" % g) as SpriteFrames
 	for want: Array in [["walk", 12, 12, 0.60], ["jump", 8, 9, 0.48], ["die", 9, 9, 1.05]]:
 		var bad: Array[String] = []
 		for d: String in ["s", "se", "e", "ne", "n", "nw", "w", "sw"]:
@@ -356,17 +340,17 @@ func _test_male_motion_art() -> void:
 				bad.append("%s: not the art in use" % anim)
 			if (bare.get_frame_texture(anim, 0).get_width() == 140) != (want[0] == "die"):
 				bad.append("%s: wrong art with empty hands" % anim)
-		_check(bad.is_empty(), "male %s: new art in 8 directions, every frame its own drawing %s" % [want[0], bad])
+		_check(bad.is_empty(), "%s %s: new art in 8 directions, every frame its own drawing %s" % [g, want[0], bad])
 	for d: String in DIRS4:
 		var ground := true
 		for i in range(12):
 			ground = ground and absi(_picture(normal, "walk_" + d, i).get_used_rect().end.y - 108) <= 2
-		_check(ground, "male walk %s: a foot is on the ground in every frame" % d)
+		_check(ground, "%s walk %s: a foot is on the ground in every frame" % [g, d])
 		var foot := func(i: int) -> int: return _picture(normal, "jump_" + d, i).get_used_rect().end.y
 		var last := normal.get_frame_count("jump_" + d) - 1
-		_check(foot.call(0) >= 106 and foot.call(last) >= 106 and foot.call(4) <= 100, "male jump %s: starts and lands on the ground, the middle is in the air (%d %d %d)" % [d, foot.call(0), foot.call(4), foot.call(last)])
+		_check(foot.call(0) >= 106 and foot.call(last) >= 106 and foot.call(4) <= 100, "%s jump %s: starts and lands on the ground, the middle is in the air (%d %d %d)" % [g, d, foot.call(0), foot.call(4), foot.call(last)])
 		var lying := _picture(normal, "die_" + d, 8).get_used_rect()
-		_check(lying.size.x > lying.size.y * 2 and lying.end.y >= 107, "male death %s: ends lying on the ground %s" % [d, lying])
+		_check(lying.size.x > lying.size.y * 2 and lying.end.y >= 107, "%s death %s: ends lying on the ground %s" % [g, d, lying])
 		# The highest drawn rows of the held third slash are the sword, above his head. Its blade leans to his own
 		# left; seen from the side it leans back over the left shoulder.
 		var held := _picture(normal, "combo3_" + d, normal.get_frame_count("combo3_" + d) - 1)
@@ -375,7 +359,7 @@ func _test_male_motion_art() -> void:
 			top += 1 # skip rows that are almost transparent
 		var tip := _row_middle(held, top)
 		var lean := tip - _row_middle(held, top + 8)
-		_check(top < 40 and ((lean > 2.0) if d in ["s", "w"] else (lean < -2.0)), "male third slash %s ends with the sword up at his left (tip %.0f,%d, leans %.1f)" % [d, tip, top, lean])
+		_check(top < 40 and ((lean > 2.0) if d in ["s", "w"] else (lean < -2.0)), "%s third slash %s ends with the sword up at his left (tip %.0f,%d, leans %.1f)" % [g, d, tip, top, lean])
 
 func _row_middle(img: Image, y: int) -> float:
 	var xs: Array[int] = []
@@ -399,10 +383,10 @@ func _press(action: String, down: bool) -> void:
 ## Holding the attack: the body never shows the walk or the standing pose between two slashes, also when the
 ## target is pushed away and followed. After the last slash the sword is lowered before he stands, the third
 ## slash ends in one held pose, and the player's own movement still ends the pose at once.
-func _test_male_combo_flow() -> void:
+func _test_combo_flow(g: String) -> void:
 	for d: String in DIRS4:
 		for pushed in [false, true]:
-			await _setup("male")
+			await _setup(g)
 			var dir_v: Vector2 = DIR_VEC[d]
 			var target := _dummy(dir_v * 40.0)
 			player.call("command_attack_target", target)
@@ -429,9 +413,9 @@ func _test_male_combo_flow() -> void:
 					target.global_position += back + dir_v * 45.0
 				hits = int(target.get("hits"))
 			_check(odd.is_empty() and seen.has("combo1back") and hits >= 6,
-				"male %s, target %s: slashes join without walk, stand or lowered sword (%s, %d hits)" % [d, "pushed" if pushed else "still", odd, hits])
+				"%s %s, target %s: slashes join without walk, stand or lowered sword (%s, %d hits)" % [g, d, "pushed" if pushed else "still", odd, hits])
 		# the held pose of the third slash, then lowering the sword, then standing
-		await _setup("male")
+		await _setup(g)
 		for s in range(3):
 			player.set("_action_cd", 0.0)
 			player.call("_do_primary_action", player.global_position + DIR_VEC[d] * 50.0)
@@ -442,13 +426,13 @@ func _test_male_combo_flow() -> void:
 			if poses.is_empty() or poses[-1] != now:
 				poses.append(now)
 			await _tick_fast(i)
-		var last: int = MALE_FRAMES[2] - 1
+		var last: int = SLASH_FRAMES[2] - 1
 		var held := poses.find("combo3_%s:%d" % [d, last])
 		var tail := poses.slice(held + 1).map(func(p: String) -> String: return p.get_slice("_", 0))
 		var lowered := tail.filter(func(p: String) -> bool: return p == "comboend").size()
 		_check(held >= 0 and lowered >= 2 and tail.slice(0, lowered).all(func(p: String) -> bool: return p == "comboend") and tail.size() > lowered and tail[lowered] == "idle",
-			"male %s: the third slash is held, then the sword is lowered, then he stands %s" % [d, poses.slice(maxi(0, held - 1), held + 6)])
-	await _setup("male")
+			"%s %s: the third slash is held, then the sword is lowered, then the warrior stands %s" % [g, d, poses.slice(maxi(0, held - 1), held + 6)])
+	await _setup(g)
 	player.call("_do_primary_action", player.global_position + Vector2.RIGHT * 50.0)
 	await _tick(12)
 	var before := String(_sprite().animation)
@@ -457,7 +441,7 @@ func _test_male_combo_flow() -> void:
 	var walking := String(_sprite().animation)
 	_press("move_left", false)
 	_check(before == "combo1_e" and walking.begins_with("walk_"), "the player's own movement still ends the slash at once (%s -> %s)" % [before, walking])
-	await _setup("male")
+	await _setup(g)
 	var far := _dummy(Vector2.RIGHT * 40.0)
 	player.call("command_attack_target", far)
 	await _tick(12)
@@ -476,7 +460,7 @@ func _fire_saturation(sf: SpriteFrames, d: String) -> float:
 	var total := 0.0
 	var count := 0
 	for stage in range(3):
-		var img := _picture(sf, "combo%d_%s" % [stage + 1, d], MALE_CONTACT[stage])
+		var img := _picture(sf, "combo%d_%s" % [stage + 1, d], SLASH_CONTACT[stage])
 		for y in range(img.get_height()):
 			for x in range(img.get_width()):
 				var c := img.get_pixel(x, y)
