@@ -7,7 +7,7 @@ const FALL_SEC := 0.45
 const FALL_PX := 300.0
 const SHEET := "res://assets/enemies/effects/mech_missile.png"
 const FRAMES := 2
-const HEIGHT_PX := 44.0
+const HEIGHT_PX := 72.0
 
 var _boss: WeakRef
 var _left := 1.0
