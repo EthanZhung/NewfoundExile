@@ -52,8 +52,8 @@ def body_cells(src: Path, clip: str, d: str) -> list[Image.Image]:
     return out
 
 
-def import_body(src: Path, hd_out: Path | None, gender: str) -> None:
-    body_out = REPO / f"assets/characters/v2/warrior/{gender}_sword_skills"
+def import_body(src: Path, hd_out: Path | None, figure: str) -> None:
+    body_out = REPO / f"assets/characters/v2/warrior/{figure}_sword_skills"
     body_out.mkdir(parents=True, exist_ok=True)
     anims = []
     for clip in CLIPS:
@@ -81,7 +81,7 @@ def import_body(src: Path, hd_out: Path | None, gender: str) -> None:
             folder.mkdir(parents=True, exist_ok=True)
             sheet.save(folder / f"{clip}.png", optimize=True)
         print(f"{clip}: {n} pictures x {len(DIRS)} directions")
-    tres = build_tres(anims).replace("male_sword_motions", f"{gender}_sword_skills")
+    tres = build_tres(anims).replace("male_sword_motions", f"{figure}_sword_skills")
     (body_out / "sprite_frames.tres").write_text(tres, encoding="utf-8", newline="\n")
 
 
@@ -92,8 +92,8 @@ def sheet_of(effect: dict) -> str:
     return skill
 
 
-def import_effects(src: Path, gender: str) -> None:
-    folder = "warrior_v2" if gender == "male" else f"warrior_v2_{gender}"
+def import_effects(src: Path, figure: str) -> None:
+    folder = "warrior_v2" if figure == "male" else f"warrior_v2_{figure}"
     fx_out = REPO / "assets/vfx/skills" / folder
     fx_json = REPO / f"data/config/skill_vfx_{folder}_clips.json"
     manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
@@ -148,9 +148,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--src", type=Path, help="unpacked art pack (default: the zips in the art library)")
     ap.add_argument("--hd-out", type=Path)
-    ap.add_argument("--gender", choices=("male", "female"), default="male", help="female: her own pack; her manifest lists only the effects that differ from his")
+    ap.add_argument("--gender", dest="figure", choices=("male", "female"), default="male", help="female: her own pack; her manifest lists only the effects that differ from his")
     args = ap.parse_args()
-    if args.gender == "female" and args.src is None:
+    if args.figure == "female" and args.src is None:
         raise SystemExit("--gender female needs --src")
     with tempfile.TemporaryDirectory() as tmp:
         src = args.src
@@ -159,8 +159,8 @@ def main() -> None:
             for z in sorted(art_dir(SRC_REL).glob("*.zip")):
                 with zipfile.ZipFile(z) as pack:
                     pack.extractall(src)
-        import_body(src, args.hd_out / f"warrior/{args.gender}_sword_skills" if args.hd_out else None, args.gender)
-        import_effects(src, args.gender)
+        import_body(src, args.hd_out / f"warrior/{args.figure}_sword_skills" if args.hd_out else None, args.figure)
+        import_effects(src, args.figure)
 
 
 if __name__ == "__main__":
