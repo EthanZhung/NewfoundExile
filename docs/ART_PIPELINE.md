@@ -596,6 +596,21 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 
 原圖在 `怪物/monster_齒輪荒原_不受控的多功能大型機器人/普攻飛彈/普攻飛彈總圖.png`，每格 384 px，三列為大型飛彈 2 格、小型飛彈 2 格、爆炸 6 格。執行 `python tools/import_rocket_fx.py` 產生 `assets/enemies/effects/rocket_{big,small,blast}.png`。彈體必須在格子正中央，爆心在格子寬 0.5、高 0.625 處。
 
+## A-272｜2026-12-29｜11 項小道具 2× 高清手繪圖示（ART-ITEM-HD-01）
+
+| 素材 ID | 範圍 | 1× 遊戲路徑（256×256） | 2× 高清路徑（512×512，`density=2`） | 狀態 |
+|---|---|---|---|---|
+| `A-272` | 11 項小道具（3 補給消耗品＋5 功能／鍛造／終局＋3 遺留材料） | `assets/icons/v2/{hp_potion,high_potion,berry,gold_coin,enhancement_stone,reforge_stone,appraisal_magnifier,dungeon_atlas,slime_gel,slime_core,core_shard}.png` | `assets/hd/icons/v2/*.res` | INTEGRATED（`REVIEW`，待實機確認） |
+
+- 製作重點：分兩張 3×2 高清圖集切分、四向連通去背與去白邊（含小型生命藥水瓶耳與發光漿果 5 處封閉枝葉縫隙透底），輸出 512×512 透明 RGBA；1× 檔以 2×2 Box 縮圖至 256×256（確保與 2× 檔 `used_rect` 對齊誤差 `< 1 px`），再以 `tools/pack_hd_art.gd` 打包至 `assets/hd/icons/v2/*.res`。
+- 4K 審閱對照圖存於 repo 外 `D:/dev/NewfoundExile/evidence/hd_item_icons_11/`。外部素材庫 `D:/dev/遊戲素材/` 原檔未覆蓋。
+
+## A-273｜2026-12-29｜登入主視覺標題底圖（LOGIN-UI-02）
+
+| 素材 ID | 來源（素材庫，未覆蓋） | 專案路徑 | 尺寸與用途 | 狀態 |
+|---|---|---|---|---|
+| `A-273` | `介面/NewfoundExile-pixel-title.png` | `assets/ui/title_backdrop.png` | `1672×941` RGB；登入標題主畫面與角色大廳滿版底圖（`STRETCH_KEEP_ASPECT_COVERED`＋漸層遮罩） | INTEGRATED（`REVIEW`，待實機確認） |
+
 ### A-274｜2026-12-30｜劍士新四招動作與特效
 
 以 generate2dsprite、已登入的 Codex 生成，負責人已定稿。原始素材包在素材庫 `角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30/`：`body/<clip>/<dir>/NN.png`（480×278、腳底 240,216、2 倍）、`fx/`、`manifest.json`（每個效果的時間、錨點與圖層）。西向是東向鏡像。重做：

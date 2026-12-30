@@ -103,6 +103,8 @@ func _ready() -> void:
 	_sprite = Sprite2D.new()
 	SmoothPixels.apply(_sprite)
 	_sprite.texture = EnemyDataScript.sheet(monster_id)
+	if is_instance_valid(world_ref) and world_ref.has_method("cache_recent_texture"):
+		world_ref.cache_recent_texture(_sprite.texture)
 	_sprite.hframes = int(_clip["cols"])
 	_sprite.vframes = int(_clip["rows"])
 	_sprite.centered = false

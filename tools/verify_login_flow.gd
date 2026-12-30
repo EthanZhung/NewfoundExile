@@ -70,6 +70,7 @@ func _run() -> void:
 	var login := _open_login()
 	await process_frame
 
+	_test_title_and_settings(login)
 	_test_empty_state(login)
 	await _test_starter_weapons_and_job_restriction(login)
 	await _test_create_three_slots_and_enter_world(login)
@@ -82,13 +83,44 @@ func _run() -> void:
 	print("VERIFY_LOGIN_FLOW %d checks, %d failures" % [_checks, _failures])
 	quit(0 if _failures == 0 else 1)
 
+func _test_title_and_settings(login: Control) -> void:
+	var bg := login.find_child("TitleBackdrop", true, false) as TextureRect
+	_check(bg != null and bg.texture != null and bg.texture.get_width() >= 1000,
+		"TitleBackdrop loads full pixel title illustration (assets/ui/title_backdrop.png)")
+	_check(str(login.call("get_current_view")) == "title",
+		"Option B LoginScreen starts on TitleView")
+	_check(login.find_child("StartAdventureBtn", true, false) != null
+		and login.find_child("TitleSettingsBtn", true, false) != null
+		and login.find_child("TitleQuitBtn", true, false) != null,
+		"TitleView provides Start, Settings, and Quit buttons")
+	login.call("open_select_view")
+	_check(str(login.call("get_current_view")) == "select",
+		"open_select_view transitions to SelectView lobby")
+	login.call("open_title_view")
+	_check(str(login.call("get_current_view")) == "title",
+		"open_title_view returns cleanly to TitleView")
+	login.call("open_select_view")
+	login.call("open_settings")
+	var dlg := login.find_child("LoginSettingsDialog", true, false) as Control
+	_check(dlg != null and dlg.visible, "LoginSettingsDialog opens from lobby")
+	var vfx_btn := login.find_child("LoginReducedVfxBtn", true, false) as Button
+	_check(vfx_btn != null, "Settings dialog exposes reduced VFX toggle")
+	if vfx_btn != null:
+		vfx_btn.pressed.emit()
+		var saved_acc := Saves.load_account()
+		_check(bool((saved_acc.get("settings", {}) as Dictionary).get("reduced_ancient_vfx", false)),
+			"Toggling reduced VFX in LoginSettingsDialog persists to AccountSave v3")
+		vfx_btn.pressed.emit()
+	login.call("close_settings")
+	_check(dlg != null and not dlg.visible, "close_settings hides LoginSettingsDialog")
+
 func _test_empty_state(login: Control) -> void:
 	var st: Dictionary = login.call("get_button_states")
 	_check(int(login.call("get_character_count")) == 0 and int(login.call("get_selected_slot")) == -1,
 		"Fresh account starts with 0 characters and selected_slot -1")
 	_check(not bool(st["enter_enabled"]) and not bool(st["enter_is_green"]),
 		"0/3 state disables EnterGameBtn in gray style")
-	_check(not bool(st["delete_enabled"]) and not bool(st["delete_is_green"]),
+	_check(not bool(st["delete_enabled"]) and not bool(st["delete_is_red"]),
 		"0/3 state disables DeleteCharBtn in gray style")
 	_check(bool(st["create_enabled"]) and bool(st["create_is_green"]),
 		"0/3 state enables CreateCharBtn in green style")
@@ -113,6 +145,18 @@ func _test_starter_weapons_and_job_restriction(login: Control) -> void:
 			"Starter weapon %s icon resolves to valid PixelArt texture" % wid)
 
 	_check(bool(login.call("open_create_view")), "open_create_view opens CreateView when slots available")
+	_check(login.find_child("CancelCreateBtn", true, false) != null
+		and login.find_child("CreateOnlyBtn", true, false) != null
+		and login.find_child("ConfirmCreateBtn", true, false) != null,
+		"CreateView retains all 3 footer buttons (Cancel, CreateOnly, ConfirmAndEnter)")
+	var rnd_name := str(login.call("pick_random_name"))
+	_check(not rnd_name.is_empty(), "pick_random_name fills a non-empty character name")
+	login.call("set_create_weapon", "starter_mage")
+	var wpn_preview := (login.find_child("PreviewWeaponRect", true, false) as TextureRect).texture
+	login.call("set_create_weapon", "starter_warrior")
+	var wpn_preview2 := (login.find_child("PreviewWeaponRect", true, false) as TextureRect).texture
+	_check(wpn_preview != null and wpn_preview2 != null and wpn_preview != wpn_preview2,
+		"Switching CreateView starter weapon updates PreviewWeaponRect texture")
 	login.call("set_create_gender", "female")
 	var female_portrait: Texture2D = (login.find_child("PreviewPortraitRect", true, false) as TextureRect).texture
 	login.call("set_create_gender", "male")
@@ -129,9 +173,9 @@ func _test_create_three_slots_and_enter_world(login: Control) -> void:
 	var st1: Dictionary = login.call("get_button_states")
 	_check(int(login.call("get_character_count")) == 1
 		and bool(st1["enter_enabled"]) and bool(st1["enter_is_green"])
-		and bool(st1["delete_enabled"]) and bool(st1["delete_is_green"])
+		and bool(st1["delete_enabled"]) and bool(st1["delete_is_red"])
 		and bool(st1["create_enabled"]) and bool(st1["create_is_green"]),
-		"1/3 state enables all 3 buttons in green style")
+		"1/3 state enables Enter/Create in green and Delete in warning red (DEC-423)")
 
 	var created: Array = [null]
 	var login_to_world_ms := PerfBudget.measure(1, func(): created[0] = login.call("instantiate_world_for_slot", 0, root))
@@ -170,9 +214,9 @@ func _test_create_three_slots_and_enter_world(login: Control) -> void:
 	var st2: Dictionary = login.call("get_button_states")
 	_check(int(login.call("get_character_count")) == 2
 		and bool(st2["enter_enabled"]) and bool(st2["enter_is_green"])
-		and bool(st2["delete_enabled"]) and bool(st2["delete_is_green"])
+		and bool(st2["delete_enabled"]) and bool(st2["delete_is_red"])
 		and bool(st2["create_enabled"]) and bool(st2["create_is_green"]),
-		"2/3 state keeps all 3 buttons enabled in green style")
+		"2/3 state keeps Enter/Create green and Delete warning red (DEC-423)")
 
 	var c3: Dictionary = login.call("create_character", "翡翠德魯伊", "female", "starter_druid")
 	_check(bool(c3.get("ok", false)) and int(c3.get("slot_index", -1)) == 2,
@@ -180,9 +224,9 @@ func _test_create_three_slots_and_enter_world(login: Control) -> void:
 	var st3: Dictionary = login.call("get_button_states")
 	_check(int(login.call("get_character_count")) == 3
 		and bool(st3["enter_enabled"]) and bool(st3["enter_is_green"])
-		and bool(st3["delete_enabled"]) and bool(st3["delete_is_green"])
+		and bool(st3["delete_enabled"]) and bool(st3["delete_is_red"])
 		and not bool(st3["create_enabled"]) and not bool(st3["create_is_green"]),
-		"3/3 state disables CreateCharBtn in gray while keeping Enter and Delete green")
+		"3/3 state disables CreateCharBtn in gray while keeping Enter green and Delete red")
 	_check(not bool(login.call("open_create_view")), "open_create_view returns false when 3/3 slots are full")
 	var c4: Dictionary = login.call("create_character", "多餘角色", "male", "starter_lancer")
 	_check(not bool(c4.get("ok", true)) and str(c4.get("reason", "")) == "slots_full",
@@ -329,7 +373,7 @@ func _test_legacy_v2_auto_migration() -> void:
 	_check(int(mig_login.call("get_character_count")) == 1
 		and int(mig_login.call("get_selected_slot")) == 0
 		and bool(mig_st["enter_enabled"]) and bool(mig_st["enter_is_green"])
-		and bool(mig_st["delete_enabled"]) and bool(mig_st["delete_is_green"])
+		and bool(mig_st["delete_enabled"]) and bool(mig_st["delete_is_red"])
 		and bool(mig_st["create_enabled"]) and bool(mig_st["create_is_green"]),
-		"Migrated v2 account shows 1/3 character in slot 0 with all 3 buttons enabled green")
+		"Migrated v2 account shows 1/3 character in slot 0 with Enter/Create green and Delete red")
 	_free_node(mig_login)

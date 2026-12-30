@@ -11,7 +11,7 @@ const HdArt = preload("res://scripts/core/hd_art.gd")
 const SkillVfx = preload("res://scripts/skills/skill_vfx.gd")
 const PAINTED_SCENES: Array[String] = ["star_ring_city", "star_ring_origin", "village_warrior", "village_ninja", "village_lancer", "village_mechanist", "village_mage", "village_druid"]
 const SETS := 64
-const SMALL_PICTURES := 433
+const SMALL_PICTURES := 444 # 433 + 11 HD item icons in assets/hd/icons/v2/ (ART-ITEM-HD-01, DEC-422)
 
 var _checks := 0
 var _failures := 0
