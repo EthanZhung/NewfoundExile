@@ -175,6 +175,9 @@ func get_combat_stats(player_level: int = -1) -> Dictionary:
 func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("bosses")
+	# Seen from above there is no floor: grounded, a monster north of the player rode along on them (AUTO-007).
+	motion_mode = MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
 	collision_layer = 4 # Enemy
 	collision_mask = 1 | 2 | 4 | 32
 

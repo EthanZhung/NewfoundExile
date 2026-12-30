@@ -80,6 +80,9 @@ func _rebuild_base_combat_stats() -> void:
 
 func _ready() -> void:
 	add_to_group("enemies")
+	# Seen from above there is no floor: grounded, a monster north of the player rode along on them (AUTO-007).
+	motion_mode = MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
 	collision_layer = 4
 	collision_mask = 1 | 2 | 4 | 32
 	var col := CollisionShape2D.new()
