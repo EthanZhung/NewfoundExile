@@ -18,6 +18,7 @@ func _check_roster() -> void:
 		"F6 must spawn each species once: %s" % str(ids))
 
 func _run() -> void:
+	preload("res://scripts/skills/skill_data.gd").warrior_kit_override = "legacy" # covers the old kit; the shipped one has verify_warrior_skills_v2.gd
 	create_timer(40.0).timeout.connect(func() -> void: quit(1))
 	await super._run()
 	var natives := get_nodes_in_group("enemies")

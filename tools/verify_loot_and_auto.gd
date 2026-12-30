@@ -266,7 +266,7 @@ func _test_auto_combat() -> void:
 	for sid_key: String in counts.keys():
 		var skill: Dictionary = preload("res://scripts/skills/skill_data.gd").get_skill(sid_key.split(":")[1])
 		var cd := float(skill.get("cooldown_sec", 0.0))
-		if cd >= 3.5 and int(counts[sid_key]) > 1:
+		if cd >= 3.5 and int(counts[sid_key]) > (2 if sid_key.ends_with("SK-WAR-02") else 1): # 炎龍斬 has a second press
 			cd_ok = false
 	_check(cd_ok, "skills with >= 3.5 s cooldown cast at most once in 3 s")
 	d.set("hp", 0)

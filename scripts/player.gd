@@ -23,6 +23,8 @@ const FistOverlay = preload("res://scripts/equipment/fist_overlay.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const SkillCasterScript = preload("res://scripts/skills/skill_caster.gd")
 const SkillExecutorScript = preload("res://scripts/skills/skill_executor.gd")
+const SkillInputBufferScript = preload("res://scripts/skills/skill_input_buffer.gd")
+const WarriorV2VfxScript = preload("res://scripts/skills/warrior_v2_vfx.gd")
 const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 const AutoBattleScript = preload("res://scripts/combat/auto_battle_controller.gd")
 const BaseShieldScript = preload("res://scripts/combat/base_shield.gd")
@@ -73,6 +75,8 @@ signal active_skill_updated(skill_name: String, cd_remaining: float, cd_total: f
 signal skill_slot_triggered(slot_id: String)
 ## SK-CORE-01: emitted after a W/E/R job skill actually fired (cooldown committed or charge started).
 signal engine_skill_cast(slot_id: String, skill_id: String)
+## WAR-SK-V2 (DEC-426): emitted for skill SFX hooks so future audio playback plugs in directly.
+signal skill_sfx_event(event_id: String, world_pos: Vector2)
 signal stats_changed(stats: Dictionary, unspent_points: int, allocated: Dictionary)
 signal stat_allocated(stat_key: String, points: int)
 signal job_tier_changed(new_job_id: String, new_tier: int, unlocked_skills: Array[String])
@@ -94,12 +98,14 @@ var ui_modal_open := false:
 			_await_world_release = Input.is_action_pressed("primary_action")
 		ui_modal_open = value
 		if value:
+			_stop_warrior_v2_cast()
 			velocity = Vector2.ZERO
 			_move_vel = Vector2.ZERO
 var transition_locked := false:
 	set(value):
 		transition_locked = value
 		if value:
+			_stop_warrior_v2_cast()
 			velocity = Vector2.ZERO
 			_move_vel = Vector2.ZERO
 		else:
@@ -153,6 +159,8 @@ var _skill_swing_clip: String = ""
 var _skill_swing_clip_dir: String = ""
 ## Clock of a basic attack swing (null for skills, which run on `_swing_timer`).
 var _swing_blow: DelayedHit = null
+## Counts body swings, so a skill that ends late can tell its own swing from the next one.
+var _swing_serial := 0
 var _skill_swing_clip_frame: int = 0
 ## [sec, frame] pairs of a skill that times every body frame itself ([] = one hit frame, see above).
 var _skill_swing_keys: Array = []
@@ -213,6 +221,7 @@ var guaranteed_crit_timer: float = 0.0
 ## SK-CORE-01: data-driven job skills on the engine slots (W/E/R; Q keeps the legacy active skill).
 var skill_caster: SkillCasterScript = SkillCasterScript.new()
 var skill_executor: SkillExecutorScript = null
+var skill_input_buffer: SkillInputBufferScript = SkillInputBufferScript.new()
 ## AUTO-001..004 player auto-battle (separate from the AI adventurer bots).
 var auto_battle: AutoBattleScript = AutoBattleScript.new()
 var skill_invincible_timer: float = 0.0
@@ -934,6 +943,7 @@ func try_use_skill_slot(slot_id: String) -> bool:
 
 func _reset_engine_skills() -> void:
 	skill_caster.reset_all()
+	skill_input_buffer.clear()
 	if skill_executor != null:
 		var held: Dictionary = skill_executor.get_channel_skill()
 		skill_executor.reset()
@@ -941,6 +951,20 @@ func _reset_engine_skills() -> void:
 			skill_caster.start_cooldown(held) # a job change stops a held skill like any interruption
 	skill_invincible_timer = 0.0
 	_skill_leaping = false
+
+func _is_warrior_v2() -> bool:
+	return JobSystemScript.normalize_job_id(job_id) == "warrior" and SkillDataScript.is_warrior_v2_active()
+
+## A menu stops the warrior's skill as it opens, not on the next tick: the pause menu has no next tick.
+func _stop_warrior_v2_cast() -> void:
+	skill_input_buffer.clear()
+	if skill_executor != null and skill_executor.is_v2_casting():
+		skill_executor.interrupt("ui")
+
+## Leaving the window lets go of every key; that must not fire a charge (DEC-426).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and skill_executor != null and skill_executor.is_v2_charging_by_key():
+		_stop_warrior_v2_cast()
 
 func get_engine_skill_id(slot_id: String) -> String:
 	return SkillDataScript.get_skill_id_for_slot(job_id, slot_id)
@@ -996,7 +1020,14 @@ func get_skill_cast_context(skill: Dictionary) -> Dictionary:
 		"live_summons": skill_executor.count_live_summons(sid) if skill_executor != null else 0,
 	}
 
-func try_cast_engine_slot(slot_id: String, automatic := false) -> bool:
+## The key of a skill slot is down now (auto-battle and tests hold it through `skill_hold_override`).
+func is_skill_slot_held(slot_id: String) -> bool:
+	return skill_hold_override or Input.is_action_pressed("skill_" + slot_id.to_lower())
+
+func is_super_armor() -> bool:
+	return skill_executor != null and skill_executor.is_super_armor()
+
+func try_cast_engine_slot(slot_id: String, automatic := false, aim_override_point := Vector2.INF) -> bool:
 	var slot := slot_id.to_upper()
 	if slot == "W" and skill_executor.is_spinning():
 		return not automatic and skill_executor.request_spin_stop()
@@ -1008,25 +1039,32 @@ func try_cast_engine_slot(slot_id: String, automatic := false) -> bool:
 		status_message.emit("【%s】技能需完成%s後解鎖" % [slot, JobSystemScript.get_tier_name(tier)])
 		return false
 	var skill := SkillDataScript.get_skill(sid)
+	var aim := aim_override_point if aim_override_point != Vector2.INF else get_skill_aim_point()
+	if aim == Vector2.INF:
+		aim = global_position + _facing_vector() * 80.0
 	var chk := skill_caster.check_cast(skill, get_skill_cast_context(skill))
 	if not bool(chk.get("ok", false)):
+		if not automatic and aim_override_point == Vector2.INF and _is_warrior_v2() and str(chk.get("reason", "")) == "cast_lock":
+			skill_input_buffer.push_skill(slot, aim, _facing_vector(), SkillDataScript.rt_float("input_buffer_sec", 0.12))
+			return false
 		var msg := str(chk.get("message", ""))
 		if msg != "":
 			status_message.emit(msg)
 		return false
 	if skill_executor.strike_locks_actions():
+		if not automatic and aim_override_point == Vector2.INF and _is_warrior_v2():
+			skill_input_buffer.push_skill(slot, aim, _facing_vector(), SkillDataScript.rt_float("input_buffer_sec", 0.12))
 		return false
-	var aim := get_skill_aim_point()
-	if aim == Vector2.INF:
-		aim = global_position + _facing_vector() * 80.0
 	var res: Dictionary = skill_executor.execute(skill, aim, automatic)
 	if not bool(res.get("ok", false)):
 		var fail_msg := str(res.get("message", ""))
 		if fail_msg != "":
 			status_message.emit(fail_msg)
 		return false
+	_basic_combo_step = 0
+	_basic_combo_reset_timer = 0.0
 	if not bool(res.get("deferred_commit", false)):
-		skill_caster.commit_cast(skill)
+		skill_caster.commit_cast(skill, bool(res.get("is_recast", false)))
 	var ok_msg := str(res.get("message", ""))
 	if ok_msg != "":
 		status_message.emit(ok_msg)
@@ -1067,6 +1105,12 @@ func get_engine_slot_state(slot_id: String) -> Dictionary:
 	out["state"] = skill_caster.get_state(sid)
 	out["cd_remaining"] = skill_caster.get_cooldown_remaining(sid)
 	out["cd_total"] = skill_caster.get_cooldown_total(sid)
+	if skill_caster.has_recast(sid):
+		var rec: Dictionary = skill_caster.get_recast(sid)
+		out["recast_remaining"] = float(rec.get("remaining", 0.0))
+		out["recast_total"] = float(rec.get("total", 0.0))
+		out["recast_name"] = str(rec.get("name", ""))
+		out["recast_icon_id"] = str(rec.get("icon_id", ""))
 	out["max_summons"] = int(SkillDataScript.get_mech_float(skill, "max_alive", 0.0))
 	out["live_summons"] = skill_executor.count_live_summons(sid) if skill_executor != null else 0
 	if skill_executor != null and sid == skill_executor.shadow_skill_id and skill_executor.shadow_left > 0.0:
@@ -1075,19 +1119,32 @@ func get_engine_slot_state(slot_id: String) -> Dictionary:
 
 func _tick_engine_skills(delta: float) -> void:
 	skill_caster.tick(delta)
+	skill_input_buffer.tick(delta)
 	if skill_invincible_timer > 0.0:
 		skill_invincible_timer = maxf(0.0, skill_invincible_timer - delta)
 	if skill_executor == null:
 		return
 	if ui_modal_open or transition_locked:
+		skill_input_buffer.clear()
 		skill_executor.interrupt_strike() # before the tick, so it cannot land under an opened UI
-		if skill_executor.is_spinning() or skill_executor.is_leaping(): # a leap would land and hit
+		if skill_executor.is_spinning() or skill_executor.is_leaping() or skill_executor.is_v2_dashing() or skill_executor.is_v2_thunder_blade():
 			skill_executor.interrupt("ui")
 	var hold := false
 	var ch_slot := skill_executor.get_channel_slot()
 	if ch_slot != "":
 		hold = skill_hold_override or Input.is_action_pressed("skill_" + ch_slot.to_lower())
-	skill_executor.physics_tick(delta, hold)
+	var move_pressed := false
+	if not ui_modal_open and not transition_locked and not _is_dead:
+		move_pressed = Input.get_vector("move_left", "move_right", "move_up", "move_down").length() > 0.1 or _has_move_target
+	skill_executor.physics_tick(delta, hold, move_pressed)
+	if skill_input_buffer.has_entry() and not _is_dead and not ui_modal_open and not transition_locked \
+			and not skill_executor.locks_movement() and not skill_executor.strike_locks_actions() \
+			and skill_caster._cast_lock <= 0.0:
+		var buffered := skill_input_buffer.consume()
+		if str(buffered.get("kind", "")) == "skill":
+			try_cast_engine_slot(str(buffered.get("slot", "")), false, buffered.get("aim_world", Vector2.INF))
+		elif str(buffered.get("kind", "")) == "basic" and _action_cd <= 0.0:
+			_do_primary_action(buffered.get("aim_world", global_position + _facing_vector() * 60.0))
 	_update_shadow_clone(delta)
 
 func apply_enemy_slow(ratio: float, sec: float) -> void:
@@ -1095,6 +1152,9 @@ func apply_enemy_slow(ratio: float, sec: float) -> void:
 		return
 	if has_skill_invincibility():
 		_float_message("無敵", Color("#fde68a"), 15)
+		return
+	if is_super_armor():
+		_float_message("霸體", Color("#fde68a"), 15)
 		return
 	enemy_slow_ratio = clampf(ratio, 0.0, 0.9)
 	enemy_slow_timer = sec
@@ -1106,6 +1166,7 @@ func on_scene_changing() -> void:
 	auto_battle.on_scene_changing()
 	base_shield.refill(false)
 	enemy_slow_timer = 0.0
+	skill_input_buffer.clear()
 	if skill_executor != null:
 		skill_executor.interrupt("scene_change")
 	stop_skill_swing()
@@ -1163,6 +1224,7 @@ func _begin_timed_swing(dir: Vector2, hit_sec: float, end_sec: float, hit_frame:
 	_attack_timer = 0.0
 	play_skill_pose(dir)
 	_swing_blow = blow
+	_swing_serial += 1
 	_swing_duration = maxf(0.05, end_sec)
 	_swing_timer = _swing_duration
 	_skill_swing_hit = hit_sec
@@ -2277,7 +2339,7 @@ func _physics_process(delta: float) -> void:
 				else:
 					move_dir = Vector2.ZERO
 					if _action_cd <= 0.0:
-						_do_primary_action(tgt.global_position)
+						_do_primary_action(tgt.global_position, false)
 			else:
 				_locked_target = null
 		if _locked_target == null:
@@ -2352,7 +2414,7 @@ func _physics_process(delta: float) -> void:
 		global_position = before_step # sliding along a wall must not end on a cell with no floor
 	var cam := get_node_or_null("Camera2D")
 	if cam != null and "follow_tight" in cam: # a leap or dash carries the view along, no trailing
-		cam.set("follow_tight", dashing or (skill_executor != null and skill_executor.is_leaping()))
+		cam.set("follow_tight", dashing or (skill_executor != null and (skill_executor.is_leaping() or skill_executor.is_v2_dashing())))
 	# Drop the velocity component pushing into walls so releasing input doesn't "unstick" with a lurch
 	if get_slide_collision_count() > 0:
 		for ci in range(get_slide_collision_count()):
@@ -2500,10 +2562,14 @@ func _respawn_at_core() -> void:
 	status_message.emit("你在冒險途中倒下了，已回到此區域的入口！")
 	respawned.emit()
 
-func _do_primary_action(mouse_pos: Vector2) -> void:
+## `pressed` is false when a locked target keeps the attacks going: only a real press is buffered.
+func _do_primary_action(mouse_pos: Vector2, pressed := true) -> void:
 	leave_garden_bench()
 	if skill_executor != null and (skill_executor.locks_movement() or skill_executor.strike_locks_actions()):
+		if not _is_dead and not ui_modal_open and not transition_locked and pressed and _is_warrior_v2():
+			skill_input_buffer.push_basic(mouse_pos, _facing_vector(), SkillDataScript.rt_float("input_buffer_sec", 0.12))
 		return
+	_swing_serial += 1
 	_from_finisher = _in_combo_finisher_pose()
 	_end_skill_swing()
 	if _held_tool_stale:
@@ -2686,6 +2752,8 @@ func _reset_skill_state() -> void:
 	for tier in range(1, JobSystemScript.MAX_TIER + 1):
 		art_ids.append(JobSystemScript.get_skill_for_tier(job_id, tier))
 	SkillVfxScript.preload_skills(art_ids)
+	if _is_warrior_v2():
+		WarriorV2VfxScript.preload_sheets(gender)
 	var spec := ItemDB.get_active_skill(job_id)
 	skill_cd = 0.0
 	skill_cd_max = float(spec.get("cooldown", 6.0))
@@ -2967,7 +3035,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 		computed_stats["hp"] = hp
 	_invuln_timer = 0.72
 	_hurt_flash_timer = 0.22
-	_knock_vel = knockback
+	_knock_vel = Vector2.ZERO if is_super_armor() else knockback
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
@@ -2975,6 +3043,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 		base_shield.refill(false)
 		base_shield.set_hidden(true)
 		enemy_slow_timer = 0.0
+		skill_input_buffer.clear()
 		if skill_executor != null:
 			skill_executor.interrupt("death")
 		skill_invincible_timer = 0.0
@@ -3070,7 +3139,7 @@ func _absorb_with_shield(knockback: Vector2, source_enemy: Node) -> bool:
 	var invuln: float = base_shield.absorbed_invuln_sec()
 	if invuln > 0.0:
 		_invuln_timer = invuln
-	if base_shield.keeps_knockback():
+	if base_shield.keeps_knockback() and not is_super_armor():
 		_knock_vel = knockback
 	if base_shield.shows_hurt_flash():
 		_hurt_flash_timer = 0.22

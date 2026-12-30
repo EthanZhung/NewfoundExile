@@ -610,3 +610,14 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 | 素材 ID | 來源（素材庫，未覆蓋） | 專案路徑 | 尺寸與用途 | 狀態 |
 |---|---|---|---|---|
 | `A-273` | `介面/NewfoundExile-pixel-title.png` | `assets/ui/title_backdrop.png` | `1672×941` RGB；登入標題主畫面與角色大廳滿版底圖（`STRETCH_KEEP_ASPECT_COVERED`＋漸層遮罩） | INTEGRATED（`REVIEW`，待實機確認） |
+
+### A-274｜2026-12-30｜劍士新四招動作與特效
+
+以 generate2dsprite、已登入的 Codex 生成，負責人已定稿。原始素材包在素材庫 `角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30/`：`body/<clip>/<dir>/NN.png`（480×278、腳底 240,216、2 倍）、`fx/`、`manifest.json`（每個效果的時間、錨點與圖層）。西向是東向鏡像。重做：
+
+1. `python tools/import_warrior_v2_skills.py --hd-out <專案外的輸出資料夾>`
+2. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<輸出資料夾> --only=warrior/male_sword_skills`
+
+女劍士用同一格式的素材包，加 `--gender female --src <解開的素材包>`。她的 `manifest.json` 只列和男劍士不同的效果，以 `id` 取代，其餘共用。
+
+已知小瑕疵：頭部比例檢查沒過；炎龍斬第一段南向第 9、15 格披風會閃；雷神劍南向第 13 到 15 格手臂擋臉。

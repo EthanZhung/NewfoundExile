@@ -204,6 +204,8 @@ func _physics_process(delta: float) -> void:
 	if EnemySkillStatus.is_rooted(self):
 		desired_vel = Vector2.ZERO
 		_knock_vel = Vector2.ZERO
+	else:
+		desired_vel *= EnemySkillStatus.get_speed_mult(self)
 	if _carried_by_shockwave():
 		desired_vel = Vector2.ZERO
 	velocity = desired_vel + _knock_vel

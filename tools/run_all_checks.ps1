@@ -69,6 +69,7 @@ $unitScripts = @(
     'tools/verify_lancer_motion.gd',
     'tools/verify_warrior_whirlwind.gd',
     'tools/verify_warrior_actions_v2.gd',
+    'tools/verify_warrior_skills_v2.gd',
     'tools/verify_warrior_f6.gd',
     'tools/verify_skill_vfx.gd',
     'tools/verify_loot_and_auto.gd',
@@ -117,7 +118,7 @@ if ($Suite -eq 'all' -or $Suite -eq 'bench') {
 
 if ($Only.Count -gt 0) {
     $wanted = @($Only | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim() -replace '\.gd$', '' } | Where-Object { $_ })
-    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd' + 'tools/capture_sky_garden.gd' + 'tools/capture_base_shield.gd' + 'tools/bench_skill_balance.gd')
+    $all = @($unitScripts + $benchScripts + 'tools/capture_monster_motion.gd' + 'tools/capture_ninja_skills_polish.gd' + 'tools/capture_sky_garden.gd' + 'tools/capture_base_shield.gd' + 'tools/capture_warrior_skills_v2.gd' + 'tools/bench_skill_balance.gd')
     $selected.Clear()
     foreach ($name in $wanted) {
         $match = @($all | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $name })
@@ -182,7 +183,7 @@ try {
             if ($rel -in @('tools/verify_sky_garden.gd', 'tools/verify_sky_dual.gd', 'tools/verify_sky_training.gd') -and $env:SKY_DUAL_CAPTURE -eq '1') {
                 $displayArgs = @('--resolution', '1440x1440', '--max-fps', '60')
             }
-            if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd', 'tools/capture_base_shield.gd')) {
+            if ($rel -in @('tools/capture_monster_motion.gd', 'tools/capture_ninja_skills_polish.gd', 'tools/capture_base_shield.gd', 'tools/capture_warrior_skills_v2.gd')) {
                 $displayArgs = @('--resolution', '1280x720', '--max-fps', '60')
             }
             if ($rel -eq 'tools/bench_skill_balance.gd') {
@@ -198,7 +199,7 @@ try {
 
             foreach ($item in $rawOutput) {
                 $line = "$item"
-                if ($exitCode -ne 0 -or $line.TrimStart() -match '^(VERIFY_|BASE_CHECK|BENCH_BASELINE|BENCH_SKILL_BALANCE|\[FAIL\]|ERROR|SCRIPT ERROR)') {
+                if ($exitCode -ne 0 -or $line.TrimStart() -match '^(VERIFY_|CAPTURE_|BASE_CHECK|BENCH_BASELINE|BENCH_SKILL_BALANCE|\[FAIL\]|ERROR|SCRIPT ERROR)') {
                     $keyLines.Add($line)
                 }
             }

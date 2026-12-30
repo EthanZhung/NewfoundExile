@@ -19,6 +19,7 @@ const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 const SkillSummonScript = preload("res://scripts/skills/skill_summon.gd")
 const EnemyStatusScript = preload("res://scripts/skills/enemy_skill_status.gd")
 const SkillMotionScript = preload("res://scripts/skills/skill_motion.gd")
+const WarriorV2KitScript = preload("res://scripts/skills/warrior_v2_kit.gd")
 
 const ENEMY_BODY_RADIUS := 12.0
 ## An enemy this close to the centre of an arc is hit whatever its side (skills may override it
@@ -41,6 +42,8 @@ var player: Node2D
 var caster: RefCounted
 ## Body motion of the current skill (MOTION-1).
 var motion: RefCounted
+## WAR-SK-V2 (DEC-426): new 4-skill warrior kit runtime.
+var warrior_v2: RefCounted
 
 ## Multi-frame actions. Empty dictionary = inactive.
 var _leap: Dictionary = {}
@@ -90,6 +93,7 @@ func _init(p_player: Node2D, p_caster: RefCounted) -> void:
 	player = p_player
 	caster = p_caster
 	motion = SkillMotionScript.new(p_player, self)
+	warrior_v2 = WarriorV2KitScript.new(self)
 
 # ---------------------------------------------------------------------------------------------
 # Queries
@@ -334,9 +338,26 @@ func is_channeling() -> bool:
 func is_leaping() -> bool:
 	return not _leap.is_empty()
 
+func is_super_armor() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_super_armor"))
+
+## 雷神劍 is running (charge or slash): it locks the body and is cancelled by an opened UI.
+func is_v2_thunder_blade() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_thunder_blade"))
+
+func is_v2_casting() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_active"))
+
+func is_v2_charging_by_key() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_charging_by_key"))
+
+func is_v2_dashing() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_dashing"))
+
 func locks_movement() -> bool:
 	return is_charging() or (is_channeling() and not _channel.has("spin")) or is_leaping() \
-		or is_strike_rooting() or is_combo_rooting() or motion.locks_movement()
+		or is_strike_rooting() or is_combo_rooting() or motion.locks_movement() \
+		or (warrior_v2 != null and bool(warrior_v2.call("locks_movement")))
 
 ## True from the cast until the damage of a wind-up strike lands.
 func is_strike_pending() -> bool:
@@ -348,7 +369,8 @@ func is_spinning() -> bool:
 
 ## True while a strike or spin does not allow the next basic attack or skill yet.
 func strike_locks_actions() -> bool:
-	return is_spinning() or is_combo_active() or not _strike.is_empty() and not _strike_unlocked()
+	return is_spinning() or is_combo_active() or (not _strike.is_empty() and not _strike_unlocked()) \
+		or (warrior_v2 != null and bool(warrior_v2.call("locks_actions")))
 
 ## True from the cast of a ninja skill to the end of its recovery.
 func is_combo_active() -> bool:
@@ -662,6 +684,8 @@ func _run_behaviour(skill: Dictionary, aim_world: Vector2, automatic: bool) -> D
 			return _cast_root_zone(skill, aim_world, col)
 		"single_target_tri_element":
 			return _cast_tri_element(skill, aim_world, col)
+		"warrior_v2_flame_dragon", "warrior_v2_dim_slash", "warrior_v2_holy_array", "warrior_v2_thunder_blade":
+			return warrior_v2.call("execute", skill, aim_world, automatic)
 	return {"ok": false, "reason": "unsupported", "message": "【%s】尚未支援" % str(skill.get("name", ""))}
 
 static func _no_target(skill: Dictionary) -> Dictionary:
@@ -2125,12 +2149,14 @@ func _update_shadow_art() -> void:
 		_shadow_fx.call("release")
 		_shadow_fx = null
 
-func physics_tick(delta: float, hold_pressed: bool) -> void:
-	_tick_skills(delta, hold_pressed)
+func physics_tick(delta: float, hold_pressed: bool, move_pressed: bool = false) -> void:
+	_tick_skills(delta, hold_pressed, move_pressed)
 	motion.tick(delta)
 
-func _tick_skills(delta: float, hold_pressed: bool) -> void:
+func _tick_skills(delta: float, hold_pressed: bool, move_pressed: bool = false) -> void:
 	_step_delta = delta
+	if warrior_v2 != null:
+		warrior_v2.call("physics_tick", delta, move_pressed)
 	if shadow_left > 0.0:
 		shadow_left = maxf(0.0, shadow_left - delta)
 		shadow_age += delta
@@ -2241,6 +2267,8 @@ func get_channel_slot() -> String:
 func interrupt(reason: String) -> void:
 	interrupt_strike()
 	_drop_spin_end()
+	if warrior_v2 != null:
+		warrior_v2.call("interrupt", reason)
 	if not _charge.is_empty():
 		var sk: Dictionary = _charge["skill"]
 		if bool(_charge["polished"]):
@@ -2267,5 +2295,7 @@ func interrupt(reason: String) -> void:
 
 func reset() -> void:
 	interrupt("reset")
+	if warrior_v2 != null:
+		warrior_v2.call("reset")
 	_summons.clear()
 	shadow_left = 0.0
