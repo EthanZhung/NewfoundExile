@@ -1,7 +1,8 @@
 """Check 素材索引.json of the art library and rewrite the list of art in use in the library's README.md.
 
 The index is the one place that says which art the game uses and where it lies (DEC-428). Checked: every id is
-there once, the status is known, the art exists in the library and the pictures it became exist in this project.
+there once, the status is known, the art exists in the library, the pictures it became exist in this project
+("game" may hold patterns such as assets/tiles/*.png), and every picture under assets/ belongs to an entry.
 
 Usage:
     python tools/check_art_index.py            only check; exit 1 when something is wrong
@@ -12,37 +13,53 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from art_paths import IN_USE, INDEX_NAME, NOT_USED, art_root  # noqa: E402
+from art_paths import IN_USE, INDEX_NAME, NOT_USED, ORIGINAL, art_root  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
+PICTURES = {".png", ".webp", ".jpg", ".svg"}
 START, END = "<!-- 現用清單開始：由 tools/check_art_index.py 產生，請勿手改 -->", "<!-- 現用清單結束 -->"
+
+
+def claimed(pattern: str) -> set[Path]:
+    """The pictures of the project that a "game" value stands for: a file, a whole folder or a pattern."""
+    path = REPO / pattern
+    found = REPO.glob(pattern) if "*" in pattern else path.rglob("*") if path.is_dir() else [path]
+    return {p for p in found if p.is_file() and p.suffix in PICTURES}
 
 
 def problems(items: list[dict]) -> list[str]:
     out, seen = [], set()
+    unclaimed = claimed("assets")
     for e in items:
         if e["id"] in seen:
             out.append(f"{e['id']}: listed twice")
         seen.add(e["id"])
-        if e["status"] not in (IN_USE, NOT_USED):
+        if e["status"] not in (IN_USE, NOT_USED, ORIGINAL):
             out.append(f"{e['id']}: unknown status {e['status']}")
         if not (art_root() / e["path"]).exists():
             out.append(f"{e['id']}: not in the library: {e['path']}")
-        out += [f"{e['id']}: not in the project: {g}" for g in e["game"] if not (REPO / g).exists()]
+        for game in e["game"]:
+            pictures = claimed(game)
+            if not pictures:
+                out.append(f"{e['id']}: no pictures in the project: {game}")
+            unclaimed -= pictures
         if e["tool"] and not (REPO / "tools" / e["tool"]).is_file():
             out.append(f"{e['id']}: no such tool: {e['tool']}")
-    return out
+    folders = Counter(p.parent.relative_to(REPO).as_posix() for p in unclaimed)
+    return out + [f"no entry for {n} pictures in {folder}" for folder, n in sorted(folders.items())]
 
 
 def readme_list(items: list[dict]) -> str:
     lines = [START, "## 遊戲現用素材", "", f"依 [{INDEX_NAME}]({INDEX_NAME}) 產生。各職業資料夾最外層的 `總覽.png` 可以直接看圖。"]
-    for status in (IN_USE, NOT_USED):
-        lines += ["", f"### {status}", "", "| 素材 | 日期 | 位置 | 備註 |", "|---|---|---|---|"]
+    sections = dict.fromkeys((e["status"], e["category"] if e["status"] == IN_USE else "") for e in items)
+    for status, category in sorted(sections, key=lambda s: (IN_USE, NOT_USED, ORIGINAL).index(s[0])):
+        lines += ["", f"### {status}{'｜' if category else ''}{category}", "", "| 素材 | 日期 | 位置 | 備註 |", "|---|---|---|---|"]
         for e in items:
-            if e["status"] == status:
+            if e["status"] == status and category in ("", e["category"]):
                 lines.append(f"| {e['title']} | {e['date']} | [{e['path']}](<{e['path']}>) | {e.get('note', '')} |")
     return "\n".join([*lines, END])
 

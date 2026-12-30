@@ -14,7 +14,7 @@ from pathlib import Path
 
 CONFIG_PATH = Path(__file__).resolve().parent / "art_library.json"
 INDEX_NAME = "素材索引.json"  # at the library root: which art the game uses and where it lies (DEC-428)
-IN_USE, NOT_USED = "現用", "遊戲未採用"
+IN_USE, NOT_USED, ORIGINAL = "現用", "遊戲未採用", "原稿"  # 原稿: generated originals and prompts, never imported
 
 
 def art_root() -> Path:
