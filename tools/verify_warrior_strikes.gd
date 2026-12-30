@@ -658,7 +658,7 @@ func _test_sweep_frames() -> void:
 			if sf.has_animation("sweep_" + diag):
 				bad.append("stale_" + diag)
 		_check(bad.is_empty(), "%s: 4 sweep directions x 33 continuous frames, 110x99, 800 ms total (bad: %s)" % [g, str(bad)])
-		var same := not plain.has_animation("sweep_e") and Array(sf.get_animation_names()).filter(func(n: String) -> bool: return not n.begins_with("whirl") and not n.begins_with("slam") and not n.begins_with("combo")).size() == plain.get_animation_names().size() + 4
+		var same := not plain.has_animation("sweep_e") and Array(sf.get_animation_names()).filter(func(n: String) -> bool: return not n.begins_with("whirl") and not n.begins_with("slam") and not n.begins_with("combo") and not n.begins_with("art_")).size() == plain.get_animation_names().size() + 4
 		for anim: StringName in plain.get_animation_names():
 			for i in range(plain.get_frame_count(anim)):
 				same = same and sf.get_frame_texture(anim, i) == plain.get_frame_texture(anim, i)

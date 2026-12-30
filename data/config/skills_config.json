@@ -1157,6 +1157,7 @@
         "q2_dur_sec": 0.44,
         "q2_speed_px_s": 800.0,
         "q2_range_px": 320.0,
+        "q2_lead_px": 47.0,
         "q2_width_px": 76.0,
         "q2_empowered_width_px": 100.0,
         "cast_lock_sec": 0.05,
@@ -1272,9 +1273,9 @@
         "shape": "warrior_v2_thunder_blade",
         "draw_sec": 0.16,
         "charge_levels": [
-          {"at_sec": 0.6, "mult": 1.5, "name": "藍", "color": "#38bdf8"},
-          {"at_sec": 1.2, "mult": 2.0, "name": "黃", "color": "#fde047"},
-          {"at_sec": 1.8, "mult": 3.0, "name": "紅", "color": "#ef4444"}
+          {"at_sec": 0.6, "mult": 1.5, "name": "藍", "color": "#38bdf8", "art": "blue"},
+          {"at_sec": 1.2, "mult": 2.0, "name": "黃", "color": "#fde047", "art": "yellow"},
+          {"at_sec": 1.8, "mult": 3.0, "name": "紅", "color": "#ef4444", "art": "red"}
         ],
         "auto_release_after_max_sec": 2.0,
         "slash_damage_mult": 2.0,
