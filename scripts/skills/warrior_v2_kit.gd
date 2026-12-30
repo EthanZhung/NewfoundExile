@@ -15,12 +15,10 @@ const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const EnemyStatusScript = preload("res://scripts/skills/enemy_skill_status.gd")
 const EquipmentInstanceScript = preload("res://scripts/equipment/equipment_instance.gd")
 const DelayedHit = preload("res://scripts/combat/delayed_hit.gd")
-const ART_PATH := "res://data/config/warrior_v2_art.json"
+const Vfx = preload("res://scripts/skills/warrior_v2_vfx.gd")
 
 const TIME_EPS := 0.0001
 const DEFAULT_SHAKING_ENABLED := true
-
-static var _art: Dictionary = {}
 
 var _executor_ref: WeakRef
 var player: Node2D
@@ -128,16 +126,57 @@ func _begin_body_pose(dir: Vector2, clip: String, dur: float, hit_sec: float, hi
 
 ## Times and sizes of the skill pictures (data/config/warrior_v2_art.json).
 static func art_config() -> Dictionary:
-	if _art.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ART_PATH))
-		_art = parsed if parsed is Dictionary else {"body": {}}
-	return _art
+	return Vfx.tuning()
 
 static func _picture_keys(part: String, first: int = 0) -> Array:
 	var keys: Array = []
 	for at: Variant in (art_config().get("body", {}) as Dictionary).get(part, []) as Array:
 		keys.append([float(at), first + keys.size()])
 	return keys
+
+## Feet of the body picture, from the player's position.
+func _feet_offset() -> Vector2:
+	var spr: Variant = player.get("_sprite")
+	if not spr is Node2D:
+		return Vector2.ZERO
+	return Vector2(0.0, (spr as Node2D).position.y + float(art_config().get("feet_below_centre_px", 38.5)) * _body_scale())
+
+func _body_scale() -> float:
+	var spr: Variant = player.get("_sprite")
+	return absf((spr as Node2D).scale.y) if spr is Node2D else 1.0
+
+## Starts the effect pictures of `parts` toward `dir`, on the player's feet. Null without the art:
+## the caller then draws the plain shapes. The node plays on by itself and frees itself.
+func _play_fx(parts: Array, dir: Vector2, start_ms: float = 0.0, props: Dictionary = {}) -> Vfx:
+	var parent := _vfx_parent()
+	if parent == null or parts.is_empty() or not Vfx.is_available():
+		return null
+	var fx := Vfx.new()
+	var d := _dir4(dir)
+	fx.setup(parts, dir, d, start_ms)
+	fx.body_scale = _body_scale()
+	fx.show_body_sized = bool(player.call("has_skill_clip", "art_q1", d))
+	fx.strength = float(art_config().get("reduced_strength", 0.6)) if _reduced_vfx() else 1.0
+	fx.follow(player, _feet_offset())
+	for key: String in props:
+		fx.set(key, props[key])
+	parent.add_child(fx)
+	return fx
+
+## A spark on an enemy that was just hit.
+func _play_hit_fx(skill: String, enemy: Node2D, color: String = "") -> void:
+	var fx := _play_fx(Vfx.effects_for(skill, "hit", color), Vector2.RIGHT, 0.0, {"spot": enemy.global_position})
+	if fx != null:
+		fx.pin()
+
+## The cast is over: its pictures finish where they are. Before its blow landed they go at once.
+func _leave_fx(fx: Variant, landed: bool) -> void:
+	if not is_instance_valid(fx):
+		return
+	if landed:
+		(fx as Vfx).pin()
+	else:
+		(fx as Node).queue_free()
 
 func _dir4(dir: Vector2) -> String:
 	return str(player.call("vec_to_dir4", dir, str(player.get("_facing"))))
@@ -235,6 +274,7 @@ func _cast_q(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 	caster.call("open_recast", sid, recast_win, "炎龍追擊", "SK-WAR-02-Q2")
 	if not _begin_art_pose("q1", dir, _picture_keys("q1"), dur_sec, hit_sec):
 		_begin_body_pose(dir, "combo3", dur_sec, hit_sec, 2, true)
+	_active["fx"] = _play_fx(Vfx.effects_for("q1", "press"), dir)
 	_emit_sfx("war_v2_q1_windup", player.global_position)
 	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "火焰橫掃！")}
 
@@ -257,6 +297,7 @@ func _cast_q2(skill: Dictionary, dir: Vector2, col: Color) -> Dictionary:
 	}
 	if not _begin_art_pose("q2", dir, _picture_keys("q2"), dur_sec, hit_sec):
 		_begin_body_pose(dir, "combo1", dur_sec, hit_sec, 5, true)
+	_active["fx"] = _play_fx(Vfx.effects_for("q2", "press"), dir, 0.0, {"flight_ms": _q2_flight_px(skill) / maxf(1.0, SkillDataScript.get_mech_float(skill, "q2_speed_px_s", 800.0)) * 1000.0})
 	_emit_sfx("war_v2_q2_windup", player.global_position)
 	return {"ok": true, "is_recast": true, "message": _exec()._announce(skill, col, "炎龍竄出！")}
 
@@ -273,7 +314,8 @@ func _fire_q1_hit(st: Dictionary) -> void:
 		var away := e.global_position - origin
 		_exec().hit(e, mult, extra, away.normalized() if away.length() > 1.0 else dir, 220.0)
 	_emit_sfx("war_v2_q1_slash", origin)
-	_spawn_v2_arc_vfx(origin, dir, radius, arc_deg, Color("#f97316"), Color("#fef08a"), 0.28)
+	if st["fx"] == null:
+		_spawn_v2_arc_vfx(origin, dir, radius, arc_deg, Color("#f97316"), Color("#fef08a"), 0.28)
 	# Combo E -> Q1: 聖炎裁決 (ignite any own active sword array overlapping Q1 sweep)
 	var cos_half := cos(deg_to_rad(arc_deg * 0.5))
 	for arr: Dictionary in _arrays:
@@ -291,18 +333,24 @@ func _fire_q1_hit(st: Dictionary) -> void:
 			if bool(arr.get("giant_landed", false)):
 				_detonate_array_fire_burst(arr)
 
+## The blow runs ahead of the dragon's middle and ends where the drawn nose ends, at the same full
+## range as `q2_range_px` from the sword.
+static func _q2_flight_px(skill: Dictionary) -> float:
+	return maxf(1.0, SkillDataScript.get_mech_float(skill, "q2_range_px", 320.0) - SkillDataScript.get_mech_float(skill, "q2_lead_px", 47.0))
+
 func _spawn_q2_dragon(st: Dictionary) -> void:
 	var skill: Dictionary = st["skill"]
 	var dir: Vector2 = st["dir"]
 	var origin: Vector2 = player.global_position + dir * 18.0
+	var ahead := origin + dir * SkillDataScript.get_mech_float(skill, "q2_lead_px", 47.0)
 	var speed := SkillDataScript.get_mech_float(skill, "q2_speed_px_s", 800.0)
-	var max_dist := SkillDataScript.get_mech_float(skill, "q2_range_px", 320.0)
+	var max_dist := _q2_flight_px(skill)
 	var width := SkillDataScript.get_mech_float(skill, "q2_width_px", 76.0)
 	var emp_width := SkillDataScript.get_mech_float(skill, "q2_empowered_width_px", 100.0)
 	var mult := SkillDataScript.get_mech_float(skill, "q2_damage_mult", 2.8)
 	var dragon := {
-		"pos": origin,
-		"prev_pos": origin,
+		"pos": ahead,
+		"swept_to": origin, # the blow has passed everything up to here
 		"dir": dir,
 		"speed": speed,
 		"traveled": 0.0,
@@ -313,8 +361,12 @@ func _spawn_q2_dragon(st: Dictionary) -> void:
 		"mult": mult,
 		"attack": st["attack"],
 		"hit_ids": {},
-		"visual": _make_dragon_visual(origin, dir, width),
+		"fx": st["fx"],
+		"visual": _make_dragon_visual(ahead, dir, width) if st["fx"] == null else null,
 	}
+	if st["fx"] != null:
+		(st["fx"] as Vfx).pin() # the dragon left the sword
+	st["fx"] = null
 	_dragons.append(dragon)
 	_emit_sfx("war_v2_q2_roar", origin)
 
@@ -362,8 +414,15 @@ func _cast_w(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		player.call("clear_mouse_move_target")
 	if not _begin_art_pose("w", dir, _picture_keys("w"), float(art_config().get("w_end_sec", 0.38)), windup):
 		_begin_body_pose(dir, "combo2", windup + dash_dur, windup, 2, true)
+	_active["fx"] = _play_fx(Vfx.effects_for("w", "press").filter(func(e: Dictionary) -> bool: return not _is_after_stop(e)), dir, 0.0, {"path_px": dist})
+	if _active["fx"] != null:
+		(_active["fx"] as Vfx).pin()
 	_emit_sfx("war_v2_w_windup", origin)
 	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "次元裂斬！")}
+
+## W pictures that belong to the place where the dash ended.
+static func _is_after_stop(e: Dictionary) -> bool:
+	return str(e["id"]).begins_with("w_rift") or str(e["id"]).begins_with("w_stop")
 
 func _finish_w_dash(st: Dictionary) -> void:
 	var from: Vector2 = st["from"]
@@ -374,6 +433,12 @@ func _finish_w_dash(st: Dictionary) -> void:
 	for d: Variant in delays:
 		clean_delays.append(maxf(0.01, float(d)))
 	var glow_sec := SkillDataScript.get_mech_float(skill, "glow_clear_after_stop_sec", 0.38)
+	var fx: Vfx = null
+	if from.distance_to(actual_to) > 0.1:
+		fx = _play_fx(Vfx.effects_for("w", "press").filter(_is_after_stop), st["dir"], float(art_config().get("w_stop_sec", 0.2)) * 1000.0, {"path_px": from.distance_to(actual_to)})
+	if fx != null:
+		fx.pin()
+		fx.feet = from + _feet_offset()
 	var rift := {
 		"from": from,
 		"to": actual_to,
@@ -384,7 +449,8 @@ func _finish_w_dash(st: Dictionary) -> void:
 		"delays": clean_delays,
 		"next_idx": 0,
 		"dur_sec": maxf(glow_sec, clean_delays.back() + 0.14 if not clean_delays.is_empty() else 0.38),
-		"visual": _make_rift_visual(from, actual_to, float(st["width"])),
+		"fx": fx,
+		"visual": _make_rift_visual(from, actual_to, float(st["width"])) if fx == null else null,
 	}
 	_rifts.append(rift)
 	_w_combo_window = SkillDataScript.get_mech_float(skill, "combo_window_sec", 0.30)
@@ -416,8 +482,10 @@ func _cast_e(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		"established": false,
 		"attack": _snap_attack(),
 		"col": col,
-		"preview": _make_e_preview(point, float(skill.get("radius_px", 112.0))),
+		"line_done": false,
+		"fx": _play_fx(Vfx.effects_for("e", "press"), dir, 0.0, {"spot": point}),
 	}
+	_active["preview"] = _make_e_preview(point, float(skill.get("radius_px", 112.0))) if _active["fx"] == null else null
 	if not _begin_art_pose("e", dir, _picture_keys("e"), float(art_config().get("e_end_sec", 0.32)), establish_sec):
 		_begin_body_pose(dir, "combo1", unlock_sec, establish_sec, 5, true)
 	_emit_sfx("war_v2_e_cast", player.global_position)
@@ -452,8 +520,9 @@ func _establish_e_array(st: Dictionary) -> void:
 		"fire_burst_pending": false,
 		"slowed_enemies": {},
 		"attack": st["attack"],
-		"visual": _make_array_visual(point, radius),
+		"visual": st["fx"] if st["fx"] != null else _make_array_visual(point, radius),
 	}
+	st["fx"] = null # the array owns the pictures now
 	_arrays.append(arr)
 	_emit_sfx("war_v2_e_establish", point)
 
@@ -506,11 +575,19 @@ func _cast_r(skill: Dictionary, aim_world: Vector2, automatic: bool) -> Dictiona
 		player.call("clear_mouse_move_target")
 	caster.call("begin_busy", str(skill.get("id", "")), "charging")
 	_show_r_charge_pose()
+	var charge_parts: Array = []
+	for info: Dictionary in levels:
+		charge_parts.append_array(Vfx.effects_for("r", "press", str(info["art"])))
+	_active["fx"] = _play_fx(charge_parts, _active["dir"])
 	_emit_sfx("war_v2_r_draw", player.global_position)
 	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, _active["col"], "蓄力！")}
 
 func _r_mech(key: String, fallback: float) -> float:
 	return SkillDataScript.get_mech_float(_active["skill"], key, fallback)
+
+func _r_color() -> String:
+	var level := int(_active["level"])
+	return "none" if level == 0 else str((_active["levels"][level - 1] as Dictionary)["art"])
 
 func _r_mult() -> float:
 	var level := int(_active["level"])
@@ -563,11 +640,15 @@ func _tick_r_charge(t: float) -> void:
 		var info: Dictionary = levels[int(_active["level"])]
 		_active["level"] = int(_active["level"]) + 1
 		_active["col"] = Color(str(info["color"]))
-		_exec().flash_ring(player.global_position + Vector2(0, -20), 26.0 + 10.0 * int(_active["level"]), _active["col"], 0.22)
+		var drawn: bool = _active["fx"] != null and (_active["fx"] as Vfx).show_body_sized
+		if drawn:
+			(_active["fx"] as Vfx).charge_color = str(info["art"])
+		else:
+			_exec().flash_ring(player.global_position + Vector2(0, -20), 26.0 + 10.0 * int(_active["level"]), _active["col"], 0.22)
 		_record_combo("雷神劍・%s" % info["name"], _active["col"])
 		_emit_sfx("war_v2_r_charge_%d" % int(_active["level"]), player.global_position)
 		_free_node(_active["preview"])
-		_active["preview"] = _make_charge_visual(int(_active["level"]), _active["col"])
+		_active["preview"] = null if drawn else _make_charge_visual(int(_active["level"]), _active["col"])
 	var target := _r_auto_target()
 	var aim: Vector2 = target.global_position if target != null else player.call("get_skill_aim_point")
 	if aim != Vector2.INF and aim.distance_to(player.global_position) >= 1.0:
@@ -575,6 +656,8 @@ func _tick_r_charge(t: float) -> void:
 		_active["dir"] = _exec().aim_direction(aim)
 		if str(player.call("vec_to_dir4", _active["dir"])) != before:
 			_show_r_charge_pose()
+			if _active["fx"] != null:
+				(_active["fx"] as Vfx).dir4 = _dir4(_active["dir"])
 	var release := -1.0
 	if t >= auto_release - TIME_EPS:
 		release = auto_release
@@ -590,6 +673,14 @@ func _tick_r_charge(t: float) -> void:
 	caster.call("resolve_pending", _active["skill"], "release")
 	_free_node(_active["preview"])
 	_active["preview"] = null
+	_leave_fx(_active["fx"], false)
+	_active["bolt_at"] = _r_bolt_centre()
+	var to_bolt: Vector2 = (_active["bolt_at"] as Vector2) - player.global_position
+	_active["fx"] = _play_fx(Vfx.effects_for("r", "release", _r_color()), _active["dir"], (t - release) * 1000.0, {
+		"spot": _active["bolt_at"],
+		"bolt_dir4": _bolt_dir4(to_bolt),
+		"screen_flash": flash_enabled and not _reduced_vfx(),
+	})
 	var art := art_config()
 	var first := _picture_keys("r_draw").size() + int(art.get("r_hold_frames", 4))
 	if not _begin_art_pose("r", _active["dir"], _picture_keys("r_release", first), _r_mech("end_sec", 0.64), _r_mech("slash_hit_sec", 0.14), t - release):
@@ -604,21 +695,34 @@ func _fire_r_slash() -> void:
 	for e: Node2D in _exec().enemies_in_arc(origin, dir, radius, arc, 12.0):
 		if _line_clear_of_walls(origin, e.global_position):
 			var away := e.global_position - origin
-			_exec().hit(e, _r_mech("slash_damage_mult", 2.0) * _r_mult(), _active["attack"], away.normalized() if away.length() > 1.0 else dir, _r_mech("slash_knockback_px", 160.0))
-	_spawn_v2_arc_vfx(origin, dir, radius, arc, _active["col"], Color("#ffffff"), 0.24)
+			var res: Dictionary = _exec().hit(e, _r_mech("slash_damage_mult", 2.0) * _r_mult(), _active["attack"], away.normalized() if away.length() > 1.0 else dir, _r_mech("slash_knockback_px", 160.0))
+			if bool(res.get("hit", false)):
+				_play_hit_fx("r", e, _r_color())
+	if _active["fx"] == null or not (_active["fx"] as Vfx).show_body_sized:
+		_spawn_v2_arc_vfx(origin, dir, radius, arc, _active["col"], Color("#ffffff"), 0.24)
 
-func _fire_r_thunder() -> void:
+## The south pictures thin out where the character stands; a bolt well to the side needs no such gap.
+func _bolt_dir4(to_bolt: Vector2) -> String:
+	var d := _dir4(to_bolt if to_bolt.length() > 1.0 else _active["dir"])
+	return "e" if d == "s" and absf(to_bolt.x) > float(art_config().get("r_south_bolt_side_px", 40.0)) else d
+
+func _r_bolt_centre() -> Vector2:
 	var origin: Vector2 = player.global_position
 	var center := origin + (_active["dir"] as Vector2) * _r_mech("thunder_offset_px", 150.0)
 	while center.distance_to(origin) > 8.0 and not (_exec().is_walkable_point(center) and _line_clear_of_walls(origin, center)):
 		center = center.move_toward(origin, 8.0) # never strikes behind a wall
+	return center
+
+func _fire_r_thunder() -> void:
+	var center: Vector2 = _active["bolt_at"] # fixed at the release, where its first sparks already show
 	var radius := float((_active["skill"] as Dictionary).get("radius_px", 120.0))
 	var landed := false
 	for e: Node2D in _exec().enemies_in_circle(center, radius):
 		if _line_clear_of_walls(center, e.global_position):
 			var res: Dictionary = _exec().hit(e, _r_mech("thunder_damage_mult", 4.0) * _r_mult(), _active["attack"], (e.global_position - center).normalized(), _r_mech("thunder_knockback_px", 260.0))
 			landed = bool(res.get("hit", false)) or landed
-	_spawn_thunder_vfx(center, radius, _active["col"], int(_active["level"]))
+	if _active["fx"] == null:
+		_spawn_thunder_vfx(center, radius, _active["col"], int(_active["level"]))
 	_emit_sfx("war_v2_r_thunder", center)
 	if landed:
 		_trigger_shake(1.5 + 0.5 * int(_active["level"]), 0.12, 30.0)
@@ -670,13 +774,15 @@ func _tick_active(delta: float, move_pressed: bool) -> void:
 			if t >= windup - TIME_EPS:
 				if not bool(_active["dash_started"]):
 					_active["dash_started"] = true
-					_spawn_afterimage(player.global_position, Color("#c084fc", 0.55))
+					if not _has_ghost_art():
+						_spawn_afterimage(player.global_position, Color("#c084fc", 0.55))
 					_emit_sfx("war_v2_w_dash", player.global_position)
 				var span := maxf(0.001, end_t - windup)
 				var frac := clampf((t - windup) / span, 0.0, 1.0)
 				if frac >= 0.5 and not bool(_active["mid_ghost"]):
 					_active["mid_ghost"] = true
-					_spawn_afterimage(player.global_position, Color("#a855f7", 0.45))
+					if not _has_ghost_art():
+						_spawn_afterimage(player.global_position, Color("#a855f7", 0.45))
 				var prev_pos := player.global_position
 				var target_pos := (_active["from"] as Vector2).lerp(_active["to"] as Vector2, frac)
 				var safe_pos := _step_walkable_along(prev_pos, target_pos)
@@ -690,6 +796,10 @@ func _tick_active(delta: float, move_pressed: bool) -> void:
 					_let_body_finish(float(art_config().get("w_stop_sec", 0.2)))
 					_finish_w_dash(finished)
 		"e":
+			var line: Dictionary = art_config().get("e_aim_line", {})
+			if not bool(_active["line_done"]) and _active["fx"] != null and t >= float(line.get("at_sec", 0.12)) - TIME_EPS:
+				_active["line_done"] = true
+				_exec().flash_line(player.global_position + Vector2(0, -24), _active["point"], Color(str(line.get("color", "#ffe58a"))), float(line.get("width_px", 4.0)), float(line.get("sec", 0.1)))
 			if not bool(_active["established"]) and t >= float(_active["establish_sec"]) - TIME_EPS:
 				_active["established"] = true
 				_free_node(_active.get("preview"))
@@ -697,6 +807,7 @@ func _tick_active(delta: float, move_pressed: bool) -> void:
 				_establish_e_array(_active)
 			if t >= float(_active["unlock_sec"]) - TIME_EPS:
 				_free_node(_active.get("preview"))
+				_leave_fx(_active.get("fx"), false)
 				_active = {}
 				_let_body_finish(t)
 		"r":
@@ -709,9 +820,9 @@ func _tick_dragons(delta: float) -> void:
 		var step := float(d["speed"]) * delta
 		var remain := float(d["max_dist"]) - float(d["traveled"])
 		var move_dist := minf(step, maxf(0.0, remain))
-		var prev_pos: Vector2 = d["pos"]
-		var next_pos := prev_pos + (d["dir"] as Vector2) * move_dist
-		d["prev_pos"] = prev_pos
+		var prev_pos: Vector2 = d["swept_to"]
+		var next_pos := (d["pos"] as Vector2) + (d["dir"] as Vector2) * move_dist
+		d["swept_to"] = next_pos
 		d["pos"] = next_pos
 		d["traveled"] = float(d["traveled"]) + move_dist
 		# Combo E -> Q1 -> Q2: 聖焰炎龍 (enters an ignited sword array -> width 76 -> 100 px & golden)
@@ -719,11 +830,15 @@ func _tick_dragons(delta: float) -> void:
 			for arr: Dictionary in _arrays:
 				if bool(arr.get("ignited", false)) and _segment_touches_circle(prev_pos, next_pos, arr["center"] as Vector2, float(arr["radius"])):
 					d["empowered"] = true
+					var before := float(d["width"])
 					d["width"] = float(d["empowered_width"])
+					if is_instance_valid(d["fx"]):
+						(d["fx"] as Vfx).dragon_size = float(d["width"]) / maxf(1.0, before)
+						(d["fx"] as Vfx).tint = Color(str(art_config().get("holy_dragon_tint", "#ffe89a")))
 					_record_combo("聖焰炎龍！", Color("#fde047"))
 					_emit_sfx("war_v2_combo_e_q1_q2", next_pos)
 					break
-		_sweep_segment_damage(prev_pos, next_pos, float(d["width"]), float(d["mult"]), d["attack"], d["hit_ids"], d["dir"], 180.0)
+		_sweep_segment_damage(prev_pos, next_pos, float(d["width"]), float(d["mult"]), d["attack"], d["hit_ids"], d["dir"], 180.0, false, "q2")
 		_update_dragon_visual(d)
 		if float(d["traveled"]) >= float(d["max_dist"]) - TIME_EPS:
 			_free_node(d.get("visual"))
@@ -745,7 +860,8 @@ func _tick_rifts(delta: float) -> void:
 			var dir := (to - from).normalized() if to.distance_to(from) > 0.1 else Vector2.RIGHT
 			var hit_ids := {}
 			_sweep_segment_damage(from, to, float(r["width"]), float(r["mult"]), r["attack"], hit_ids, dir, 60.0, true)
-			_exec().flash_line(from + Vector2(0, -14 + float(idx - 1) * 7.0), to + Vector2(0, -14 + float(idx - 1) * 7.0), Color("#e879f9") if idx < 2 else Color("#f0abfc"), 9.0 if idx < 2 else 14.0, 0.16)
+			if r["fx"] == null:
+				_exec().flash_line(from + Vector2(0, -14 + float(idx - 1) * 7.0), to + Vector2(0, -14 + float(idx - 1) * 7.0), Color("#e879f9") if idx < 2 else Color("#f0abfc"), 9.0 if idx < 2 else 14.0, 0.16)
 			_emit_sfx("war_v2_w_shatter" if idx == delays.size() - 1 else "war_v2_w_cut", from.lerp(to, 0.5))
 			idx += 1
 			r["next_idx"] = idx
@@ -791,7 +907,8 @@ func _tick_arrays(delta: float) -> void:
 			var wmult := float(arr["wave_mult"])
 			for e: Node2D in _exec().enemies_in_circle(center, radius):
 				_exec().hit(e, wmult, extra, Vector2.ZERO, 0.0)
-			_exec().flash_ring(center, radius, Color("#fb923c") if bool(arr["ignited"]) else Color("#fde047"), 0.22)
+			if not arr["visual"] is Vfx:
+				_exec().flash_ring(center, radius, Color("#fb923c") if bool(arr["ignited"]) else Color("#fde047"), 0.22)
 			_emit_sfx("war_v2_e_sword_drop", center)
 			if bool(arr["fire_burst_pending"]):
 				_detonate_array_fire_burst(arr)
@@ -803,7 +920,8 @@ func _tick_arrays(delta: float) -> void:
 			var gmult := float(arr["giant_mult"])
 			for e: Node2D in _exec().enemies_in_circle(center, radius):
 				_exec().hit(e, gmult, extra, (e.global_position - center).normalized(), 180.0)
-			_exec().flash_ring(center, radius * 1.08, Color("#facc15"), 0.35)
+			if not arr["visual"] is Vfx:
+				_exec().flash_ring(center, radius * 1.08, Color("#facc15"), 0.35)
 			_emit_sfx("war_v2_e_giant_bell", center)
 			if bool(arr["fire_burst_pending"]):
 				_detonate_array_fire_burst(arr)
@@ -845,7 +963,7 @@ func _step_walkable_along(from: Vector2, to: Vector2) -> Vector2:
 			break
 	return last_ok
 
-func _sweep_segment_damage(a: Vector2, b: Vector2, width: float, mult: float, extra: Dictionary, hit_ids: Dictionary, kb_dir: Vector2, kb_force: float, check_wall: bool = false) -> void:
+func _sweep_segment_damage(a: Vector2, b: Vector2, width: float, mult: float, extra: Dictionary, hit_ids: Dictionary, kb_dir: Vector2, kb_force: float, check_wall: bool = false, spark: String = "") -> void:
 	var half_w := width * 0.5 + 12.0
 	for e: Node2D in _exec().get_enemies():
 		var eid := e.get_instance_id()
@@ -856,7 +974,9 @@ func _sweep_segment_damage(a: Vector2, b: Vector2, width: float, mult: float, ex
 			if check_wall and not _line_clear_of_walls(closest, e.global_position):
 				continue
 			hit_ids[eid] = true
-			_exec().hit(e, mult, extra, kb_dir, kb_force)
+			var res: Dictionary = _exec().hit(e, mult, extra, kb_dir, kb_force)
+			if spark != "" and bool(res.get("hit", false)):
+				_play_hit_fx(spark, e)
 
 func _line_clear_of_walls(from: Vector2, to: Vector2) -> bool:
 	var dist := from.distance_to(to)
@@ -887,9 +1007,13 @@ static func _segment_touches_circle(a: Vector2, b: Vector2, center: Vector2, rad
 # Interruption & cleanup
 # ---------------------------------------------------------------------------------------------
 
+func _blow_landed() -> bool:
+	return bool(_active.get("hit_done", _active.get("thunder_done", _active.get("dash_started", false))))
+
 func _clear_active() -> void:
 	if not _active.is_empty():
 		_free_node(_active.get("preview"))
+		_leave_fx(_active.get("fx"), _blow_landed())
 	_active = {}
 	_end_body_pose()
 
@@ -900,6 +1024,7 @@ func interrupt(reason: String) -> void:
 		if is_thunder_blade() and float(_active["release_at"]) < 0.0:
 			caster.call("cancel_charge", _active["skill"]) # like every charge: not fired, not spent
 		_free_node(_active.get("preview"))
+		_leave_fx(_active.get("fx"), _blow_landed() and not reason in ["death", "scene_change", "reset"])
 		_active = {}
 		_end_body_pose()
 	if reason in ["death", "scene_change", "reset"]:
@@ -908,9 +1033,11 @@ func interrupt(reason: String) -> void:
 			caster.call("clear_all_recasts")
 		for d: Dictionary in _dragons:
 			_free_node(d.get("visual"))
+			_free_node(d.get("fx"))
 		_dragons.clear()
 		for r: Dictionary in _rifts:
 			_free_node(r.get("visual"))
+			_free_node(r.get("fx"))
 		_rifts.clear()
 		for arr: Dictionary in _arrays:
 			_clear_array_slows(arr)
@@ -923,7 +1050,7 @@ func reset() -> void:
 	combo_log.clear()
 
 # ---------------------------------------------------------------------------------------------
-# Greybox / Layered Procedural VFX (Phase 1 readable geometry, replaced by Phase 3 art later)
+# Plain shapes, drawn only where the effect pictures (WarriorV2Vfx) are missing
 # ---------------------------------------------------------------------------------------------
 
 func _vfx_parent() -> Node:
@@ -950,6 +1077,9 @@ func _spawn_v2_arc_vfx(origin: Vector2, dir: Vector2, radius: float, arc_deg: fl
 	})
 	if flash_enabled:
 		_exec().flash_line(origin + Vector2(0, -12), origin + dir * (radius * 0.85) + Vector2(0, -12), core_col, 4.0, 0.10)
+
+func _has_ghost_art() -> bool:
+	return is_instance_valid(_active.get("fx")) and (_active["fx"] as Vfx).show_body_sized
 
 func _spawn_afterimage(pos: Vector2, tint: Color) -> void:
 	if _reduced_vfx():
@@ -1088,9 +1218,12 @@ func _make_array_visual(center: Vector2, radius: float) -> Node2D:
 
 func _update_array_visual(arr: Dictionary) -> void:
 	var n: Variant = arr.get("visual")
-	if not (n is Node2D) or not is_instance_valid(n):
+	if not is_instance_valid(n) or not (n is Node2D):
 		return
 	var ignited := bool(arr["ignited"])
+	if n is Vfx:
+		(n as Vfx).tint = Color(str(art_config().get("ignited_tint", "#ff9a5c"))) if ignited else Color.WHITE
+		return
 	var ring := (n as Node2D).get_node_or_null("Ring") as Line2D
 	if ring != null:
 		ring.default_color = Color("#f97316", 0.95) if ignited else Color("#facc15", 0.88)

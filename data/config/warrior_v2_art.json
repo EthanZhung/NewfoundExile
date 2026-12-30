@@ -13,5 +13,18 @@
 	"r_hold_frames": 4,
 	"w_stop_sec": 0.20,
 	"w_end_sec": 0.38,
-	"e_end_sec": 0.32
+	"e_end_sec": 0.32,
+	"_doc_effects": "Effect pictures (skill_vfx_warrior_v2_clips.json). body_sized: drawn around the sword, so they take the size of the body picture; the others show true ranges. feet_below_centre_px: from the middle of the 240x139 body picture to the soles. q2_head_px / q2_px_per_ms: where the middle of the dragon head is when it leaves the sword and how fast it flies. w_path_px: dash length the W pictures were drawn for. layer_z: world z (player 4, enemies 3).",
+	"body_sized": ["r_aura", "r_arc", "r_levelup", "q2_tip_flash", "w_ghost"],
+	"feet_below_centre_px": 38.5,
+	"q2_head_px": 92.5,
+	"q2_px_per_ms": 0.8,
+	"w_path_px": 210.0,
+	"r_south_bolt_side_px": 40.0,
+	"layer_z": {"ground": 1, "back": 3, "front": 6},
+	"ignited_tint": "#ff9a5c",
+	"holy_dragon_tint": "#ffe89a",
+	"reduced_strength": 0.6,
+	"e_aim_line": {"at_sec": 0.12, "sec": 0.10, "width_px": 4.0, "color": "#ffe58a"},
+	"r_screen_flash": {"ms": [[260, 280, 0.27], [280, 300, 0.12]], "color": "#f2f7ff"}
 }

@@ -24,6 +24,7 @@ const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
 const SkillCasterScript = preload("res://scripts/skills/skill_caster.gd")
 const SkillExecutorScript = preload("res://scripts/skills/skill_executor.gd")
 const SkillInputBufferScript = preload("res://scripts/skills/skill_input_buffer.gd")
+const WarriorV2VfxScript = preload("res://scripts/skills/warrior_v2_vfx.gd")
 const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 const AutoBattleScript = preload("res://scripts/combat/auto_battle_controller.gd")
 const BaseShieldScript = preload("res://scripts/combat/base_shield.gd")
@@ -2730,6 +2731,8 @@ func _reset_skill_state() -> void:
 	for tier in range(1, JobSystemScript.MAX_TIER + 1):
 		art_ids.append(JobSystemScript.get_skill_for_tier(job_id, tier))
 	SkillVfxScript.preload_skills(art_ids)
+	if JobSystemScript.normalize_job_id(job_id) == "warrior" and SkillDataScript.is_warrior_v2_active():
+		WarriorV2VfxScript.preload_sheets()
 	var spec := ItemDB.get_active_skill(job_id)
 	skill_cd = 0.0
 	skill_cd_max = float(spec.get("cooldown", 6.0))

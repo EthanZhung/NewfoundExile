@@ -105,6 +105,7 @@ func _run() -> void:
 	await _test_fps_determinism()
 	await _test_auto_battle_v2()
 	await _test_r_thunder()
+	await _test_art()
 
 	_cleanup()
 	await process_frame
@@ -734,3 +735,111 @@ func _test_r_thunder() -> void:
 			seen["%d/%d" % [int(d.get("hits")), int(d.get("total_damage"))]] = true
 	_check(seen.keys() == ["2/1200"], "30 runs at 30/60/120 FPS all give the same yellow hit (%s)" % str(seen.keys()))
 	await process_frame
+
+# ---------------------------------------------------------------------------------------------
+# Body and effect pictures (WAR-V2-ART)
+# ---------------------------------------------------------------------------------------------
+
+const Vfx = preload("res://scripts/skills/warrior_v2_vfx.gd")
+const ART_CLIPS := {"q1": 16, "q2": 8, "w": 8, "e": 8, "r": 22}
+
+func _live_fx() -> int:
+	var n := 0
+	for c in (world.get("projectile_container") as Node).get_children():
+		n += 1 if c is Vfx and not c.is_queued_for_deletion() else 0
+	return n
+
+## The picture `clip`_<dir> shown right now, -1 when another clip is on the body.
+func _shown(clip: String, d: String) -> int:
+	player.call("_show_skill_swing_frame")
+	var spr: AnimatedSprite2D = player.get("_sprite")
+	return spr.frame if String(spr.animation) == "art_%s_%s" % [clip, d] else -1
+
+func _cast_art(slot: String, dir: Vector2) -> void:
+	_setup_warrior()
+	player.skill_aim_override = _open_center + dir * 100.0
+	_check(bool(player.call("try_cast_engine_slot", slot)), "%s casts toward %s" % [slot, dir])
+
+func _test_art() -> void:
+	print("[9] Body and effect pictures")
+	_setup_warrior()
+	for clip: String in ART_CLIPS:
+		for d: String in ["e", "w", "n", "s"]:
+			var spr: AnimatedSprite2D = player.get("_sprite")
+			var anim := "art_%s_%s" % [clip, d]
+			_check(spr.sprite_frames.has_animation(anim) and spr.sprite_frames.get_frame_count(anim) == ART_CLIPS[clip], "%s has %d pictures" % [anim, ART_CLIPS[clip]])
+	var broken := 0
+	for skill: String in ["q1", "q2", "w", "e"]:
+		for e: Dictionary in Vfx.effects_for(skill, "press"):
+			broken += _bad_pictures(e)
+	for color: String in ["none", "blue", "yellow", "red"]:
+		var parts := Vfx.effects_for("r", "release", color)
+		_check(not parts.is_empty() and not Vfx.effects_for("r", "hit", color).is_empty(), "thunder has its %s pictures" % color)
+		for e: Dictionary in parts + Vfx.effects_for("r", "press", color):
+			broken += _bad_pictures(e)
+	_check(broken == 0, "every effect picture lies on its sheet (%d do not)" % broken)
+
+	# The blow and its picture fall together, in every direction.
+	for row: Array in [["e", Vector2.RIGHT], ["w", Vector2.LEFT], ["n", Vector2.UP], ["s", Vector2.DOWN]]:
+		_cast_art("q", row[1])
+		_step_sec(0.35)
+		_check(_shown("q1", row[0]) == 9, "Q1 %s is still winding up at 0.35 s (picture %d)" % [row[0], _shown("q1", row[0])])
+		_step_sec(1.0 / 60.0)
+		_check(_shown("q1", row[0]) == 10 and _live_fx() >= 1, "Q1 %s shows the hit picture and its fire at 0.36 s (picture %d)" % [row[0], _shown("q1", row[0])])
+		_cast_art("r", row[1])
+		player.skill_hold_override = true
+		_step_sec(0.7)
+		var held := _shown("r", row[0])
+		_check(held >= 5 and held <= 8, "R %s keeps the charge pose (picture %d)" % [row[0], held])
+		player.skill_hold_override = false
+		_step_sec(0.16)
+		_check(_shown("r", row[0]) >= 12, "R %s swings up after the release (picture %d)" % [row[0], _shown("r", row[0])])
+
+	# Turning while charging keeps the aura and turns the body.
+	_cast_art("r", Vector2.RIGHT)
+	player.skill_hold_override = true
+	_step_sec(0.7)
+	player.skill_aim_override = _open_center + Vector2(0, 100)
+	_step_sec(0.05)
+	_check(_shown("r", "s") >= 5, "R turns to the south charge pose while held")
+	player.skill_hold_override = false
+
+	# A cast that is cut short leaves nothing behind.
+	for slot: String in ["q", "e", "r"]:
+		_setup_warrior()
+		for c in (world.get("projectile_container") as Node).get_children():
+			c.free() # the test steps physics only, so played-out pictures are still there
+		_cast_art(slot, Vector2.RIGHT)
+		player.skill_hold_override = true
+		_step_sec(0.1)
+		_check(_live_fx() >= 1, "%s starts its pictures" % slot)
+		player.call("on_scene_changing")
+		player.skill_hold_override = false
+		_check(_live_fx() == 0, "scene change removes the pictures of %s (%d left)" % [slot, _live_fx()])
+
+	# After the short dash the body finishes its pictures without locking the player.
+	_cast_art("w", Vector2.RIGHT)
+	_step_sec(0.24)
+	_check(_shown("w", "e") >= 5 and not player.skill_executor.locks_movement(), "W plays its last pictures while the player is free (picture %d)" % _shown("w", "e"))
+	_step_sec(0.3)
+	_check(not player.call("is_skill_swinging"), "W ends its body motion by itself")
+
+	# The female warrior has no such pictures yet: same skills, borrowed slashes, no sword aura beside the hand.
+	_setup_warrior()
+	player.call("set_character", "warrior", "female")
+	player.skill_aim_override = _open_center + Vector2(100, 0)
+	_check(bool(player.call("try_cast_engine_slot", "q")), "the female warrior casts Q")
+	_step_sec(0.4)
+	_check(player.call("is_skill_swinging") and _shown("q1", "e") == -1, "the female warrior borrows a slash")
+	player.call("set_character", "warrior", "male")
+	_setup_warrior()
+	await process_frame
+
+func _bad_pictures(e: Dictionary) -> int:
+	var tex := Vfx.sheet(str(e["sheet"]))
+	if tex == null:
+		return 1
+	var bad := 0
+	for p: Array in e["pictures"]:
+		bad += 0 if Rect2(Vector2.ZERO, tex.get_size()).encloses(Rect2(p[0], p[1], p[2], p[3])) else 1
+	return bad
