@@ -217,8 +217,8 @@ func _test_live_instructor_flow_and_persistence() -> void:
 
 	_level_to(player, 10)
 	_check(bool(world.call("try_interact_prop", war_inst, player)) and not hud._instructor_advance_btn.disabled
-		and "一轉" in hud._instructor_advance_btn.text and not ("橫掃" in hud._instructor_advance_btn.text) and not ("解鎖" in hud._instructor_advance_btn.text),
-		"Warrior instructor enables tier 1 button at Lv.10 without advertising the switched-off 橫掃")
+		and "一轉" in hud._instructor_advance_btn.text and "解鎖" in hud._instructor_advance_btn.text and "炎龍斬" in hud._instructor_advance_btn.text,
+		"Warrior instructor enables tier 1 button at Lv.10 (炎龍斬)")
 	# ENH-005: the first advancement asks, names both weapons and returns what old saves spent on the
 	# starter weapon.
 	(player.equipment_slots["weapon"] as Dictionary)["enhance_level"] = 12
@@ -262,7 +262,7 @@ func _test_live_instructor_flow_and_persistence() -> void:
 	await physics_frame
 	war_inst = world.call("get_scene_landmark_cell", "instructor")
 
-	for step_spec: Array in [[29, 30, 2, "旋風斬", "SK-WAR-01"], [59, 60, 3, "躍擊", "SK-WAR-03"], [99, 100, 4, "震地", "SK-WAR-04"]]:
+	for step_spec: Array in [[29, 30, 2, "次元裂斬", "SK-WAR-01"], [59, 60, 3, "聖劍裁決", "SK-WAR-03"], [99, 100, 4, "雷神劍", "SK-WAR-04"]]:
 		var block_lv: int = int(step_spec[0])
 		var pass_lv: int = int(step_spec[1])
 		var exp_tier: int = int(step_spec[2])

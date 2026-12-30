@@ -648,7 +648,7 @@ func _test_vine_root_kinds(spot: Vector2) -> void:
 		var left := _root_left(units[id][0])
 		if not is_equal_approx(left, float(units[id][1])) or _dots(units[id][0], "SK-MAG-03") != 1:
 			bad.append("%s %.2f s" % [id, left])
-	_check(units.size() == 9 and bad.is_empty(), "5 wild bosses and 2 slime kings are rooted 3 s, a sky elite and a normal monster 10 s, all take the DoT (bad: %s)" % str(bad))
+	_check(units.size() == 10 and bad.is_empty(), "6 wild bosses and 2 slime kings are rooted 3 s, a sky elite and a normal monster 10 s, all take the DoT (bad: %s)" % str(bad))
 	_check(not _messages.is_empty() and _messages[-1].contains("10 秒（BOSS 3 秒）"), "the cast message names both times (%s)" % (_messages[-1] if not _messages.is_empty() else ""))
 	_clear_field()
 

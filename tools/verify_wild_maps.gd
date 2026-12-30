@@ -16,7 +16,7 @@ const AGREED := {
 	"wild_azure_boss": [106, 125, 0, ["boss_bandit_chief"]],
 	"wild_gear_1": [30, 55, 12, ["rogue_robot"]],
 	"wild_gear_2": [56, 85, 16, ["rogue_robot"]],
-	"wild_gear_boss": [86, 105, 0, []],
+	"wild_gear_boss": [86, 105, 0, ["boss_mech_titan"]],
 }
 
 var _checks := 0

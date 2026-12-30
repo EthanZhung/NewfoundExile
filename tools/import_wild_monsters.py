@@ -63,6 +63,7 @@ MONSTERS = {
     "boss_corrupted_bear": ("sheet", "BOSS動畫序列圖/boss_翡翠森境_受污染的狂暴巨熊_動畫4x4.png", 100, False),
     "boss_cursed_samurai": ("sheet", "BOSS動畫序列圖/boss_幽影林地_持妖刀的蒙面刀客_動畫4x4.png", 92, False),
     "boss_bandit_chief": ("rows", "monster_蒼風草原_可怕的山賊頭目/總圖.png", 108, False),
+    "boss_mech_titan": ("mech_rows", "monster_齒輪荒原_不受控的多功能大型機器人/總圖.png", 122, False),
 }
 # Milliseconds per frame from the artist's delivery notes. The third attack frame is the moment of the
 # hit, so the first two have to add up to windup_sec in enemies_config.json.
@@ -96,6 +97,8 @@ FALL_DIRS = {
 FALL_MS = [90, 110, 120, 180, 260, 550]
 FRAME_MS["boss_bandit_chief"] = {"idle": [220] * 4, "move": [120] * 6, "attack": [350, 250, 100, 200], "spin": [70] * 4,
                                  "weak": [620, 480], "die": FALL_MS}
+FRAME_MS["boss_mech_titan"] = {"idle": [240] * 4, "move": [160] * 6, "attack": [300, 200, 100, 200], "salvo": [100] * 4,
+                               "vent": [420, 420], "die": FALL_MS}
 # A round of the walk takes one second, as with the ten-frame walks these replace.
 KEYED_MS = {"corrupted_deer": {"idle": 100, "move": 60}, "corrupted_cub": {"idle": 100, "move": 45}}
 # Glowing muzzle, palm or crystal at the moment of the shot: source pixels of the third attack frame.
@@ -104,6 +107,7 @@ MUZZLES = {
     "apprentice_skeleton": {"attack": (424, 152)},
     "wild_spellbook": {"attack": (403, 135)},
     "angry_sprite": {"attack": (392, 174)},
+    "boss_mech_titan": {"attack": (505, 517)},
     "boss_skeleton_mage": {"attack": (392, 369), "beam": (387, 371)},
 }
 # One row of 768 px cells per delivery, feet at (384, 704): (row, first column, frames). The fall opens with the flinch.
@@ -111,7 +115,12 @@ ROW_CELL, ROW_FEET = 768, (384, 704)
 ROW_ANIMS = {"idle": (0, 0, 4), "move": (1, 0, 6), "attack": (2, 0, 4), "ultimate": (3, 0, 2), "spin": (3, 2, 4),
              "weak": (3, 6, 2), "hit": (4, 0, 1), "die": (4, 0, 6)}
 # He was drawn at a different size in each delivery (measured on the width of his hat): times this to match the idle.
-ROW_SCALE = {"boss_bandit_chief": {"move": 1.29, "attack": 1.15, "ultimate": 1.09, "spin": 1.09, "weak": 1.09, "hit": 1.1, "die": 1.1}}
+# The robot stands still while he fires his missiles and lets off steam instead of catching his breath.
+MECH_NAMES = {"spin": "salvo", "weak": "vent"}
+ROW_SCALE = {
+    "boss_bandit_chief": {"move": 1.29, "attack": 1.15, "ultimate": 1.09, "spin": 1.09, "weak": 1.09, "hit": 1.1, "die": 1.1},
+    "boss_mech_titan": {"move": 1.21, "attack": 1.25, "ultimate": 1.02, "salvo": 1.02, "vent": 1.02, "hit": 1.12, "die": 1.12},
+}
 CASTER_ANIMS = [("idle", "待機與移動", 4), ("move", "待機與移動", 4), ("attack", "空手魔法彈", 4), ("beam", "法杖魔力束", 4),
                 ("ultimate", "亡靈召喚", 4), ("hit", "受擊", 1), ("die", "倒下", 3)]
 MOVE_STRIPS = {
@@ -182,6 +191,21 @@ def load_rows(path: Path) -> dict[str, list[Frame]]:
     c = ROW_CELL
     return {anim: [(a[row * c : (row + 1) * c, i * c : (i + 1) * c], *ROW_FEET) for i in range(first, first + n)]
             for anim, (row, first, n) in ROW_ANIMS.items()}
+
+
+def load_mech_rows(path: Path) -> dict[str, list[Frame]]:
+    return {MECH_NAMES.get(anim, anim): frames for anim, frames in load_rows(path).items()}
+
+
+def make_missile(folder: Path) -> None:
+    """The falling missile of the big robot: two frames side by side, the nose on the lower edge."""
+    sheet = Image.new("RGBA", (88, 100))
+    for i in range(2):
+        a = Image.open(folder / "飛彈" / f"飛彈 ({i + 1}).png").convert("RGBa").crop((40, 26, 216, 226))
+        sheet.paste(a.resize((88, 100), Image.Resampling.LANCZOS).convert("RGBA").crop((22, 0, 66, 100)), (i * 44, 0))
+    path = OUT_DIR.parent / "effects" / "mech_missile.png"
+    path.parent.mkdir(exist_ok=True)
+    sheet.save(path, optimize=True)
 
 
 def load_single(path: Path) -> dict[str, list[Frame]]:
@@ -370,7 +394,7 @@ def load_motion(folder: Path, mid: str) -> dict[str, list[Frame]]:
     return frames
 
 
-LOADERS = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single, "rows": load_rows}
+LOADERS = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single, "rows": load_rows, "mech_rows": load_mech_rows}
 
 
 def main() -> None:
@@ -425,8 +449,11 @@ def main() -> None:
             meta["anims"][name]["ms"] = ms
         for name, (x, y) in MUZZLES.get(mid, {}).items():
             _, fx, fy = anims[name][0]
-            meta["anims"][name]["muzzle"] = [round((fx - x if mirror else x - fx) * scale, 1), round((y - fy) * scale, 1)]
+            size = action_scale(mid, name, scale)
+            meta["anims"][name]["muzzle"] = [round((fx - x if mirror else x - fx) * size, 1), round((y - fy) * size, 1)]
         sheet.save(OUT_DIR / f"{mid}.png", optimize=True)
+        if kind == "mech_rows":
+            make_missile((src / rel).parent)
         # The nameplate and HP bar must clear hovering bodies, wings and idle effects.
         if kind == "motion":
             extent = max(fy - top(a) for name in ("idle", "move") for a, _, fy in small[name])
