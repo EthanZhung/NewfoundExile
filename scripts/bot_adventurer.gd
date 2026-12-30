@@ -414,9 +414,10 @@ func _dir4_from_facing() -> String:
 func _show_swing_frame() -> void:
 	var anim := "attack_" + _facing
 	var contact := DelayedHit.basic_contact_frame()
-	if job_id == "warrior" and gender == "male":
-		var royal := "combo1_" + _dir4_from_facing()
-		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(royal):
+	if job_id == "warrior" and _sprite.sprite_frames != null:
+		var dir4 := _dir4_from_facing()
+		var royal := "combo1_" + dir4
+		if _sprite.sprite_frames.has_animation(royal) and _sprite.sprite_frames.has_animation("comboend_" + dir4):
 			anim = royal
 			contact = DelayedHit.male_combo_contact_frame(0)
 	if _sprite.animation != anim or _sprite.is_playing():
