@@ -203,7 +203,7 @@ func _in_contact(sprite: AnimatedSprite2D) -> bool:
 	if anim.begins_with("combo1_") or anim.begins_with("combo1back_"):
 		return sprite.frame == 5
 	if anim.begins_with("combo2_"):
-		return sprite.frame == 7
+		return sprite.frame == 4
 	if anim.begins_with("combo3_"):
 		return sprite.frame == 5
 	return false

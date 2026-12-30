@@ -920,7 +920,7 @@ func _test_art() -> void:
 		for clip in his.get_animation_names():
 			_check(hers.has_animation(clip) and hers.get_frame_count(clip) == his.get_frame_count(clip), "female %s has as many pictures as the male one" % clip)
 	# Her effects are his, only the glow on the blade follows her own sword tip.
-	for ask: Array in [["r", "press", "red"], ["r", "release", "red"], ["q2", "press", ""]]:
+	for ask: Array in [["r", "press", "blue"], ["r", "press", "yellow"], ["r", "press", "red"], ["r", "release", "blue"], ["r", "release", "yellow"], ["r", "release", "red"], ["q2", "press", ""]]:
 		var of_him: Array = Vfx.effects_for(ask[0], ask[1], ask[2], "male")
 		var of_her: Array = Vfx.effects_for(ask[0], ask[1], ask[2], "female")
 		_check(not of_him.is_empty() and of_her.size() == of_him.size(), "female %s has as many effects as the male one (%d, %d)" % [ask, of_her.size(), of_him.size()])
