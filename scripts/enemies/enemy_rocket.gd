@@ -1,7 +1,8 @@
 extends Node2D
 
 ## The basic shot of the robots: a rocket that leaves the muzzle, flies a flat arc to the spot where the
-## target stood, trails smoke and explodes there. A red circle marks the spot, so walking away avoids it.
+## target stood, trails smoke and explodes there. A yellow circle marks the spot, so walking away avoids
+## it; red stays reserved for the big attacks.
 ## This node is the point on the ground under the rocket; the picture hangs above it. A wall in between
 ## stops it early. Numbers: `projectile` of the monster in enemies_config.json.
 
@@ -25,6 +26,7 @@ var _radius := 40.0
 var _damage_mult := 1.0
 var _knockback := 160.0
 var _length := 30.0
+var _ring_color := Color("#fde047")
 var _gone := 0.0 # pixels flown along the ground
 var _age := 0.0
 var _picture: Sprite2D
@@ -46,6 +48,7 @@ func setup(shooter: Node2D, from: Vector2, to: Vector2, spec: Dictionary, world:
 	_damage_mult = float(spec.get("damage_mult", _damage_mult))
 	_knockback = float(spec.get("knockback", _knockback))
 	_length = float(spec.get("length_px", _length))
+	_ring_color = Color(str(spec.get("ring_color", _ring_color.to_html())))
 	position = from
 	_picture = Sprite2D.new()
 	var art := str(spec.get("art", "small"))
@@ -73,7 +76,7 @@ func _ready() -> void:
 	var wall := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(_from, _to, WALL_MASK))
 	if not wall.is_empty():
 		_to = Vector2(wall["position"]).move_toward(_from, 2.0) # on this side of the wall
-	_ring = TelegraphOverlay.create(_shooter.get_ref(), _to, _radius, flight_sec() + 0.1)
+	_ring = TelegraphOverlay.create_marker(_shooter.get_ref(), _to, _radius, flight_sec() + 0.1, _ring_color)
 	_place()
 
 ## The motor needs a moment: from 35 % to full speed during the first quarter of a second.
