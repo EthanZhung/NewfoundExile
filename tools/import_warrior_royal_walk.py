@@ -33,16 +33,15 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from art_paths import art_dir  # noqa: E402
+from art_paths import art_dir, art_root  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 SOURCES = {
-    "male": ("角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向", "立繪.png"),
-    "female": ("角色/職業角色/劍士/動作/皇室女劍士全動作_2026-12-30_四方向", "劍士_女.png"),
+    "male": ("角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向", "角色/職業角色/劍士/立繪.png"),
+    "female": ("角色/職業角色/劍士/動作/皇室女劍士全動作_2026-12-30_四方向", "素材盤點/2026-12-29_七職業立繪/portraits/劍士_女.png"),
 }
 COMBO_DIRS = (("e", "E_東"), ("w", "W_西"), ("s", "S_南"), ("n", "N_北"))
-PORTRAIT_DIR_REL = "角色/職業角色/劍士"
 CHARACTERS = REPO / "assets/characters/v2"
 PORTRAIT_SIZE = (1199, 1312)
 PORTRAIT_MAX_CONTENT = (1110, 1230)
@@ -195,7 +194,7 @@ def import_combo(
 
 
 def import_portrait(gender: str) -> None:
-    src = art_dir(PORTRAIT_DIR_REL) / SOURCES[gender][1]
+    src = art_root() / SOURCES[gender][1]
     out = CHARACTERS / f"portraits/warrior/{gender}.png"
     if not src.is_file():
         raise SystemExit(f"Missing portrait art: {src}")
