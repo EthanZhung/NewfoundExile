@@ -9,12 +9,14 @@ extends Node2D
 ## to the true aim angle; things drawn around the sword keep the size and direction of the body picture.
 
 const CLIPS_PATH := "res://data/config/skill_vfx_warrior_v2_clips.json"
+## Pictures drawn again for the female warrior; an id in here replaces the shared pictures of that id.
+const FEMALE_CLIPS_PATH := "res://data/config/skill_vfx_warrior_v2_female_clips.json"
 const ART_PATH := "res://data/config/warrior_v2_art.json"
-const SHEET_FMT := "res://assets/vfx/skills/warrior_v2/%s.webp"
+const SHEET_FMT := "res://assets/vfx/skills/%s.webp"
 const PX := 0.5 # the pictures have 2 px per world px
 const DIR_VEC := {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}
 
-static var _defs: Dictionary = {} # "skill|ref|colour" -> Array of effects
+static var _defs: Dictionary = {} # gender -> "skill|ref|colour" -> Array of effects
 static var _sheets: Dictionary = {}
 static var _tuning: Dictionary = {}
 
@@ -54,23 +56,35 @@ static func tuning() -> Dictionary:
 		_tuning = parsed if parsed is Dictionary else {"body": {}}
 	return _tuning
 
+static func _read_effects(path: String) -> Array:
+	if not FileAccess.file_exists(path):
+		return []
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		push_warning("[WarriorV2Vfx] cannot read %s" % path)
+		return []
+	return (parsed as Dictionary).get("effects", [])
+
 static func _ensure_loaded() -> void:
 	if not _defs.is_empty():
 		return
-	_defs[""] = [] # read once, also when the file is missing
-	if not FileAccess.file_exists(CLIPS_PATH):
-		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CLIPS_PATH))
-	if not parsed is Dictionary:
-		push_warning("[WarriorV2Vfx] cannot read %s" % CLIPS_PATH)
-		return
-	for e: Dictionary in (parsed as Dictionary).get("effects", []):
-		var ref := "press" if str(e["ref"]) == "sword_land" else str(e["ref"])
-		(_defs.get_or_add("%s|%s|%s" % [e["skill"], ref, e.get("color", "")], []) as Array).append(e)
+	var shared := _read_effects(CLIPS_PATH)
+	var redrawn := _read_effects(FEMALE_CLIPS_PATH)
+	var ids := {}
+	for e: Dictionary in redrawn:
+		ids[e["id"]] = true
+	_defs = {"male": _grouped(shared), "female": _grouped(shared.filter(func(e: Dictionary) -> bool: return not ids.has(e["id"])) + redrawn)}
 
-static func effects_for(skill: String, ref: String, color: String = "") -> Array:
+static func _grouped(effects: Array) -> Dictionary:
+	var out := {}
+	for e: Dictionary in effects:
+		var ref := "press" if str(e["ref"]) == "sword_land" else str(e["ref"])
+		(out.get_or_add("%s|%s|%s" % [e["skill"], ref, e.get("color", "")], []) as Array).append(e)
+	return out
+
+static func effects_for(skill: String, ref: String, color: String = "", gender: String = "male") -> Array:
 	_ensure_loaded()
-	return _defs.get("%s|%s|%s" % [skill, ref, color], [])
+	return (_defs["female" if gender == "female" else "male"] as Dictionary).get("%s|%s|%s" % [skill, ref, color], [])
 
 static func sheet(sheet_name: String) -> Texture2D:
 	if not _sheets.has(sheet_name):
@@ -79,12 +93,12 @@ static func sheet(sheet_name: String) -> Texture2D:
 	return _sheets[sheet_name]
 
 static func is_available() -> bool:
-	return not effects_for("q1", "press").is_empty() and sheet("q1") != null
+	return not effects_for("q1", "press").is_empty() and sheet("warrior_v2/q1") != null
 
 ## Loads every sheet up front, so the first cast does not hitch.
-static func preload_sheets() -> void:
+static func preload_sheets(gender: String) -> void:
 	_ensure_loaded()
-	for list: Array in _defs.values():
+	for list: Array in (_defs["female" if gender == "female" else "male"] as Dictionary).values():
 		for e: Dictionary in list:
 			sheet(str(e["sheet"]))
 

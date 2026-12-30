@@ -1,4 +1,4 @@
-"""Import the body and effect pictures of the male Royal Swordsman's four new skills (WAR-V2-ART, DEC-425).
+"""Import the body and effect pictures of the Royal Swordsman's four new skills (WAR-V2-ART, DEC-425).
 
 Source (external art library, drawn with generate2dsprite, zips unpack into one folder):
     角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30/*.zip  (body/, fx/, manifest.json)
@@ -31,9 +31,6 @@ from import_warrior_royal_walk import build_tres  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 SRC_REL = "角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30"
-BODY_OUT = REPO / "assets/characters/v2/warrior/male_sword_skills"
-FX_OUT = REPO / "assets/vfx/skills/warrior_v2"
-FX_JSON = REPO / "data/config/skill_vfx_warrior_v2_clips.json"
 CELL = (240, 139)
 COLS = 8
 DIRS = ("e", "w", "n", "s")
@@ -55,8 +52,9 @@ def body_cells(src: Path, clip: str, d: str) -> list[Image.Image]:
     return out
 
 
-def import_body(src: Path, hd_out: Path | None) -> None:
-    BODY_OUT.mkdir(parents=True, exist_ok=True)
+def import_body(src: Path, hd_out: Path | None, gender: str) -> None:
+    body_out = REPO / f"assets/characters/v2/warrior/{gender}_sword_skills"
+    body_out.mkdir(parents=True, exist_ok=True)
     anims = []
     for clip in CLIPS:
         cells = {d: body_cells(src, clip, d) for d in DIRS}
@@ -64,7 +62,7 @@ def import_body(src: Path, hd_out: Path | None) -> None:
         if any(len(c) != n for c in cells.values()):
             raise SystemExit(f"{clip}: the directions have different picture counts")
         rows = -(-n // COLS)
-        for mult, folder in ((1, BODY_OUT), (2, hd_out)):
+        for mult, folder in ((1, body_out), (2, hd_out)):
             if folder is None:
                 continue
             cw, ch = CELL[0] * mult, CELL[1] * mult
@@ -83,8 +81,8 @@ def import_body(src: Path, hd_out: Path | None) -> None:
             folder.mkdir(parents=True, exist_ok=True)
             sheet.save(folder / f"{clip}.png", optimize=True)
         print(f"{clip}: {n} pictures x {len(DIRS)} directions")
-    tres = build_tres(anims).replace("male_sword_motions", "male_sword_skills")
-    (BODY_OUT / "sprite_frames.tres").write_text(tres, encoding="utf-8", newline="\n")
+    tres = build_tres(anims).replace("male_sword_motions", f"{gender}_sword_skills")
+    (body_out / "sprite_frames.tres").write_text(tres, encoding="utf-8", newline="\n")
 
 
 def sheet_of(effect: dict) -> str:
@@ -94,7 +92,10 @@ def sheet_of(effect: dict) -> str:
     return skill
 
 
-def import_effects(src: Path) -> None:
+def import_effects(src: Path, gender: str) -> None:
+    folder = "warrior_v2" if gender == "male" else f"warrior_v2_{gender}"
+    fx_out = REPO / "assets/vfx/skills" / folder
+    fx_json = REPO / f"data/config/skill_vfx_{folder}_clips.json"
     manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
     wanted: dict[str, dict[str, Image.Image]] = {}
     boxes: dict[str, tuple[int, int, int, int]] = {}
@@ -107,7 +108,7 @@ def import_effects(src: Path) -> None:
             im.putalpha(im.getchannel("A").point(lambda v: 0 if v < 4 else v))
             boxes[f] = im.getbbox() or (0, 0, 1, 1)
             pics[f] = im.crop(boxes[f])
-    FX_OUT.mkdir(parents=True, exist_ok=True)
+    fx_out.mkdir(parents=True, exist_ok=True)
     at: dict[tuple[str, str], tuple[int, int]] = {}
     for name, pics in wanted.items():
         x = y = shelf = 0
@@ -120,22 +121,22 @@ def import_effects(src: Path) -> None:
         sheet = Image.new("RGBA", (SHEET_W, y + shelf))
         for f, im in pics.items():
             sheet.paste(im, at[(name, f)])
-        sheet.save(FX_OUT / f"{name}.webp", quality=92, alpha_quality=100, method=6)
-        print(f"{name}.webp {sheet.size}, {len(pics)} pictures, {(FX_OUT / f'{name}.webp').stat().st_size // 1024} KB")
+        sheet.save(fx_out / f"{name}.webp", quality=92, alpha_quality=100, method=6)
+        print(f"{name}.webp {sheet.size}, {len(pics)} pictures, {(fx_out / f'{name}.webp').stat().st_size // 1024} KB")
     effects = []
     for e in manifest["effects"]:
         out = {k: e[k] for k in KEEP if k in e}
         sheet = sheet_of(e)
         ax, ay = e["anchor"]
         # x, y, w, h on the sheet, then the top left corner from the anchor (all picture px)
-        out["sheet"] = sheet
+        out["sheet"] = f"{folder}/{sheet}"
         out["pictures"] = [
             [*at[(sheet, f)], boxes[f][2] - boxes[f][0], boxes[f][3] - boxes[f][1], round(boxes[f][0] - ax, 2), round(boxes[f][1] - ay, 2)]
             for f in e["files"]
         ]
         effects.append(out)
     lines = ",\n\t\t".join(json.dumps(e, ensure_ascii=False) for e in effects)
-    FX_JSON.write_text(
+    fx_json.write_text(
         '{\n\t"_doc": "WAR-V2-ART (DEC-425): written by tools/import_warrior_v2_skills.py from the art pack manifest; do not edit. '
         'Times are ms from ref, sizes world px, pictures [x, y, w, h, left, top] in sheet px (2 per world px) from the anchor.",\n'
         f'\t"effects": [\n\t\t{lines}\n\t]\n}}\n',
@@ -147,7 +148,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--src", type=Path, help="unpacked art pack (default: the zips in the art library)")
     ap.add_argument("--hd-out", type=Path)
+    ap.add_argument("--gender", choices=("male", "female"), default="male", help="female: her own pack; her manifest lists only the effects that differ from his")
     args = ap.parse_args()
+    if args.gender == "female" and args.src is None:
+        raise SystemExit("--gender female needs --src")
     with tempfile.TemporaryDirectory() as tmp:
         src = args.src
         if src is None:
@@ -155,8 +159,8 @@ def main() -> None:
             for z in sorted(art_dir(SRC_REL).glob("*.zip")):
                 with zipfile.ZipFile(z) as pack:
                     pack.extractall(src)
-        import_body(src, args.hd_out / "warrior/male_sword_skills" if args.hd_out else None)
-        import_effects(src)
+        import_body(src, args.hd_out / f"warrior/{args.gender}_sword_skills" if args.hd_out else None, args.gender)
+        import_effects(src, args.gender)
 
 
 if __name__ == "__main__":

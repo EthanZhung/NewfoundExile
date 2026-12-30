@@ -2732,7 +2732,7 @@ func _reset_skill_state() -> void:
 		art_ids.append(JobSystemScript.get_skill_for_tier(job_id, tier))
 	SkillVfxScript.preload_skills(art_ids)
 	if JobSystemScript.normalize_job_id(job_id) == "warrior" and SkillDataScript.is_warrior_v2_active():
-		WarriorV2VfxScript.preload_sheets()
+		WarriorV2VfxScript.preload_sheets(gender)
 	var spec := ItemDB.get_active_skill(job_id)
 	skill_cd = 0.0
 	skill_cd_max = float(spec.get("cooldown", 6.0))

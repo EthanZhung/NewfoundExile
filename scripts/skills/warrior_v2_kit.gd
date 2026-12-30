@@ -145,6 +145,9 @@ func _body_scale() -> float:
 	var spr: Variant = player.get("_sprite")
 	return absf((spr as Node2D).scale.y) if spr is Node2D else 1.0
 
+func _effects(skill: String, ref: String, color: String = "") -> Array:
+	return Vfx.effects_for(skill, ref, color, str(player.get("gender")))
+
 ## Starts the effect pictures of `parts` toward `dir`, on the player's feet. Null without the art:
 ## the caller then draws the plain shapes. The node plays on by itself and frees itself.
 func _play_fx(parts: Array, dir: Vector2, start_ms: float = 0.0, props: Dictionary = {}) -> Vfx:
@@ -165,7 +168,7 @@ func _play_fx(parts: Array, dir: Vector2, start_ms: float = 0.0, props: Dictiona
 
 ## A spark on an enemy that was just hit.
 func _play_hit_fx(skill: String, enemy: Node2D, color: String = "") -> void:
-	var fx := _play_fx(Vfx.effects_for(skill, "hit", color), Vector2.RIGHT, 0.0, {"spot": enemy.global_position})
+	var fx := _play_fx(_effects(skill, "hit", color), Vector2.RIGHT, 0.0, {"spot": enemy.global_position})
 	if fx != null:
 		fx.pin()
 
@@ -274,7 +277,7 @@ func _cast_q(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 	caster.call("open_recast", sid, recast_win, "炎龍追擊", "SK-WAR-02-Q2")
 	if not _begin_art_pose("q1", dir, _picture_keys("q1"), dur_sec, hit_sec):
 		_begin_body_pose(dir, "combo3", dur_sec, hit_sec, 2, true)
-	_active["fx"] = _play_fx(Vfx.effects_for("q1", "press"), dir)
+	_active["fx"] = _play_fx(_effects("q1", "press"), dir)
 	_emit_sfx("war_v2_q1_windup", player.global_position)
 	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, col, "火焰橫掃！")}
 
@@ -297,7 +300,7 @@ func _cast_q2(skill: Dictionary, dir: Vector2, col: Color) -> Dictionary:
 	}
 	if not _begin_art_pose("q2", dir, _picture_keys("q2"), dur_sec, hit_sec):
 		_begin_body_pose(dir, "combo1", dur_sec, hit_sec, 5, true)
-	_active["fx"] = _play_fx(Vfx.effects_for("q2", "press"), dir, 0.0, {"flight_ms": _q2_flight_px(skill) / maxf(1.0, SkillDataScript.get_mech_float(skill, "q2_speed_px_s", 800.0)) * 1000.0})
+	_active["fx"] = _play_fx(_effects("q2", "press"), dir, 0.0, {"flight_ms": _q2_flight_px(skill) / maxf(1.0, SkillDataScript.get_mech_float(skill, "q2_speed_px_s", 800.0)) * 1000.0})
 	_emit_sfx("war_v2_q2_windup", player.global_position)
 	return {"ok": true, "is_recast": true, "message": _exec()._announce(skill, col, "炎龍竄出！")}
 
@@ -414,7 +417,7 @@ func _cast_w(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		player.call("clear_mouse_move_target")
 	if not _begin_art_pose("w", dir, _picture_keys("w"), float(art_config().get("w_end_sec", 0.38)), windup):
 		_begin_body_pose(dir, "combo2", windup + dash_dur, windup, 2, true)
-	_active["fx"] = _play_fx(Vfx.effects_for("w", "press").filter(func(e: Dictionary) -> bool: return not _is_after_stop(e)), dir, 0.0, {"path_px": dist})
+	_active["fx"] = _play_fx(_effects("w", "press").filter(func(e: Dictionary) -> bool: return not _is_after_stop(e)), dir, 0.0, {"path_px": dist})
 	if _active["fx"] != null:
 		(_active["fx"] as Vfx).pin()
 	_emit_sfx("war_v2_w_windup", origin)
@@ -435,7 +438,7 @@ func _finish_w_dash(st: Dictionary) -> void:
 	var glow_sec := SkillDataScript.get_mech_float(skill, "glow_clear_after_stop_sec", 0.38)
 	var fx: Vfx = null
 	if from.distance_to(actual_to) > 0.1:
-		fx = _play_fx(Vfx.effects_for("w", "press").filter(_is_after_stop), st["dir"], float(art_config().get("w_stop_sec", 0.2)) * 1000.0, {"path_px": from.distance_to(actual_to)})
+		fx = _play_fx(_effects("w", "press").filter(_is_after_stop), st["dir"], float(art_config().get("w_stop_sec", 0.2)) * 1000.0, {"path_px": from.distance_to(actual_to)})
 	if fx != null:
 		fx.pin()
 		fx.feet = from + _feet_offset()
@@ -483,7 +486,7 @@ func _cast_e(skill: Dictionary, aim_world: Vector2) -> Dictionary:
 		"attack": _snap_attack(),
 		"col": col,
 		"line_done": false,
-		"fx": _play_fx(Vfx.effects_for("e", "press"), dir, 0.0, {"spot": point}),
+		"fx": _play_fx(_effects("e", "press"), dir, 0.0, {"spot": point}),
 	}
 	_active["preview"] = _make_e_preview(point, float(skill.get("radius_px", 112.0))) if _active["fx"] == null else null
 	if not _begin_art_pose("e", dir, _picture_keys("e"), float(art_config().get("e_end_sec", 0.32)), establish_sec):
@@ -577,7 +580,7 @@ func _cast_r(skill: Dictionary, aim_world: Vector2, automatic: bool) -> Dictiona
 	_show_r_charge_pose()
 	var charge_parts: Array = []
 	for info: Dictionary in levels:
-		charge_parts.append_array(Vfx.effects_for("r", "press", str(info["art"])))
+		charge_parts.append_array(_effects("r", "press", str(info["art"])))
 	_active["fx"] = _play_fx(charge_parts, _active["dir"])
 	_emit_sfx("war_v2_r_draw", player.global_position)
 	return {"ok": true, "is_recast": false, "message": _exec()._announce(skill, _active["col"], "蓄力！")}
@@ -676,7 +679,7 @@ func _tick_r_charge(t: float) -> void:
 	_leave_fx(_active["fx"], false)
 	_active["bolt_at"] = _r_bolt_centre()
 	var to_bolt: Vector2 = (_active["bolt_at"] as Vector2) - player.global_position
-	_active["fx"] = _play_fx(Vfx.effects_for("r", "release", _r_color()), _active["dir"], (t - release) * 1000.0, {
+	_active["fx"] = _play_fx(_effects("r", "release", _r_color()), _active["dir"], (t - release) * 1000.0, {
 		"spot": _active["bolt_at"],
 		"bolt_dir4": _bolt_dir4(to_bolt),
 		"screen_flash": flash_enabled and not _reduced_vfx(),
