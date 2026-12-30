@@ -219,8 +219,29 @@ func _test_live_instructor_flow_and_persistence() -> void:
 	_check(bool(world.call("try_interact_prop", war_inst, player)) and not hud._instructor_advance_btn.disabled
 		and "一轉" in hud._instructor_advance_btn.text and not ("橫掃" in hud._instructor_advance_btn.text) and not ("解鎖" in hud._instructor_advance_btn.text),
 		"Warrior instructor enables tier 1 button at Lv.10 without advertising the switched-off 橫掃")
+	# ENH-005: the first advancement asks, names both weapons and returns what old saves spent on the
+	# starter weapon.
+	(player.equipment_slots["weapon"] as Dictionary)["enhance_level"] = 12
+	var refund: Dictionary = player.get_starter_weapon_handover()
+	_check(int(refund["stones"]) == 14 and int(refund["gold"]) == 1400 and bool(refund["fits"]), "A +12 starter weapon is worth 14 stones and 1,400 gold (%s)" % str(refund))
 	hud._instructor_advance_btn.pressed.emit()
 	await physics_frame
+	var ask: String = hud._advance_confirm.dialog_text
+	_check(str(player.job_id) == "novice" and hud._advance_confirm.visible, "The button only asks first")
+	_check("+12 新手大劍" in ask and "「%s」" % root.get_node("ItemDB").get_item_name(player.get_default_weapon_id("warrior")) in ask and "14 顆" in ask, "The question names both weapons and the refund (%s)" % ask)
+	var bag: Array = player.slots.duplicate(true)
+	for i in range(1, player.slots.size()):
+		player.slots[i] = {"id": "core_shard", "count": 1}
+	_check(not player.advance_job("warrior") and player.job_id == "novice" and not player.get_equipped_item("weapon").is_empty(), "A full bag stops the advancement before anything is taken")
+	for i in range(bag.size()):
+		player.slots[i] = bag[i]
+	var stones_before: int = player.get_item_count("enhancement_stone")
+	var gold_before: int = player.gold
+	hud._advance_confirm.confirmed.emit()
+	hud._advance_confirm.hide()
+	await physics_frame
+	_check(player.get_item_count("enhancement_stone") == stones_before + 14 and player.gold == gold_before + 1400, "Stones and gold come back once")
+	_check(str(player.get_starter_weapon_handover()["weapon"]) == "", "Nothing left to hand over afterwards")
 	_check(str(player.job_id) == "warrior" and int(player.job_tier) == 1
 		and player.unlocked_skill_ids == ["SK-WAR-02"] and str(player.starter_weapon_id) == "",
 		"Clicking warrior instructor button advances to tier 1, unlocks SK-WAR-02, unequips starter weapon")

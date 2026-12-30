@@ -1,6 +1,7 @@
 extends "res://scripts/enemies/wild_enemy.gd"
 
-## 學徒小骷髏: called by the skeleton mage with a share of its health, attack and defense. Worth no EXP
+## 學徒小骷髏: called by the skeleton mage with a share of its attack and defense, and of the health
+## it would have without the long boss fight (BOSS-FIGHT-001). Worth no EXP
 ## and no loot, otherwise the boss would be an endless source of both.
 
 var _fuse_total := 0.0
@@ -10,7 +11,7 @@ var _blast_radius := 72.0
 func setup_apprentice(id: String, boss: CharacterBody2D, ratio: float, pos: Vector2) -> void:
 	setup_wild(id, boss.level, "normal", pos, boss.world_ref)
 	var stats: Dictionary = boss.get_combat_stats()
-	max_hp = maxi(1, roundi(boss.max_hp * ratio))
+	max_hp = maxi(1, roundi(EnemyDataScript.compute_hp(boss.boss_id, boss.level) * ratio))
 	hp = max_hp
 	contact_dmg = maxi(1, roundi(float(stats["attack"]) * ratio))
 	_rebuild_base_combat_stats()

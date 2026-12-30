@@ -21,7 +21,7 @@ HEIGHTS is the idle body height in world pixels (the player is about 59). The sh
 the player's own pixel density, so a monster next to the player has pixels of the same size.
 
 Usage:
-    python tools/import_wild_monsters.py [<src_root>] [--motion-only | --only <id> ...]      default: 怪物 in the art library (tools/art_paths.py)
+    python tools/import_wild_monsters.py [<src_root>] [--motion-only | --fall-only] [--only <id> ...]      default: 怪物 in the art library (tools/art_paths.py)
 """
 
 from __future__ import annotations
@@ -62,6 +62,8 @@ MONSTERS = {
     "boss_gorilla": ("sheet", "BOSS動畫序列圖/boss_赤岩高原_巨大肌肉黑猩猩_動畫4x4.png", 112, False),
     "boss_corrupted_bear": ("sheet", "BOSS動畫序列圖/boss_翡翠森境_受污染的狂暴巨熊_動畫4x4.png", 100, False),
     "boss_cursed_samurai": ("sheet", "BOSS動畫序列圖/boss_幽影林地_持妖刀的蒙面刀客_動畫4x4.png", 92, False),
+    "boss_bandit_chief": ("rows", "monster_蒼風草原_可怕的山賊頭目/總圖.png", 108, False),
+    "boss_mech_titan": ("mech_rows", "monster_齒輪荒原_不受控的多功能大型機器人/總圖.png", 122, False),
 }
 # Milliseconds per frame from the artist's delivery notes. The third attack frame is the moment of the
 # hit, so the first two have to add up to windup_sec in enemies_config.json.
@@ -81,8 +83,22 @@ KEYED = {
 }
 KEYED_DIRS = {"idle": "靜止呼吸", "move": "走路", "attack": "發動攻擊", "hit": "受到攻擊"}
 # The fall was drawn larger: (times the size of the other actions, x between the feet of its first frame).
-KEYED_FALL = {"corrupted_deer": (1.16, 240), "corrupted_cub": (1.45, 292)}
+KEYED_FALL = {
+    "corrupted_deer": (1.16, 240), "corrupted_cub": (1.45, 292),
+    "smiling_monkey": (1.25, 262), "fierce_monkey": (1.25, 262), "wild_spellbook": (1.3, 262),
+    "angry_sprite": (1.32, 280), "apprentice_skeleton": (1.35, 278),
+}
+# Falls of the MOTION_DIR monsters (WILD-ANIM-10). Their other actions stay as shipped; see --fall-only.
+FALL_DIRS = {
+    "smiling_monkey": "monster_赤岩高原_微笑面具野猴", "fierce_monkey": "monster_赤岩高原_兇狠面具持刀猴",
+    "wild_spellbook": "monster_星輝群峰_失控魔法書", "angry_sprite": "monster_星輝群峰_憤怒小精靈",
+    "apprentice_skeleton": "monster_星輝群峰_學徒小骷髏",
+}
 FALL_MS = [90, 110, 120, 180, 260, 550]
+FRAME_MS["boss_bandit_chief"] = {"idle": [220] * 4, "move": [120] * 6, "attack": [350, 250, 100, 200], "spin": [70] * 4,
+                                 "weak": [620, 480], "die": FALL_MS}
+FRAME_MS["boss_mech_titan"] = {"idle": [240] * 4, "move": [160] * 6, "attack": [300, 200, 100, 200], "salvo": [100] * 4,
+                               "vent": [420, 420], "die": FALL_MS}
 # A round of the walk takes one second, as with the ten-frame walks these replace.
 KEYED_MS = {"corrupted_deer": {"idle": 100, "move": 60}, "corrupted_cub": {"idle": 100, "move": 45}}
 # Glowing muzzle, palm or crystal at the moment of the shot: source pixels of the third attack frame.
@@ -91,7 +107,19 @@ MUZZLES = {
     "apprentice_skeleton": {"attack": (424, 152)},
     "wild_spellbook": {"attack": (403, 135)},
     "angry_sprite": {"attack": (392, 174)},
+    "boss_mech_titan": {"attack": (505, 517)},
     "boss_skeleton_mage": {"attack": (392, 369), "beam": (387, 371)},
+}
+# One row of 768 px cells per delivery, feet at (384, 704): (row, first column, frames). The fall opens with the flinch.
+ROW_CELL, ROW_FEET = 768, (384, 704)
+ROW_ANIMS = {"idle": (0, 0, 4), "move": (1, 0, 6), "attack": (2, 0, 4), "ultimate": (3, 0, 2), "spin": (3, 2, 4),
+             "weak": (3, 6, 2), "hit": (4, 0, 1), "die": (4, 0, 6)}
+# He was drawn at a different size in each delivery (measured on the width of his hat): times this to match the idle.
+# The robot stands still while he fires his missiles and lets off steam instead of catching his breath.
+MECH_NAMES = {"spin": "salvo", "weak": "vent"}
+ROW_SCALE = {
+    "boss_bandit_chief": {"move": 1.29, "attack": 1.15, "ultimate": 1.09, "spin": 1.09, "weak": 1.09, "hit": 1.1, "die": 1.1},
+    "boss_mech_titan": {"move": 1.21, "attack": 1.25, "ultimate": 1.02, "salvo": 1.02, "vent": 1.02, "hit": 1.12, "die": 1.12},
 }
 CASTER_ANIMS = [("idle", "待機與移動", 4), ("move", "待機與移動", 4), ("attack", "空手魔法彈", 4), ("beam", "法杖魔力束", 4),
                 ("ultimate", "亡靈召喚", 4), ("hit", "受擊", 1), ("die", "倒下", 3)]
@@ -156,6 +184,28 @@ def load_sheet(path: Path) -> dict[str, list[Frame]]:
             part = np.where((owner_map == row * 4 + col)[..., None], a, 0)
             cells[(row, col)] = (part, col * cell + cell // 2, bottom(part))
     return {anim: [cells[rc] for rc in rcs] for anim, rcs in SHEET_ANIMS.items()}
+
+
+def load_rows(path: Path) -> dict[str, list[Frame]]:
+    a = load(path)
+    c = ROW_CELL
+    return {anim: [(a[row * c : (row + 1) * c, i * c : (i + 1) * c], *ROW_FEET) for i in range(first, first + n)]
+            for anim, (row, first, n) in ROW_ANIMS.items()}
+
+
+def load_mech_rows(path: Path) -> dict[str, list[Frame]]:
+    return {MECH_NAMES.get(anim, anim): frames for anim, frames in load_rows(path).items()}
+
+
+def make_missile(folder: Path) -> None:
+    """The falling missile of the big robot: two frames side by side, the nose on the lower edge."""
+    sheet = Image.new("RGBA", (88, 100))
+    for i in range(2):
+        a = Image.open(folder / "飛彈" / f"飛彈 ({i + 1}).png").convert("RGBa").crop((40, 26, 216, 226))
+        sheet.paste(a.resize((88, 100), Image.Resampling.LANCZOS).convert("RGBA").crop((22, 0, 66, 100)), (i * 44, 0))
+    path = OUT_DIR.parent / "effects" / "mech_missile.png"
+    path.parent.mkdir(exist_ok=True)
+    sheet.save(path, optimize=True)
 
 
 def load_single(path: Path) -> dict[str, list[Frame]]:
@@ -238,11 +288,16 @@ def load_keyed(folder: Path, mid: str) -> dict[str, list[Frame]]:
         # One foot point for the whole group, so that steps and leaps keep their height.
         fx, fy = cut[0][1][0], bottom(cut[0][0])
         anims[anim] = [(a, fx, fy) for a, _ in cut]
-    anims["die"] = [(load(folder / "倒下" / f"倒下 ({i}).png"), KEYED_FALL[mid][1], 480) for i in range(1, len(FALL_MS) + 1)]
+    anims["die"] = load_fall(folder, mid)
     return anims
 
 
+def load_fall(folder: Path, mid: str) -> list[Frame]:
+    return [(load(folder / "倒下" / f"倒下 ({i}).png"), KEYED_FALL[mid][1], 480) for i in range(1, len(FALL_MS) + 1)]
+
+
 def action_scale(mid: str, anim: str, scale: float) -> float:
+    scale *= ROW_SCALE.get(mid, {}).get(anim, 1.0)
     return scale / KEYED_FALL[mid][0] if anim == "die" and mid in KEYED_FALL else scale
 
 
@@ -305,13 +360,25 @@ BODY_PX = {
 }
 
 
-def existing_fall(mid: str, clip: dict) -> list[Frame]:
-    """The four-action delivery lacks death frames. Keep the shipped fall at native scale."""
-    sheet = load(OUT_DIR / f"{mid}.png")
+def existing(mid: str, clip: dict, anim: str) -> list[Frame]:
+    """The frames of an action as shipped, pixel for pixel."""
+    sheet = np.array(Image.open(OUT_DIR / f"{mid}.png").convert("RGBA"))
     w, h = clip["cell"]
-    fall = clip["anims"]["die"]
-    y = fall["row"] * h
-    return [(sheet[y:y+h, i*w:(i+1)*w], *clip["feet"]) for i in range(fall["frames"])]
+    row = clip["anims"][anim]
+    y = row["row"] * h
+    return [(sheet[y:y+h, i*w:(i+1)*w], *clip["feet"]) for i in range(row["frames"])]
+
+
+def add_fall(src: Path, mid: str, clip: dict) -> tuple[Image.Image, dict]:
+    """Adds (or replaces) the fall only: the masters of the other actions are no longer in the library."""
+    scale = MONSTERS[mid][2] / SPRITE_SCALE / BODY_PX[mid]
+    small = {name: existing(mid, clip, name) for name in clip["anims"] if name != "die"}
+    small["die"] = [shrink(f, action_scale(mid, "die", scale), False) for f in load_fall(src / FALL_DIRS[mid], mid)]
+    sheet, meta = pack(small)
+    for name, anim in meta["anims"].items():
+        anim.update({k: v for k, v in clip["anims"].get(name, {}).items() if k not in ("row", "frames")})
+    meta["anims"]["die"]["ms"] = FALL_MS
+    return sheet, {"height": clip["height"], **meta}
 
 
 def load_motion(folder: Path, mid: str) -> dict[str, list[Frame]]:
@@ -327,7 +394,7 @@ def load_motion(folder: Path, mid: str) -> dict[str, list[Frame]]:
     return frames
 
 
-LOADERS = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single}
+LOADERS = {"seq": load_seq, "caster": load_caster, "sheet": load_sheet, "single": load_single, "rows": load_rows, "mech_rows": load_mech_rows}
 
 
 def main() -> None:
@@ -336,6 +403,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("src_root", nargs="?", default="怪物")
     parser.add_argument("--motion-only", action="store_true")
+    parser.add_argument("--fall-only", action="store_true", help="only the falls of FALL_DIRS; every other frame stays")
     parser.add_argument("--only", nargs="*", default=None)
     args = parser.parse_args()
     src = art_dir(args.src_root)
@@ -343,6 +411,12 @@ def main() -> None:
     clips = json.loads(OUT_JSON.read_text(encoding="utf-8"))["clips"]
     for mid, (kind, rel, height, mirror) in MONSTERS.items():
         if args.only and mid not in args.only:
+            continue
+        if args.fall_only:
+            if mid in FALL_DIRS:
+                sheet, clips[mid] = add_fall(src, mid, clips[mid])
+                sheet.save(OUT_DIR / f"{mid}.png", optimize=True)
+                print(f"{mid:22s} {sheet.size} cell={clips[mid]['cell']} feet={clips[mid]['feet']} fall added")
             continue
         if kind == "motion":
             anims = load_motion(src / rel, mid)
@@ -355,7 +429,9 @@ def main() -> None:
             scale = height / SPRITE_SCALE / (feet_y - top(idle))
         small = {name: [shrink(f, action_scale(mid, name, scale), mirror) for f in fs] for name, fs in anims.items()}
         if kind == "motion" and "die" in FRAME_MS.get(mid, {}):
-            small["die"] = existing_fall(mid, clips[mid])
+            small["die"] = existing(mid, clips[mid], "die")
+        elif mid in FALL_DIRS:
+            small["die"] = [shrink(f, action_scale(mid, "die", scale), mirror) for f in load_fall(src / FALL_DIRS[mid], mid)]
         fps = 0
         if mid in MOVE_STRIPS:
             small["move"], fps = load_strip(src / MOVE_STRIPS[mid], mid)
@@ -373,8 +449,11 @@ def main() -> None:
             meta["anims"][name]["ms"] = ms
         for name, (x, y) in MUZZLES.get(mid, {}).items():
             _, fx, fy = anims[name][0]
-            meta["anims"][name]["muzzle"] = [round((fx - x if mirror else x - fx) * scale, 1), round((y - fy) * scale, 1)]
+            size = action_scale(mid, name, scale)
+            meta["anims"][name]["muzzle"] = [round((fx - x if mirror else x - fx) * size, 1), round((y - fy) * size, 1)]
         sheet.save(OUT_DIR / f"{mid}.png", optimize=True)
+        if kind == "mech_rows":
+            make_missile((src / rel).parent)
         # The nameplate and HP bar must clear hovering bodies, wings and idle effects.
         if kind == "motion":
             extent = max(fy - top(a) for name in ("idle", "move") for a, _, fy in small[name])

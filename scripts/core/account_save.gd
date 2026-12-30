@@ -7,17 +7,20 @@ const _ItemDB = preload("res://scripts/item_db.gd")
 const _JobSystem = preload("res://scripts/core/job_system.gd")
 const _EquipmentInstance = preload("res://scripts/equipment/equipment_instance.gd")
 const _EquipmentGenerator = preload("res://scripts/equipment/equipment_generator.gd")
+const _Appraisal = preload("res://scripts/equipment/appraisal.gd")
 
 const _SkyLayout = preload("res://scripts/sky_layout.gd")
 
 const ACCOUNT_VERSION := 3
 const MAX_CHARACTER_SLOTS := 3
 const MAX_LEVEL := 150
-const INVENTORY_SIZE := 32
+const INVENTORY_SIZE := 248 # player.TOTAL_SLOTS: 8 hotbar + 5 pages of 48 (BAG-001)
+const OLD_INVENTORY_SIZE := 32 # 8 hotbar + 24, written before BAG-001
 const MAX_PROCESSED_TX_IDS := 128
 
 const VALID_JOBS := _JobSystem.VALID_JOBS
 const EQUIPMENT_SLOTS := ["weapon", "armor", "pants", "boots", "gloves", "earring", "ring"]
+const _INT_ITEM_KEYS := ["count", "level", "enhance_level", "affix_slots"]
 const ALLOCATED_STAT_KEYS := ["attack", "defense", "max_hp", "hit", "evasion"]
 const LEGACY_JOB_MAP := _JobSystem.LEGACY_JOB_MAP
 const LEGACY_ITEM_COMPENSATION_GOLD := {
@@ -199,6 +202,24 @@ static func _validate_item_entry(entry: Variant, context: String, errors: Array[
 		if not _is_whole_int(d.get("count", null)) or int(d["count"]) < 1:
 			errors.append("%s.count must be a positive integer" % context)
 
+## BAG-001: grows bags saved with the old 32 slots to the current size, in place; every item keeps
+## its slot. Other sizes are left for validate_account() to refuse. Returns whether anything grew.
+static func grow_old_inventories(data: Variant) -> bool:
+	if not (data is Dictionary) or not ((data as Dictionary).get("characters", null) is Array):
+		return false
+	var grown := false
+	for ch: Variant in (data as Dictionary)["characters"]:
+		if ch is Dictionary and grow_old_slots((ch as Dictionary).get("inventory", null)):
+			grown = true
+	return grown
+
+static func grow_old_slots(slots: Variant) -> bool:
+	if not (slots is Array) or (slots as Array).size() != OLD_INVENTORY_SIZE:
+		return false
+	for _i in range(INVENTORY_SIZE - OLD_INVENTORY_SIZE):
+		(slots as Array).append({})
+	return true
+
 static func validate_account(data: Variant) -> Array[String]:
 	var errors: Array[String] = []
 	if not (data is Dictionary):
@@ -231,6 +252,9 @@ static func validate_account(data: Variant) -> Array[String]:
 			errors.append("settings.keybinds must be a dictionary")
 		if sd.has("reduced_ancient_vfx") and not (sd["reduced_ancient_vfx"] is bool):
 			errors.append("settings.reduced_ancient_vfx must be a bool")
+		var sfx_volume: Variant = sd.get("sfx_volume", 1.0)
+		if not (sfx_volume is int or sfx_volume is float) or not (float(sfx_volume) >= 0.0 and float(sfx_volume) <= 1.0):
+			errors.append("settings.sfx_volume must be a number in [0, 1]")
 
 	var tx_ids: Variant = d.get("processed_tx_ids", null)
 	if not (tx_ids is Array):
@@ -368,23 +392,33 @@ static func _validate_character(ch: Dictionary, expected_slot: int, errors: Arra
 	if not (ch.get("bots", null) is Dictionary):
 		errors.append("%s.bots must be a dictionary" % prefix)
 
-static func _normalize_item_entry(entry: Dictionary) -> void:
+static func _normalize_item_entry(entry: Dictionary, retired_affixes: Dictionary, has_retired: bool = true) -> void:
 	if entry.is_empty():
 		return
-	for key: String in ["count", "level", "enhance_level", "affix_slots"]:
-		if entry.has(key) and _is_whole_int(entry[key]):
-			entry[key] = int(entry[key])
-	var bs: Variant = entry.get("base_stats", null)
+	for key: String in _INT_ITEM_KEYS:
+		var v: Variant = entry.get(key)
+		if typeof(v) == TYPE_FLOAT:
+			var f := float(v)
+			if not is_nan(f) and not is_inf(f) and absf(f - roundf(f)) < 0.0001:
+				entry[key] = int(f)
+	var bs: Variant = entry.get("base_stats")
 	if bs is Dictionary:
 		var bsd := bs as Dictionary
 		for stat_key: String in _EquipmentInstance.INT_STAT_KEYS:
-			if bsd.has(stat_key) and _is_whole_int(bsd[stat_key]):
-				bsd[stat_key] = int(bsd[stat_key])
+			var sv: Variant = bsd.get(stat_key)
+			if typeof(sv) == TYPE_FLOAT:
+				var sf := float(sv)
+				if not is_nan(sf) and not is_inf(sf) and absf(sf - roundf(sf)) < 0.0001:
+					bsd[stat_key] = int(sf)
+	if has_retired and entry.has("affixes"):
+		_Appraisal.replace_retired(entry, retired_affixes)
 
 static func normalize_account(data: Dictionary) -> Dictionary:
 	data["account_version"] = int(data["account_version"])
 	data["active_slot"] = int(data["active_slot"])
 	data["sky_elite_regions"] = sky_elite_regions(data)
+	var retired_affixes := _Appraisal.retired_ids()
+	var has_retired := not retired_affixes.is_empty()
 	var chars: Array = data["characters"]
 	for i in range(chars.size()):
 		if chars[i] == null:
@@ -415,16 +449,17 @@ static func normalize_account(data: Dictionary) -> Dictionary:
 		if eq is Dictionary:
 			for slot_key: String in EQUIPMENT_SLOTS:
 				var eq_entry: Variant = (eq as Dictionary).get(slot_key, null)
-				if eq_entry is Dictionary:
-					_normalize_item_entry(eq_entry as Dictionary)
+				if eq_entry is Dictionary and not (eq_entry as Dictionary).is_empty():
+					_normalize_item_entry(eq_entry as Dictionary, retired_affixes, has_retired)
 		var inv: Array = ch["inventory"]
 		for idx in range(inv.size()):
 			var slot_d: Dictionary = inv[idx]
-			_normalize_item_entry(slot_d)
+			if not slot_d.is_empty():
+				_normalize_item_entry(slot_d, retired_affixes, has_retired)
 	var stash: Array = data["shared_stash"]
 	for s in stash:
-		if s is Dictionary:
-			_normalize_item_entry(s as Dictionary)
+		if s is Dictionary and not (s as Dictionary).is_empty():
+			_normalize_item_entry(s as Dictionary, retired_affixes, has_retired)
 	return data
 
 static func is_valid_legacy_v1_v2(legacy: Variant) -> bool:
@@ -453,10 +488,10 @@ static func is_valid_legacy_v1_v2(legacy: Variant) -> bool:
 	if d.has("tutorial_completed") and not (d["tutorial_completed"] is bool):
 		return false
 	var slots: Variant = d.get("slots", null)
-	if not (slots is Array) or (slots as Array).size() != INVENTORY_SIZE:
+	if not (slots is Array) or (slots as Array).size() not in [OLD_INVENTORY_SIZE, INVENTORY_SIZE]:
 		return false
 	var slot_arr := slots as Array
-	for i in range(1, INVENTORY_SIZE):
+	for i in range(1, slot_arr.size()):
 		var entry: Variant = slot_arr[i]
 		if not (entry is Dictionary):
 			return false

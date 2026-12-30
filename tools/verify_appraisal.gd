@@ -67,6 +67,7 @@ func _run() -> void:
 	_test_every_affix_stat()
 	_test_caps_and_combat()
 	_test_text()
+	_test_retired_affixes()
 	await _open_game()
 	_test_shop()
 	await _test_kill_drops()
@@ -121,7 +122,8 @@ func _test_drop_rolls() -> void:
 			printerr("    %s unappraised %.3f, expected %.2f" % [rarity, share, rates[rarity]])
 	_check(wrong_count == 0, "quality decides the number of affixes (1/2/3/4/5/6/6)")
 	_check(hidden_ok, "unappraised share per quality is 10/20/35/50/65/80/100%")
-	_check(seen.size() == 21, "all 21 affix entries (18 types, 4 resistances) can be rolled (%d seen)" % seen.size())
+	var retired: Array = EquipmentInstance.get_equipment_config()["retired_affixes"]
+	_check(seen.size() == 17 and not retired.any(func(id: String) -> bool: return seen.has(id)), "all 17 affixes can be rolled and no retired one (%d seen)" % seen.size())
 	_check(duplicates > 0, "the same affix may appear twice on one item (DEC-305)")
 
 	var ok := true
@@ -203,7 +205,7 @@ func _test_every_affix_stat() -> void:
 		if absf(gain - want) > slack or gain <= 0.0:
 			ok = false
 			printerr("    %s: %s +%f, expected +%f" % [id, key, gain, want])
-	_check(ok, "each of the 21 affixes raises its own stat by its value")
+	_check(ok, "each of the 17 affixes raises its own stat by its value")
 
 func _test_caps_and_combat() -> void:
 	var many := func(id: String, v: float) -> Array:
@@ -214,7 +216,6 @@ func _test_caps_and_combat() -> void:
 	_check(is_equal_approx(float(_stats_with(many.call("crit_rate_pct", 0.1))["crit_rate"]), 1.0), "crit rate stops at 100%")
 	_check(is_equal_approx(float(_stats_with(many.call("crit_resist_pct", 0.15))["crit_resist"]), 1.0), "crit resistance stops at 100%")
 	_check(is_equal_approx(float(_stats_with(many.call("lifesteal_pct", 0.1))["lifesteal"]), 1.0), "lifesteal stops at 100%")
-	_check(is_equal_approx(float(_stats_with(many.call("fire_resist_pct", 0.2))["fire_resist"]), 0.9), "one resistance stops at 90%")
 	_check(is_equal_approx(float(_stats_with(many.call("move_speed_pct", 0.15))["move_speed_mult"]), 1.6), "move speed stops at 160%")
 	_check(float(_stats_with(many.call("crit_damage_pct", 0.2))["crit_damage"]) > 2.0, "crit damage has no cap")
 
@@ -230,6 +231,43 @@ func _test_text() -> void:
 	_check(Appraisal.affix_text({"id": "attack_pct", "value": 0.125}) == "攻擊力 + 12.5%", "percent text: %s" % Appraisal.affix_text({"id": "attack_pct", "value": 0.125}))
 	_check(Appraisal.affix_text({"id": "lifesteal_pct", "value": 0.07}) == "造成傷害的 7% 吸血", "lifesteal text: %s" % Appraisal.affix_text({"id": "lifesteal_pct", "value": 0.07}))
 	_check(Appraisal.affix_text({"id": "gone", "value": 1.0}) == "gone", "an affix that is no longer in the config does not break the tooltip")
+
+## DEC-408: elemental resistances were removed; saved gear that has them gets another affix instead.
+func _test_retired_affixes() -> void:
+	var keep := {"id": "attack_flat", "value": 77.0}
+	var make := func(iid: String, appraised: bool) -> Dictionary:
+		var inst := _item("ring", [{"id": "fire_resist_pct", "value": 0.2}, keep.duplicate(), {"id": "ice_resist_pct", "value": 0.1},
+			{"id": "lightning_resist_pct", "value": 0.1}, {"id": "poison_resist_pct", "value": 0.05}, {"id": "hp_pct", "value": 0.08}], appraised)
+		inst["instance_id"] = iid
+		return inst
+	var acc := AccountSave.create_empty_account()
+	var ch := AccountSave.create_character(0, "Old", "male")
+	ch["equipment"]["ring"] = make.call("old-worn", true)
+	ch["inventory"][20] = make.call("old-bag", false)
+	acc["characters"][0] = ch
+	acc["shared_stash"].append(make.call("old-stash", true))
+	_check(Saves.save_account(acc), "a save with resistance gear is written")
+	var first := Saves.load_account()
+	var second := Saves.load_account()
+	_check(not first.is_empty() and str(first) == str(second), "it loads, and loading it again gives the same potential")
+	var defs := _defs()
+	var got: Array = [first["characters"][0]["equipment"]["ring"], first["characters"][0]["inventory"][20], first["shared_stash"][0]]
+	var ok := true
+	for inst: Dictionary in got:
+		var affixes: Array = inst["affixes"]
+		ok = ok and affixes.size() == 6 and str(affixes[1]["id"]) == "attack_flat" and float(affixes[1]["value"]) == 77.0 and str(affixes[5]["id"]) == "hp_pct"
+		for a: Dictionary in affixes:
+			var def: Dictionary = defs.get(str(a["id"]), {})
+			ok = ok and not def.is_empty()
+			if def.is_empty() or a["value"] == 77.0:
+				continue
+			var growth := 1.0 if bool(def["is_percent"]) else 1.0 + int(inst["level"]) * 0.08
+			ok = ok and float(a["value"]) >= float(def["min"]) * growth - 0.51 and float(a["value"]) <= float(def["max"]) * growth + 0.51
+	_check(ok, "worn, bag and stash gear keep six affixes; only the resistances changed, to values in range")
+	_check(bool(got[0]["appraised"]) and not bool(got[1]["appraised"]), "appraised and unappraised stay as they were")
+	_check(str(got[0]["affixes"]) != str(got[1]["affixes"]), "different items get different potential")
+	_check(Saves.save_account(first) and str(Saves.load_account()) == str(first), "saving and loading again changes nothing more")
+	Saves.delete_account_save()
 
 # --- In game -------------------------------------------------------------------------------------
 
@@ -313,7 +351,9 @@ func _test_kill_drops() -> void:
 	Appraisal.set_drop_chance_override(1.0)
 	for kind: String in ["wild", "boss", "slime", "king"]:
 		await _kill(kind, player)
-		_check(_on_ground(Appraisal.ITEM_ID) == 1, "%s killed by the player drops one magnifier at chance 1" % kind)
+		# A field boss adds its guaranteed magnifier to the random one (DEC-409).
+		var want: int = 1 + (int(load("res://scripts/enemies/enemy_data.gd").runtime()["boss_drops"]["magnifier"]) if kind == "boss" else 0)
+		_check(_on_ground(Appraisal.ITEM_ID) == want, "%s killed by the player drops %d magnifier(s) at chance 1" % [kind, want])
 	await _kill("wild", null)
 	_check(_on_ground(Appraisal.ITEM_ID) == 0, "a monster the player side never hit drops none")
 	Appraisal.set_drop_chance_override(0.0)

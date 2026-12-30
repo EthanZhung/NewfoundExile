@@ -8,6 +8,7 @@ extends "res://scripts/slime.gd"
 const SmoothPixels = preload("res://scripts/core/smooth_pixels.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const EnemyProjectile = preload("res://scripts/enemies/enemy_projectile.gd")
+const EnemyRocket = preload("res://scripts/enemies/enemy_rocket.gd")
 
 const FEET_Y := 7.0
 const REACH_SLACK := 1.3
@@ -80,6 +81,9 @@ func _rebuild_base_combat_stats() -> void:
 
 func _ready() -> void:
 	add_to_group("enemies")
+	# Seen from above there is no floor: grounded, a monster north of the player rode along on them (AUTO-007).
+	motion_mode = MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
 	collision_layer = 4
 	collision_mask = 1 | 2 | 4 | 32
 	var col := CollisionShape2D.new()
@@ -99,6 +103,8 @@ func _ready() -> void:
 	_sprite = Sprite2D.new()
 	SmoothPixels.apply(_sprite)
 	_sprite.texture = EnemyDataScript.sheet(monster_id)
+	if is_instance_valid(world_ref) and world_ref.has_method("cache_recent_texture"):
+		world_ref.cache_recent_texture(_sprite.texture)
 	_sprite.hframes = int(_clip["cols"])
 	_sprite.vframes = int(_clip["rows"])
 	_sprite.centered = false
@@ -253,12 +259,18 @@ func _land_attack() -> void:
 		strike(_target, 1.0, offset.normalized() * 260.0)
 
 func _shoot(offset: Vector2) -> void:
-	var shot := EnemyProjectile.new()
+	var spec: Dictionary = definition.get("projectile", {})
 	var aim := offset.normalized() if offset.length() > 0.1 else _attack_dir
 	if absf(aim.x) > 0.05:
 		_facing_x = signf(aim.x)
-	shot.setup(self, global_position, aim, definition.get("projectile", {}), _reach * 1.4, world_ref,
-		muzzle_offset("attack" if _has_anim("attack") else "idle"))
+	var muzzle := muzzle_offset("attack" if _has_anim("attack") else "idle")
+	if str(spec.get("type", "")) == "rocket":
+		var rocket := EnemyRocket.new()
+		rocket.setup(self, global_position, global_position + offset, spec, world_ref, muzzle)
+		world_ref.projectile_container.add_child(rocket)
+		return
+	var shot := EnemyProjectile.new()
+	shot.setup(self, global_position, aim, spec, _reach * 1.4, world_ref, muzzle)
 	world_ref.projectile_container.add_child(shot)
 
 ## Where a shot leaves the picture, relative to the monster: follows its facing and size.
@@ -396,8 +408,14 @@ func _animate(delta: float) -> void:
 
 # --- Death ---------------------------------------------------------------------------------------
 
+func _death_sound() -> String:
+	return "enemy_death"
+
 func _die(killer: Node) -> void:
 	_is_dead = true
+	Sfx.play_at(_death_sound(), global_position)
+	if definition.has("death_voice"): # people cry out, animals and things do not
+		Sfx.play_at(str(definition["death_voice"]), global_position)
 	if is_instance_valid(world_ref) and _damaged_by_player_side:
 		_drop_loot()
 	_award_exp(_exp_reward(), killer)

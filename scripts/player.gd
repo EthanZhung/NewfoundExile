@@ -26,6 +26,7 @@ const SkillExecutorScript = preload("res://scripts/skills/skill_executor.gd")
 const SkillVfxScript = preload("res://scripts/skills/skill_vfx.gd")
 const AutoBattleScript = preload("res://scripts/combat/auto_battle_controller.gd")
 const BaseShieldScript = preload("res://scripts/combat/base_shield.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 
 signal inventory_changed
 signal equipment_changed(equipment_slots: Dictionary)
@@ -38,7 +39,10 @@ signal appearance_changed(job_id: String, gender: String, display_name: String)
 const SPEED := 180.0
 const SPRINT_SPEED := 275.0
 const MAX_HP := 100
-const TOTAL_SLOTS := 32
+const BACKPACK_PAGES := 5
+const BACKPACK_PAGE_SIZE := 48
+## Size of the saved bag too: AccountSave.INVENTORY_SIZE must match.
+const TOTAL_SLOTS := BACKPACK_START + BACKPACK_PAGES * BACKPACK_PAGE_SIZE
 const BACKPACK_START := 8
 const MAX_LEVEL := 150
 const JOB_ADVANCE_LEVEL := 10
@@ -197,6 +201,7 @@ var _knock_vel: Vector2 = Vector2.ZERO
 var _move_vel: Vector2 = Vector2.ZERO
 var _move_tuning: Dictionary = {}
 var _last_cell: Vector2i = Vector2i(-999, -999)
+var _last_step := -1 # which half of the walk cycle last made a footstep, -1 = standing
 var skill_cd: float = 0.0
 var skill_cd_max: float = 0.0
 var skill_buff_timer: float = 0.0
@@ -2427,11 +2432,27 @@ func _physics_process(delta: float) -> void:
 	else:
 		_play_anim("idle_" + _facing, 1.0)
 
+	_tick_footsteps()
 	_update_held_tool_pose(is_moving)
 	_update_offhand_pose(is_moving)
 
 	if not Input.is_action_pressed("primary_action"):
 		_await_world_release = false
+
+## A foot lands at the start of each half of the walk cycle: every walk sheet begins with the legs wide
+## apart and swaps legs halfway. Counted as a share of the cycle, so the number of pictures is free.
+func _tick_footsteps() -> void:
+	var step := Sfx.footstep_config()
+	var walking := _sprite != null and _sprite.sprite_frames != null and String(_sprite.animation).begins_with("walk_") \
+		and get_position_delta().length() >= float(step.get("min_move_px", 0.5))
+	if not walking:
+		_last_step = -1
+		return
+	var share := (_sprite.frame + _sprite.frame_progress) / maxf(1.0, _sprite.sprite_frames.get_frame_count(_sprite.animation))
+	var current := int(share * float(step.get("steps_per_cycle", 2)))
+	if current != _last_step:
+		_last_step = current
+		Sfx.footstep(str(world_ref.current_scene) if is_instance_valid(world_ref) else "")
 
 func _report_movement_actions(requested: Vector2, traveled: Vector2) -> void:
 	if requested.x < 0.0 and traveled.x < -0.01:
@@ -2950,6 +2971,7 @@ func _apply_hp_loss(dmg: int, knockback: Vector2, source_enemy: Node = null) -> 
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_is_dead = true
+		Sfx.play("death_female" if gender == "female" else "death_male")
 		base_shield.refill(false)
 		base_shield.set_hidden(true)
 		enemy_slow_timer = 0.0
@@ -2986,7 +3008,11 @@ func take_damage(amount: int, knockback: Vector2, source_enemy: Node = null, is_
 	var mitigated := maxi(1, amount - get_equipment_defense_bonus())
 	var invuln_before := _invuln_timer
 	var knock_before := _knock_vel
+	if not plain_dot:
+		base_shield.note_hit()
 	_apply_hp_loss(mitigated, knockback, source_enemy)
+	if not plain_dot and not _is_dead:
+		Sfx.play("hurt")
 	if plain_dot:
 		_invuln_timer = invuln_before
 		_knock_vel = knock_before
@@ -3011,8 +3037,25 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 	if _absorb_with_shield(knockback, source_enemy):
 		res["shield_absorbed"] = true
 		return res
+	base_shield.note_hit()
 	_apply_hp_loss(int(res.get("total_damage", 1)), knockback, source_enemy)
+	if not _is_dead:
+		Sfx.play("hurt")
 	return res
+
+## BOSS-FIGHT-001: a boss ultimate. Costs `share` of the maximum HP whatever the shield, the defense
+## or the short post-hit invulnerability; only skill invincibility stops it. Returns true when it hit.
+func take_unblockable_hit(share: float, knockback: Vector2, source_enemy: Node = null) -> bool:
+	if _is_dead:
+		return false
+	if has_skill_invincibility():
+		_float_message("無敵", Color("#38bdf8"), 15)
+		return false
+	base_shield.note_hit()
+	_apply_hp_loss(maxi(1, roundi(max_hp * share)), knockback, source_enemy)
+	if not _is_dead:
+		Sfx.play("hurt")
+	return true
 
 ## SHIELD-001: a real hit while the base shield has layers takes one layer and no HP. By default
 ## (DEC-371, switchable in `shield`) the short post-hit invulnerability still starts, so a crowd
@@ -3020,6 +3063,7 @@ func take_combat_hit(attacker_stats: Dictionary, skill_mult: float, knockback: V
 func _absorb_with_shield(knockback: Vector2, source_enemy: Node) -> bool:
 	if not bool(base_shield.absorb_on(self, world_ref)["absorbed"]):
 		return false
+	Sfx.play("shield_block")
 	leave_garden_bench()
 	if is_instance_valid(source_enemy):
 		last_attacker_enemy = weakref(source_enemy)
@@ -3334,17 +3378,8 @@ func allocate_stat(stat_key: String, points: int = 1) -> bool:
 	return true
 
 func get_exp_to_next(lv: int = -1) -> int:
-	var current: int = maxi(1, level if lv < 0 else lv)
-	var curve_v: Variant = _get_combat_config().get("exp_curve", {})
-	var curve: Dictionary = curve_v as Dictionary if curve_v is Dictionary else {}
-	var base_exp: int = int(curve.get("base", 60))
-	var linear_per_level: int = int(curve.get("linear_per_level", 35))
-	var quad_factor: int = int(curve.get("high_tier_quad_factor", 4))
-	var needed: int = SafeMath.safe_add(base_exp, SafeMath.safe_mul(current - 1, linear_per_level))
-	if current > 30:
-		var over: int = current - 30
-		needed = SafeMath.safe_add(needed, SafeMath.safe_mul(SafeMath.safe_mul(over, over), quad_factor))
-	return maxi(1, needed)
+	var curve: Variant = _get_combat_config().get("exp_curve", {})
+	return ExpCurve.to_next(level if lv < 0 else lv, curve as Dictionary if curve is Dictionary else {})
 
 func _float_message(message: String, tint: Color, size: int = 16) -> void:
 	if is_instance_valid(world_ref) and world_ref.has_method("spawn_floating_text"):
@@ -3373,6 +3408,7 @@ func gain_exp(amount: int) -> void:
 		if not computed_stats.is_empty():
 			computed_stats["hp"] = hp
 		hp_changed.emit(hp, max_hp)
+		Sfx.play("level_up")
 		_float_message("LEVEL UP! Lv.%d" % level, Color.GOLD, 23)
 		_celebrate(Color.GOLD)
 		var unlocked := old_level < JobSystemScript.get_tier_required_level(1) and can_advance_job()
@@ -3644,6 +3680,38 @@ func sell_slot_item(idx: int, sell_all: bool = false) -> int:
 	status_message.emit("已出售 %s ×%d，獲得 %d G" % [display_name, sell_count, earned])
 	return earned
 
+## SHOP-001: sells the ticked entries in one step, all or nothing. Each request is {"slot", "id",
+## "count", "instance_id"} as the shop window showed it; when any of them no longer matches (sold
+## already, moved, used up) nothing is sold, so a repeated click cannot sell something else.
+func sell_entries(requests: Array) -> Dictionary:
+	var total := 0
+	var seen := {}
+	for r: Dictionary in requests:
+		var idx := int(r.get("slot", -1))
+		if not _movable(idx) or seen.has(idx) or slots[idx].is_empty() \
+				or str(slots[idx].get("id", "")) != str(r.get("id", "")) \
+				or int(slots[idx].get("count", 1)) != int(r.get("count", 0)) \
+				or str(slots[idx].get("instance_id", "")) != str(r.get("instance_id", "")):
+			return {"ok": false, "reason": "stale", "message": "背包內容已變更，請重新確認"}
+		if bool(slots[idx].get("locked", false)):
+			return {"ok": false, "reason": "locked", "message": "鎖定的裝備無法出售"}
+		var unit_price := ItemDB.get_sell_price_for_entry(slots[idx])
+		if unit_price <= 0:
+			return {"ok": false, "reason": "unsellable", "message": "勾選的物品裡有無法出售的東西"}
+		seen[idx] = true
+		total += unit_price * int(slots[idx].get("count", 1))
+	if seen.is_empty():
+		return {"ok": false, "reason": "no_selection", "message": "請先勾選要賣的物品"}
+	for idx: int in seen:
+		slots[idx] = {}
+	gold += total
+	_inventory_updated()
+	progression_changed.emit(level, exp, get_exp_to_next(), gold)
+	_float_message("+%d G" % total, Color.GOLD, 14)
+	var msg := "已出售 %d 格物品，獲得 %d G" % [seen.size(), total]
+	status_message.emit(msg)
+	return {"ok": true, "reason": "", "message": msg, "count": seen.size(), "gold": total}
+
 func can_advance_job(target_job: String = "") -> bool:
 	if not target_job.is_empty():
 		return bool(get_job_advancement_check(target_job).get("ok", false))
@@ -3651,11 +3719,32 @@ func can_advance_job(target_job: String = "") -> bool:
 		return level >= JobSystemScript.get_tier_required_level(1)
 	return bool(get_job_advancement_check(job_id).get("ok", false))
 
+## ENH-005: what the first advancement takes away and gives back. The starter weapon cannot be
+## enhanced any more (DEC-412), but older saves may hold one that was: its stones and gold return.
+## {"weapon": name or "", "enhance_level", "stones", "gold", "fits": the stones fit into the bag}
+func get_starter_weapon_handover() -> Dictionary:
+	var out := {"weapon": "", "enhance_level": 0, "stones": 0, "gold": 0, "fits": true}
+	var worn: Variant = equipment_slots.get("weapon", null)
+	if job_id != "novice":
+		return out
+	if worn is Dictionary and ItemDB.is_starter_weapon(str((worn as Dictionary).get("id", ""))):
+		out["weapon"] = ItemDB.get_item_name(str(worn["id"]))
+		out["enhance_level"] = maxi(0, int(worn.get("enhance_level", 0)))
+		out.merge(Enhancement.total_cost(worn), true)
+		out["fits"] = int(out["stones"]) == 0 or _insert_into(_clone_slots(), Enhancement.ITEM_ID, int(out["stones"]), true)
+	elif starter_weapon_id != "":
+		out["weapon"] = ItemDB.get_item_name(starter_weapon_id)
+	return out
+
 func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 	var resolved_job := ItemDB.normalize_v2_job(target_job)
 	var res := JobSystemScript.apply_advance(get_job_state(), resolved_job, requested_tier)
 	if not bool(res.get("ok", false)):
 		status_message.emit(str(res.get("message", "目前無法轉職")))
+		return false
+	var handover := get_starter_weapon_handover()
+	if not bool(handover["fits"]):
+		status_message.emit("背包放不下要退還的 %d 顆強化石，請先空出一格再轉職。" % int(handover["stones"]))
 		return false
 	job_tier = int(res["job_tier"])
 	unlocked_skill_ids = (res["unlocked_skill_ids"] as Array[String]).duplicate()
@@ -3671,6 +3760,10 @@ func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 		set_character(resolved_job)
 		select_slot(0)
 		equipment_changed.emit(equipment_slots.duplicate(true))
+		if int(handover["stones"]) > 0:
+			pickup_item(Enhancement.ITEM_ID, int(handover["stones"]))
+		if int(handover["gold"]) > 0:
+			add_gold(int(handover["gold"]))
 	hp = max_hp
 	if not computed_stats.is_empty():
 		computed_stats["hp"] = hp
@@ -3689,7 +3782,8 @@ func advance_job(target_job: String, requested_tier: int = -1) -> bool:
 			skill_names.append(unlocked_name)
 	var unlocked_suffix := "，解鎖技能：%s" % "、".join(skill_names) if not skill_names.is_empty() else ""
 	if is_first:
-		status_message.emit("已完成一轉成為【%s】，獲得專屬武器：%s%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id)), unlocked_suffix])
+		status_message.emit("已完成一轉成為【%s】，獲得專屬武器：%s%s！" % [get_character_display_name(), ItemDB.get_item_name(get_default_weapon_id(job_id)), unlocked_suffix]
+			+ (" 已退還新手武器的強化石 %d 顆與 %d G。" % [int(handover["stones"]), int(handover["gold"])] if int(handover["stones"]) > 0 else ""))
 	else:
 		status_message.emit("【%s】%s成功%s！" % [get_character_display_name(), tier_label, unlocked_suffix])
 	return true
@@ -3862,6 +3956,40 @@ func swap_or_merge_slots(a: int, b: int) -> bool:
 		slots[b] = temp
 	_inventory_updated()
 	return true
+
+## BAG-001: puts a slot's item on another bag page: onto a matching stack with room for all of it,
+## otherwise into the first empty slot there.
+func move_slot_to_page(idx: int, page: int) -> bool:
+	if not _movable(idx) or slots[idx].is_empty() or page < 0 or page >= BACKPACK_PAGES:
+		return false
+	var first := BACKPACK_START + page * BACKPACK_PAGE_SIZE
+	if idx >= first and idx < first + BACKPACK_PAGE_SIZE:
+		return false
+	var target := -1
+	var unique := _is_unique_entry(slots[idx])
+	var max_stack := int(ItemDB.get_item(str(slots[idx].get("id", ""))).get("max_stack", 1))
+	for i in range(first, first + BACKPACK_PAGE_SIZE):
+		if slots[i].is_empty():
+			if target < 0:
+				target = i
+		elif not unique and not _is_unique_entry(slots[i]) and str(slots[i].get("id", "")) == str(slots[idx].get("id", "")) \
+				and int(slots[i].get("count", 1)) + int(slots[idx].get("count", 1)) <= max_stack:
+			target = i
+			break
+	if target < 0:
+		status_message.emit("第 %d 頁已滿" % (page + 1))
+		return false
+	_transfer(idx, target)
+	_inventory_updated()
+	return true
+
+func get_page_used_count(page: int) -> int:
+	var used := 0
+	var first := BACKPACK_START + page * BACKPACK_PAGE_SIZE
+	for i in range(first, first + BACKPACK_PAGE_SIZE):
+		if not slots[i].is_empty():
+			used += 1
+	return used
 
 func quick_move_slot(idx: int) -> bool:
 	if not _movable(idx) or slots[idx].is_empty():

@@ -122,6 +122,10 @@ func _run() -> void:
 		"Lancer instructor enables exclusive Lancer advancement at Lv.10")
 	hud._instructor_advance_btn.pressed.emit()
 	await physics_frame
+	_check(player.job_id == "novice" and hud._advance_confirm.visible and not "退還" in hud._advance_confirm.dialog_text, "The first advancement asks first; nothing to refund here")
+	hud._advance_confirm.confirmed.emit()
+	hud._advance_confirm.hide()
+	await physics_frame
 	_check(player.job_id == "lancer" and player.account_job_id == "lancer"
 		and not player._should_show_held_tool() and not player._tool_sprite.visible,
 		"Instructor advances player natively to lancer (no floating weapon sprite, WP-005)")

@@ -14,7 +14,7 @@ var radius := 100.0
 var duration := 1.0
 var elapsed := 0.0
 var line := Vector2.ZERO
-## Harmless markers (a monster appears here) use another colour than the red danger zones.
+## Lesser markers (a monster appears here, a basic shot lands here) use another colour than the red danger zones.
 var edge := EDGE
 var fill := FILL
 var growth := GROWTH

@@ -44,7 +44,7 @@ func _physics_process(delta: float) -> void:
 
 func _think(delta: float) -> Vector2:
 	_beam_cd = maxf(0.0, _beam_cd - delta)
-	if _beam_cd <= 0.0 and _ult_cd > delta and not is_casting() and _attack_time < 0.0 and _target != null \
+	if _beam_cd <= 0.0 and _ult_cd > delta and not is_casting() and not is_weak() and not _weak_pending and _attack_time < 0.0 and _target != null \
 			and not EnemySkillStatus.is_rooted(self) \
 			and global_position.distance_to(_target.global_position) <= float(_beam.get("start_range", 260.0)) \
 			and _has_clear_shot(_target.global_position):
@@ -92,7 +92,7 @@ func _fire_beam() -> void:
 		var offset := actor.global_position - _beam_from
 		var along := offset.dot(dir)
 		if along >= 0.0 and along <= _beam_line.length() and absf(offset.cross(dir)) <= half_width:
-			strike(actor, float(_beam.get("damage_mult", 2.2)), dir * float(_beam.get("knockback", 300.0)))
+			_strike_ultimate(actor, float(_beam.get("hp_share", 0.35)), float(_beam.get("damage_mult", 2.2)), dir * float(_beam.get("knockback", 300.0)))
 
 # --- Summon --------------------------------------------------------------------------------------
 
@@ -103,7 +103,7 @@ func _start_ultimate() -> void:
 	_cast_anim = "ultimate"
 	_charge_total = float(_spec.get("telegraph_sec", 1.0))
 	_charge_left = _charge_total
-	_ult_cd = float(_spec.get("ultimate_cd_sec", 30.0))
+	_ult_cd = _ultimate_cd()
 	_spots.clear()
 	if apprentices().size() < _cap():
 		_mark_spots(_charge_total)
@@ -114,6 +114,7 @@ func _release_ultimate() -> void:
 	if _cast_anim == "beam":
 		_fire_beam()
 		return
+	_weak_pending = true
 	_release_left = float(_ult.get("release_sec", 0.6))
 	_atk_cd = maxf(_atk_cd, _release_left)
 	if apprentices().size() < _cap():
