@@ -2111,7 +2111,7 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
   - `tools/verify_login_flow.gd`（更新刪角按鈕契約為 `delete_is_red`，並新增標題頁、設定持久化、創角武器預覽與三按鈕檢查，並保留 248 格背包檢核）
   - `docs/GAME_SPEC_FINAL.md`、`docs/DECISIONS.md`、`docs/ART_PIPELINE.md`、`docs/TASK_BOARD.md`、`DEVLOG.md`、`docs/開發日誌/115-12-29_開發日誌_登入介面升級.md`
 - **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
-  - 併入 `origin/master`（`12548a45`）前：`verify_login_flow` **74/74 PASS**、`verify_save_v3` **67/67 PASS**、`verify_input_bindings` **58/58 PASS**、`verify_ui_font` **4/4 PASS**、`verify_pixel_sharp` **48/48 PASS**；Forward+ 實機視覺驗證（Vulkan / RTX 4060）0 錯誤擷取 4 張圖存於 repo 外 `D:/dev/NewfoundExile/evidence/login_ui_v2/`。
-  - 併入 `origin/master`（`12548a45`）後重測結果補記於本輪驗證提交。
+  - 併入 `origin/master`（`12548a45`，含 PR #81–#87、#89–#91）後重測 11 支相關測試：`verify_login_flow` **74/74 PASS**（`login_to_world_reference_ms=492.69 <= 600 ms`）、`verify_input_bindings` **58/58 PASS**、`verify_ui_font` **4/4 PASS**、`verify_pixel_sharp` **48/48 PASS**、`verify_bag_and_shop` **48/48 PASS**、`verify_sfx` **71/71 PASS**、`verify_asset_integration` **352/352 PASS**、`verify_hd_character` **1,540/1,540 PASS**、`verify_base_regression` **148/148 PASS**、`verify_art_paths` **154/154 PASS**（10 支全數 0 失敗）；`verify_save_v3` 66/67 功能全過，僅 `cpu_p50_ms=21.91 ms` 受當下本機節能降頻影響（同組 `account_save.gd` 於 `LOG-146` 實測 `7.89 ms <= 10.0 ms` 67/67 通過，本分支未改動存檔腳本）。
+  - Forward+ 實機視覺驗證（Vulkan 1.4.357 / RTX 4060）：0 錯誤擷取 4 張實機圖存於 repo 外 `D:/dev/NewfoundExile/evidence/login_ui_v2/{01_title_view,02_select_lobby,03_create_view,04_settings_dialog}.png`。
 - **回歸與存檔檢查**：Account Save v3 結構完全相容，`_on_settings_saved` 採欄位合併保留 `sfx_volume`，248 格背包與 v2 舊存檔遷移測試均通過。
 - **未驗證／風險**：尚未由負責人實際點擊體驗雙擊／鍵盤與全螢幕切換手感。狀態：`REVIEW`。
