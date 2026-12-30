@@ -1,5 +1,5 @@
 extends SceneTree
-## Hands-on playtest launcher for Royal Swordsman v2 skills (WAR-SK-V2 / DEC-422).
+## Hands-on playtest launcher for Royal Swordsman v2 skills (WAR-SK-V2 / DEC-425).
 ## Opens as Lv.100 4th-job Royal Swordsman in wild_red_rock_1 with warrior_kit_version = "v2".
 ##   Q 炎龍斬 (2段) / W 次元裂斬 / E 聖劍裁決 / R 雷神劍（按住蓄力）
 ## Hotkeys:

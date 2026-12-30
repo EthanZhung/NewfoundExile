@@ -63,6 +63,15 @@ static func cost_for_target(target_level: int, override_eq_cfg: Dictionary = {})
 		int(enh.get("base_gold", 100)),
 		int(enh.get("cost_double_step", 10)))
 
+## ENH-005: everything the enhancements of this item have cost at today's prices.
+static func total_cost(inst: Dictionary, override_eq_cfg: Dictionary = {}) -> Dictionary:
+	var out := {"stones": 0, "gold": 0}
+	for target in range(1, maxi(0, int(inst.get("enhance_level", 0))) + 1):
+		var cost := cost_for_target(target, override_eq_cfg)
+		for key: String in out:
+			out[key] = mini(_SafeMath.MAX_SAFE_INT, int(out[key]) + int(cost.get(key, 0)))
+	return out
+
 static func multiplier(enhance_level: int, override_eq_cfg: Dictionary = {}) -> float:
 	return _Equip._compute_enhance_multiplier(maxi(0, enhance_level), _Equip.get_equipment_config(override_eq_cfg))
 
@@ -100,12 +109,25 @@ static func enhanced_base_stats(inst: Dictionary, new_level: int, override_eq_cf
 
 ## Everything the forge panel shows for one item: current/next stats, cost and whether the next
 ## step is possible at all. `stones_owned` / `gold_owned` decide `affordable` and the reason.
+## DEC-412: the highest enhancement of an item is its own level x `max_per_item_level` (0 = no limit).
+## An item that is already above it keeps its level and its stats; it only cannot go further.
+static func level_cap(inst: Dictionary, override_eq_cfg: Dictionary = {}) -> int:
+	var per_level := float(enhancement_config(override_eq_cfg).get("max_per_item_level", 1.0))
+	if per_level <= 0.0:
+		return _SafeMath.MAX_SAFE_INT - 1
+	return floori(maxi(0, int(inst.get("level", 0))) * per_level)
+
 static func preview(inst: Dictionary, stones_owned: int, gold_owned: int, override_eq_cfg: Dictionary = {}) -> Dictionary:
 	if not _Equip.is_equipment_entry(inst):
 		return {"ok": false, "reason": "not_equipment", "message": "請選擇一件裝備"}
 	var cur := maxi(0, int(inst.get("enhance_level", 0)))
 	if cur >= _SafeMath.MAX_SAFE_INT - 1:
 		return {"ok": false, "reason": "max_level", "message": "已達強化上限", "current_level": cur}
+	var cap := level_cap(inst, override_eq_cfg)
+	if cur >= cap:
+		var lv := maxi(0, int(inst.get("level", 0)))
+		return {"ok": false, "reason": "item_level_cap", "current_level": cur,
+			"message": "新手裝備無法強化" if cap <= 0 else "已達上限：Lv.%d 裝備最多強化到 +%d" % [lv, cap]}
 	var target := cur + 1
 	var cost := cost_for_target(target, override_eq_cfg)
 	var next_stats := enhanced_base_stats(inst, target, override_eq_cfg)
@@ -113,6 +135,7 @@ static func preview(inst: Dictionary, stones_owned: int, gold_owned: int, overri
 		"ok": true,
 		"current_level": cur,
 		"target_level": target,
+		"cap": cap,
 		"current_stats": _Equip.get_effective_stats(inst, override_eq_cfg),
 		"next_stats": next_stats,
 		"stones": int(cost.get("stones", 1)),

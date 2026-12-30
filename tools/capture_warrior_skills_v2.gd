@@ -1,5 +1,5 @@
 extends SceneTree
-## Forward+ visual capture for Royal Swordsman v2 skills (WAR-SK-V2 / DEC-422) in wild_red_rock_1.
+## Forward+ visual capture for Royal Swordsman v2 skills (WAR-SK-V2 / DEC-425) in wild_red_rock_1.
 ## Captures: Q1 sweep + HUD recast UI, Q2 flame dragon, W dimensional rift, E sword array + ignited E->Q1->Q2,
 ## and R sword barrage + E->R golden thunder. Saved outside repo in evidence/warrior_skills_v2/<time>/.
 ##

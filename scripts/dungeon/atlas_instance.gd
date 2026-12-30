@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## DUN-001 / DUN-003: one opened atlas dungeon. `level` is the opener's level at that moment and
-## never changes; every monster and boss inside uses it. Leaving or dying ends the instance.
+## never changes; every monster and boss inside uses it. Leaving ends the instance, and so does falling without a revival left.
 ## Also holds the atlas item rules (drop chance). Numbers: world_config.json `atlas_dungeon`,
 ## loot_config.json `atlas_drop_chance` / `atlas_drop_rarity_mult`.
 
@@ -21,6 +21,9 @@ var seed_value := 0
 var rules_version := Generator.RULES_VERSION
 var plan: Dictionary = {}
 var cleared := false
+## DEC-414: how many more falls the dungeon survives. Beaten monsters stay beaten and the boss keeps
+## the HP it had.
+var revives_left := 0
 
 static func config() -> Dictionary:
 	return EnemyDataScript._dict(EnemyDataScript._section("world"), "atlas_dungeon")
@@ -38,6 +41,7 @@ static func create(player_level: int, p_seed: int = -1) -> RefCounted:
 		return null
 	inst.instance_id = IdGen.next_dungeon_id()
 	inst.level = maxi(1, player_level)
+	inst.revives_left = maxi(0, int(config().get("revives", 0)))
 	return inst
 
 func theme_name() -> String:

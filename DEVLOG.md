@@ -1074,17 +1074,58 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
 - 測試工具（F10，只在除錯版）加了「取得 5 張輿圖」，方便試玩。
 - 測試結果見 LOG-130，暫定規則見 DEC-406。
 - 劍士 Q「橫掃」先停用，等劍士技能改版。見 LOG-131、DEC-407。
-### LOG-126｜2026-12-28｜WAR-ATK-01、WAR-SK-V2｜皇室男劍士四向完整普攻（2× HD 300 張）與新版四技能引擎（DEC-402、A-269）
 
-- **Phase 0 — 皇室男劍士四向普攻完整接入（`240×180` / 2× HD `480×360`）**：
-  - 合併清理版 `E_東`／`W_西` 與新交付 `S_南`／`N_北`（各 `16 / 16 / 18` 格、`640×520`、含 `frame_weights` 與命中格 `[9, 7, 5]`）至素材庫 `角色/職業角色/劍士/動作/皇室劍士普攻_2026-12-25/`，同步將新版技能圖板與 Q1/R 試片歸檔至 `角色/職業角色/劍士/{技能規格書,動作/皇室劍士技能_2026-12-26}` 並清除重複壓縮檔與暫存目錄。
-  - 升級 `tools/import_warrior_royal_walk.py` 支援 `240×180` 畫布（2× `480×360`，保留腳底 `FOOT_BELOW_CENTRE = 38.5` 零跳動、零裁邊）、自動偵測 `S_南`／`N_北` 獨立目錄與 `meta.json` `frame_weights` 權重，重產 1× `combo.png`（`2880×2340`，156 格）與 2× HD `assets/characters/v2_hd/warrior/male_sword_motions/sprite_frames.res`（300 張精靈，0 跳過）。
-  - `scripts/player.gd` 新增分方向命中格對照 `MALE_COMBO_CONTACT_BY_DIR`（`e/w: [5, 2, 2]`、`s/n: [9, 7, 5]`），`tools/verify_warrior_actions_v2.gd` 同步更新 `male s/n` 預期格數 `[16, 16, 18]` 與命中格 `[9, 7, 5]`。
-- **Phase 1 — 劍士新版四技能引擎、輸入緩衝、二段施法、五組連招與雙版本開關（`DEC-402`）**：
-  - 新增 `scripts/skills/skill_input_buffer.gd`（`0.12 s` 單槽單次消費緩衝，鎖定於 Warrior v2 模式以完全不干擾舊版與他職）、擴充 `scripts/skills/skill_caster.gd` 支援 `STATE_RECAST` 二段追擊窗口（Q1 起算冷卻、Q2 不重置冷卻、R 取消 Q2 追擊）、擴充 `scripts/skills/enemy_skill_status.gd` 及 `wild_enemy.gd`／`slime.gd`／`slime_king.gd` 支援即時緩速（40%、BOSS 免疫）。
-  - 於 `data/config/skills_config.json` 與 `scripts/skills/skill_data.gd` 建立 `warrior_kit_version`（預設 `"legacy"` 確保既有 60 支測試零回歸，可切換 `"v2"`）與 `warrior_v2_tuning`（`"fast"` 3/5/9/18 s vs `"proposal"` 5/7/12/45 s）。
-  - 新增 `scripts/skills/warrior_v2_kit.gd`（WeakRef 持有執行器零循環參照）實作 **Q 炎龍斬（180%+280%=460%）**、**W 次元裂斬（150%+3×80%=390%，貼牆安全且不穿牆傷敵）**、**E 聖劍裁決（6×70%+300%=720%+40% 緩速）**、**R 萬劍天罰（12×80%+800%=1760%+霸體+落雷去重）**（總基礎 3,330%）、全 5 組跨技連招（`E→Q1` 聖炎裁決 +60%、`E→Q1→Q2` 聖焰炎龍寬度 76→100 px、`W→Q1` 裂空炎斬、`E→R` 諸神天罰 +100%、`W→R` 次元天罰）、Phase 1 皇室身形動態姿勢與分層灰盒特效、以及 `skill_sfx_event` 音效掛點。
-  - 串接 `skill_executor.gd`、`player.gd`（霸體免擊退／免緩速但照常扣護盾與 HP）、`hud.gd`（Q 欄動態顯示「炎龍追擊」倒數與橘金外框）、`auto_battle_controller.gd`（Q2 不空放、W 不衝出掛機錨點），並新增 `tools/verify_warrior_skills_v2.gd`、`tools/play_warrior_v2.{cmd,gd}`、`tools/capture_warrior_skills_v2.gd`。
-- **測試與實機（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）**：
-  - 20 支測試腳本全數 PASS（0 失敗、0 ObjectDB 洩漏）：`verify_warrior_skills_v2`（80/80，含 30/60/120 FPS 完全一致與 5 組連招精準數值）、`verify_hd_character`（1514/1514）、`verify_warrior_actions_v2`（31/31，含四向 `e/w/s/n` 連斬）、`verify_basic_attacks`（209/209）、`verify_warrior_strikes`（181/181）、`verify_warrior_whirlwind`（207/207）、`verify_warrior_flame_sweep`（60/60）、`verify_skill_motion`（133/133）、`verify_engine_skills`、`verify_skill_cooldowns`、`verify_warrior_f6`、`verify_core_config`（67/67）、`verify_loot_and_auto`（68/68）、`verify_base_shield`（145/145）、`verify_motion_grip`（2496/2496）、`verify_asset_integration`（337/337）、`verify_art_paths`（142/142）、`verify_pixel_sharp`（48/48）、`verify_save_v3`（67/67）、`verify_forge_mid_cast`（353/353）；無頭 `--quit` Exit 0。
-  - Forward+ 實機擷圖存於 `D:/dev/NewfoundExile/evidence/warrior_skills_v2/20261228_151525/`，目視確認南／北向 2× HD 烈焰揮劍無裁切、四招全程皇室造型、Q2 追擊 HUD 狀態與連招特效皆清晰正常。狀態 REVIEW。
+## 2026-12-28｜AFX-005｜刪除沒有作用的潛能（REVIEW）
+
+- 刪除火、冰、電、毒抗性，潛能剩 17 種。舊裝備上的抗性讀檔時換成另一種隨機潛能，條數不變。
+- 能力值表拿掉抗性列。見 LOG-132、DEC-408。
+
+## 2026-12-28｜SFX-001｜第一批音效（待試聽）
+
+- 打擊、受擊、護盾擋下、走路、怪物與 BOSS 死亡、玩家倒下、升級都有聲音。
+- 腳步跟著走路動畫落地，石地與草地不同聲。
+- 系統選單新增音效音量，會存檔。音效為 CC0；人聲為 CC BY-SA 3.0，發布時須註明出處。
+- 依試聽回饋改為砍擊聲，人物死亡改為人類叫聲。
+- 見 LOG-134、DEC-410。
+
+## 2026-12-28｜PROG-001、BOSS-RWD-001｜放慢升級、提高 BOSS 報酬（待試玩）
+
+- 經驗曲線改為約 20 小時到 Lv.100，原本純戰鬥不到半小時。算式集中在 `scripts/core/exp_curve.gd`，AI 冒險者共用。
+- BOSS 經驗改為同等級 25 隻怪，金幣約 8 倍，掉 2 件裝備且 1 件保證稀有以上，另有強化石與放大鏡。血量不變。
+- 新增 `verify_leveling_rewards.gd` 與參考用的 `bench_leveling.gd`。
+- 從 Lv.1 實際操作到 Lv.13，發現的問題列在 LOG-133（DEC-409、DEC-411）。
+
+## 2026-12-28｜ENH-004｜強化上限等於裝備等級（待試玩）
+
+- 低等裝備不能再一路強化到後期，換裝重新有意義。已超過上限的裝備保留原樣（DEC-412、LOG-135）。
+- 升級速度幾乎不變，到 Lv.100 推算約 21 小時。
+
+## 2026-12-28｜SHIELD-002、BOSS-FIGHT-001、ENH-005｜BOSS 至少 5 分鐘、護盾回復、一轉新手武器（待試玩）
+
+- 護盾改為 10 秒沒被打中才補滿（DEC-413）。
+- BOSS 戰拉長到 5 分鐘以上，有三階段、必殺與虛弱，報酬同步提高。數值在 `enemies_config.json` 的 `runtime.boss_fight`，算式在 `scripts/enemies/boss_fight.gd`（DEC-414）。
+- 輿圖副本可復活 2 次。一轉前先確認，並退還舊存檔花在新手武器上的材料。
+- 新增 `verify_boss_fight.gd` 與參考用的 `bench_boss_fight.gd`。見 LOG-136。
+
+## 2026-12-28｜BAG-001、SHOP-001｜背包 240 格、5 分頁與批次販賣（待試玩）
+
+- 背包由 24 格改為 240 格，分 5 頁。舊存檔自動擴充，原檔另存備份。
+- 商店可勾選多件或按品質一次賣出，要按兩次確認。背包內可直接鎖定裝備。
+- 測試與未驗證項目見 LOG-138，規則見 DEC-415。
+
+## 2026-12-28｜AUTO-005～007｜自動戰鬥繞牆與主動找怪（待試玩）
+
+- 自動戰鬥會繞牆走，走不到的怪會跳過，被牆擋住時不再空打。
+- 在地下城與輿圖副本會自己走向下一隻怪，但不主動找 BOSS。
+- 怪物與 BOSS 不再被奔跑的角色帶著走。
+- 量測與測試見 LOG-140，規則見 DEC-419。
+
+## LOG-141｜2026-12-29｜WILD-ANIM-10、HD-MON-02｜五隻小怪的死亡動作與六隻小怪的高清圖（REVIEW）
+
+- 五隻小怪新增 6 格死亡動作與特效，以 generate2dsprite 生成。12 種一般怪至此都有死亡動作。
+- 六隻小怪的高清圖改用素材庫原圖的顏色，細節比 AI 放大清楚。戰鬥數值不變，待負責人試玩。
+
+## LOG-142｜2026-12-29｜BOSS-BANDIT-01｜山賊頭目的全套動作與必殺「狂風陀螺斬」（REVIEW）
+
+- 山賊頭目五組動作與高清圖接入，在山賊頭目營寨與輿圖副本蒼風古寨登場。
+- 必殺依規格分成吼叫、旋轉、虛弱三段，程式在 `scripts/enemies/bandit_chief.gd`。數值為暫定，待負責人試玩。

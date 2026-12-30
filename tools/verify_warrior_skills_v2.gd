@@ -1,6 +1,6 @@
 extends SceneTree
 
-## WAR-SK-V2 (DEC-422): Comprehensive automated verification for the Royal Swordsman v2 4-skill kit:
+## WAR-SK-V2 (DEC-425): Comprehensive automated verification for the Royal Swordsman v2 4-skill kit:
 ##   1. Dual-version switch (new kit by default, old kit still there) & cooldowns
 ##   2. Input buffer (0.12 s) & Q1 -> Q2 recast boundary (CD starts at Q1, Q2 never resets CD, R cancels Q2)
 ##   3. W 8-dir wall safety (zero-space refund, no clipping, no hitting behind walls, world-space 3 slashes)

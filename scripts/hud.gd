@@ -13,8 +13,12 @@ signal stash_deposit_requested(inv_index: int)
 signal stash_withdraw_requested(stash_index: int)
 signal return_to_login_requested
 signal reduced_ancient_vfx_changed(enabled: bool)
+signal sfx_volume_changed(value: float)
 
 const SlotButton = preload("res://scripts/inventory_slot_button.gd")
+const Player = preload("res://scripts/player.gd")
+const BagPageButton = preload("res://scripts/ui/bag_page_button.gd")
+const ShopSellPanel = preload("res://scripts/ui/shop_sell_panel.gd")
 const AtlasInstance = preload("res://scripts/dungeon/atlas_instance.gd")
 const Registry = preload("res://scripts/world_registry.gd")
 const InputCfg = preload("res://scripts/core/input_config.gd")
@@ -29,6 +33,7 @@ const Appraisal = preload("res://scripts/equipment/appraisal.gd")
 const EnemyDataScript = preload("res://scripts/enemies/enemy_data.gd")
 const EquipmentTooltipScript = preload("res://scripts/ui/equipment_tooltip.gd")
 const SkillDataScript = preload("res://scripts/skills/skill_data.gd")
+const Sfx = preload("res://scripts/core/sfx.gd")
 const TUTORIAL_KEYS := {
 	"move_up": "↑", "move_left": "←", "move_down": "↓", "move_right": "→",
 }
@@ -53,9 +58,11 @@ var _shop_panel: PanelContainer
 var _shop_gold_lbl: Label
 var _shop_bag_btn: Button
 var _shop_buy_rows: Array[Dictionary] = []
-var _shop_sell_list: VBoxContainer
-var _shop_sell_empty_lbl: Label
+var _shop_sell: ShopSellPanel
 var _reset_confirm: ConfirmationDialog
+## Asks before the first advancement takes the starter weapon.
+var _advance_confirm: ConfirmationDialog
+var _advance_confirm_job := ""
 var _shade: ColorRect
 var _exp_bar: ProgressBar
 var _exp_lbl: Label
@@ -126,6 +133,9 @@ const ENGINE_SLOT_IDS: Array[String] = ["w", "e", "r"]
 var _q_engine_style: String = ""
 
 var _bag_grid: GridContainer
+var _bag_page := 0
+var _bag_page_btns: Array[Button] = []
+var _lock_btn: Button
 var _bag_boxes: Array[PanelContainer] = []
 var _bag_icons: Array[TextureRect] = []
 var _bag_counts: Array[Label] = []
@@ -256,7 +266,7 @@ func _input(event: InputEvent) -> void:
 	if _fade_overlay.visible:
 		get_viewport().set_input_as_handled()
 		return
-	if _reset_confirm.visible:
+	if _reset_confirm.visible or _advance_confirm.visible:
 		return
 	if _rebinding_action != "":
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -385,6 +395,7 @@ func open_atlas_menu() -> void:
 	_set_panel(_travel_panel)
 
 func open_shop_panel() -> void:
+	_shop_sell.reset()
 	_set_panel(_shop_panel)
 
 func open_world_map() -> void:
@@ -417,6 +428,43 @@ func set_reduced_ancient_vfx(enabled: bool) -> void:
 	if _backpack_panel != null and _backpack_panel.visible:
 		_refresh_all()
 		_apply_ancient_colors()
+
+func _build_sfx_volume_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "PauseSfxVolumeRow"
+	row.add_theme_constant_override("separation", 12)
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", 18)
+	label.custom_minimum_size.x = 150.0
+	var slider := HSlider.new()
+	slider.name = "SfxVolumeSlider"
+	slider.max_value = 100.0
+	slider.step = 5.0
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.scrollable = false
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var track := StyleBoxFlat.new() # the default track cannot be seen on this dark panel
+	track.bg_color = Color("#334155")
+	track.content_margin_top = 4.0
+	track.content_margin_bottom = 4.0
+	slider.add_theme_stylebox_override("slider", track)
+	var show_value := func() -> void:
+		slider.set_value_no_signal(Sfx.get_volume() * 100.0)
+		label.text = "音效音量：%d%%" % roundi(Sfx.get_volume() * 100.0)
+	slider.value_changed.connect(func(value: float):
+		Sfx.set_volume(value / 100.0)
+		show_value.call()
+	)
+	slider.drag_ended.connect(func(_changed: bool): # once per drag: a sample to judge by, then save
+		Sfx.play("hit")
+		sfx_volume_changed.emit(Sfx.get_volume())
+	)
+	row.visibility_changed.connect(show_value) # the volume of the loaded account
+	show_value.call()
+	row.add_child(label)
+	row.add_child(slider)
+	return row
 
 func toggle_reduced_ancient_vfx() -> void:
 	set_reduced_ancient_vfx(not reduced_ancient_vfx)
@@ -563,7 +611,7 @@ func refresh_keybind_labels() -> void:
 		_refresh_party()
 	else:
 		if _bag_button:
-			_bag_button.text = "背包 (%s) 0/24" % InputCfg.get_action_key_label("toggle_backpack")
+			_bag_button.text = "背包 (%s)" % InputCfg.get_action_key_label("toggle_backpack")
 		if _party_button:
 			_party_button.text = "冒險者 (%s) 0/5" % InputCfg.get_action_key_label("toggle_party_panel")
 	_update_stat_button()
@@ -928,7 +976,7 @@ func _refresh_engine_skill_slots() -> void:
 func _process(delta: float) -> void:
 	_refresh_engine_skill_slots()
 	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
-	if shield != null and _shield_lbl != null and (shield.is_broken() or shield.is_partial_regenerating()):
+	if shield != null and _shield_lbl != null and shield.regen_left > 0.0:
 		_update_shield_label(shield.layers, shield.max_layers, shield.regen_left)
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
@@ -974,11 +1022,12 @@ func _apply_ancient_colors() -> void:
 			if badge != null:
 				badge.add_theme_color_override("font_color", col)
 	for idx in range(_bag_boxes.size()):
-		if idx == 0 or idx >= player_ref.slots.size():
+		if idx == 0:
 			continue
-		var slot: Dictionary = player_ref.slots[idx]
+		var slot_idx := _bag_slot_at(idx)
+		var slot: Dictionary = player_ref.slots[slot_idx]
 		if not slot.is_empty() and str(slot.get("rarity", "")) == "ancient":
-			var border_col := Color("#facc15") if idx == _selected_bag_slot else col
+			var border_col := Color("#facc15") if slot_idx == _selected_bag_slot else col
 			_set_panel_border_color(_bag_boxes[idx], border_col)
 	if _equip_tooltip != null and _equip_tooltip.is_showing_ancient():
 		_equip_tooltip.update_ancient_tint(_ancient_anim_time, reduced_ancient_vfx)
@@ -1105,7 +1154,7 @@ func _build_ui() -> void:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
 	tl_vb.add_child(actions)
-	_bag_button = _action_button(actions, "背包 (I) 0/24", func(): _set_panel(_backpack_panel))
+	_bag_button = _action_button(actions, "背包 (I)", func(): _set_panel(_backpack_panel))
 	_bag_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bag_button.add_theme_font_size_override("font_size", 14)
 	_style_button(_bag_button, Color("#172a3a"), Color("#1f3b52"), Color("#38d9a9"))
@@ -1465,6 +1514,7 @@ func _build_ui() -> void:
 	_pause_ancient_vfx_btn.add_theme_font_size_override("font_size", 18)
 	_pause_ancient_vfx_btn.pressed.connect(toggle_reduced_ancient_vfx)
 	p_vb.add_child(_pause_ancient_vfx_btn)
+	p_vb.add_child(_build_sfx_volume_row())
 
 	var btn_login := Button.new()
 	btn_login.name = "PauseReturnLoginBtn"
@@ -1488,6 +1538,14 @@ func _build_ui() -> void:
 		close_panels()
 		restart_requested.emit())
 	root.add_child(_reset_confirm)
+	_advance_confirm = ConfirmationDialog.new()
+	_advance_confirm.title = "確認一轉"
+	_advance_confirm.ok_button_text = "確定轉職"
+	_advance_confirm.cancel_button_text = "先不要"
+	_advance_confirm.confirmed.connect(func():
+		if is_instance_valid(player_ref) and player_ref.advance_job(_advance_confirm_job):
+			close_panels())
+	root.add_child(_advance_confirm)
 
 	var btn_fs := Button.new()
 	btn_fs.text = "切換全螢幕 / 視窗 (F11)"
@@ -1904,8 +1962,22 @@ func _on_instructor_advance_pressed() -> void:
 	if _active_instructor.is_empty() or not is_instance_valid(player_ref):
 		return
 	var target_job := str(_active_instructor.get("job_id", ""))
+	var handover: Dictionary = player_ref.get_starter_weapon_handover()
+	if target_job != "" and str(handover["weapon"]) != "" and player_ref.can_advance_job(target_job):
+		_advance_confirm_job = target_job
+		_advance_confirm.dialog_text = _advance_question(target_job, handover)
+		_advance_confirm.popup_centered()
+		return
 	if target_job != "" and player_ref.advance_job(target_job):
 		close_panels()
+
+func _advance_question(target_job: String, handover: Dictionary) -> String:
+	var enhance_level := int(handover["enhance_level"])
+	var text := "一轉後，%s%s會被收回，換成職業武器「%s」。" % ["+%d " % enhance_level if enhance_level > 0 else "",
+		handover["weapon"], ItemDB.get_item_name(player_ref.get_default_weapon_id(target_job))]
+	if int(handover["stones"]) > 0:
+		text += "\n用在它身上的 %d 顆強化石與 %d G 會全部退還。" % [int(handover["stones"]), int(handover["gold"])]
+	return text + "\n一轉後不能改選其他職業，確定要轉職嗎？"
 
 func _build_debug_panel(root: Control) -> void:
 	_debug_panel = _new_panel(root, Vector2(330, 160))
@@ -2150,11 +2222,12 @@ func _make_slot_box(slot_idx: int, is_hotbar: bool, inventory: bool = false) -> 
 	btn.focus_mode = Control.FOCUS_NONE
 	if inventory:
 		btn.slot_index = slot_idx
-		btn.can_drag = func(): return slot_idx > 0 and not player_ref.slots[slot_idx].is_empty()
+		# slot_index changes with the bag page, so it is read when the button is used.
+		btn.can_drag = func(): return btn.slot_index > 0 and not player_ref.slots[btn.slot_index].is_empty()
 		btn.item_dropped.connect(_on_slot_dropped)
 		btn.item_right_clicked.connect(_quick_action)
-		btn.mouse_entered.connect(func(): _inspect_slot(slot_idx))
-		btn.pressed.connect(func(): _on_slot_clicked(slot_idx))
+		btn.mouse_entered.connect(func(): _inspect_slot(btn.slot_index))
+		btn.pressed.connect(func(): _on_slot_clicked(btn.slot_index))
 	else:
 		btn.pressed.connect(func(): player_ref.select_slot(slot_idx))
 	box.add_child(btn)
@@ -2230,7 +2303,8 @@ func _refresh_all() -> void:
 			_style_panel(_hotbar_boxes[i], Color(0.14, 0.18, 0.28, 0.95), border_col, 2, 6, 4, 4)
 
 	for idx in range(_bag_boxes.size()):
-		var slot: Dictionary = _get_slot0_display_entry() if idx == 0 else player_ref.slots[idx]
+		var slot_idx := _bag_slot_at(idx)
+		var slot: Dictionary = _get_slot0_display_entry() if idx == 0 else player_ref.slots[slot_idx]
 		_update_slot_visual(slot, _bag_icons[idx], _bag_counts[idx])
 		var is_eq := EquipmentInstance.is_equipment_entry(slot)
 		if is_eq and str(slot.get("rarity", "")) == "ancient":
@@ -2238,7 +2312,7 @@ func _refresh_all() -> void:
 		var eq_border := EquipmentInstance.get_display_color(str(slot.get("rarity", "common")), _ancient_anim_time, reduced_ancient_vfx) if is_eq else Color("#334155")
 		if idx == 0:
 			_style_panel(_bag_boxes[idx], Color(0.08, 0.17, 0.25, 0.96), eq_border if is_eq else Color("#2dd4bf"), 2, 6, 4, 4)
-		elif idx == _selected_bag_slot:
+		elif slot_idx == _selected_bag_slot:
 			_style_panel(_bag_boxes[idx], Color(0.20, 0.28, 0.42, 0.98), Color("#facc15"), 2, 6, 4, 4)
 		elif idx < 8:
 			_style_panel(_bag_boxes[idx], Color(0.12, 0.16, 0.26, 0.95), eq_border if is_eq else Color("#475569"), 2, 6, 4, 4)
@@ -2246,6 +2320,7 @@ func _refresh_all() -> void:
 			_style_panel(_bag_boxes[idx], Color(0.11, 0.16, 0.24, 0.94), eq_border if is_eq else Color("#334155"), 2, 6, 4, 4)
 		var slot_control := _bag_boxes[idx].get_child(0) as Button
 		slot_control.icon = null
+		(slot_control as SlotButton).slot_index = slot_idx
 		if is_eq:
 			slot_control.tooltip_text = EquipmentInstance.format_display_name(slot)
 		elif idx == 0 and not slot.is_empty():
@@ -2253,6 +2328,9 @@ func _refresh_all() -> void:
 		else:
 			slot_control.tooltip_text = str(ItemDB.get_item(str(slot["id"])).get("name", "")) if not slot.is_empty() else ""
 		slot_control.set_meta("preview_texture", _bag_icons[idx].texture)
+	for page in range(_bag_page_btns.size()):
+		_bag_page_btns[page].text = "%d（%d/%d）" % [page + 1, player_ref.get_page_used_count(page), player_ref.BACKPACK_PAGE_SIZE]
+		_bag_page_btns[page].set_pressed_no_signal(page == _bag_page)
 
 	_refresh_equipment_slots()
 	_refresh_progress()
@@ -2431,14 +2509,13 @@ func _on_shield_changed(layers: int, max_layers: int, regen_left: float) -> void
 		_shield_pips[i].color = Color("#38bdf8") if i < layers else Color("#334155")
 	_update_shield_label(layers, max_layers, regen_left)
 
-## Broken: countdown to the full refill. Damaged: seconds until the next layer comes back.
+## Damaged or broken: seconds without a hit until the full refill.
 func _update_shield_label(layers: int, max_layers: int, regen_left: float) -> void:
-	var shield: Variant = player_ref.get("base_shield") if is_instance_valid(player_ref) else null
 	if layers <= 0 and regen_left > 0.0:
 		_shield_lbl.text = "護盾補回 %.1f 秒" % regen_left
 		_shield_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
-	elif shield != null and bool(shield.is_partial_regenerating()):
-		_shield_lbl.text = "護盾 %d/%d · 回層 %.1f 秒" % [layers, max_layers, float(shield.partial_left)]
+	elif regen_left > 0.0:
+		_shield_lbl.text = "護盾 %d/%d · 補回 %.1f 秒" % [layers, max_layers, regen_left]
 		_shield_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
 	else:
 		_shield_lbl.text = "護盾 %d/%d" % [layers, max_layers]
@@ -2999,7 +3076,12 @@ func _refresh_boss_bar() -> void:
 	var cur_hp: int = int(boss.get("hp"))
 	var mx_hp: int = maxi(1, int(boss.get("max_hp")))
 	var enraged: bool = bool(boss.get("is_enraged"))
-	_boss_name_lbl.text = "👑 BOSS Lv.%d %s%s" % [blv, bname, " 【狂暴】" if enraged else ""]
+	var state := " 【狂暴】" if enraged else ""
+	if "phase" in boss and int(boss.get("phase")) > 0:
+		state = " 【第 %d 階段】" % (int(boss.get("phase")) + 1) + state
+	if boss.has_method("is_weak") and boss.is_weak():
+		state += " 【虛弱】"
+	_boss_name_lbl.text = "👑 BOSS Lv.%d %s%s" % [blv, bname, state]
 	_boss_hp_lbl.text = "HP %d / %d" % [cur_hp, mx_hp]
 	_boss_hp_bar.max_value = mx_hp
 	_boss_hp_bar.value = cur_hp
@@ -3007,7 +3089,7 @@ func _refresh_boss_bar() -> void:
 	_style_panel(_boss_panel, Color(0.11, 0.05, 0.08, 0.92), border_col, 2, 8, 14, 6)
 
 func _build_backpack(root: Control) -> void:
-	_backpack_panel = _new_panel(root, Vector2(615, 315))
+	_backpack_panel = _new_panel(root, Vector2(660, 345))
 	_backpack_panel.name = "BackpackPanel"
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
@@ -3102,8 +3184,32 @@ func _build_backpack(root: Control) -> void:
 	var items := VBoxContainer.new()
 	items.add_theme_constant_override("separation", 8)
 	columns.add_child(items)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	items.add_child(tabs)
+	for page in range(Player.BACKPACK_PAGES):
+		var tab := BagPageButton.new()
+		tab.name = "BagPageBtn_%d" % page
+		tab.toggle_mode = true
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.custom_minimum_size.y = 34
+		tab.add_theme_font_size_override("font_size", 15)
+		_style_button(tab, Color("#172a3a"), Color("#1f3b52"), Color("#334155"))
+		var open_style := (tab.get_theme_stylebox("normal") as StyleBoxFlat).duplicate() as StyleBoxFlat
+		open_style.bg_color = Color("#0f5c4c")
+		open_style.border_color = Color("#5eead4")
+		open_style.set_border_width_all(2)
+		tab.add_theme_stylebox_override("pressed", open_style)
+		tab.add_theme_stylebox_override("hover_pressed", open_style)
+		tab.tooltip_text = "點一下切換。拖著道具停在這裡會翻到這一頁，直接放開則放進這一頁的空格。"
+		tab.pressed.connect(func(): _set_bag_page(page))
+		tab.drag_hovered.connect(func(): _set_bag_page(page))
+		tab.item_dropped.connect(_on_item_dropped_on_page.bind(page))
+		tabs.add_child(tab)
+		_bag_page_btns.append(tab)
 	_bag_grid = GridContainer.new()
-	_bag_grid.columns = 6
+	_bag_grid.columns = 8
 	_bag_grid.add_theme_constant_override("h_separation", 6)
 	_bag_grid.add_theme_constant_override("v_separation", 6)
 	items.add_child(_bag_grid)
@@ -3115,7 +3221,7 @@ func _build_backpack(root: Control) -> void:
 	var hot := HBoxContainer.new()
 	hot.add_theme_constant_override("separation", 6)
 	items.add_child(hot)
-	for i in range(32):
+	for i in range(Player.BACKPACK_START + Player.BACKPACK_PAGE_SIZE): # hotbar and one page
 		var data := _make_slot_box(i, i < 8, true)
 		var grid: Container = hot if i < 8 else _bag_grid
 		grid.add_child(data.box)
@@ -3146,11 +3252,14 @@ func _build_backpack(root: Control) -> void:
 	_style_button(_use_btn, Color("#14532d"), Color("#166534"), Color("#4ade80"))
 	_move_btn = _action_button(detail_col, "移至快捷欄", func(): player_ref.quick_move_slot(_selected_bag_slot))
 	_style_button(_move_btn, Color("#0f2b46"), Color("#164066"), Color("#38bdf8"))
+	_lock_btn = _action_button(detail_col, "鎖定", _on_lock_pressed)
+	_lock_btn.name = "BackpackLockBtn"
+	_style_button(_lock_btn, Color("#3b2f0b"), Color("#574510"), Color("#fbbf24"))
 	_drop_btn = _action_button(detail_col, "丟棄整疊", func(): player_ref.drop_slot_item(_selected_bag_slot))
 	_style_button(_drop_btn, Color("#451a1a"), Color("#6b2121"), Color("#f87171"))
 
 	var hint := Label.new()
-	hint.text = "操作提示：左鍵選取或拖曳交換；右鍵點擊裝備可快速穿戴／卸下，點擊消耗品直接使用。標有「？」的裝備尚未鑑定。"
+	hint.text = "操作提示：左鍵選取或拖曳交換，拖到上方頁碼可搬到其他頁；右鍵點擊裝備可快速穿戴／卸下，點擊消耗品直接使用。標有「？」的裝備尚未鑑定。"
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color("#94a3b8"))
 	body.add_child(hint)
@@ -3274,7 +3383,7 @@ func _refresh_progress() -> void:
 		refresh_stat_panel()
 
 func _build_shop_panel(root: Control) -> void:
-	_shop_panel = _new_panel(root, Vector2(495, 290))
+	_shop_panel = _new_panel(root, Vector2(620, 350))
 	_style_panel(_shop_panel, Color(0.07, 0.10, 0.16, 0.96), Color("#f59e0b"), 2, 10, 18, 16)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
@@ -3368,30 +3477,9 @@ func _build_shop_panel(root: Control) -> void:
 		_style_button(buy_btn, Color("#14532d"), Color("#166534"), Color("#4ade80"))
 		_shop_buy_rows.append({"offer": offer, "btn": buy_btn})
 
-	# Right column: Sell Inventory Items
-	var sell_col := VBoxContainer.new()
-	sell_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sell_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sell_col.add_theme_constant_override("separation", 6)
-	cols.add_child(sell_col)
-	var sell_hdr := Label.new()
-	sell_hdr.text = "出售背包與快捷欄物品（不含第 1 欄職業武器）"
-	sell_hdr.add_theme_font_size_override("font_size", 16)
-	sell_hdr.add_theme_color_override("font_color", Color("#fbbf24"))
-	sell_col.add_child(sell_hdr)
-	var sell_scroll := ScrollContainer.new()
-	sell_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sell_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sell_col.add_child(sell_scroll)
-	_shop_sell_list = VBoxContainer.new()
-	_shop_sell_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_shop_sell_list.add_theme_constant_override("separation", 6)
-	sell_scroll.add_child(_shop_sell_list)
-	_shop_sell_empty_lbl = Label.new()
-	_shop_sell_empty_lbl.text = "目前沒有可出售的物品。"
-	_shop_sell_empty_lbl.add_theme_font_size_override("font_size", 14)
-	_shop_sell_empty_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
-	_shop_sell_list.add_child(_shop_sell_empty_lbl)
+	# Right column: what the player can sell, one by one or in bulk (SHOP-001)
+	_shop_sell = ShopSellPanel.new()
+	cols.add_child(_shop_sell)
 
 func _refresh_shop() -> void:
 	if not is_instance_valid(player_ref) or _shop_gold_lbl == null:
@@ -3408,60 +3496,8 @@ func _refresh_shop() -> void:
 		btn.disabled = not can_buy
 		btn.text = "%d G" % price
 
-	for child in _shop_sell_list.get_children():
-		if child != _shop_sell_empty_lbl:
-			child.queue_free()
-
-	var sellable_count := 0
-	for i in range(1, player_ref.TOTAL_SLOTS):
-		var slot: Dictionary = player_ref.slots[i]
-		if slot.is_empty():
-			continue
-		var item_id: String = str(slot.get("id", ""))
-		var unit_price: int = ItemDB.get_sell_price_for_entry(slot)
-		if unit_price <= 0:
-			continue
-		sellable_count += 1
-		var count: int = int(slot.get("count", 1))
-		var info := ItemDB.get_item(item_id)
-		var is_eq := EquipmentInstance.is_equipment_entry(slot)
-		var rarity_col := EquipmentInstance.get_display_color(str(slot.get("rarity", "common")), _ancient_anim_time, reduced_ancient_vfx) if is_eq else Color("#f8fafc")
-		var row := PanelContainer.new()
-		_style_panel(row, Color(0.10, 0.14, 0.22, 0.94), rarity_col if is_eq else Color("#334155"), 1, 6, 8, 6)
-		_shop_sell_list.add_child(row)
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		row.add_child(hb)
-		var ic := TextureRect.new()
-		ic.texture = PixelArt.get_tex(str(info.get("icon", "item_berry")))
-		ic.custom_minimum_size = Vector2(32, 32)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		hb.add_child(ic)
-		var lbl := Label.new()
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var loc := "快捷%d" % (i + 1) if i < player_ref.HOTBAR_SLOTS else "背包"
-		var dname := EquipmentInstance.format_display_name(slot) if is_eq else str(info.get("name", item_id))
-		lbl.text = "%s ×%d（%s・單價 %d G）" % [dname, count, loc, unit_price]
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # long names must not push the sell button out
-		lbl.add_theme_font_size_override("font_size", 14)
-		lbl.add_theme_color_override("font_color", rarity_col)
-		hb.add_child(lbl)
-		var slot_idx := i
-		var sell1 := _action_button(hb, "賣1 (+%dG)" % unit_price, func():
-			player_ref.sell_slot_item(slot_idx, false)
-		)
-		sell1.add_theme_font_size_override("font_size", 13)
-		_style_button(sell1, Color("#422006"), Color("#713f12"), Color("#f59e0b"))
-		if count > 1:
-			var sell_all := _action_button(hb, "全賣 (+%dG)" % (unit_price * count), func():
-				player_ref.sell_slot_item(slot_idx, true)
-			)
-			sell_all.add_theme_font_size_override("font_size", 13)
-			_style_button(sell_all, Color("#451a03"), Color("#78350f"), Color("#fbbf24"))
-
-	_shop_sell_empty_lbl.visible = (sellable_count == 0)
+	_shop_sell.setup(player_ref)
+	_shop_sell.refresh()
 
 func _on_equip_slot_clicked(slot_key: String) -> void:
 	_selected_bag_slot = -1
@@ -3546,6 +3582,33 @@ func _on_slot_clicked(index: int) -> void:
 	_inspected_slot = index
 	_refresh_all()
 
+## Slot shown by a box of the backpack window: 0-7 are the hotbar, the rest show the open page.
+func _bag_slot_at(box_idx: int) -> int:
+	if box_idx < Player.BACKPACK_START:
+		return box_idx
+	return box_idx + _bag_page * Player.BACKPACK_PAGE_SIZE
+
+func _set_bag_page(page: int) -> void:
+	_bag_page = clampi(page, 0, Player.BACKPACK_PAGES - 1)
+	_refresh_all()
+
+func _on_item_dropped_on_page(source: int, page: int) -> void:
+	_selected_bag_slot = -1
+	if player_ref.move_slot_to_page(source, page):
+		_bag_page = page
+	_refresh_all()
+
+func _on_lock_pressed() -> void:
+	var where := "equipped" if not _selected_equip_slot.is_empty() else "bag"
+	var key: Variant = _selected_equip_slot if where == "equipped" else _selected_bag_slot
+	var item: Dictionary = player_ref.get_forge_item(where, key)
+	if not item.is_empty():
+		player_ref.set_equipment_locked(where, key, str(item.get("instance_id", "")), not bool(item.get("locked", false)))
+
+func _refresh_lock_button(item: Dictionary, selected: bool) -> void:
+	_lock_btn.disabled = not selected or not EquipmentInstance.is_equipment_entry(item)
+	_lock_btn.text = "解除鎖定" if bool(item.get("locked", false)) else "鎖定（不會被賣出或分解）"
+
 func _on_slot_dropped(source: int, target: int) -> void:
 	player_ref.swap_or_merge_slots(source, target)
 	_selected_bag_slot = -1
@@ -3588,6 +3651,7 @@ func _refresh_details() -> void:
 		_equip_btn.text = "卸下裝備"
 		_equip_btn.disabled = _selected_equip_slot.is_empty() or not has_equipped
 		_refresh_use_button(equipped, not _selected_equip_slot.is_empty())
+		_refresh_lock_button(equipped, not _selected_equip_slot.is_empty())
 		_move_btn.disabled = true
 		_drop_btn.disabled = true
 		if has_equipped:
@@ -3606,6 +3670,7 @@ func _refresh_details() -> void:
 	_equip_btn.text = "穿戴裝備"
 	_equip_btn.disabled = not is_eq
 	_refresh_use_button(slot, can_act)
+	_refresh_lock_button(slot, can_act)
 	_move_btn.disabled = not can_act
 	_drop_btn.disabled = not can_act
 	_move_btn.text = "移回背包" if idx >= 0 and idx < 8 else "移至快捷欄"

@@ -104,7 +104,7 @@ func _check_base_01() -> void:
 	_check(player.level == 2 and player.exp == 0 and player.max_hp == 106 and player.hp == 106
 		and player.unspent_stat_points == 5,
 		"gain_exp advances to Lv.2, raises HP by the novice level growth and grants 5 free stat points")
-	player.gain_exp(10000000)
+	player.gain_exp(1000000000)
 	_check(player.level == 150 and player.exp == 0 and player.unspent_stat_points == 745,
 		"gain_exp caps cleanly at Lv.150 with zero overflow EXP and 745 total points")
 	player.gain_exp(1000000)
@@ -172,7 +172,7 @@ func _check_base_03() -> void:
 	_check(int(r10.get("new_level", 0)) == 10 and bool(r10.get("auto_advanced", false))
 		and str(r10.get("new_job", "")) == str(initial.target_job),
 		"apply_bot_exp auto-advances bot at Lv.10")
-	var r30: Dictionary = game.bot_roster.apply_bot_exp(test_id, 250000)
+	var r30: Dictionary = game.bot_roster.apply_bot_exp(test_id, 100000000)
 	_check(int(r30.get("new_level", 0)) == 30 and int(r30.get("exp", -1)) == 0,
 		"apply_bot_exp caps bot at Lv.30 with zero overflow EXP")
 	var r_extra: Dictionary = game.bot_roster.apply_bot_exp(test_id, 500)
@@ -188,23 +188,27 @@ func _check_base_04() -> void:
 			kings[b.boss_id] = b
 	_check(kings.size() == 2 and kings.has("dungeon_king") and kings.has("sky_king"),
 		"Dungeon spawns both slime kings (dungeon_king + sky_king moved from Sky City, DEC-345)")
+	var rewards: GDScript = load("res://scripts/enemies/boss_rewards.gd")
 	var sky_boss: CharacterBody2D = kings.get("sky_king")
-	_check(sky_boss != null and sky_boss.hp == 920 and sky_boss.max_hp == 920 and not sky_boss.is_enraged,
+	_check(sky_boss != null and sky_boss.hp == rewards.slime_king("sky_king")["hp"] and sky_boss.max_hp == sky_boss.hp and not sky_boss.is_enraged,
 		"sky_king starts in the dungeon with full HP")
 	var boss: CharacterBody2D = kings.get("dungeon_king")
 	_check(boss.get_script() == slime_king_script and boss.boss_id == "dungeon_king"
-		and boss.hp == 680 and boss.max_hp == 680 and not boss.is_enraged,
+		and boss.hp == rewards.slime_king("dungeon_king")["hp"] and boss.max_hp == boss.hp and not boss.is_enraged,
 		"Dungeon boss is initialized as dungeon_king with full HP")
 	player.global_position = boss.global_position + Vector2(32, 0)
 	world._clear_container(world.loot_container)
+	var full: int = boss.max_hp
 	boss.take_damage(100, Vector2.ZERO, false, player)
-	_check(boss.hp == 580 and not boss.is_enraged, "take_damage reduces boss HP without early enrage")
-	boss.take_damage(250, Vector2.ZERO, false, player)
-	_check(boss.hp == 330 and boss.is_enraged and boss.has_summoned_minions,
+	_check(boss.hp == full - 100 and not boss.is_enraged, "take_damage reduces boss HP without early enrage")
+	@warning_ignore("integer_division")
+	var half := full / 2
+	boss.take_damage(half, Vector2.ZERO, false, player)
+	_check(boss.hp == full - 100 - half and boss.is_enraged and boss.has_summoned_minions,
 		"Boss triggers enrage below 50% HP and summons minions")
 	var defeated_names: Array[String] = []
 	boss.boss_defeated.connect(func(bname: String): defeated_names.append(bname))
-	boss.take_damage(10000, Vector2.ZERO, false, player)
+	boss.take_damage(full, Vector2.ZERO, false, player)
 	var expected_drop_count: int = slime_king_script.BOSS_CONFIGS["dungeon_king"]["drops"].size() + 1
 	_check(defeated_names.size() == 1 and defeated_names[0] == boss.boss_name,
 		"Killing boss emits boss_defeated with boss name")
@@ -224,19 +228,19 @@ func _check_base_05() -> void:
 	_check(player.pickup_item("berry", 3) and player.get_item_count("berry") == 3,
 		"player.pickup_item inserts items into inventory")
 	var filled := 0
-	while filled < 40 and player.pickup_item("novice_club", 1):
+	while filled < 300 and player.pickup_item("novice_club", 1):
 		filled += 1
 	var occupied := 0
 	for slot: Dictionary in player.slots:
 		if not slot.is_empty():
 			occupied += 1
-	_check(occupied == 32, "All 32 slots can be filled")
+	_check(occupied == 248, "All 248 slots can be filled")
 	_check(not player.can_pickup_item("novice_club", 1) and not player.pickup_item("novice_club", 1)
 		and not player.pickup_item("slime_gel", 1),
-		"player.pickup_item rejects new items when all 32 slots are full")
+		"player.pickup_item rejects new items when all 248 slots are full")
 	var gold_before: int = player.gold
 	_check(player.pickup_item("gold_coin", 25) and player.gold == gold_before + 25,
-		"Currency pickup still succeeds when all 32 slots are full")
+		"Currency pickup still succeeds when all 248 slots are full")
 
 func _check_base_06() -> void:
 	var item_db: Node = root.get_node("ItemDB")
@@ -340,7 +344,7 @@ func _check_base_08() -> void:
 		"Killing slime spawns slime_gel and gold_coin drops")
 
 func _check_base_09() -> void:
-	_check(player.slots.size() == 32 and player.TOTAL_SLOTS == 32, "Player has 32 inventory slots")
+	_check(player.slots.size() == 248 and player.TOTAL_SLOTS == 248 and player.get_backpack_capacity() == 240, "Player has 8 hotbar and 240 bag slots")
 	_check(player.pickup_item("slime_gel", 5) and player.get_item_count("slime_gel") == 5,
 		"pickup_item adds stackable items")
 	_check(player.pickup_item("slime_gel", 7) and player.get_item_count("slime_gel") == 12,
@@ -362,7 +366,7 @@ func _check_base_09() -> void:
 	_check(saves.save_game(player, world, game.bot_roster), "Saves.save_game persists state")
 	_close_game()
 	_open_game()
-	_check(player.slots.size() == 32 and player.get_item_count("slime_gel") == 8 and player.get_item_count("berry") == 3,
+	_check(player.slots.size() == 248 and player.get_item_count("slime_gel") == 8 and player.get_item_count("berry") == 3,
 		"Reload into fresh main.tscn preserves inventory slots and counts")
 	_check(player.gold == 345 and player.level == 12 and player.job_id == "ninja"
 		and world.current_scene == Registry.SCENE_DUNGEON,
@@ -405,7 +409,7 @@ func _check_base_11() -> void:
 	_check(player.buy_shop_item("berry", 2, 30) and player.gold == 20 and player.get_item_count("berry") == 2,
 		"buy_shop_item debits gold and adds purchased items")
 	var filled := 0
-	while filled < 40 and player.pickup_item("novice_club", 1):
+	while filled < 300 and player.pickup_item("novice_club", 1):
 		filled += 1
 	player.gold = 500
 	var full_slots: Array = player.slots.duplicate(true)

@@ -54,8 +54,8 @@ const VARIANTS := {
 	"invuln_0.36": {"absorbed_hit_invuln_sec": 0.36},
 	"layers_3": {"max_layers": 3},
 	"layers_5": {"max_layers": 5}, # the config until DEC-388; "current" in the LOG-100 tables
-	"regen_20": {"regen_after_break_sec": 20.0},
-	"layers_3_regen_20": {"max_layers": 3, "regen_after_break_sec": 20.0},
+	"regen_20": {"regen_unhit_sec": 20.0},
+	"layers_3_regen_20": {"max_layers": 3, "regen_unhit_sec": 20.0},
 }
 
 ## Loaded in _run(): these scripts name autoloads, which do not exist yet when this one compiles.
