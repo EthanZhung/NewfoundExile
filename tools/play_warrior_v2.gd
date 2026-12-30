@@ -1,5 +1,5 @@
 extends SceneTree
-## Hands-on playtest launcher for Royal Swordsman v2 skills (WAR-SK-V2 / DEC-425).
+## Hands-on playtest launcher for Royal Swordsman v2 skills (WAR-SK-V2 / DEC-426).
 ## Opens as Lv.100 4th-job Royal Swordsman in wild_red_rock_1 with warrior_kit_version = "v2".
 ##   Q 炎龍斬 (2段) / W 次元裂斬 / E 聖劍裁決 / R 雷神劍（按住蓄力）
 ## Hotkeys:
@@ -7,7 +7,7 @@ extends SceneTree
 ##   F7 = toggle male / female
 ##   F8 = toggle cannot-die
 ##   F9 = reset cooldowns
-##   F11 = toggle skill kit version (v2 <-> legacy)
+##   F5 = toggle skill kit version (v2 <-> legacy)
 
 const TRIAL_IDS := [
 	"smiling_monkey", "angry_sprite", "fierce_monkey", "wild_spellbook",
@@ -55,7 +55,7 @@ func _run() -> void:
 	var open: Vector2 = _player.global_position + Vector2(176, 0)
 	if not _scene.ends_with("_boss") and bool(_world.call("is_cell_walkable_for_bot", _world.call("world_to_tile", open))):
 		_player.call("teleport_to", open)
-	_say("劍士新版四技能：Q 炎龍斬(二段) W 次元裂斬 E 聖劍裁決 R 雷神劍（按住蓄力）｜F6 刷怪 F9 清冷卻 F11 切舊版")
+	_say("劍士新版四技能：Q 炎龍斬(二段) W 次元裂斬 E 聖劍裁決 R 雷神劍（按住蓄力）｜F6 刷怪 F9 清冷卻 F5 切舊版")
 	print("PLAY_WARRIOR_V2 ready: kit=%s scene=%s" % [SkillData.get_warrior_kit_version(), _scene])
 
 func _give_skills() -> void:
@@ -82,11 +82,10 @@ func _process(_delta: float) -> bool:
 	if _pressed(KEY_F9):
 		_player.skill_caster.reset_all()
 		_say("冷卻已清空")
-	if _pressed(KEY_F11):
+	if _pressed(KEY_F5):
 		var next_v := "legacy" if SkillData.is_warrior_v2_active() else "v2"
 		SkillData.warrior_kit_override = next_v
-		_player.skill_caster.reset_all()
-		_player.skill_executor.reset()
+		_player.call("_reset_engine_skills")
 		_say("技能版本：%s" % ("新版四技能 (v2)" if next_v == "v2" else "舊版技能 (legacy)"))
 	return false
 

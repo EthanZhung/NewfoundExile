@@ -1,4 +1,4 @@
-"""Import the body and effect pictures of the Royal Swordsman's four new skills (WAR-V2-ART, DEC-425).
+"""Import the body and effect pictures of the Royal Swordsman's four new skills (WAR-V2-ART, DEC-426).
 
 Source (external art library, drawn with generate2dsprite, zips unpack into one folder):
     角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30/*.zip  (body/, fx/, manifest.json)
@@ -137,7 +137,7 @@ def import_effects(src: Path, gender: str) -> None:
         effects.append(out)
     lines = ",\n\t\t".join(json.dumps(e, ensure_ascii=False) for e in effects)
     fx_json.write_text(
-        '{\n\t"_doc": "WAR-V2-ART (DEC-425): written by tools/import_warrior_v2_skills.py from the art pack manifest; do not edit. '
+        '{\n\t"_doc": "WAR-V2-ART (DEC-426): written by tools/import_warrior_v2_skills.py from the art pack manifest; do not edit. '
         'Times are ms from ref, sizes world px, pictures [x, y, w, h, left, top] in sheet px (2 per world px) from the anchor.",\n'
         f'\t"effects": [\n\t\t{lines}\n\t]\n}}\n',
         encoding="utf-8", newline="\n",

@@ -1,6 +1,6 @@
 extends SceneTree
 
-## WAR-SK-V2 (DEC-425): Comprehensive automated verification for the Royal Swordsman v2 4-skill kit:
+## WAR-SK-V2 (DEC-426): Comprehensive automated verification for the Royal Swordsman v2 4-skill kit:
 ##   1. Dual-version switch (new kit by default, old kit still there) & cooldowns
 ##   2. Input buffer (0.12 s) & Q1 -> Q2 recast boundary (CD starts at Q1, Q2 never resets CD, R cancels Q2)
 ##   3. W 8-dir wall safety (zero-space refund, no clipping, no hitting behind walls, world-space 3 slashes)
@@ -99,6 +99,7 @@ func _run() -> void:
 
 	_test_presets_and_switch()
 	await _test_q_recast_and_buffer()
+	await _test_review_fixes()
 	await _test_w_dash_and_walls()
 	await _test_exact_damage_and_combos()
 	await _test_interrupts()
@@ -297,6 +298,83 @@ func _test_q_recast_and_buffer() -> void:
 # ---------------------------------------------------------------------------------------------
 # 3. W Direction, Wall Collision & World-Space Delayed Slashes
 # ---------------------------------------------------------------------------------------------
+
+## Cases found by the code review (DEC-426).
+func _test_review_fixes() -> void:
+	print("[2b] Buffer, menus and late cleanup")
+	_check(JobSystem.get_skill_display_name("SK-WAR-02") == "炎龍斬" and JobSystem.get_skill_display_name("SK-WAR-04") == "雷神劍", "the job screen names the skills in use")
+	SkillData.warrior_kit_override = "legacy"
+	_check(JobSystem.get_skill_display_name("SK-WAR-01") == "旋風斬" and JobSystem.get_skill_display_name("SK-WAR-02") == "", "and the old kit's names with the old kit")
+	SkillData.warrior_kit_override = "v2"
+
+	# A locked target repeats basic attacks by itself; that may not replace a buffered skill.
+	_setup_warrior()
+	var d := _spawn_dummy(_open_center + Vector2(40, 0))
+	player.skill_aim_override = _open_center + Vector2(200, 0)
+	player.call("try_cast_engine_slot", "q")
+	_step_exact(26)
+	player.call("try_cast_engine_slot", "q")
+	player.call("_do_primary_action", d.global_position, false)
+	_check(str((player.skill_input_buffer.peek() as Dictionary).get("slot", "")) == "q", "a locked target does not overwrite the buffered Q")
+	player.call("_do_primary_action", d.global_position)
+	_check(str((player.skill_input_buffer.peek() as Dictionary).get("kind", "")) == "basic", "a real click still does")
+
+	# Menus: nothing may land after they open, even with no tick between open and close (pause menu).
+	for row: Array in [["q", 0.35], ["q2", 0.13], ["e", 0.15]]:
+		_setup_warrior()
+		var hurt := _spawn_dummy(_open_center + Vector2(60, 0))
+		player.skill_aim_override = _open_center + Vector2(60, 0)
+		player.call("try_cast_engine_slot", str(row[0])[0])
+		if row[0] == "q2":
+			_step_sec(0.56)
+			player.call("try_cast_engine_slot", "q")
+		var hits0 := int(hurt.get("hits"))
+		_step_sec(row[1])
+		player.set("ui_modal_open", true)
+		_step_sec(0.5)
+		_check(int(hurt.get("hits")) == hits0, "%s stopped by a menu just before its blow does not hit" % row[0])
+		player.set("ui_modal_open", false)
+		_check(not player.skill_caster.has_recast("SK-WAR-02"), "%s: no second Q is left over" % row[0])
+	_setup_warrior()
+	var target := _spawn_dummy(_open_center + Vector2(80, 0))
+	_begin_r()
+	_step_sec(1.0)
+	player.set("ui_modal_open", true)
+	player.set("ui_modal_open", false)
+	_step_sec(1.0)
+	_check(int(target.get("hits")) == 0 and not player.skill_caster.has_active_timers(), "the pause menu cancels a 雷神劍 charge without cooldown")
+	_setup_warrior()
+	player.skill_aim_override = _open_center + Vector2(100, 0)
+	Input.action_press("skill_r")
+	player.call("try_cast_engine_slot", "r")
+	_step_sec(0.7)
+	player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	Input.action_release("skill_r")
+	_step_sec(0.5)
+	_check(not player.skill_executor.warrior_v2.is_thunder_blade() and not player.skill_caster.has_active_timers(), "leaving the window cancels the charge")
+
+	# The end of Q1 must not cut a basic attack that started after its unlock.
+	_setup_warrior()
+	var near := _spawn_dummy(_open_center + Vector2(40, 0))
+	player.skill_aim_override = _open_center + Vector2(100, 0)
+	player.call("try_cast_engine_slot", "q")
+	_step_sec(0.7)
+	player.set("_action_cd", 0.0)
+	player.call("_do_primary_action", near.global_position)
+	var clip := str(player.get("_skill_swing_clip"))
+	_step_sec(0.15)
+	_check(clip.begins_with("combo") and str(player.get("_skill_swing_clip")) == clip and bool(player.call("is_skill_swinging")), "a basic attack in Q1's recovery keeps its motion (%s)" % clip)
+
+	# Other jobs do not get the buffer.
+	player.call("set_character", "mage", "male")
+	player.call("_do_primary_action", _open_center + Vector2(50, 0))
+	_check(not bool(player.call("_is_warrior_v2")), "the input buffer is the warrior's alone")
+	_setup_warrior()
+	var kit: RefCounted = player.skill_executor.warrior_v2
+	for i in 200:
+		kit._emit_sfx("test", Vector2.ZERO)
+	_check(kit.sfx_log.size() == kit.LOG_MAX, "the event record stays short")
+	await process_frame
 
 func _test_w_dash_and_walls() -> void:
 	print("[3] W direction, wall safety & world-space delayed slashes")

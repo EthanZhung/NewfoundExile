@@ -1,7 +1,7 @@
 class_name WarriorV2Vfx
 extends Node2D
 
-## WAR-V2-ART (DEC-425): the effect pictures of one cast of a new warrior skill. Visual only: it never
+## WAR-V2-ART (DEC-426): the effect pictures of one cast of a new warrior skill. Visual only: it never
 ## deals damage. WarriorV2Kit spawns one node per cast; what shows when, where and how large comes from
 ## data/config/skill_vfx_warrior_v2_clips.json (times in ms from the key press, the release or a hit).
 ##

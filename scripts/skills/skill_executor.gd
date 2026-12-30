@@ -42,7 +42,7 @@ var player: Node2D
 var caster: RefCounted
 ## Body motion of the current skill (MOTION-1).
 var motion: RefCounted
-## WAR-SK-V2 (DEC-425): new 4-skill warrior kit runtime.
+## WAR-SK-V2 (DEC-426): new 4-skill warrior kit runtime.
 var warrior_v2: RefCounted
 
 ## Multi-frame actions. Empty dictionary = inactive.
@@ -344,6 +344,12 @@ func is_super_armor() -> bool:
 ## 雷神劍 is running (charge or slash): it locks the body and is cancelled by an opened UI.
 func is_v2_thunder_blade() -> bool:
 	return warrior_v2 != null and bool(warrior_v2.call("is_thunder_blade"))
+
+func is_v2_casting() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_active"))
+
+func is_v2_charging_by_key() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_charging_by_key"))
 
 func is_v2_dashing() -> bool:
 	return warrior_v2 != null and bool(warrior_v2.call("is_dashing"))

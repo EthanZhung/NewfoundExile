@@ -131,14 +131,12 @@ static func get_skill_for_tier(job_id: String, tier: int, override_cfg: Dictiona
 static func get_skill_display_name(skill_id: String) -> String:
 	if skill_id.is_empty():
 		return ""
-	var cfg := _get_skills_config()
-	var skills_dict: Variant = cfg.get("skills", {})
-	if skills_dict is Dictionary and (skills_dict as Dictionary).get(skill_id) is Dictionary:
-		if bool(((skills_dict as Dictionary)[skill_id] as Dictionary).get("disabled", false)):
-			return ""
-		var sname := str(((skills_dict as Dictionary)[skill_id] as Dictionary).get("name", ""))
-		if not sname.is_empty():
-			return sname
+	var skill := SkillData.get_skill(skill_id) # the kit in use, as the skill bar shows it
+	if bool(skill.get("disabled", false)):
+		return ""
+	var sname := str(skill.get("name", ""))
+	if not sname.is_empty():
+		return sname
 	return skill_id
 
 static func _append_unique(target: Array[String], skill_id: String) -> void:

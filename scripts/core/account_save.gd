@@ -20,6 +20,7 @@ const MAX_PROCESSED_TX_IDS := 128
 
 const VALID_JOBS := _JobSystem.VALID_JOBS
 const EQUIPMENT_SLOTS := ["weapon", "armor", "pants", "boots", "gloves", "earring", "ring"]
+const _INT_ITEM_KEYS := ["count", "level", "enhance_level", "affix_slots"]
 const ALLOCATED_STAT_KEYS := ["attack", "defense", "max_hp", "hit", "evasion"]
 const LEGACY_JOB_MAP := _JobSystem.LEGACY_JOB_MAP
 const LEGACY_ITEM_COMPENSATION_GOLD := {
@@ -391,25 +392,33 @@ static func _validate_character(ch: Dictionary, expected_slot: int, errors: Arra
 	if not (ch.get("bots", null) is Dictionary):
 		errors.append("%s.bots must be a dictionary" % prefix)
 
-static func _normalize_item_entry(entry: Dictionary, retired_affixes: Dictionary) -> void:
+static func _normalize_item_entry(entry: Dictionary, retired_affixes: Dictionary, has_retired: bool = true) -> void:
 	if entry.is_empty():
 		return
-	for key: String in ["count", "level", "enhance_level", "affix_slots"]:
-		if entry.has(key) and _is_whole_int(entry[key]):
-			entry[key] = int(entry[key])
-	var bs: Variant = entry.get("base_stats", null)
+	for key: String in _INT_ITEM_KEYS:
+		var v: Variant = entry.get(key)
+		if typeof(v) == TYPE_FLOAT:
+			var f := float(v)
+			if not is_nan(f) and not is_inf(f) and absf(f - roundf(f)) < 0.0001:
+				entry[key] = int(f)
+	var bs: Variant = entry.get("base_stats")
 	if bs is Dictionary:
 		var bsd := bs as Dictionary
 		for stat_key: String in _EquipmentInstance.INT_STAT_KEYS:
-			if bsd.has(stat_key) and _is_whole_int(bsd[stat_key]):
-				bsd[stat_key] = int(bsd[stat_key])
-	_Appraisal.replace_retired(entry, retired_affixes)
+			var sv: Variant = bsd.get(stat_key)
+			if typeof(sv) == TYPE_FLOAT:
+				var sf := float(sv)
+				if not is_nan(sf) and not is_inf(sf) and absf(sf - roundf(sf)) < 0.0001:
+					bsd[stat_key] = int(sf)
+	if has_retired and entry.has("affixes"):
+		_Appraisal.replace_retired(entry, retired_affixes)
 
 static func normalize_account(data: Dictionary) -> Dictionary:
 	data["account_version"] = int(data["account_version"])
 	data["active_slot"] = int(data["active_slot"])
 	data["sky_elite_regions"] = sky_elite_regions(data)
 	var retired_affixes := _Appraisal.retired_ids()
+	var has_retired := not retired_affixes.is_empty()
 	var chars: Array = data["characters"]
 	for i in range(chars.size()):
 		if chars[i] == null:
@@ -440,16 +449,17 @@ static func normalize_account(data: Dictionary) -> Dictionary:
 		if eq is Dictionary:
 			for slot_key: String in EQUIPMENT_SLOTS:
 				var eq_entry: Variant = (eq as Dictionary).get(slot_key, null)
-				if eq_entry is Dictionary:
-					_normalize_item_entry(eq_entry as Dictionary, retired_affixes)
+				if eq_entry is Dictionary and not (eq_entry as Dictionary).is_empty():
+					_normalize_item_entry(eq_entry as Dictionary, retired_affixes, has_retired)
 		var inv: Array = ch["inventory"]
 		for idx in range(inv.size()):
 			var slot_d: Dictionary = inv[idx]
-			_normalize_item_entry(slot_d, retired_affixes)
+			if not slot_d.is_empty():
+				_normalize_item_entry(slot_d, retired_affixes, has_retired)
 	var stash: Array = data["shared_stash"]
 	for s in stash:
-		if s is Dictionary:
-			_normalize_item_entry(s as Dictionary, retired_affixes)
+		if s is Dictionary and not (s as Dictionary).is_empty():
+			_normalize_item_entry(s as Dictionary, retired_affixes, has_retired)
 	return data
 
 static func is_valid_legacy_v1_v2(legacy: Variant) -> bool:

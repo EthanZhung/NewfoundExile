@@ -689,7 +689,7 @@ func _usable_skill(slot: String, dist: float) -> Dictionary:
 			return skill if dist <= q2_reach * 0.95 else {}
 	return {} if dist > _skill_reach(skill) * 0.95 else skill
 
-## WAR-SK-V2 (DEC-425): keep auto-battle anchored when using W dash, and never waste Q2 into air.
+## WAR-SK-V2 (DEC-426): keep auto-battle anchored when using W dash, and never waste Q2 into air.
 func _skip_warrior_v2_auto_cast(skill: Dictionary, tgt: Node2D) -> bool:
 	if not SkillDataScript.is_warrior_v2_active():
 		return false
