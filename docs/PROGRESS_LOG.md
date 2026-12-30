@@ -2054,8 +2054,11 @@ TOOL-005／LOG-126（2026-12-28，PR #77）。AGENTS.md 按 L0 至 L3 分級，�
   - `tools/verify_asset_integration.gd`（靜態檢核擴充至 186 項並新增 `_verify_hd_item_icons` 驗證全部 11 項 512×512 像素／256×256 邏輯尺寸）
   - `tools/verify_hd_character.gd`（`SMALL_PICTURES` 由 433 更新為 444）
 - **測試證據**（Windows 11、Godot 4.7.2、`tools/run_all_checks.ps1` 隔離存檔）：
-  - 最終 Box 縮圖重匯與重打包後：`verify_asset_integration` **352/352 PASS**、`verify_hd_character` **1,536/1,536 PASS**（11 件新高清圖 `used_rect` 位移皆 `< 3 px`）。
-  - 同組 11 項圖示回歸：`verify_reforge_dismantle` **48/48 PASS**、`verify_enhancement` **62/62 PASS**、`verify_appraisal` **64/64 PASS**、`verify_loot_and_auto` **68/68 PASS**、`verify_base_regression` **148/148 PASS**、`verify_save_v3` **67/67 PASS**、`verify_art_paths` **141/141 PASS**、`verify_pixel_sharp` **48/48 PASS**。
+  - 最終 Box 縮圖重匯與重打包後（併入 `origin/master` `d5597bf2` 前後皆通過）：`verify_asset_integration` **352/352 PASS**、`verify_hd_character` **1,536/1,536 PASS**（11 件新高清圖 `used_rect` 位移皆 `< 3 px`）。
+  - 併入 `origin/master` `d5597bf2` 後執行全套 `tools/run_all_checks.ps1 -Suite unit`（66 支腳本、42 分 55 秒）：**63/66 首輪通過**（含所有道具、圖示、美術路徑、像素清晰度、強化、重鑄、鑑定、掉落與基礎回歸）；未過 3 支單獨重跑（`-Only verify_onboarding,verify_save_v3,verify_wild_maps`）：
+    - `verify_onboarding`：**164/164 PASS**（0 失敗）。
+    - `verify_wild_maps`：功能檢查兩輪皆 0 失敗（1,557/1,557 PASS），僅 600 ms 切圖計時受本機負載波動（首輪僅 `wild_emerald_boss` 602.9 ms、`wild_azure_*` 全過；次輪 `wild_emerald_boss` 456.5 ms 通過、`wild_azure_1/2/boss` 899.6–1091.7 ms）；本分支未動任何地圖／場景腳本。
+    - `verify_save_v3`：**66/67 PASS**，僅 `Serialize+parse+validate p50 24.18 ms <= 10.0 ms` 逾時；已核對 `git diff origin/master -- tools/verify_save_v3.gd scripts/core/account_save.gd scripts/save_manager.gd` 為空，屬 `origin/master` PR #84（`36f5ee80`）將測試背包由 32 格擴為 248 格後的既有基準回歸，非本 PR 引入。
 - **視覺證據（repo 外）**：`D:/dev/NewfoundExile/evidence/hd_item_icons_11/{items_4k_hd_comparison.png,items_4k_hd_lineup.png}`。
-- **回歸與存檔檢查**：存檔格式與物品 ID 均未變動，`verify_save_v3` 67/67 與 `verify_base_regression` 148/148 全數通過。
-- **未驗證／風險**：未執行其餘非道具相關的全套測試腳本，且尚未由負責人於實機畫面確認 40×40 背包／商店格實際呈現效果。狀態：`REVIEW`。
+- **回歸與存檔檢查**：存檔格式與物品 ID 均未變動，`verify_save_v3` 全部 66 項結構／相容／遷移檢查與 `verify_base_regression` 148/148 全數通過。
+- **未驗證／風險**：`verify_save_v3` 之 10 ms 效能門檻為 `origin/master`（PR #84）既有基準待修項目；尚未由負責人於實機畫面確認 40×40 背包／商店格實際呈現效果。狀態：`REVIEW`。
