@@ -2,7 +2,7 @@
 
 The index is the one place that says which art the game uses and where it lies (DEC-428). Checked: every id is
 there once, the status is known, the art exists in the library, the pictures it became exist in this project
-("game" may hold patterns such as assets/tiles/*.png), and every picture under assets/ belongs to an entry.
+("game" may hold patterns such as assets/tiles/*.png), and every picture under assets/ belongs to exactly one entry.
 
 Usage:
     python tools/check_art_index.py            only check; exit 1 when something is wrong
@@ -28,12 +28,12 @@ def claimed(pattern: str) -> set[Path]:
     """The pictures of the project that a "game" value stands for: a file, a whole folder or a pattern."""
     path = REPO / pattern
     found = REPO.glob(pattern) if "*" in pattern else path.rglob("*") if path.is_dir() else [path]
-    return {p for p in found if p.is_file() and p.suffix in PICTURES}
+    return {p for p in found if p.is_file() and p.suffix.lower() in PICTURES}
 
 
 def problems(items: list[dict]) -> list[str]:
     out, seen = [], set()
-    unclaimed = claimed("assets")
+    unclaimed, owner = claimed("assets"), {}
     for e in items:
         if e["id"] in seen:
             out.append(f"{e['id']}: listed twice")
@@ -46,6 +46,9 @@ def problems(items: list[dict]) -> list[str]:
             pictures = claimed(game)
             if not pictures:
                 out.append(f"{e['id']}: no pictures in the project: {game}")
+            for other in sorted({owner[p] for p in pictures if owner.get(p, e["id"]) != e["id"]}):
+                out.append(f"{e['id']}: {game} holds pictures that {other} lists too")
+            owner.update(dict.fromkeys(pictures, e["id"]))
             unclaimed -= pictures
         if e["tool"] and not (REPO / "tools" / e["tool"]).is_file():
             out.append(f"{e['id']}: no such tool: {e['tool']}")
