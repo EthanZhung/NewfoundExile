@@ -345,6 +345,12 @@ func is_super_armor() -> bool:
 func is_v2_thunder_blade() -> bool:
 	return warrior_v2 != null and bool(warrior_v2.call("is_thunder_blade"))
 
+func is_v2_casting() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_active"))
+
+func is_v2_charging_by_key() -> bool:
+	return warrior_v2 != null and bool(warrior_v2.call("is_charging_by_key"))
+
 func is_v2_dashing() -> bool:
 	return warrior_v2 != null and bool(warrior_v2.call("is_dashing"))
 

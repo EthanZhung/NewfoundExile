@@ -32,6 +32,8 @@ var _w_combo_window: float = 0.0
 var _dragons: Array[Dictionary] = []
 var _rifts: Array[Dictionary] = []
 var _arrays: Array[Dictionary] = []
+## Only the newest records are kept.
+const LOG_MAX := 64
 ## Recorded SFX events for automated tests and future AudioStreamPlayer hookup.
 var sfx_log: Array[Dictionary] = []
 ## Recorded combo trigger names for HUD feedback and automated tests.
@@ -41,6 +43,8 @@ var shake_enabled: bool = DEFAULT_SHAKING_ENABLED
 var flash_enabled: bool = true
 ## Clock of the skill's own body pictures (null while the borrowed slashes show).
 var _body_clock: DelayedHit = null
+## The player's swing this skill started; any later swing belongs to something else.
+var _body_swing := -1
 ## True once the skill itself is over and only its last body pictures still play.
 var _body_tail := false
 
@@ -66,6 +70,9 @@ func is_super_armor() -> bool:
 func is_thunder_blade() -> bool:
 	return str(_active.get("kind", "")) == "r"
 
+func is_charging_by_key() -> bool:
+	return is_thunder_blade() and float(_active["release_at"]) < 0.0 and not bool(_active["automatic"])
+
 func locks_movement() -> bool:
 	if _active.is_empty():
 		return false
@@ -85,11 +92,15 @@ func has_q2_recast() -> bool:
 
 func _emit_sfx(event_id: String, world_pos: Vector2) -> void:
 	sfx_log.append({"id": event_id, "pos": world_pos, "t": Time.get_ticks_msec() / 1000.0})
+	if sfx_log.size() > LOG_MAX:
+		sfx_log.pop_front()
 	if is_instance_valid(player) and player.has_signal("skill_sfx_event"):
 		player.emit_signal("skill_sfx_event", event_id, world_pos)
 
 func _record_combo(label: String, col: Color) -> void:
 	combo_log.append(label)
+	if combo_log.size() > LOG_MAX:
+		combo_log.pop_front()
 	if is_instance_valid(player) and player.has_method("_float_message"):
 		player.call("_float_message", label, col, 17)
 
@@ -123,6 +134,7 @@ func _begin_body_pose(dir: Vector2, clip: String, dur: float, hit_sec: float, hi
 			elif use_clip == "combo3":
 				hf = 5
 		player.call("play_skill_swing", dir, hit_sec, dur, 3, use_clip, hf, 0.0, null, four_dir)
+		_body_swing = int(player.get("_swing_serial"))
 
 ## Times and sizes of the skill pictures (data/config/warrior_v2_art.json).
 static func art_config() -> Dictionary:
@@ -196,6 +208,7 @@ func _begin_art_pose(clip: String, dir: Vector2, keys: Array, end_sec: float, hi
 	_body_clock = DelayedHit.start(hit_sec, Callable())
 	_body_clock.t = from
 	player.call("play_skill_frames", dir, end_sec, keys, _body_clock, "art_" + clip, keys, true)
+	_body_swing = int(player.get("_swing_serial"))
 	player.set("_swing_timer", end_sec + 1.0) # the clock ends the clip, not the player's own timer
 	return true
 
@@ -221,8 +234,9 @@ func _let_body_finish(at: float) -> void:
 func _end_body_pose() -> void:
 	_body_clock = null
 	_body_tail = false
-	if is_instance_valid(player) and player.has_method("stop_skill_swing"):
+	if is_instance_valid(player) and int(player.get("_swing_serial")) == _body_swing:
 		player.call("stop_skill_swing")
+	_body_swing = -1
 
 # ---------------------------------------------------------------------------------------------
 # Dispatch
@@ -1026,6 +1040,8 @@ func interrupt(reason: String) -> void:
 	if not _active.is_empty():
 		if is_thunder_blade() and float(_active["release_at"]) < 0.0:
 			caster.call("cancel_charge", _active["skill"]) # like every charge: not fired, not spent
+		if str(_active["kind"]) == "q1" and not bool(_active["hit_done"]):
+			caster.call("close_recast", str((_active["skill"] as Dictionary)["id"])) # no first blow, no second
 		_free_node(_active.get("preview"))
 		_leave_fx(_active.get("fx"), _blow_landed() and not reason in ["death", "scene_change", "reset"])
 		_active = {}
