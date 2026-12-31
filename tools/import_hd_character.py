@@ -127,6 +127,10 @@ def main() -> None:
     ap.add_argument("--druid", nargs="*", default=["male", "female"])
     args = ap.parse_args()
     root = args.src or art_dir("角色/職業角色")
+    if "druid" in args.only:
+        import import_druid_skills
+
+        import_druid_skills.check_2x(args.druid)
     for job in args.only:
         src = root / JOBS[job]
         # Sheets with several frames are not looked up here.

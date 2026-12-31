@@ -30,7 +30,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from art_paths import art_dir  # noqa: E402
+from art_paths import art_in_use, art_item  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -64,6 +64,7 @@ EDGE_FADE = 90  # source px: the beast of R is cut by the canvas edge, see fade_
 MOTION_SRC = "角色/職業角色/德魯伊/動作"
 FIGURES = {"male": "男", "female": "女"}
 SIDES = {"e": ("東", "E_東"), "n": ("北", "N_北"), "s": ("南", "S_南")}
+KEPT_WALKS = {"male": ("s", "n")}  # the library's version differs from the game's, which stays (DEC-428)
 ALSO = {"e": ("ne", "se"), "w": ("nw", "sw")}  # no diagonal art delivered: the side view, as the casts do
 WALK_SEC = 0.6  # same pace as the 6-frame walks of the other jobs
 WALKS = {
@@ -290,7 +291,7 @@ def head_top_small(cell: Image.Image) -> int:
 def import_body(figure: str) -> None:
     out_dir = OUT_BODY / f"{figure}_skills"
     out_dir.mkdir(parents=True, exist_ok=True)
-    src = art_dir(CAST_SRC) / FIGURES[figure]
+    src = art_item(f"druid.{figure}.skills", f"{CAST_SRC}/{FIGURES[figure]}")
     anims = []
     for clip, (name, key, picks) in CASTS.items():
         sheet = Image.new("RGBA", (CELL_W * len(picks) * ZOOM, CELL_H * len(DIRS) * ZOOM))
@@ -408,7 +409,7 @@ def clear_white(im: Image.Image) -> Image.Image:
 def motion_frames(figure: str, clip: str, d: str) -> tuple[list[Image.Image], list[float], Image.Image]:
     """(frames, durations, standing frame that gives the scale; the first frame when the clip has its own)."""
     cn, folder = SIDES[d]
-    src = art_dir(MOTION_SRC) / FIGURES[figure]
+    src = art_item(f"druid.{figure}.motions", f"{MOTION_SRC}/{FIGURES[figure]}")
     if clip == "walk":
         pattern, picks = f"走路/{folder}/走路{cn} ({{}}).png", {n: 1.0 for n in WALKS[figure][d]}
     elif clip == "die":
@@ -456,8 +457,22 @@ def grow_jump(figure: str, out_dir: Path) -> list:
     return anims
 
 
+def keeps_walk(figure: str) -> bool:
+    """The game's walk.png stays unless the index says outright that the library's version is the one in use."""
+    return not all(art_in_use(f"druid.{figure}.walk.{d}") for d in KEPT_WALKS.get(figure, ()))
+
+
+def check_2x(figures: list[str]) -> None:
+    """Call before the first write: the 2x walk of the game cannot be made again from the library."""
+    for figure in figures:
+        if keeps_walk(figure):
+            raise SystemExit(f"The library's {figure} druid walk is not the one the game uses, so no 2x sheets were made. Leave {figure} out of --druid.")
+
+
 def import_motions(figure: str) -> None:
     out_dir = OUT_BODY / f"{figure}_motions"
+    if ZOOM > 1:
+        check_2x([figure])
     out_dir.mkdir(parents=True, exist_ok=True)
     cols, order = 11, ("e", "w", "n", "s")
     anims = []
@@ -504,7 +519,10 @@ def import_motions(figure: str) -> None:
             fps = len(regions) / WALK_SEC if clip == "walk" else 100.0
             for name in (d, *ALSO.get(d, ())):
                 anims.append((f"{clip}_{name}", clip in ("walk", "idle"), regions, fps))
-        sheet.save(out_dir / f"{clip}.png", optimize=True)
+        if clip == "walk" and keeps_walk(figure):
+            print(f"{figure} walk.png kept: the index does not list the library's version as in use")
+        else:
+            sheet.save(out_dir / f"{clip}.png", optimize=True)
     if figure == "female":
         anims += grow_jump(figure, out_dir)
     if ZOOM > 1:
@@ -515,7 +533,7 @@ def import_motions(figure: str) -> None:
 
 
 def import_portrait() -> None:
-    src = art_dir(MOTION_SRC) / "女/立繪/德魯伊_女.png"
+    src = art_item("druid.female.portrait", f"{MOTION_SRC}/女/立繪/德魯伊_女.png")
     (REPO / "assets/characters/v2/portraits/druid/female.png").write_bytes(src.read_bytes())
 
 
@@ -579,7 +597,7 @@ def import_wolf() -> None:
 
 
 def import_fx() -> None:
-    src = art_dir(FX_SRC)
+    src = art_item("druid.vfx", FX_SRC)
     listing = {e["path"]: e for e in json.loads((src / "特效清單.json").read_text(encoding="utf-8-sig"))}
     clips: dict[str, dict] = {}
     for sid, entries in EFFECTS.items():

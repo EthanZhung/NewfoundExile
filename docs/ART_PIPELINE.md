@@ -198,6 +198,8 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 1. 環境變數 `NEWFOUND_ART_ROOT`（換電腦或臨時改位置時使用）
 2. `tools/art_library.json` 的 `default_root`（目前為 `D:/dev/遊戲素材`；較早紀錄中的 `D:/Gemini/遊戲素材` 是搬移前的位置）
 
+哪一版是遊戲現用、放在哪裡，看素材庫根目錄的 `素材索引.json`（DEC-428）。新增圖片、換圖或搬資料夾後修改索引，再跑 `python tools/check_art_index.py --readme` 檢查並更新素材庫 README；職業圖有變時跑 `python tools/build_art_overview.py <職業>` 更新 `總覽.png`。新的匯入工具用 `art_item("<編號>", "<原路徑>")` 取得路徑。
+
 | 腳本 | 讀取的子資料夾 | 狀態 |
 |---|---|---|
 | `import_v2_jobs.py` | `角色/職業角色/<職業>/動作` | 可用；劍士缺 `攻擊` 資料夾（現為 `揮劍`），未指定職業時會列出缺少項目並停止 |
