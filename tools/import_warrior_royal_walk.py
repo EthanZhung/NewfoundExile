@@ -1,8 +1,8 @@
 """Import the Royal Swordsman (male or, with --gender female, female) walk, idle, 3-stage basic combo, jump, death and portrait art (WAR-WALK-01 / WAR-ATK-01).
 
 Sources (in the external art library):
-    角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向/{E_東,W_西,S_南,N_北}/格/NNN.png + meta.json
-    角色/職業角色/劍士/立繪.png
+    角色/職業角色/劍士/1_現用/<男|女>/動作/{E_東,W_西,S_南,N_北}/格/NNN.png + meta.json
+    角色/職業角色/劍士/1_現用/<男|女>/立繪.png
 Output:
     assets/characters/v2/warrior/male_sword_motions/walk.png
     assets/characters/v2/warrior/male_sword_motions/idle.png
@@ -37,9 +37,9 @@ from art_paths import art_item  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-SOURCES = {  # where the art lay before the library had an index, see art_item()
-    "male": ("角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向", "角色/職業角色/劍士/立繪.png"),
-    "female": ("角色/職業角色/劍士/動作/皇室女劍士全動作_2026-12-30_四方向", "素材盤點/2026-12-29_七職業立繪/portraits/劍士_女.png"),
+SOURCES = {  # used when the library has no index, see art_item()
+    "male": ("角色/職業角色/劍士/1_現用/男/動作", "角色/職業角色/劍士/1_現用/男/立繪.png"),
+    "female": ("角色/職業角色/劍士/1_現用/女/動作", "角色/職業角色/劍士/1_現用/女/立繪.png"),
 }
 COMBO_DIRS = (("e", "E_東"), ("w", "W_西"), ("s", "S_南"), ("n", "N_北"))
 CHARACTERS = REPO / "assets/characters/v2"

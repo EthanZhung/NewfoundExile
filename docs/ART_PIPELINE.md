@@ -202,7 +202,7 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 
 | 腳本 | 讀取的子資料夾 | 狀態 |
 |---|---|---|
-| `import_v2_jobs.py` | `角色/職業角色/<職業>/動作`；已改用新分類的職業讀 `1_現用/<男\|女>/動作` | 可用；忍者只能匯入死亡（`--motion die ninja`），其他動作由 `import_ninja_v78.py` 和 `import_armed_sets.py` 匯入；劍士缺 `攻擊` 資料夾（現為 `揮劍`），未指定職業時會列出缺少項目並停止 |
+| `import_v2_jobs.py` | `角色/職業角色/<職業>/1_現用/<男\|女>/動作` | 從素材庫只能匯入魔法師全套和忍者死亡（`--motion die ninja`），其他職業的圖都拿著武器，會在寫檔前停止。用 `--src` 指定其他來源時不限制 |
 | `import_armed_sets.py` | 由參數指定，例如 `角色/職業角色/忍者/1_現用` | 可用 |
 | `import_skill_vfx.py` | `技能/戰鬥特效`（或 `--clip` 指定單招原生圖資料夾，如 2026-12-15 劍士火焰橫掃） | 可用 |
 | `import_wild_monsters.py` | `怪物` | 可用 |
@@ -220,9 +220,11 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 以下 `$L` 為素材庫的 `角色/職業角色` 資料夾；輸出寫回 `assets/characters/v2/`，之後需執行 Godot `--import`。
 
 ```powershell
+# 劍士早期持劍組的來源資料夾已不在素材庫，下一行只留作參數紀錄
 python tools/import_armed_sets.py "$L/劍士/動作" warrior sword --layout gender-first --motion idle=持劍待機 --motion walk=持劍走路 --motion jump=持劍跳躍 --motion attack=揮劍 --attack-durations "12,14,10,7,10,27" --durations "idle=15,15,15,15,15,15"
-python tools/import_armed_sets.py "$L/槍騎兵/動作" lancer spear --layout gender-first --motion walk=持槍走路 --motion jump=持槍跳躍 --motion attack=長槍突刺 --motion die=持長槍死亡 --idle-from jump:0
-python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout gender-first --motion walk=持槍走路 --motion jump=持槍跳躍 --motion attack=槍械射擊 --motion die=持槍死亡 --idle-from attack:0
+python tools/import_armed_sets.py "$L/槍騎兵/1_現用" lancer spear --layout gender-first --motion walk=動作/走路 --motion jump=動作/跳躍 --motion attack=動作/普攻_長槍突刺 --motion die=動作/死亡 --idle-from jump:0
+python tools/import_armed_sets.py "$L/機械師/1_現用" mechanist gun --layout gender-first --motion walk=動作/走路 --motion jump=動作/跳躍 --motion attack=動作/普攻_槍械射擊 --motion die=動作/死亡 --idle-from attack:0
+python tools/import_armed_sets.py "$L/初心者/1_現用" novice dagger --layout gender-first --motion walk=動作/走路 --motion jump=動作/跳躍 --motion attack=動作/普攻_短刀揮砍
 ```
 
 單一技能的專用動作以 `--clip` 匯入到獨立資料夾，不會改動走路、跳躍、攻擊等其他圖（WP-008／DEC-341）：
@@ -242,24 +244,24 @@ python tools/import_armed_sets.py "角色/職業角色/忍者/9_封存/2026-12-1
 python tools/import_skill_polish_vfx.py ninja
 ```
 
-槍騎兵四招美化版（DEC-347）：動作來自 `角色/職業角色/槍騎兵/動作/<突刺|霸王槍|龍捲風|槍連擊>/<男|女>/<方向>/`，各 6 格、只有東西南北；特效來自 `技能/戰鬥特效/槍騎兵/<SK-LAN-0N_名稱>/美化版_2026-12-16/`（後景、殘影、命中），縮放與忍者相同。`SK-LAN-03` 的後景是綠色風柱，跟著龍捲風而不是人物。逐格時間依 `素材盤點/槍騎兵四技美化_2026-12-16_重製01/交付規格_2026-12-16.md`（GIF 不用於量時間），原稿不匯入。
+槍騎兵四招美化版（DEC-347）：動作來自 `角色/職業角色/槍騎兵/1_現用/<男|女>/技能/<Q_突刺|W_霸王槍|E_龍捲風|R_槍連擊>/<方向>/`，各 6 格、只有東西南北；特效來自 `技能/戰鬥特效/槍騎兵/<SK-LAN-0N_名稱>/美化版_2026-12-16/`（後景、殘影、命中），縮放與忍者相同。`SK-LAN-03` 的後景是綠色風柱，跟著龍捲風而不是人物。逐格時間依 `素材盤點/槍騎兵四技美化_2026-12-16_重製01/交付規格_2026-12-16.md`（GIF 不用於量時間），原稿不匯入。
 
 ```powershell
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/突刺" lancer spear --clip pierce --dirs e,w,n,s --durations pierce=4,4,4,6,6,6
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/霸王槍" lancer spear --clip overlord --dirs e,w,n,s --durations overlord=10,15,75,8,6,6
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風" lancer spear --clip tornado --dirs e,w,n,s --durations tornado=5,5,18,4,4,4
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/槍連擊" lancer spear --clip rush --dirs e,w,n,s --durations rush=2,2,2,4,4,4
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip pierce --clip-folder 技能/Q_突刺 --dirs e,w,n,s --durations pierce=4,4,4,6,6,6
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip overlord --clip-folder 技能/W_霸王槍 --dirs e,w,n,s --durations overlord=10,15,75,8,6,6
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip tornado --clip-folder 技能/E_龍捲風 --dirs e,w,n,s --durations tornado=5,5,18,4,4,4
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip rush --clip-folder 技能/R_槍連擊 --dirs e,w,n,s --durations rush=2,2,2,4,4,4
 python tools/import_skill_polish_vfx.py lancer
 ```
 
 槍騎兵四招動作時間軸（DEC-361）的姿勢格來自同一資料夾的子目錄 `<招名>/<姿勢>/<男|女>/<方向>/01～02.png`（`突刺/伸展` 只有 01），腳底 y=507、圖上沒有位移或特效；各自匯入成獨立動作，不改上面四組舊圖，由 `weapon_hold_styles.json` 的 `skill_frames` 合併、`body_clip_frames` 的 `[秒, 格, 動作名]` 取用。逐格時間由 `skills_config.json` 決定，`--durations` 只是預設值。
 
 ```powershell
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/突刺/伸展" lancer spear --clip piercestretch --dirs e,w,n,s --durations piercestretch=10
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/霸王槍/蓄力" lancer spear --clip overlordcharge --dirs e,w,n,s --durations overlordcharge=10,10
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風/召風" lancer spear --clip tornadosummon --dirs e,w,n,s --durations tornadosummon=10,10
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/龍捲風/飄浮" lancer spear --clip tornadofloat --dirs e,w,n,s --durations tornadofloat=10,10
-python tools/import_armed_sets.py "角色/職業角色/槍騎兵/動作/槍連擊/刺姿2" lancer spear --clip rushalt --dirs e,w,n,s --durations rushalt=2,4
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip piercestretch --clip-folder 技能/Q_突刺_伸展 --dirs e,w,n,s --durations piercestretch=10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip overlordcharge --clip-folder 技能/W_霸王槍_蓄力 --dirs e,w,n,s --durations overlordcharge=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip tornadosummon --clip-folder 技能/E_龍捲風_召風 --dirs e,w,n,s --durations tornadosummon=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip tornadofloat --clip-folder 技能/E_龍捲風_飄浮 --dirs e,w,n,s --durations tornadofloat=10,10
+python tools/import_armed_sets.py "角色/職業角色/槍騎兵/1_現用" lancer spear --clip rushalt --clip-folder 技能/R_槍連擊_刺姿2 --dirs e,w,n,s --durations rushalt=2,4
 ```
 
 上列相對路徑依 `tools/art_library.json` 的素材庫根目錄解析（目前 `D:/dev/遊戲素材`，DEC-360），不需再寫絕對路徑。
@@ -273,7 +275,7 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 
 圖以整張畫布等比縮小，靴底位置與原稿一致。不要改成依最低像素對齊，因為東南、西南第 4 格的劍尖低於腳底。
 
-**注意**：素材庫在 2026-12-12 已把忍者、劍士、槍騎兵、機械師的預設 `走路`／`跳躍`／`攻擊`／`死亡` 資料夾換成持武器版（空手原稿在 `素材盤點/持武器檢查_2026-12-12/替換前空手版.zip`）。在這四職業上重跑 `import_v2_jobs.py` 會把專案內的空手圖蓋成持武器圖，使切換藥水、材料時仍拿著武器；重跑前須先改用空手原稿。
+**注意**：素材庫在 2026-12-12 已把忍者、劍士、槍騎兵、機械師的預設 `走路`／`跳躍`／`攻擊`／`死亡` 資料夾換成持武器版（空手原稿在 `素材盤點/持武器檢查_2026-12-12/替換前空手版.zip`）。若把這些圖匯入成空手圖，切換藥水、材料時會仍拿著武器，所以 `import_v2_jobs.py` 會拒絕從素材庫匯入；要重做時，用 `--src` 指定解開的空手原稿。
 
 ### 商人統一重畫 v2（DEC-351，2026-12-19）
 
@@ -317,7 +319,7 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 
 ## WP-013｜2026-12-20｜ART-WP013-01 劍士動作修正版 v2 四組動作與特效
 
-來源位於素材庫 `角色/職業角色/劍士/動作/劍士動作修正版_v2`（原始 `劍士動作修正版` 完整保留未動；v2 修復女劍士北向普攻第 3 段背影、南向 Q 橫掃右向收招與去鞘口、東西向 Q 橫掃劍尖邊界裁切與捲繞島）。重製遊戲內圖資時執行：
+來源位於素材庫 `角色/職業角色/劍士/9_封存/2026-12-20_劍士動作修正版_v2`（原始 `劍士動作修正版` 完整保留未動；v2 修復女劍士北向普攻第 3 段背影、南向 Q 橫掃右向收招與去鞘口、東西向 Q 橫掃劍尖邊界裁切與捲繞島）。重製遊戲內圖資時執行：
 
     python tools/import_warrior_actions_v2.py
 
@@ -435,11 +437,11 @@ DRU-SK-01 · REVIEW。由 `tools/import_druid_skills.py [body] [wolf] [fx]` 產�
 
 ### A-263｜男女德魯伊共用施法特效
 
-DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/德魯伊/技能動作/女」四招，男版在同層「男」。每向依序 75、84、75、100 格，480 × 480 透明 PNG。女角由全身姿勢分段切換，從男版合成圖依色彩和位置擷取光效，非原始分層檔。核對 Q 杖尖、W 掌心轉杖尖、E 綠環和 R 獸首邊緣。A-259 由戰場另播，勿烘入人物圖。女版合成沿用男版右側畫面，左側 Q、E 重新疊加同套透明序列。
+DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/德魯伊/1_現用/女/技能」四招，男版在 `1_現用/男/技能`。每向依序 75、84、75、100 格，480 × 480 透明 PNG。女角由全身姿勢分段切換，從男版合成圖依色彩和位置擷取光效，非原始分層檔。核對 Q 杖尖、W 掌心轉杖尖、E 綠環和 R 獸首邊緣。A-259 由戰場另播，勿烘入人物圖。女版合成沿用男版右側畫面，左側 Q、E 重新疊加同套透明序列。
 
 ### A-264｜德魯伊新版動作圖
 
-來源為素材庫 `角色/職業角色/德魯伊/動作` 與 `技能動作/女`，以 `tools/import_druid_skills.py body motions portrait` 匯入到 `assets/characters/v2/druid/{male,female}_motions` 與 `female_skills`，見 DEC-382。
+來源為素材庫 `角色/職業角色/德魯伊/1_現用/<男|女>/動作` 與 `技能`，以 `tools/import_druid_skills.py body motions portrait` 匯入到 `assets/characters/v2/druid/{male,female}_motions` 與 `female_skills`，見 DEC-382。
 
 | 仍缺 | 說明 |
 |---|---|
@@ -451,7 +453,7 @@ DRU-VIS-06 · REVIEW。§4.3 施法展示改用素材庫「角色/職業角色/�
 
 ### 女德魯伊南向四招定稿（DRU-VIS-07，2026-12-25）
 
-本次僅更新 A-263、A-264 的女角南向施法來源。素材庫「角色/職業角色/德魯伊/技能動作/女」各技能的「南」下，Q、W、E、R 依序為 75、84、75、100 張 480 × 480 透明 PNG。每招 16 個全身關鍵姿勢。Q 綠葉對齊杖尖，W 綠光由掌心移向杖尖，E 落杖時綠環展開，R 獸首已補全並合成在人物後方。A-264 的獸首裁切提醒仍適用於未更新的方向與遊戲舊圖集。其餘方向與男角維持原檔。
+本次僅更新 A-263、A-264 的女角南向施法來源。素材庫「角色/職業角色/德魯伊/1_現用/女/技能」各技能的「南」下，Q、W、E、R 依序為 75、84、75、100 張 480 × 480 透明 PNG。每招 16 個全身關鍵姿勢。Q 綠葉對齊杖尖，W 綠光由掌心移向杖尖，E 落杖時綠環展開，R 獸首已補全並合成在人物後方。A-264 的獸首裁切提醒仍適用於未更新的方向與遊戲舊圖集。其餘方向與男角維持原檔。
 
 ## A-HDCHAR-01｜2026-12-25｜角色高清動作（HD-CHAR-01、DEC-386）
 
@@ -521,7 +523,7 @@ WAR-WALK-01、WAR-ATK-01 · REVIEW（LOG-123、DEC-400）。
     python tools/import_warrior_royal_walk.py --hd-out <專案外暫存資料夾>
     Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/pack_hd_character.gd -- --src=<同一資料夾> --only=warrior/male_sword_motions
 
-- **新版男劍士立繪**：來源 `角色/職業角色/劍士/立繪.png`（2048×2048，原檔保留不動），清除 `alpha <= 8` 邊緣微塵後以 `1199×1312`（實景 `906×1230`、`bbox=(146, 46, 1052, 1276)`）匯入覆蓋 `assets/characters/v2/portraits/warrior/male.png`。
+- **新版男劍士立繪**：來源 `角色/職業角色/劍士/1_現用/男/立繪.png`（2048×2048，原檔保留不動），清除 `alpha <= 8` 邊緣微塵後以 `1199×1312`（實景 `906×1230`、`bbox=(146, 46, 1052, 1276)`）匯入覆蓋 `assets/characters/v2/portraits/warrior/male.png`。
 - **仍缺（P2）**：皇室版跳躍／死亡／天空之城長椅坐姿／Q/W/E/R 技能本體、以及女劍士皇室版全套。
 
 ### A-269｜男劍士四方向三段普攻
@@ -552,7 +554,7 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 
 - **畫圖規則**：所有畫圖一律使用 `generate2dsprite`，包含它的去背、切格與檢查（DEC-421）。
 - **生圖來源**：先用已登入的 Codex CLI。Codex 回報額度用完時改用 Antigravity CLI，先出一張比對畫風，一致才繼續（DEC-421）。
-- 素材：`角色/職業角色/劍士/動作/皇室劍士全動作_2026-12-29_四方向/{S_南,N_北,E_東,W_西}/`。`格/` 為所有動作的圖，`meta.json` 記錄每段動作的格子順序、時間與命中格。640×520 透明 PNG，西向鏡像東向。
+- 素材：`角色/職業角色/劍士/1_現用/男/動作/{S_南,N_北,E_東,W_西}/`。`格/` 為所有動作的圖，`meta.json` 記錄每段動作的格子順序、時間與命中格。640×520 透明 PNG，西向鏡像東向。
 - 動作：`idle`、`walk`、`combo1`、`combo2`、`combo3`、`combo1back`、`comboend`、`jump`、`die`。
 - 製作：Codex 生圖 23 次（14＋3＋6），三刀的提示詞、原圖與腳本在 `D:/dev/NewfoundExile/evidence/warrior_ew_redraw_v6/` 與 `warrior_sn_redraw_v7/`，其餘動作的提示詞、原圖、檢查結果與腳本在 `D:/dev/NewfoundExile/evidence/warrior_full_redraw_v5/`。
 - 遊戲圖集：`idle.png`、`walk.png`、`combo.png`、`action.png`（跳躍、死亡）與高清 `sprite_frames.res`（308 張）。匯入腳本 `tools/import_warrior_royal_walk.py`。
@@ -615,7 +617,7 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 
 ### A-274｜2026-12-30｜劍士新四招動作與特效
 
-以 generate2dsprite、已登入的 Codex 生成，負責人已定稿。原始素材包在素材庫 `角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30/`：`body/<clip>/<dir>/NN.png`（480×278、腳底 240,216、2 倍）、`fx/`、`manifest.json`（每個效果的時間、錨點與圖層）。西向是東向鏡像。重做：
+以 generate2dsprite、已登入的 Codex 生成，負責人已定稿。原始素材包在素材庫 `角色/職業角色/劍士/1_現用/男/技能/`：`body/<clip>/<dir>/NN.png`（480×278、腳底 240,216、2 倍）、`fx/`、`manifest.json`（每個效果的時間、錨點與圖層）。西向是東向鏡像。重做：
 
 1. `python tools/import_warrior_v2_skills.py --hd-out <專案外的輸出資料夾>`
 2. `godot --headless --path . --script res://tools/pack_hd_character.gd -- --src=<輸出資料夾> --only=warrior/male_sword_skills`
@@ -626,7 +628,7 @@ WAR-ATK-01 · REVIEW（LOG-143、DEC-421）。取代 A-268 的走路圖與 A-270
 
 ### A-275｜2026-12-30｜女劍士皇室全動作與四招
 
-以 generate2dsprite、已登入的 Codex 生成，共 39 次。來源在素材庫 `角色/職業角色/劍士/動作/`：`皇室女劍士全動作_2026-12-30_四方向`（格式同男劍士，三刀已合成火焰）與 `遊戲素材包_女劍士四招_2026-12-30`（`body_*.zip`、`manifest.json`）。立繪為 `素材盤點/2026-12-29_七職業立繪/portraits/劍士_女.png`。重做：
+以 generate2dsprite、已登入的 Codex 生成，共 39 次。來源在素材庫 `角色/職業角色/劍士/1_現用/女/`：`動作`（格式同男劍士，三刀已合成火焰）與 `技能`（`body_*.zip`、`manifest.json`）。立繪為同資料夾的 `立繪.png`。重做：
 
 1. `python tools/import_warrior_royal_walk.py --gender female --hd-out <專案外的輸出資料夾>`
 2. `python tools/import_warrior_v2_skills.py --gender female --src <解開的素材包> --hd-out <同一個資料夾>`
