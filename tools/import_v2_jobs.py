@@ -95,6 +95,10 @@ def build_sprite_frames_tres(job_id: str, gender_id: str) -> str:
     return f"{header}{ext_block}\n\n[resource]\nanimations = [\n{anim_block}\n]\n"
 
 
+# The library only has the ninja with the dagger: walk, jump and attack here would arm the empty-handed set.
+ONLY_MOTION = {"ninja": "die"}
+
+
 def motion_dir(job_dir: Path, gender_cn: str, motion_cn: str) -> Path:
     """Jobs sorted into 1_現用, 2_製作中 ... (DEC-428) keep their motions in 1_現用/<男|女>/動作."""
     if (job_dir / "1_現用").is_dir():
@@ -127,6 +131,9 @@ def main() -> None:
     jobs_to_run = [j for j in JOBS if not requested or j[0] in requested]
     if not jobs_to_run:
         raise SystemExit(f"No matching jobs for: {sorted(requested)}")
+    for job_id, _ in jobs_to_run:
+        if job_id in ONLY_MOTION and only != ONLY_MOTION[job_id]:
+            raise SystemExit(f"Nothing was imported. {job_id} takes only --motion {ONLY_MOTION[job_id]}; name the other jobs to leave it out")
     src_root = art_dir(src_root)
     missing = [
         folder
@@ -153,9 +160,10 @@ def main() -> None:
                             out = resize_clean(im, OUT_W, OUT_H)
                             out.save(dst_path, "PNG")
                         total_pngs += 1
-            tres_path = dst_dir / "sprite_frames.tres"
-            tres_path.write_text(build_sprite_frames_tres(job_id, gender_id), encoding="utf-8")
-            print(f"Imported {job_id}/{gender_id} ({len(motions) * 48} png + sprite_frames.tres)")
+            if not only:
+                tres_path = dst_dir / "sprite_frames.tres"
+                tres_path.write_text(build_sprite_frames_tres(job_id, gender_id), encoding="utf-8")
+        print(f"Imported {job_id}, both figures ({len(motions) * 48} png{'' if only else ' + sprite_frames.tres'} each)")
     print(f"DONE: Imported {total_pngs} PNG frames across {len(jobs_to_run) * len(GENDERS)} sets.")
 
 
