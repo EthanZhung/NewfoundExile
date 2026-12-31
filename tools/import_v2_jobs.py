@@ -133,9 +133,10 @@ def main() -> None:
     jobs_to_run = [j for j in JOBS if not requested or j[0] in requested]
     if not jobs_to_run:
         raise SystemExit(f"No matching jobs for: {sorted(requested)}")
+    from_library = art_dir(src_root).resolve() == art_dir(LIBRARY).resolve()
     for job_id, _ in jobs_to_run:
         allowed = FROM_LIBRARY.get(job_id, ())
-        if src_root == LIBRARY and not {m[0] for m in motions} <= set(allowed):
+        if from_library and not {m[0] for m in motions} <= set(allowed):
             raise SystemExit(f"Nothing was imported. {job_id} takes only these motions from the library: {', '.join(allowed) or 'none'}. Name the jobs to import, see --motion")
     src_root = art_dir(src_root)
     missing = [
