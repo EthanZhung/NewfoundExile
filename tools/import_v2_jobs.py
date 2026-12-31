@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from art_paths import art_dir  # noqa: E402
+from art_paths import art_dir, art_root  # noqa: E402
 
 LIBRARY = "角色/職業角色"
 OUT_ROOT = Path(__file__).resolve().parent.parent / "assets" / "characters" / "v2"
@@ -133,7 +133,7 @@ def main() -> None:
     jobs_to_run = [j for j in JOBS if not requested or j[0] in requested]
     if not jobs_to_run:
         raise SystemExit(f"No matching jobs for: {sorted(requested)}")
-    from_library = art_dir(src_root).resolve() == art_dir(LIBRARY).resolve()
+    from_library = art_dir(src_root).resolve() == (art_root() / LIBRARY).resolve()
     for job_id, _ in jobs_to_run:
         allowed = FROM_LIBRARY.get(job_id, ())
         if from_library and not {m[0] for m in motions} <= set(allowed):
