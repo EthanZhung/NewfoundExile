@@ -202,8 +202,8 @@ Antigravity 匯入時以實際專案設定檢查路徑、filter、壓縮、圖�
 
 | 腳本 | 讀取的子資料夾 | 狀態 |
 |---|---|---|
-| `import_v2_jobs.py` | `角色/職業角色/<職業>/動作` | 可用；劍士缺 `攻擊` 資料夾（現為 `揮劍`），未指定職業時會列出缺少項目並停止 |
-| `import_armed_sets.py` | 由參數指定，例如 `角色/職業角色/忍者/動作` | 可用 |
+| `import_v2_jobs.py` | `角色/職業角色/<職業>/動作`；已改用新分類的職業讀 `1_現用/<男\|女>/動作` | 可用；忍者只能匯入死亡（`--motion die ninja`），其他動作由 `import_ninja_v78.py` 和 `import_armed_sets.py` 匯入；劍士缺 `攻擊` 資料夾（現為 `揮劍`），未指定職業時會列出缺少項目並停止 |
+| `import_armed_sets.py` | 由參數指定，例如 `角色/職業角色/忍者/1_現用` | 可用 |
 | `import_skill_vfx.py` | `技能/戰鬥特效`（或 `--clip` 指定單招原生圖資料夾，如 2026-12-15 劍士火焰橫掃） | 可用 |
 | `import_wild_monsters.py` | `怪物` | 可用 |
 | `build_star_ring_city.py` | `地圖/星環城`、`地圖/世界大地圖`、`角色/NPC` | 可用 |
@@ -230,10 +230,10 @@ python tools/import_armed_sets.py "$L/機械師/動作" mechanist gun --layout g
 ```powershell
 python tools/import_armed_sets.py "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15" warrior sword --clip sweep --dirs e,w,s,n --durations sweep=9,8,9,6,6,4
 python tools/import_skill_vfx.py --clip SK-WAR-02 once "素材盤點/劍士火焰橫掃_男女四向全套_2026-12-15/火焰" --starts-ms 0,90,170,260,320,380,420
-python tools/import_armed_sets.py "素材盤點/忍者手里劍投擲_2026-12-14" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
-python tools/import_armed_sets.py "角色/職業角色/忍者/動作/雙重打擊" ninja dagger --clip doublestrike --dirs e,w,n,s --durations doublestrike=3,3,5,4,7,4,2,2
-python tools/import_armed_sets.py "角色/職業角色/忍者/動作/分身斬" ninja dagger --clip bunshin --dirs e,w,n,s --durations bunshin=3.5,4,2.5,4.5,4.5,5
-python tools/import_armed_sets.py "角色/職業角色/忍者/動作/閃現打擊" ninja dagger --clip blink --dirs e,w,n,s --durations blink=4,4,4,5,3.5,3.5
+python tools/import_armed_sets.py "角色/職業角色/忍者/9_封存/2026-12-16_舊技能動作/手里劍投擲" ninja dagger --clip shuriken --durations shuriken=3,2.5,2.5,6,5,5
+python tools/import_armed_sets.py "角色/職業角色/忍者/1_現用" ninja dagger --clip doublestrike --clip-folder 技能/Q_雙重打擊 --dirs e,w,n,s --durations doublestrike=3,3,5,4,7,4,2,2
+python tools/import_armed_sets.py "角色/職業角色/忍者/9_封存/2026-12-16_舊技能動作/分身斬" ninja dagger --clip bunshin --dirs e,w,n,s --durations bunshin=3.5,4,2.5,4.5,4.5,5
+python tools/import_armed_sets.py "角色/職業角色/忍者/9_封存/2026-12-16_舊技能動作/閃現打擊" ninja dagger --clip blink --dirs e,w,n,s --durations blink=4,4,4,5,3.5,3.5
 ```
 
 忍者四招美化特效（DEC-346）來自 `技能/戰鬥特效/忍者/<SK-NIN-0N_名稱>/美化版_2026-12-16/`（後景／後景_v2、殘影、命中），每方向各一張圖，不旋轉。`tools/import_skill_polish_vfx.py ninja` 把 384×384（命中 144×144）縮為人物 110×99 的比例（×110/160），打包成 `assets/vfx/skills/sk_nin_0N_{back,flight,ghost_<性別>,hit}_<方向>.png` 與 `data/config/skill_vfx_ninja_clips.json`（產生檔，勿手改）。`連鎖手里劍` 動作與既有 `手里劍投擲` 東西南北逐格相同，不重新匯入。
@@ -329,7 +329,7 @@ python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方�
 - 劍士特效索引：`data/config/skill_vfx_warrior_clips.json`（總 RGBA 記憶體 `8.45 MB`；WP-014 將 W 金色內圈刀光改為水平鏡射順時針、`220×198` 2 倍解析度增亮，W 12 向身體圖同步鏡射為順時針；WP-015 將 Q 拔劍橫掃身體圖全面重做為 33 幀連續動作並於 `劍士動作修正版_v2` 重建預覽）。
 ## NIN-V78｜2026-12-21｜忍者 v78 動作與特效匯入（A-046）
 
-依素材庫 `角色/職業角色/忍者/忍者_素材索引_v78.json` 匯入 504 張人物序列與 `sourceFiles`，`previewOnly` 的 GIF 與對位圖只供比對，未放進遊戲。原檔保留在素材庫，專案內只有打包結果 `assets/ninja_v78/`：
+依素材庫 `角色/職業角色/忍者/1_現用/忍者_素材索引.json`（2026-12-31 搬動前為 `忍者_素材索引_v78.json`）匯入 504 張人物序列與 `sourceFiles`，`previewOnly` 的 GIF 與對位圖只供比對，未放進遊戲。原檔保留在素材庫，專案內只有打包結果 `assets/ninja_v78/`：
 
 - 人物（男女各一張，列序 E、S、W、N、SE、SW、NW、NE，640 × 576 母檔縮為 V2 格）：`*_basic`（8 向 × 11 格）、`*_q`（4 向 × 8）、`*_idle`／`*_walk`（8 向 × 6，分身用）、`*_e`（4 向 × 4）、`*_r`（4 向 × 5）、`*_outline`（E 輪廓光 4 向 × 4）。
 - 特效：`slash`（普攻.png，前 51 格）、`hit`（擊中.png，前 12 格）、`fang`（twin-fang-x-sheet，6 欄 26 格，本體染紫、分身染青綠）、`smoke`（shadow-clone-sheet，8 欄 60 格，只取光暈與煙霧並轉青綠發光）、`A_dash`／`B_rift`／`X_cut`／`mark`（E v2 圖層）、`thousand-cuts_1/2`（R 兩張 36 格，依 frameDelaysMs 播放）。
