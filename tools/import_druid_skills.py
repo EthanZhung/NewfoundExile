@@ -1,8 +1,8 @@
 """Import the druid's motions, four casts, the wolf and their effects (DRU-SK-01 A-262, DRU-WALK-01 A-264).
 
 Sources:
-    art library  角色/職業角色/德魯伊/動作/<男|女>/<走路|攻擊|死亡|立繪>
-                 角色/職業角色/德魯伊/技能動作/<男|女>/<招名>(<鍵>)/<東|南|北>/<招名><方向> (N).png   480x480
+    art library  角色/職業角色/德魯伊/1_現用/<男|女>/動作/<走路|攻擊|死亡>, 立繪.png
+                 角色/職業角色/德魯伊/1_現用/<男|女>/技能/<招名>(<鍵>)/<東|南|北>/<招名><方向> (N).png   480x480
                  素材盤點/2026-12-24_德魯伊特效補幀/<分類>/<組>/透明序列/NN.png
     repository   docs/druid-visual/W-wolf-{move,attack}.gif   the wolf exists only as these spec previews, so it
                  is cut out of their flat dark background here (replace when transparent masters are delivered)
@@ -34,7 +34,7 @@ from art_paths import art_in_use, art_item  # noqa: E402
 from import_v2_jobs import resize_clean  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-CAST_SRC = "角色/職業角色/德魯伊/技能動作"
+LIBRARY = "角色/職業角色/德魯伊/1_現用"
 FX_SRC = "素材盤點/2026-12-24_德魯伊特效補幀"
 GAME_BODY = REPO / "assets/characters/v2/druid"
 # tools/import_hd_character.py makes the same sheets at twice the size in another folder with these two (DEC-386).
@@ -61,7 +61,6 @@ EDGE_FADE = 90  # source px: the beast of R is cut by the canvas edge, see fade_
 # Motions (DRU-WALK-01) that replace the 6-frame ones. Source frame numbers per direction.
 # walk: ONE full stride from a heel strike on; the male delivery holds two strides (east, north) or repeats
 # frames (south), hers is one stride of 43 near-equal frames, of which every other one is plenty at 0.6 s.
-MOTION_SRC = "角色/職業角色/德魯伊/動作"
 FIGURES = {"male": "男", "female": "女"}
 SIDES = {"e": ("東", "E_東"), "n": ("北", "N_北"), "s": ("南", "S_南")}
 KEPT_WALKS = {"male": ("s", "n")}  # the library's version differs from the game's, which stays (DEC-428)
@@ -291,7 +290,7 @@ def head_top_small(cell: Image.Image) -> int:
 def import_body(figure: str) -> None:
     out_dir = OUT_BODY / f"{figure}_skills"
     out_dir.mkdir(parents=True, exist_ok=True)
-    src = art_item(f"druid.{figure}.skills", f"{CAST_SRC}/{FIGURES[figure]}")
+    src = art_item(f"druid.{figure}.skills", f"{LIBRARY}/{FIGURES[figure]}/技能")
     anims = []
     for clip, (name, key, picks) in CASTS.items():
         sheet = Image.new("RGBA", (CELL_W * len(picks) * ZOOM, CELL_H * len(DIRS) * ZOOM))
@@ -409,7 +408,7 @@ def clear_white(im: Image.Image) -> Image.Image:
 def motion_frames(figure: str, clip: str, d: str) -> tuple[list[Image.Image], list[float], Image.Image]:
     """(frames, durations, standing frame that gives the scale; the first frame when the clip has its own)."""
     cn, folder = SIDES[d]
-    src = art_item(f"druid.{figure}.motions", f"{MOTION_SRC}/{FIGURES[figure]}")
+    src = art_item(f"druid.{figure}.motions", f"{LIBRARY}/{FIGURES[figure]}/動作")
     if clip == "walk":
         pattern, picks = f"走路/{folder}/走路{cn} ({{}}).png", {n: 1.0 for n in WALKS[figure][d]}
     elif clip == "die":
@@ -533,7 +532,7 @@ def import_motions(figure: str) -> None:
 
 
 def import_portrait() -> None:
-    src = art_item("druid.female.portrait", f"{MOTION_SRC}/女/立繪/德魯伊_女.png")
+    src = art_item("druid.female.portrait", f"{LIBRARY}/女/立繪.png")
     (REPO / "assets/characters/v2/portraits/druid/female.png").write_bytes(src.read_bytes())
 
 

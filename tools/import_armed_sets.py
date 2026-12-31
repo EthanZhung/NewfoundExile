@@ -19,7 +19,8 @@ Output:
     assets/characters/v2/<job>/<gender>_<set>/sprite_frames.tres
 
 WP-008: one skill's own body clip (e.g. the swordsman's 橫掃) is imported with ``--clip ID``.
-Source: <src_root>/<男|女>/<DIR>/01..NN.png (as many frames as the delivery has). It gets a folder
+Source: <src_root>/<男|女>/<DIR>/01..NN.png, or <src_root>/<男|女>/<FOLDER>/<DIR>/01..NN.png with
+``--clip-folder FOLDER`` (as many frames as the delivery has). It gets a folder
 of its own, <gender>_<set>_<clip>/, whose sprite_frames.tres only holds <clip>_<dir>, so importing it again
 never touches the walk / jump / attack / idle / die art. The game merges it into the armed set
 through ``skill_frames`` in data/config/weapon_hold_styles.json.
@@ -33,12 +34,13 @@ Usage:
     python tools/import_armed_sets.py <src_root> [job] [set] [set_cn]                    (ninja-style, all 4 motions)
     python tools/import_armed_sets.py <src_root> <job> <set> --layout gender-first \\
         --motion attack=揮劍 --attack-durations 12,14,10,7,10,27 --idle-from-attack 0
-    e.g. python tools/import_armed_sets.py "角色/職業角色/忍者/動作" ninja dagger 短劍
+    e.g. python tools/import_armed_sets.py "角色/職業角色/忍者/1_現用" ninja dagger --layout gender-first \\
+             --motion walk=動作/走路 --motion jump=動作/跳躍 --motion attack=動作/揮砍 --motion idle=動作/待機
          python tools/import_armed_sets.py "角色/職業角色/劍士/動作" warrior sword \\
              --layout gender-first --motion attack=揮劍 --attack-durations 12,14,10,7,10,27 --idle-from-attack 0
          python tools/import_armed_sets.py "素材盤點/劍士橫掃_八方向_2026-12-13" warrior sword \\
              --clip sweep --durations sweep=6,6,4,4,5,5
-         python tools/import_armed_sets.py "角色/職業角色/忍者/動作/雙重打擊" ninja dagger \\
+         python tools/import_armed_sets.py "角色/職業角色/忍者/1_現用" ninja dagger --clip-folder 技能/Q_雙重打擊 \\
              --clip doublestrike --dirs e,w,n,s --durations doublestrike=3,3,5,4,7,4,2,2
          python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方向_2026-12-13/Q" warrior sword --whirl
          python tools/import_armed_sets.py "素材盤點/劍士旋風斬與震地_全方向_2026-12-13/R/八方向" warrior sword --slam
@@ -140,11 +142,12 @@ def _resolve_clip_frame(src_root: Path, gender_cn: str, dir_cn: str, frame_idx: 
     return nested
 
 
-def _clip_frame_count(src_root: Path, dirs: list[tuple[str, str]]) -> int:
+def _clip_frame_count(src_root: Path, dirs: list[tuple[str, str]], clip_folder: str = "") -> int:
     """Frames per direction. Every gender and selected direction must hold 01..NN with no gap and the
     same NN, so a partial delivery stops the import before anything is written."""
     counts: dict[str, int] = {}
     for _, gender_cn in GENDERS:
+        gender_cn += clip_folder and f"/{clip_folder}"
         for _, dir_cn in dirs:
             count = 0
             while _resolve_clip_frame(src_root, gender_cn, dir_cn, count).exists():
@@ -177,18 +180,20 @@ def import_clip(
     durations: list[float] | None,
     out_root: Path,
     only_dirs: list[tuple[str, str]] | None = None,
+    clip_folder: str = "",
 ) -> int:
     """Imports a skill clip into its own folder. When ``durations`` is given, writes sprite_frames.tres
     for the selected directions (all 8 by default, or ``only_dirs`` for a 4-direction clip). When
     ``only_dirs`` is given without ``durations``, replaces only those PNGs and keeps sprite_frames.tres."""
     selected_dirs = only_dirs if only_dirs is not None else list(DIRS)
-    count = _clip_frame_count(src_root, selected_dirs)
+    count = _clip_frame_count(src_root, selected_dirs, clip_folder)
     if count == 0:
         raise FileNotFoundError(f"No clip frames under {src_root}")
     if durations is not None and len(durations) != count:
         raise SystemExit(f"{src_root} has {count} frames per direction but --durations gives {len(durations)}")
     sources: dict[str, list[tuple[Path, str]]] = {}
     for gender_id, gender_cn in GENDERS:
+        gender_cn += clip_folder and f"/{clip_folder}"
         sources[gender_id] = [
             (_resolve_clip_frame(src_root, gender_cn, dir_cn, f), f"{clip_id}_{dir_id}_{f}.png")
             for dir_id, dir_cn in selected_dirs
@@ -352,6 +357,7 @@ def main() -> None:
     ap.add_argument("--idle-from-attack", type=int, default=None, help="same as --idle-from attack:N")
     ap.add_argument("--idle-from", default="", metavar="MOTION:FRAME", help="hold this armed frame (0-5) as idle, e.g. jump:0")
     ap.add_argument("--clip", default="", metavar="ID", help="import one skill clip (e.g. sweep) into its own folder; needs --durations ID=... (one per frame) unless --dirs does a PNG-only update")
+    ap.add_argument("--clip-folder", default="", metavar="FOLDER", help="with --clip only, the clip's folder inside <男|女> (e.g. 技能/Q_雙重打擊)")
     ap.add_argument("--dirs", default="", metavar="D1,D2,...", help="with --clip only, select specific directions (e.g. e,w,s,n)")
     ap.add_argument("--whirl", action="store_true", help="import a held spin (<男|女>/<DIR>/01..10.png)")
     ap.add_argument("--slam", action="store_true", help="import a ground slam (<男|女>/<DIR>/01..09.png)")
@@ -361,6 +367,8 @@ def main() -> None:
     motion_ids = [m[0] for m in MOTIONS]
     if args.dirs and (not args.clip or args.whirl or args.slam):
         raise SystemExit("--dirs requires --clip and cannot be combined with --whirl or --slam")
+    if args.clip_folder and not args.clip:
+        raise SystemExit("--clip-folder requires --clip")
     if sum(bool(x) for x in (args.whirl, args.slam, args.clip)) > 1:
         raise SystemExit("--whirl, --slam and --clip are mutually exclusive")
     if args.whirl:
@@ -394,7 +402,7 @@ def main() -> None:
             dur = None
         else:
             raise SystemExit(f"--clip needs --durations {args.clip}=D1,..,Dn (or --dirs for a PNG-only update)")
-        total = import_clip(args.src_root, args.job, args.set, args.clip, dur, args.out_root, only_dirs)
+        total = import_clip(args.src_root, args.job, args.set, args.clip, dur, args.out_root, only_dirs, args.clip_folder)
         print(f"DONE: {total} PNG frames")
         return
     if args.motion:

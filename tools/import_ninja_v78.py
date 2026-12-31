@@ -12,9 +12,9 @@ OUT = Path(__file__).resolve().parents[1] / "assets/ninja_v78"
 DIRS = ["E", "S", "W", "N", "SE", "SW", "NW", "NE"]
 CLIPS = {
     "普攻_忍刀三連斬": ("basic", 11, 8),
-    "雙重打擊": ("q", 8, 4),
-    "短劍待機": ("idle", 6, 8),
-    "短劍走路": ("walk", 6, 8),
+    "Q_雙重打擊": ("q", 8, 4),
+    "待機": ("idle", 6, 8),
+    "走路": ("walk", 6, 8),
     "E_影刃突襲": ("e", 4, 4),
     "R_落地斬": ("r", 5, 4),
 }
@@ -22,13 +22,13 @@ GENDER = {"男": "male", "女": "female"}
 
 
 def pack():
-    src = art_item("ninja.v78", "角色/職業角色/忍者")
-    index = json.loads((src / "忍者_素材索引_v78.json").read_text(encoding="utf-8-sig"))
+    src = art_item("ninja.v78", "角色/職業角色/忍者/1_現用")
+    index = json.loads((src / "忍者_素材索引.json").read_text(encoding="utf-8-sig"))
     OUT.mkdir(parents=True, exist_ok=True)
     sheets = {}
     used = set()
     for rel in index["actions"]:
-        clip, gender, direction, frame = Path(rel).parts[-4:]
+        gender, _, clip, direction, frame = Path(rel).parts  # 男/動作/走路/E_東/01.png
         key, count, rows = CLIPS[clip]
         name = f"{GENDER[gender]}_{key}"
         x, y = int(Path(frame).stem) - 1, DIRS.index(direction.split("_")[0])

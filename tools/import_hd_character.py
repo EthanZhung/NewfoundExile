@@ -36,9 +36,9 @@ GAME = Path(__file__).resolve().parent.parent / "assets" / "characters" / "v2"
 JOBS = {"warrior": "劍士", "ninja": "忍者", "lancer": "槍騎兵", "mechanist": "機械師", "mage": "魔法師", "novice": "初心者", "druid": "德魯伊"}
 MASTER = (640, 576)
 SCALE = 2
-COMBO = "動作/劍士動作修正版_v2/男/swordsman-godot-project/assets/attack_%s.png"
+COMBO = "9_封存/2026-12-20_劍士動作修正版_v2/男/swordsman-godot-project/assets/attack_%s.png"
 # The same drawings, saved with slightly different edges: paired by name instead of by pixels.
-BY_NAME = {"novice": ("die", "動作/%s/死亡")}
+BY_NAME = {"novice": ("die", "1_現用/%s/動作/死亡")}
 
 
 def digest(im: Image.Image) -> str:

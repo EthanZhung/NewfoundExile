@@ -1,7 +1,7 @@
 """Import the body and effect pictures of the Royal Swordsman's four new skills (WAR-V2-ART, DEC-426).
 
 Source (external art library, drawn with generate2dsprite, zips unpack into one folder):
-    角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30/*.zip  (body/, fx/, manifest.json)
+    角色/職業角色/劍士/1_現用/男/技能/*.zip  (body/, fx/, manifest.json)
 Output:
     assets/characters/v2/warrior/male_sword_skills/{q1,q2,w,e,r}.png + sprite_frames.tres
         clips art_<q1|q2|w|e|r>_<e|w|n|s>; west mirrors east; r = 5 draw + 4 hold + 13 release pictures
@@ -30,7 +30,7 @@ from art_paths import art_item  # noqa: E402
 from import_warrior_royal_walk import build_tres  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-SRC_REL = "角色/職業角色/劍士/動作/遊戲素材包_四招_2026-12-30"
+SRC_REL = "角色/職業角色/劍士/1_現用/男/技能"
 CELL = (240, 139)
 COLS = 8
 FOOT = (240, 216)  # on the 2x body picture

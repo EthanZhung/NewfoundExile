@@ -1,6 +1,6 @@
 """Import the repaired swordsman action pack (劍士動作修正版_v2) into the game.
 
-Imports all four sets from ``角色/職業角色/劍士/動作/劍士動作修正版_v2`` (read only):
+Imports all four sets from ``角色/職業角色/劍士/9_封存/2026-12-20_劍士動作修正版_v2`` (read only):
     1. 普通攻擊_粉紅三段連斬_51幀 -> warrior/{male,female}_sword_combo/ + sk_war_basic_{front_e,front_w,front_s,back_n}.png
     2. Q_拔劍橫掃_33幀            -> warrior/{male,female}_sword_sweep/ + sk_war_02_sweep_{front_e,front_w,front_s,back_n}.png
     3. W_金色旋風斬_24幀          -> warrior/{male,female}_sword_whirl/ + sk_war_01_gold_{back,front}.png
@@ -38,7 +38,8 @@ HIT_DIR = REPO_ROOT / "assets" / "vfx" / "hit"
 OUT_VFX_JSON = REPO_ROOT / "data" / "config" / "skill_vfx_warrior_clips.json"
 OUT_HIT_JSON = REPO_ROOT / "data" / "config" / "hit_spark_clips.json"
 
-DEFAULT_SRC = "角色/職業角色/劍士/動作/劍士動作修正版_v2"
+DEFAULT_SRC = "角色/職業角色/劍士/9_封存/2026-12-20_劍士動作修正版_v2"
+SOURCE_NOTE = "角色/職業角色/劍士/動作/劍士動作修正版_v2"  # its place before 2026-12-31, as written in the clips JSON
 DIRS4 = (("e", "E_東"), ("w", "W_西"), ("n", "N_北"), ("s", "S_南"))
 WHIRL_DIRS8 = (
     ("s", 0),
@@ -301,7 +302,7 @@ def import_warrior_vfx(src: Path) -> None:
             {
                 "schema_version": 1,
                 "generated_by": "tools/import_warrior_actions_v2.py",
-                "source": DEFAULT_SRC,
+                "source": SOURCE_NOTE,
                 "clips": clips,
             },
             indent=1,
@@ -391,7 +392,7 @@ def import_hit_vfx(src: Path) -> None:
             {
                 "schema_version": 1,
                 "generated_by": "tools/import_warrior_actions_v2.py",
-                "source": f"{DEFAULT_SRC}/怪物受擊特效_12幀",
+                "source": f"{SOURCE_NOTE}/怪物受擊特效_12幀",
                 "clips": clips,
             },
             indent=1,
